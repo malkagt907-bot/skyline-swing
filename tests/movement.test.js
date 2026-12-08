@@ -1,0 +1,212 @@
+// Movement simulations: run the real per-frame physics (72 fps frames, 120 Hz steps) with
+// scripted hand motions, the same way a player would move their arms.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { CONFIG } from '../src/config.js';
+import { v3, set, dist, len } from '../src/physics/vec.js';
+import { createRig, createHand } from '../src/rig.js';
+import { createGrid, makeBox, raycast } from '../src/physics/collision.js';
+import { createWeb, attachWeb, findWebTarget } from '../src/physics/web.js';
+import { createSimState, runFrame } from '../src/physics/step.js';
+import { arenaBoxes } from '../src/world/arenaLayout.js';
+
+const FRAME = 1 / 72;
+
+function setup(boxes = arenaBoxes(), spawn = { x: 0, y: 0, z: 0 }) {
+  const rig = createRig(spawn);
+  const hands = [createHand('left', CONFIG.handVelocitySmoothingFrames), createHand('right', CONFIG.handVelocitySmoothingFrames)];
+  const webs = [createWeb('left'), createWeb('right')];
+  const world = { grid: createGrid(boxes, 8), groundY: 0 };
+  const s = createSimState(rig, hands, webs, world, CONFIG);
+  return s;
+}
+
+/** Put both hands at rig-local (±0.2, y, z). */
+function handsAt(s, y, z = -0.3, connected = true) {
+  s.hands.forEach((h, i) => { set(h.gripPos, i ? 0.2 : -0.2, y, z); h.connected = connected; });
+}
+
+/** Run frames for `seconds`, calling motion(t) each frame before physics. Returns max rig y. */
+function run(s, seconds, motion = () => {}) {
+  let maxY = -Infinity;
+  const n = Math.round(seconds / FRAME);
+  for (let i = 0; i < n; i++) {
+    motion(i * FRAME);
+    runFrame(s, FRAME);
+    maxY = Math.max(maxY, s.rig.position.y);
+  }
+  return maxY;
+}
+
+test('standing still: stays on the floor, grounded, no drift', () => {
+  const s = setup();
+  handsAt(s, 1.0);
+  run(s, 2);
+  assert.ok(Math.abs(s.rig.position.y) < 0.01, `y=${s.rig.position.y}`);
+  assert.ok(s.rig.grounded);
+  assert.ok(len(s.rig.velocity) < 0.05);
+});
+
+test('jump: both hands push down into the floor fast → body launches up', () => {
+  const s = setup();
+  // Hands start just above the floor, then drive 0.45 m "into" it at 4 m/s, then lift.
+  let y = 0.1;
+  handsAt(s, y);
+  run(s, 0.2);
+  const peak = run(s, 1.2, (t) => {
+    if (t < 0.12) y -= 4 * FRAME;        // push stroke
+    else y += 3 * FRAME;                 // lift hands (real arm comes back up)
+    handsAt(s, y);
+  });
+  assert.ok(peak > 0.6, `jump peak ${peak.toFixed(2)} m should be > 0.6 m`);
+  assert.ok(peak < 3, `jump peak ${peak.toFixed(2)} m should be sane`);
+});
+
+test('run stroke: hands sweep backward on the floor → body moves forward and keeps momentum', () => {
+  const s = setup();
+  let z = -0.5, y = 0.1;
+  handsAt(s, y, z);
+  run(s, 0.2);
+  y = 0.0; // press onto the floor
+  run(s, 0.6, (t) => {
+    if (t < 0.18) z += 3.5 * FRAME;      // sweep backward relative to body (toward +z)
+    else y += 3 * FRAME;                 // then lift
+    handsAt(s, y, z);
+  });
+  assert.ok(s.rig.position.z < -0.8, `moved forward to z=${s.rig.position.z.toFixed(2)}`);
+});
+
+test('hand pushing a wall moves the body away from it', () => {
+  // wall face at x = 1
+  const s = setup([makeBox(1, 0, -5, 3, 10, 5)]);
+  let x = 0.8;
+  handsAt(s, 1.2, -0.3);
+  s.hands.forEach((h) => { h.gripPos.x = x; });
+  run(s, 0.1);
+  run(s, 0.3, (t) => {
+    if (t < 0.15) x += 3 * FRAME; else x -= 2 * FRAME;
+    s.hands.forEach((h) => { h.gripPos.x = x; });
+  });
+  assert.ok(s.rig.position.x < -0.3, `pushed away to x=${s.rig.position.x.toFixed(2)}`);
+});
+
+test('body cannot pass through a building, slides along it', () => {
+  const s = setup([makeBox(2, 0, -50, 10, 40, 50)]);
+  handsAt(s, 1.0, -0.3, false);
+  set(s.rig.position, 0, 25, 0);          // in the air, so floor friction doesn't interfere
+  set(s.rig.velocity, 12, 0, -5);
+  run(s, 1.5);
+  assert.ok(s.rig.position.x + CONFIG.headRadius <= 2.001, `x=${s.rig.position.x}`);
+  assert.ok(s.rig.position.z < -5, `kept sliding along the wall, z=${s.rig.position.z.toFixed(1)}`);
+});
+
+test('a tracking glitch (hand teleports) cannot launch the player', () => {
+  const s = setup();
+  handsAt(s, 0.0);
+  run(s, 0.3);
+  handsAt(s, -3.0);           // 3 m teleport into the floor in one frame
+  run(s, 1 / 72);
+  handsAt(s, 1.0);
+  const peak = run(s, 1.5);
+  assert.ok(len(s.rig.velocity) <= CONFIG.maxPushSpeed + 0.01);
+  assert.ok(peak < 1.0, `peak ${peak}`);
+});
+
+// ---------------- Webs ----------------
+
+test('pendulum: rope never stretches, swing carries you forward', () => {
+  const s = setup([]);
+  set(s.rig.position, 0, 20, 0);
+  handsAt(s, 1.2, -0.3, false);
+  const anchor = v3(0, 40, -15);            // ahead and above
+  const chest = () => v3(s.rig.position.x, s.rig.position.y + 1.2, s.rig.position.z);
+  attachWeb(s.webs[0], anchor, chest(), CONFIG);
+  const L = s.webs[0].length;
+  let maxStretch = 0, maxForwardSpeed = 0;
+  run(s, 2.5, () => {
+    maxStretch = Math.max(maxStretch, dist(chest(), anchor) - L);
+    maxForwardSpeed = Math.max(maxForwardSpeed, -s.rig.velocity.z);
+  });
+  assert.ok(maxStretch < 0.05, `stretch ${maxStretch}`);
+  assert.ok(maxForwardSpeed > 12, `forward speed ${maxForwardSpeed.toFixed(1)} m/s`);
+});
+
+test('release at the bottom of a swing keeps the momentum (launch)', () => {
+  const s = setup([]);
+  set(s.rig.position, 0, 40, 0);
+  handsAt(s, 1.2, -0.3, false);
+  const anchor = v3(0, 41.2, -20);          // rope horizontal: drop from 90°, bottom well above floor
+  attachWeb(s.webs[0], anchor, v3(0, 41.2, 0), CONFIG);
+  let released = false, releaseSpeed = 0;
+  run(s, 4, () => {
+    if (!released && s.rig.position.z <= -20) {   // passing under the anchor
+      s.webs[0].active = false; released = true; releaseSpeed = -s.rig.velocity.z;
+    }
+  });
+  assert.ok(released);
+  const ideal = Math.sqrt(2 * 9.81 * 20);
+  assert.ok(releaseSpeed > 0.8 * ideal, `release speed ${releaseSpeed.toFixed(1)} vs ideal ${ideal.toFixed(1)}`);
+  assert.ok(s.rig.position.z < -35, `flew on to z=${s.rig.position.z.toFixed(1)}`);
+});
+
+test('slack rope applies no force', () => {
+  const s = setup([]);
+  set(s.rig.position, 0, 20, 0);
+  handsAt(s, 1.2, -0.3, false);
+  attachWeb(s.webs[0], v3(0, 30, 0), v3(0, 21.2, 0), CONFIG);
+  s.webs[0].length = 30;                    // far longer than needed
+  run(s, 0.5);
+  assert.ok(Math.abs(s.rig.velocity.y - (-9.81 * 0.5)) < 0.3, `free fall vy=${s.rig.velocity.y}`);
+});
+
+test('reel (grip) pulls you toward the anchor and shortens the rope', () => {
+  const s = setup([]);
+  set(s.rig.position, 0, 5, 0);
+  handsAt(s, 1.2, -0.3, false);
+  const anchor = v3(0, 30, -20);
+  attachWeb(s.webs[0], anchor, v3(0, 6.2, 0), CONFIG);
+  const L0 = s.webs[0].length;
+  s.hands[0].gripDown = true;
+  run(s, 1.5);
+  assert.ok(s.webs[0].length < L0 - 8, `rope ${L0.toFixed(1)} → ${s.webs[0].length.toFixed(1)}`);
+  const d = dist(v3(s.rig.position.x, s.rig.position.y + 1.2, s.rig.position.z), anchor);
+  assert.ok(d < L0 - 8, 'got closer');
+});
+
+test('aim assist catches a building edge the ray narrowly misses', () => {
+  const grid = createGrid([makeBox(-5, 0, -40, 5, 30, -30)], 8);
+  const rc = (o, d, m, out) => raycast(grid, o, d, m, null, out);
+  const origin = v3(0, 31, 0);
+  const dir = v3(0, 0.02, -1); const l = len(dir); dir.y /= l; dir.z /= l; // just over the roof
+  assert.equal(rc(origin, dir, 70, {}), null);
+  const hit = findWebTarget(rc, origin, dir, 70, CONFIG.aimAssistAngle, {});
+  assert.ok(hit, 'assist should find the roof edge');
+  assert.equal(findWebTarget(rc, origin, dir, 70, 0, {}), null);
+});
+
+test('web from the ground to a far, low anchor lifts you into a swing above the floor', () => {
+  const s = setup([makeBox(-17, 0, -70, -11, 45, 5)]);
+  handsAt(s, 1.2, -0.3, false);
+  const anchor = v3(-11, 27, -59);          // 60 m ahead on the wall, 27 m up
+  attachWeb(s.webs[0], anchor, v3(0, 1.2, 0), CONFIG, 0, 1.2);
+  let maxY = 0, maxFwdSpeed = 0;
+  run(s, 4, () => { maxY = Math.max(maxY, s.rig.position.y); maxFwdSpeed = Math.max(maxFwdSpeed, -s.rig.velocity.z); });
+  assert.ok(s.webs[0].length <= 27 - 3 - 1.2 + 0.01, `rope shortened to ${s.webs[0].length.toFixed(1)}`);
+  assert.ok(maxY > 3, `lifted off the floor, max y ${maxY.toFixed(1)}`);
+  assert.ok(maxFwdSpeed > 10, `swinging forward at ${maxFwdSpeed.toFixed(1)} m/s`);
+});
+
+test('web on a side wall swings you down the street, not into the wall', () => {
+  const s = setup([makeBox(-17, 0, -70, -11, 45, 5)]);   // wall face at x = -11
+  set(s.rig.position, 0, 12, 0);
+  set(s.rig.velocity, 0, 0, -8);                          // already moving forward
+  handsAt(s, 1.2, -0.3, false);
+  const hit = v3(-11, 35, -25);
+  attachWeb(s.webs[0], hit, v3(0, 13.2, 0), CONFIG, 0, 1.2, v3(1, 0, 0));
+  let maxFwd = 0, minX = 0;
+  run(s, 2.5, () => { maxFwd = Math.max(maxFwd, -s.rig.velocity.z); minX = Math.min(minX, s.rig.position.x); });
+  assert.ok(maxFwd > 15, `forward swing speed ${maxFwd.toFixed(1)}`);
+  assert.ok(minX > -8, `stayed in the street (min x ${minX.toFixed(1)})`);
+  assert.ok(s.rig.position.z < -25, `passed the anchor (z ${s.rig.position.z.toFixed(1)})`);
+});

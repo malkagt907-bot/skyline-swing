@@ -1,0 +1,228 @@
+# VR WEB SWINGER — Project Brief (working title: "Skyline Swing")
+
+> Paste this whole file into Claude Code as the first message, then save it in the project root as `CLAUDE.md`
+> so every future session already knows the game. After each change, update the "Current state" section at the bottom.
+
+---
+
+## 0. Instructions to Claude Code (read first)
+
+You are building a single-player VR game for **Meta Quest 3S**, running in the **Quest Browser via WebXR + Three.js**.
+You cannot wear a headset, so:
+- Write the physics as **pure, testable functions** (no Three.js/DOM inside them) and unit-test them with Node.
+- Provide a **desktop debug mode** (mouse/keyboard simulating two hands) so you can run the game headless or in a normal browser.
+- Tell me exactly how to test on the headset, and ask me what felt wrong. I will playtest and report "feel" (too floaty, too fast, nausea, etc.).
+- Keep every tunable number in ONE file (`src/config.js`) so I can say "make swing stronger" and you change one value.
+- Keep files small and modular. Do NOT rewrite or re-read whole files when a small edit will do. Keep this brief and `NOTES.md` as the memory of decisions.
+- Start with the smallest playable slice (Milestone 1), get it working, then move on. Do not build everything at once.
+
+---
+
+## 1. The idea in one paragraph
+
+A single-player VR open-world city sandbox. You move **like Gorilla Tag** (no thumbstick walking — you push off the ground, walls and rooftops with your hands to run, jump and climb), and you have **Spider-Man style web powers** (shoot webs from either hand onto buildings, swing like a pendulum, or reel yourself toward the anchor). The city looks realistic-ish but stylized (clean low-poly, colorful, readable), built for standalone Quest performance. The reference for the web-swinging feel is the Quest game **BattleGlide** (open-world superhero sandbox, single-player) — but **only the web-swinging/movement part**. No combat, no enemies, no multiplayer.
+
+The special thing: combining Gorilla-Tag hand-pushing with web-swinging in one movement system, so the player can chain: push off a roof → web a tower → swing → release → hand-slide along a wall → web again.
+
+**Anti-goals (would make this a failure even if it "works"):**
+- Floaty, weightless movement. Motion must feel physical and weighty.
+- Making people motion sick. Comfort beats spectacle.
+- Dropping below the target frame rate. A stable frame rate matters more than detail.
+- Using any Marvel/Spider-Man names, logos or characters. The hero and city are original.
+
+**Non-goals (v1):** combat, enemies, NPC AI, multiplayer, story, store release, realistic graphics, voice, hand-tracking (controllers only).
+
+---
+
+## 2. Platform & tech
+
+- **Target device:** Meta Quest 3S (also should run on Quest 3 / Quest 2). Standalone, Quest Browser.
+- **Stack:** WebXR + **Three.js** (latest stable via CDN import map or local copy). Plain ES modules, **no bundler required**.
+- **Structure:** small ES-module files (see section 11), served by a tiny local server. (Optionally a build script that also outputs one self-contained `index.html`, since I like single-file games — but modules are preferred during development because they make updates cheaper.)
+- **Serving to the headset (two options, document both):**
+  1. USB: enable developer mode on the Quest, use `adb reverse tcp:8080 tcp:8080`, then open `http://localhost:8080` in the Quest Browser (localhost counts as secure for WebXR).
+  2. Host on GitHub Pages / any HTTPS static host and open the URL in the Quest Browser.
+- **Entry:** an "Enter VR" button (`VRButton`/`navigator.xr.requestSession('immersive-vr')`, with `local-floor` reference space).
+- **Input:** Quest Touch Plus controllers via WebXR gamepad/input sources. Use **grip pose** for hand position (not target-ray) for physical hand movement; use **target-ray** pose for aiming webs.
+
+---
+
+## 3. Controls
+
+| Input | Action |
+|---|---|
+| Controller movement (both hands) | Gorilla-style locomotion: push against surfaces to move |
+| **Trigger** (hold) on either hand | Shoot web from that hand toward where it points; stays attached while held |
+| Trigger release | Detach web, keep momentum |
+| **Grip** (hold, while web attached) | Reel in (pull yourself toward the anchor) |
+| Thumbstick (optional, off by default) | Nothing in v1. No stick locomotion. |
+| Left menu/Y button | Open wrist menu (settings, reset to spawn) |
+| Right A button | Re-spawn on nearest safe rooftop (panic button) |
+
+Haptics: short pulse when a web attaches, light continuous rumble while reeling, a pulse when a hand hits a surface (stronger for harder hits).
+
+---
+
+## 4. Locomotion — Gorilla-style hands (core feel, most important system)
+
+The player body is a **physics rig**, not a teleporting camera. Rig = position + velocity in world space; the headset moves relative to the rig; hands are tracked relative to the rig.
+
+How it should work (describe what you implement and why):
+1. Each hand has a small **sphere collider** (about 5–8 cm radius) at the controller grip position.
+2. The world is solid (buildings, ground, props). A hand sphere cannot pass through geometry: if the real hand moves "into" a surface, the virtual hand stays on the surface and the **rig is pushed the opposite way**. That is the push-off: you push the world, the world pushes you.
+3. While a hand is in contact, the rig's velocity is set from the **negative of the hand's velocity relative to the rig** (the player "grabs and pushes" the world). When the hand leaves the surface, the rig keeps that velocity (momentum).
+4. **Gravity** always applies when not supported. Add mild air drag so speed stays controllable. Cap max speed (config) with a soft limit, not a hard clamp.
+5. **Body collision:** a head/body sphere or capsule collides with buildings so you cannot walk through walls. Resolve by sliding, not sticking.
+6. **Surface grip:** each surface type has a friction value (config). Default: grippy ground/walls/roofs. Allow special slippery surfaces later (glass, ice).
+7. **Jumping** = swinging both arms down/up and pushing off the ground; no jump button.
+8. **Hand smoothing:** use a short velocity average (last 2–3 frames) so tracking jitter does not create spikes. Cap per-frame hand velocity to avoid tracking-glitch launches.
+9. Do all of this in a **fixed timestep** physics step (for example 90 Hz or 120 Hz substeps) independent of render rate, so behavior is consistent.
+
+Tuning constants (all in `config.js`): hand radius, push strength multiplier, gravity, air drag, max speed, ground friction, wall friction, hand velocity smoothing frames, hand velocity cap.
+
+---
+
+## 5. Web system (Spider-Man powers)
+
+Each hand can hold one web at a time (two webs possible at once).
+
+**Fire:** on trigger press, raycast from the hand's aim ray up to `webMaxRange` (about 60–80 m). If it hits a building/world surface, attach an **anchor** at the hit point. Add a small **aim-assist cone** (config, few degrees) that snaps to the nearest building edge/surface if the ray narrowly misses, so it feels forgiving. If nothing is hit, play a short "miss" web visual that retracts.
+
+**Web as a rope constraint (pendulum swing):**
+- On attach, store `ropeLength = current distance to anchor`.
+- Each physics step, if the rig is farther than `ropeLength` from the anchor, project it back onto the sphere of radius `ropeLength` and **remove the outward velocity component** (keep the tangential velocity). That produces a natural pendulum arc and keeps momentum when you let go.
+- The rope can go slack when you are closer than `ropeLength` (a web is a rope, not a rod).
+
+**Reel / pull:** while Grip is held with a web attached, shorten `ropeLength` over time (config reel speed) and add acceleration toward the anchor. This gives the "pull yourself toward it" feel. Releasing grip stops reeling but keeps the web.
+
+**Release:** releasing the trigger detaches the web instantly and keeps all velocity. A well-timed release at the bottom/upswing of a swing should launch the player forward and up.
+
+**Both styles must exist:** pendulum swing (hold, don't reel) and pull-to-anchor (reel). Hand-pushing and webs **add to the same velocity**; they never replace each other.
+
+**Visuals:** a thin curved web line/tube from the hand to the anchor (slight sag when slack, straight when taut), a small anchor splat sprite at the attach point, and a quick "shoot" animation. Keep it cheap (a few line segments, no per-frame geometry allocation).
+
+**Fall safety:** there is no death. If you fall below the street, you get a soft fade and respawn on a rooftop. No fall damage.
+
+Tuning constants: webMaxRange, aimAssistAngle, reelSpeed, reelAcceleration, ropeStiffness (if soft), webSag, max simultaneous webs (2).
+
+---
+
+## 6. The city
+
+- **Style:** "realistic but not realistic": believable proportions (streets, sidewalks, skyscrapers, mid-rises, rooftops with water tanks/vents/antennas, parks, a plaza, maybe a river with bridges) rendered in a clean, stylized, low-poly look. Think flat shading, soft color palettes per district, strong silhouettes, golden-hour lighting. Readable from far away.
+- **Scale:** start with one test district about 300 × 300 m. The long-term goal is roughly 1–1.5 km square. Build it so the city grows by adding chunks.
+- **Generation:** procedural from a seed (so I can regenerate), with a city grid, varied building heights (tall downtown core, shorter outskirts), and a few hand-placed landmarks (a tall tower to swing around, a bridge, a park). Gaps and alleys that create good swing lines. Roofs at varied heights so there are always things to web onto.
+- **Districts:** downtown (tall, dense), residential (mid-rise), industrial/waterfront (wide, low), park (open, trees). Each has its own color palette.
+- **Collision:** buildings are simple **axis-aligned boxes** (and a few cylinders) in a spatial grid/hash so hand/body/raycast queries are fast. Visual detail never costs physics.
+- **Life without AI:** cheap ambient life only: moving cars on loops (instanced), animated lights/billboards, birds, flags. No pedestrians in v1.
+- **Sky/time:** one beautiful fixed time of day (sunset) with a gradient sky, fog for distance fade, and a sun glow. Optional day/night toggle later.
+- **Web-friendly:** make sure many surfaces are web-attachable. Mark non-attachable surfaces (e.g., glass) as a later feature.
+
+---
+
+## 7. Graphics & performance budget (Quest 3S, browser)
+
+Frame rate is the top priority. Target **72 fps stable** (90 if headroom). Treat these as starting budgets and measure:
+
+- Draw calls: keep under about 150. Use **InstancedMesh** for buildings, windows, props, cars, trees.
+- Triangles on screen: keep modest (start around 200–300k), use distance-based simplification/culling.
+- **No real-time shadows.** Use baked/faked shadows (blob shadows under key objects, ambient occlusion baked into vertex colors).
+- **No post-processing.** Use fog for atmosphere.
+- Materials: simple lit or unlit with **vertex colors**; few textures, atlased. Avoid transparency overdraw.
+- Use WebXR **foveated rendering** (`renderer.xr.setFoveation(1)`) and a **framebuffer scale** option (0.8–1.0) in settings.
+- Frustum culling and chunk streaming so only nearby city chunks render at full detail.
+- Add a small **perf HUD** (toggle in menu): fps, draw calls, triangles, physics ms.
+- Pre-allocate vectors/objects; avoid garbage creation in the frame loop.
+
+---
+
+## 8. Comfort
+
+Web-swinging at speed can make some people sick, so comfort is a feature, not an afterthought:
+- **Speed vignette:** soft peripheral darkening that scales with speed (on by default, adjustable/off in settings).
+- Because the player's hands drive movement, the player controls acceleration — never force-move the camera.
+- No camera shake, no forced rotation. No snap/smooth turn needed (player physically turns).
+- Gentle start: spawn on a safe, wide rooftop with an on-screen hint area (a short tutorial zone).
+- Settings: vignette strength, haptics strength, web aim-assist amount, max speed multiplier.
+- Safety: show a one-time "clear play space" reminder at launch.
+
+---
+
+## 9. UI & feedback
+
+- **Diegetic and minimal.** No big floating menus. A **wrist menu** (look at the left wrist) with: settings, reset to spawn, toggle perf HUD.
+- Small crosshair/aim dot on each hand's ray when pointing at a valid web target (changes color when in range and attachable).
+- Subtle speed indicator (optional) and wind sound that scales with speed.
+- First-launch tutorial zone: short floating text cards: "Push off the ground with your hands", "Pull the trigger to shoot a web", "Squeeze grip to reel in", "Let go to launch".
+
+**Audio (cheap, important for feel):** wind rush by speed, web-fire "thwip", attach thud, release sound, footstep-like hand-slap on surfaces, a calm ambient city loop. Procedurally generate sounds with WebAudio if no assets exist.
+
+---
+
+## 10. Game structure (sandbox, v1)
+
+Free roam is the core. Light optional goals so it has direction:
+- **Ring courses:** glowing rings over the city to swing through, with a timer.
+- **Rooftop collectibles** (floating tokens) to encourage exploring.
+- **Free roam only** is acceptable for the first version; goals come after the movement feels great.
+
+No save system needed in v1 except persisting settings in localStorage (wrapped in try/catch).
+
+---
+
+## 11. Code structure (keep it small and modular)
+
+```
+index.html              entry, import map, Enter VR button
+src/config.js           ALL tunable numbers
+src/main.js             setup, game loop, fixed-step physics driver
+src/xr.js               WebXR session, controllers, grip/aim poses, haptics
+src/rig.js              player rig state (position, velocity)
+src/physics/locomotion.js   gorilla hand-push (PURE functions)
+src/physics/web.js          rope constraint + reel (PURE functions)
+src/physics/collision.js    spatial grid, sphere/box tests, raycast (PURE)
+src/world/cityGen.js    procedural city from seed
+src/world/chunks.js     chunking/streaming/culling
+src/render/*.js         materials, instancing, sky, fog, web visuals, vignette
+src/ui/wristMenu.js     menu + settings
+src/audio.js            WebAudio sounds
+src/debug/desktopMode.js    mouse/keyboard fake hands for non-VR testing
+tests/*.test.js         Node unit tests for pure physics
+NOTES.md                decisions, tuning log, known issues
+```
+
+Rules: physics modules never import Three.js. Use plain `{x,y,z}` math or a tiny vector helper. This keeps tests fast and lets you verify swing/push behavior without a headset.
+
+---
+
+## 12. Milestones (build in this order, stop and let me test between them)
+
+1. **Scaffold + test arena:** project runs, Enter VR works on Quest, flat floor + a few boxes, controllers visible, desktop debug mode works, perf HUD.
+2. **Gorilla locomotion:** hand-push movement on floor/walls/boxes with tuned feel. Unit tests for the push math. I playtest.
+3. **Web swinging:** fire/attach, pendulum, reel, release, haptics, web visuals. Tune until a chain of swings feels good. I playtest.
+4. **Test district:** procedural buildings with collision, rooftops, streets, sunset sky, fog, instancing. Hit the frame rate budget.
+5. **Comfort + polish:** vignette, audio, wrist menu, settings, tutorial zone, respawn.
+6. **City expansion + goals:** larger city, districts, landmarks, ring courses, collectibles.
+
+At the end of each milestone: summarize what changed, how to test it on the Quest, and the 3 most useful tuning values to try.
+
+---
+
+## 13. How I will work with you
+
+- I'll playtest on a Quest 3S and give feedback in plain words ("swing feels too floaty", "I got a bit dizzy at the top of swings").
+- Translate that feedback into config changes first, code changes second.
+- Always keep the game launchable. Never leave it broken at the end of a turn.
+- Keep a short `NOTES.md` log of tuning changes and decisions so future sessions don't re-derive them.
+
+---
+
+## Current state (update after every session)
+
+- Milestone: **1 done; 2 (hand-push) + 3 (webs) built together** on a tiny movement map (floor + two tall buildings, per user). Awaiting headset playtest of the FEEL.
+- Run: `npm start` → http://localhost:8080 ; tests: `npm test` (23 passing, incl. scripted movement simulations)
+- Physics: physics/{vec,handTracker,collision,locomotion,web,step}.js — step.js is shared by game and tests
+- Added assists (all in config.js): swingMinHeight, wallPivotAssist, swingAssist, maxHandDepth glitch guard
+- Last tuned values: see NOTES.md tuning log
+- Known issues: see NOTES.md
+- Next step: user playtests on Quest 3S → translate feel feedback into config.js changes. Then M4 (test district).

@@ -1,0 +1,41 @@
+// Hand visuals: collider sphere (wireframe, shows the 'physics hand') + aim line per hand.
+// Everything pre-allocated; per-frame work only writes positions.
+
+import * as THREE from 'three';
+import { CONFIG } from '../config.js';
+
+const AIM_LEN = 3;
+const COL_IDLE = new THREE.Color(0xffffff), COL_TRIGGER = new THREE.Color(0xff8a3d), COL_GRIP = new THREE.Color(0x4dd2ff);
+
+export function createHandViews(scene, rigGroup, hands) {
+  const views = hands.map(() => {
+    const sphere = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(CONFIG.handRadius, 1),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true }));
+    rigGroup.add(sphere);
+
+    const lineGeo = new THREE.BufferGeometry();
+    lineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+    const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xffffff }));
+    line.frustumCulled = false;
+    scene.add(line);
+    return { sphere, line };
+  });
+
+  function update() {
+    hands.forEach((h, i) => {
+      const v = views[i];
+      v.sphere.visible = v.line.visible = h.connected;
+      if (!h.connected) return;
+      v.sphere.position.set(h.gripPos.x, h.gripPos.y, h.gripPos.z);
+      v.sphere.material.color.copy(h.gripDown ? COL_GRIP : h.triggerDown ? COL_TRIGGER : COL_IDLE);
+      const p = v.line.geometry.attributes.position;
+      p.setXYZ(0, h.aimOrigin.x, h.aimOrigin.y, h.aimOrigin.z);
+      p.setXYZ(1, h.aimOrigin.x + h.aimDir.x * AIM_LEN, h.aimOrigin.y + h.aimDir.y * AIM_LEN, h.aimOrigin.z + h.aimDir.z * AIM_LEN);
+      p.needsUpdate = true;
+      v.line.material.color.copy(h.triggerDown ? COL_TRIGGER : COL_IDLE);
+    });
+  }
+
+  return { update };
+}

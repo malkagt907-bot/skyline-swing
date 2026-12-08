@@ -1,0 +1,73 @@
+// ALL tunable numbers live here. Say "make X stronger" → change one value below.
+// Units: meters, seconds, m/s, m/s².
+
+export const CONFIG = {
+  // --- Physics driver ---
+  physicsHz: 120,          // fixed physics step rate, independent of render rate
+  maxSubstepsPerFrame: 6,  // safety: never run more than this many steps per rendered frame
+
+  // --- Player / spawn ---
+  spawn: { x: 0, y: 0, z: 3 },   // rig origin = your real-world floor
+  desktopEyeHeight: 1.6,         // desktop debug only (VR uses your real head height)
+
+  // --- Hands ---
+  handRadius: 0.065,             // hand collider sphere radius (5–8 cm per brief)
+  handVelocitySmoothingFrames: 3,// average of last N physics samples (kills tracking jitter)
+  handVelocityCap: 10,           // m/s; any faster is treated as a tracking glitch and clamped
+
+  // --- Gravity / body ---
+  gravity: -9.81,
+  airDrag: 0.04,           // per second, always on (keeps speed controllable)
+  maxSpeed: 32,            // soft limit: above this, extra drag kicks in (not a hard clamp)
+  overspeedDrag: 1.5,      // strength of that extra drag
+  groundFriction: 5,       // per second, horizontal slow-down while feet are on the ground
+  headRadius: 0.18,        // head collider (keeps you out of walls)
+  feetRadius: 0.25,        // feet collider (stands on floor / roofs)
+  fallRespawnY: -10,       // below this → respawn
+
+  // --- Gorilla hand-push locomotion ---
+  pushMultiplier: 1.25,    // launch speed = hand speed × this. Main "jump power" knob
+  maxPushSpeed: 8.5,       // cap on speed you can get from hands alone
+  groundGrip: 1.0,         // 1 = hand sticks to floor/roof, 0 = ice
+  wallGrip: 1.0,           // same for walls
+  maxHandStretch: 0.35,    // m: hand further than this from where it touched → lets go
+  maxHandDepth: 0.12,      // m: a hand appearing deeper than this inside a surface is ignored (glitch guard)
+
+  // --- Webs ---
+  webMaxRange: 70,
+  aimAssistAngle: 6,       // degrees: forgiving cone if the ray narrowly misses
+  reelSpeed: 9,            // m/s rope shortening while Grip held
+  reelAcceleration: 16,    // m/s² pull toward the anchor while Grip held
+  minRopeLength: 1.5,
+  wallPivotAssist: 0.85,   // 0 = pure physics (swing into the wall), 1 = pivot directly above your line
+  swingMinHeight: 3,       // m: rope auto-shortens so the lowest point of a swing stays this far above the floor
+  autoShortenSpeed: 12,    // m/s: how fast that auto-shortening happens
+  swingAssist: 3.0,        // m/s² extra push along your swing direction while the rope is taut
+  webSag: 0.35,            // visual sag when slack
+  chestOffset: 0.4,        // rope attaches this far below the head
+
+  // --- Rendering / performance ---
+  framebufferScale: 0.9,   // 0.8–1.0; lower = faster, blurrier (applied when entering VR)
+  foveation: 1,            // 0..1 fixed foveated rendering strength
+  antialias: true,
+  fogNear: 25,
+  fogFar: 110,
+  skyTop: 0x2b3a67,        // sunset gradient: top
+  skyHorizon: 0xffb27a,    // sunset gradient: horizon
+  sunColor: 0xffd2a1,
+  sunIntensity: 2.2,
+  ambientIntensity: 1.6,
+
+  // --- Test arena (Milestone 1/2) ---
+  arenaSize: 200,          // floor is arenaSize × arenaSize meters
+
+  // --- Desktop debug mode ---
+  desktopMoveSpeed: 5,     // WASD fly speed
+  desktopMouseSensitivity: 0.0022,
+  desktopHandReachSpeed: 1.5, // how fast F/V push the fake hands down/up
+
+  // --- HUD / feedback ---
+  hudVisibleByDefault: true,
+  hudUpdateHz: 4,
+  hapticsStrength: 1.0,    // 0..1 multiplier on every pulse
+};

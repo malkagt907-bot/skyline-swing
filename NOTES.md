@@ -1,0 +1,33 @@
+# NOTES — decisions, tuning log, known issues
+
+## Decisions
+- **Three.js r170 from jsDelivr via import map.** No bundler. Needs internet on the headset (CDN). If offline play is wanted later, vendor `three` into `lib/`.
+- **Shared hand objects** (`rig.js → createHand`) are filled by either `xr.js` (Quest) or `debug/desktopMode.js` (keyboard/mouse). Game code never checks which input is active.
+- **Hand position is rig-local** (controllers are children of `rigGroup`), so hand velocity relative to the rig = d(gripPos)/dt directly.
+- **Hand velocity tracker is updated once per rendered frame**, not per physics substep (input is sampled per frame; per-substep sampling would read zero motion on extra substeps). Physics substeps read the smoothed value.
+- **Collision world** = AABBs + ground plane at y=0, in a 2D (XZ) spatial grid, 8 m cells. Raycast walks cells with 2D DDA. Ready for webs (M3) and city (M4).
+- **Fixed step 120 Hz**, max 6 substeps per frame; backlog dropped if exceeded (no spiral of death).
+- **Rendering:** all arena boxes = 1 InstancedMesh (1 draw call); fake AO baked into vertex colors; no shadows, no post; fog matches sky horizon.
+- **Perf HUD** lives on the left controller in VR (toggle with Y), DOM overlay on desktop (H). Redraws 4×/s.
+- Server honours `PORT` env var (default 8080).
+
+- **Movement map** (user request): just floor + two tall buildings (12×45×70 m) facing each other across a 22 m street. Floor = Gorilla hand-push, buildings = web-swing. Dark floor bands + pillars on the buildings are speed references (one draw call).
+- **Gorilla model:** a touching hand "plants" at its contact point; the rig is moved so the real hand stays on that point (push down → go up, sweep back → go forward). While planted, velocity = −hand velocity × pushMultiplier, kept on release. Hands only push, never pull (lifting off releases). Planted hands *overwrite* velocity (like Gorilla Tag), so grabbing a wall mid-swing stops you there.
+- **Glitch guard:** a hand appearing deeper than `maxHandDepth` inside geometry is ignored (found by test: a 3 m tracking jump into the floor used to launch you 3.9 m up).
+- **One physics step for game + tests:** `physics/step.js` (runFrame/physicsStep). Tests in `tests/movement.test.js` script real arm strokes at 72 fps.
+- **Web = rope** (slack when closer). Reel shortens + accelerates toward the anchor. `swingAssist` adds a little push along the swing so it doesn't die out.
+- **Swing-height assist** (`swingMinHeight`): if the bottom of the arc would hit the floor, the rope auto-shortens (`autoShortenSpeed`) so the low point stays 3 m up. Without it, webbing from the street just dragged you along the ground.
+- **Wall pivot assist** (`wallPivotAssist` 0.85): webs that hit a vertical wall use a pivot moved out from the wall toward you; the web is still drawn to the wall point. Without it every swing on side walls ended hanging against the wall at speed 0 (measured live). Set 0 for pure physics.
+- Floor friction is off while a taut web pulls you.
+- Desktop debug: J = jump stroke, K = run stroke (scripted arm motions), console API `game.desktop.look(yawDeg, pitchDeg) / trigger(i, on) / grip(i, on)` because pointer lock is unavailable in some embedded browsers.
+
+## Tuning log
+- M1: ambientIntensity 1.1 → 1.6 (box faces facing away from sunset looked muddy).
+- M2/3 starting values (untested on headset): pushMultiplier 1.25, maxPushSpeed 8.5, swingAssist 3, reelSpeed 9, reelAcceleration 16, wallPivotAssist 0.85, swingMinHeight 3.
+- Desktop measurements: jump stroke (0.5 m push in 0.12 s) → 1.43 m hop; run stroke → 4.9 m/s; 3-web chain → 15 then 22.5 m/s, stayed mid-street.
+
+## Known issues / to verify on headset
+- Feel of everything is unverified on a headset: weight, jump height, swing speed, nausea.
+- Swing at 20+ m/s with no vignette yet (vignette is Milestone 5) — watch for discomfort.
+- Perf HUD panel angle on the wrist is a guess (`perfHud.js`: position/rotation.x).
+- Controller models load from the WebXR input-profiles CDN; first entry may take a second.

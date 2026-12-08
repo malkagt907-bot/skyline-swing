@@ -1,0 +1,11 @@
+{
+  "name": "skyline-swing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "VR web-swinging + hand-push locomotion sandbox (WebXR + Three.js) for Quest 3S",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Skyline Swing</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #ffb27a; font-family: system-ui, sans-serif; }
+    canvas { display: block; }
+    #info {
+      position: fixed; top: 12px; left: 12px; max-width: 340px; padding: 12px 14px;
+      background: rgba(17, 24, 32, 0.78); color: #f3ece4; border-radius: 10px; font-size: 13px; line-height: 1.45;
+    }
+    #info h1 { margin: 0 0 6px; font-size: 17px; letter-spacing: 0.02em; }
+    #info kbd { background: #2c3a48; border-radius: 4px; padding: 0 5px; font-size: 12px; }
+    #info .warn { margin-top: 8px; color: #ffcf8a; }
+    #hud {
+      position: fixed; top: 12px; right: 12px; padding: 8px 10px; white-space: pre;
+      background: rgba(17, 24, 32, 0.78); color: #9cf59c; font: 13px/1.4 monospace; border-radius: 8px;
+    }
+    #crosshair { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #0008; pointer-events: none; }
+    body.in-vr #info, body.in-vr #hud, body.in-vr #crosshair { display: none !important; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="info">
+    <h1>Skyline Swing <small>· movement test</small></h1>
+    <div><b>VR:</b> push the floor with your hands to move · <b>Trigger</b> = web · <b>Grip</b> = reel in · release trigger = launch ·
+      <kbd>A</kbd> respawn · <kbd>Y</kbd> HUD</div>
+    <div><b>Desktop:</b> click to capture mouse · <kbd>LMB</kbd>/<kbd>RMB</kbd> web · <kbd>Q</kbd>/<kbd>E</kbd> reel ·
+      <kbd>J</kbd> jump stroke · <kbd>K</kbd> run stroke · <kbd>F</kbd>/<kbd>V</kbd> <kbd>T</kbd>/<kbd>G</kbd> move hands (<kbd>Shift</kbd> fast) ·
+      <kbd>WASD</kbd> walk · <kbd>N</kbd> noclip · <kbd>R</kbd> respawn · <kbd>H</kbd> HUD</div>
+    <div class="warn">Before entering VR: clear your play space. You will swing your arms.</div>
+  </div>
+  <div id="crosshair"></div>
+  <div id="hud"></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
