@@ -80,3 +80,9 @@ where relaxed hands hold you up.
   floor and hold the body up, like GT. Works for any player height (kids too).
 - Tests: climbing alternating strokes (~1 m per stroke), grip hold/pull-in/release, grip reach, web grip = reel,
   wall jump. 31 passing.
+
+## Shorter body + less sticky walls (2026-12-09, playtest 3)
+- "Shorter body": bodyHeightRatio 0.46→0.39, handsIntoFloor 0.05→0.15, playerEyeHeight/desktopEyeHeight 0.75→0.62.
+  (1.6 m eye → ~0.62–0.67 m in game.)
+- "Less stick, wall-run like Lucio, climb without sticking": surfaceStick 0.03→0.01, wallPushOffSpeed 1.5→0.8.
+  Grip-hold is the way to really stick now. Added wall-run test. 32 passing.

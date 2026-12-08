@@ -345,3 +345,25 @@ test('wall jump: a hard shove off a wall still launches you away from it', () =>
   run(s, 0.1, () => { x += 4 * FRAME; set(h.gripPos, x, 0.6, 0.15); });   // shove into the wall at 4 m/s
   assert.ok(s.rig.velocity.x < -2, `vx=${s.rig.velocity.x.toFixed(2)}`);
 });
+
+test('wall run: running along a wall with hand taps keeps your speed and you stay on it', () => {
+  const s = setup(undefined, { x: 10.3, y: 2.5, z: -10 });
+  s.hands.forEach((h) => { h.connected = true; });
+  s.rig.velocity.z = -4;                                      // already running along the wall (−z)
+  const period = 0.36, base = [0, 0], on = [false, false];
+  const z0 = s.rig.position.z;
+  run(s, 1.5, (t) => {
+    for (let i = 0; i < 2; i++) {
+      const p = ((t / period) + i * 0.5) % 1, h = s.hands[i];
+      if (p < 0.5 && !on[i]) base[i] = 11 - s.rig.position.x - CONFIG.handRadius + 0.02;
+      on[i] = p < 0.5;
+      // on the wall: hand sweeps backward (+z) and a little down = pushes you forward and up
+      if (p < 0.5) set(h.gripPos, base[i], 0.55 - p * 0.3, -0.35 + p * 1.4);
+      else set(h.gripPos, base[i] - 0.15, 0.4 + (p - 0.5) * 0.3, 0.35 - (p - 0.5) * 1.4);
+    }
+  });
+  const travelled = z0 - s.rig.position.z;
+  assert.ok(travelled > 4, `travelled ${travelled.toFixed(2)} m along the wall`);
+  assert.ok(s.rig.position.y > 1.5, `height ${s.rig.position.y.toFixed(2)} m`);
+  assert.ok(s.rig.position.x > 9.8 && s.rig.position.x < 11, `x ${s.rig.position.x.toFixed(2)}`);
+});

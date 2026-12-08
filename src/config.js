@@ -8,12 +8,12 @@ export const CONFIG = {
 
   // --- Player / spawn ---
   spawn: { x: 0, y: 0, z: 3 },   // rig origin = your real-world floor
-  playerEyeHeight: 0.75,         // tests + typical result of the VR measurement below
-  bodyHeightRatio: 0.46,         // VR: your game eye height = real eye height × this (gorilla-short). Lower = shorter body
-  handsIntoFloor: 0.05,          // m: relaxed hanging hands sit this far "into" the floor, so they hold your body up
+  playerEyeHeight: 0.62,         // tests + typical result of the VR measurement below
+  bodyHeightRatio: 0.39,         // VR: your game eye height = real eye height × this (gorilla-short). Lower = shorter body
+  handsIntoFloor: 0.15,          // m: relaxed hanging hands sit this far "into" the floor (higher = shorter body; bend arms a little to touch)
   minEyeHeight: 0.45,            // m: never shorter than this
   autoBodyHeight: true,          // false = use your real height (you have to crouch to touch the floor)
-  desktopEyeHeight: 0.75,        // desktop debug only (same short body as VR)
+  desktopEyeHeight: 0.62,        // desktop debug only (same short body as VR)
 
   // --- Hands ---
   handRadius: 0.05,              // hand collider sphere radius (Gorilla Tag uses 0.05)
@@ -35,8 +35,8 @@ export const CONFIG = {
   maxPushSpeed: 10,         // cap on speed you can get from hands alone
   pushMinSpeed: 0.4,       // m/s: slower hand movement while touching = you just hold still (Gorilla Tag 'velocityLimit')
   catchSurfaces: true,     // true = a gentle touch catches walls (no bump-off). false = exactly like the original GT code
-  surfaceStick: 0.03,      // m: a touching hand stays stuck until pulled this far off the surface (higher = stickier walls)
-  wallPushOffSpeed: 1.5,   // m/s: pushing off a wall slower than this keeps you on it; faster = wall jump
+  surfaceStick: 0.01,      // m: a touching hand stays stuck until pulled this far off the surface (higher = stickier walls)
+  wallPushOffSpeed: 0.8,   // m/s: pushing off a wall slower than this keeps you on it; faster = wall jump
   handSlip: 0.03,          // 0 = hands glue to surfaces, 1 = ice (Gorilla Tag default 0.03)
   maxArmLength: 1.5,       // m: hands can't reach further than this from your head
   unStickDistance: 1.0,    // m: a stuck hand pulled this far from where it's stuck lets go
