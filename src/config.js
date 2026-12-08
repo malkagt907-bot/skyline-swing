@@ -30,6 +30,7 @@ export const CONFIG = {
   // --- Gorilla hand-push locomotion ---
   pushMultiplier: 1.5,     // launch speed = hand speed × this. Main "jump power" knob
   maxPushSpeed: 10,         // cap on speed you can get from hands alone
+  pushMinSpeed: 0.4,       // m/s: slower hand movement while touching = you just hold still (Gorilla Tag 'velocityLimit')
   groundGrip: 1.0,         // 1 = hand sticks to floor/roof, 0 = ice
   wallGrip: 1.0,           // same for walls
   maxHandStretch: 0.35,    // m: hand further than this from where it touched → lets go
@@ -71,5 +72,6 @@ export const CONFIG = {
   // --- HUD / feedback ---
   hudVisibleByDefault: true,
   hudUpdateHz: 4,
-  hapticsStrength: 1.0,    // 0..1 multiplier on every pulse
+  hapticsStrength: 1.0,
+  tapCooldown: 0.12,       // s: min time between hand-tap pulses per hand (no buzzing while scraping)    // 0..1 multiplier on every pulse
 };

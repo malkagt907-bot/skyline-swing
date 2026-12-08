@@ -41,3 +41,13 @@
 - Feedback: "it counted my real height so I needed to crouch", hard to reach floor, push too weak. User wants hands = legs, real room-walking may stay.
 - Fix: VR tracking space is lowered so eyes sit at `playerEyeHeight` (0.95 m); measured at VR start and on A. Physics unchanged: rig stays on the virtual floor (GT-style: no hands = you just stay up). Hand spheres now drawn in world space.
 - Tuning: pushMultiplier 1.25 → 1.5, maxPushSpeed 8.5 → 10.
+
+## Compared with Gorilla Tag's real code (2026-12-08)
+Source: Another-Axiom/GorillaLocomotion Player.cs (MIT, the GT locomotion). Same core as ours:
+hand sticks where it touches, body moves 1:1 opposite to the hand (averaged for two hands),
+velocity while touching = recent movement × multiplier with a cap, let go = keep momentum, head collider vs walls.
+Their numbers: jumpMultiplier ~1.1, maxJumpSpeed ~6.5 m/s (template defaults; code leaves them to the prefab), unStickDistance 1.0, maxArmLength 1.5, slide 0.03.
+We keep pushMultiplier 1.5 / maxPushSpeed 10 (user found push weak). Added to match GT:
+- pushMinSpeed 0.4 (GT velocityLimit): slow hand motion while touching = hold still.
+- Hand sphere drawn at the contact point (GT hand follower), not sunk into the surface.
+- tapCooldown 0.12 s so haptics don't buzz while scraping.

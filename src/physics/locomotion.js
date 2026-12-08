@@ -89,8 +89,10 @@ export function applyHands(rig, hands, world, cfg, handRadius) {
 
   if (nCorr > 0) addScaled(rig.position, rig.position, _corr, 1 / nCorr);
   if (nPlanted > 0) {
-    scale(_vel, _vel, cfg.pushMultiplier / nPlanted);
-    clampLen(rig.velocity, _vel, cfg.maxPushSpeed);
+    scale(_vel, _vel, 1 / nPlanted);
+    // Like Gorilla Tag: below a small speed the hand just holds you in place (no creep / slide).
+    if (len(_vel) < cfg.pushMinSpeed) set(rig.velocity, 0, 0, 0);
+    else { scale(_vel, _vel, cfg.pushMultiplier); clampLen(rig.velocity, _vel, cfg.maxPushSpeed); }
   }
   return nPlanted;
 }

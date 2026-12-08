@@ -53,6 +53,7 @@ const targets = [null, null];
 const targetHits = [{}, {}];
 const handWorld = [v3(), v3()];
 const wasContact = [false, false];
+const lastTap = [-1, -1];   // time of last hand-tap pulse (s), for the cooldown
 let reelBuzzT = 0;
 
 const hud = createPerfHud(document.getElementById('hud'));
@@ -151,7 +152,11 @@ renderer.setAnimationLoop(() => {
   // Hand-hit haptics: stronger for harder hits
   for (let i = 0; i < 2; i++) {
     const h = hands[i];
-    if (h.contact && !wasContact[i]) xrInput.pulse(h.side, Math.min(1, 0.15 + h.hitSpeed / 4), 25);
+    const now = clock.elapsedTime;
+    if (h.contact && !wasContact[i] && now - lastTap[i] > CONFIG.tapCooldown) {
+      xrInput.pulse(h.side, Math.min(1, 0.15 + h.hitSpeed / 4), 25);
+      lastTap[i] = now;
+    }
     wasContact[i] = h.contact;
   }
 
@@ -159,9 +164,12 @@ renderer.setAnimationLoop(() => {
   rigGroup.position.set(rig.position.x, rig.position.y - (inXR ? bodyLower : 0), rig.position.z);
   sky.dome.position.copy(rigGroup.position);
   for (let i = 0; i < 2; i++) {
-    handWorld[i].x = rig.position.x + hands[i].gripPos.x;
-    handWorld[i].y = rig.position.y + hands[i].gripPos.y;
-    handWorld[i].z = rig.position.z + hands[i].gripPos.z;
+    if (hands[i].contact) { handWorld[i].x = hands[i].anchor.x; handWorld[i].y = hands[i].anchor.y; handWorld[i].z = hands[i].anchor.z; }
+    else {
+      handWorld[i].x = rig.position.x + hands[i].gripPos.x;
+      handWorld[i].y = rig.position.y + hands[i].gripPos.y;
+      handWorld[i].z = rig.position.z + hands[i].gripPos.z;
+    }
   }
   handViews.update(handWorld);
   const eye = { x: rig.position.x + sim.headLocal.x, y: rig.position.y + sim.headLocal.y, z: rig.position.z + sim.headLocal.z };
