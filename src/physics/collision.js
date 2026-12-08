@@ -183,3 +183,42 @@ export function sphereVsWorld(world, c, r, outNormal) {
   }
   return best;
 }
+
+// --- Sphere sweep (like Unity's SphereCast, used by the Gorilla-style hands) -------------------
+// Sweeps a sphere of radius r from `start` along unit `dir` for `dist` meters against the ground
+// plane and every box (box expanded by r; edges are treated as square, which is fine for hands).
+// A sweep that STARTS inside something is ignored (no hit): a hand that is already inside
+// geometry (tracking glitch, or hanging below the floor) never turns into a push.
+// Returns true on a hit and fills out = { t, normal, center } (center = sphere center at contact).
+const _sweepNear = [];
+export function sphereCast(world, start, dir, dist, r, out) {
+  let best = Infinity, nx = 0, ny = 0, nz = 0;
+  const g = world.groundY;
+  if (g !== null && g !== undefined && dir.y < -1e-9 && start.y - r >= g - 1e-6) {
+    const t = Math.max(0, (start.y - r - g) / -dir.y);
+    if (t <= dist) { best = t; nx = 0; ny = 1; nz = 0; }
+  }
+  const ex = start.x + dir.x * dist, ez = start.z + dir.z * dist;
+  queryGrid(world.grid, Math.min(start.x, ex) - r, Math.min(start.z, ez) - r, Math.max(start.x, ex) + r, Math.max(start.z, ez) + r, _sweepNear);
+  for (const i of _sweepNear) {
+    const b = world.grid.boxes[i];
+    let tMin = -Infinity, tMax = Infinity, axis = -1, sign = 0, inside = true, miss = false;
+    for (let a = 0; a < 3; a++) {
+      const k = a === 0 ? 'x' : a === 1 ? 'y' : 'z';
+      const o = start[k], d = dir[k], lo = b.min[k] - r, hi = b.max[k] + r;
+      if (o < lo || o > hi) inside = false;
+      if (Math.abs(d) < 1e-12) { if (o < lo || o > hi) { miss = true; break; } continue; }
+      let t1 = (lo - o) / d, t2 = (hi - o) / d, s = -1;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; s = 1; }
+      if (t1 > tMin) { tMin = t1; axis = a; sign = s; }
+      if (t2 < tMax) tMax = t2;
+    }
+    if (miss || inside || tMin > tMax || tMin < 0 || tMin > dist || axis < 0) continue;
+    if (tMin < best) { best = tMin; nx = axis === 0 ? sign : 0; ny = axis === 1 ? sign : 0; nz = axis === 2 ? sign : 0; }
+  }
+  if (best === Infinity) return false;
+  out.t = best;
+  set(out.normal, nx, ny, nz);
+  set(out.center, start.x + dir.x * best, start.y + dir.y * best, start.z + dir.z * best);
+  return true;
+}

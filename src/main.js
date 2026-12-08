@@ -1,3 +1,4 @@
+import { resetGorillaState } from './physics/gorilla.js';
 // Entry: renderer, scene, input (VR or desktop), physics (physics/step.js), webs, render loop.
 
 import * as THREE from 'three';
@@ -70,6 +71,7 @@ let bodyLower = 0, needCalibrate = false;
 
 function respawn() {
   respawnRig(rig, CONFIG.spawn, hands);
+  resetGorillaState(sim.gorilla);
   webs.forEach(detachWeb);
 }
 

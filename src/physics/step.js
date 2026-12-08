@@ -6,11 +6,13 @@
 
 import { v3, set } from './vec.js';
 import { updateHandTracker } from './handTracker.js';
-import { integrateBody, applyHands, collideBody } from './locomotion.js';
+import { integrateBody, collideBody } from './locomotion.js';
+import { createGorillaState, gorillaHands } from './gorilla.js';
 import { applyWeb } from './web.js';
 
 export function createSimState(rig, hands, webs, world, cfg) {
-  return { rig, hands, webs, world, cfg, headLocal: v3(0, 1.6, 0), accumulator: 0, planted: 0 };
+  return { rig, hands, webs, world, cfg, headLocal: v3(0, 1.6, 0), accumulator: 0, planted: 0,
+    gorilla: createGorillaState(cfg.handVelocitySmoothingFrames) };
 }
 
 const _chest = v3();
@@ -22,7 +24,6 @@ export function physicsStep(s, dt) {
   integrateBody(rig, cfg, dt);
   set(_chest, rig.position.x + s.headLocal.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z + s.headLocal.z);
   for (let i = 0; i < webs.length; i++) applyWeb(webs[i], rig, _chest, hands[i].gripDown, cfg, dt);
-  s.planted = applyHands(rig, hands, world, cfg, cfg.handRadius);
   collideBody(rig, s.headLocal, world, cfg);
 }
 
@@ -35,6 +36,8 @@ export function runFrame(s, frameDt) {
   for (const h of s.hands) {
     if (h.connected && frameDt > 0) updateHandTracker(h.tracker, h.gripPos, frameDt, cfg.handVelocityCap);
   }
+  // Gorilla hands run once per rendered frame (like the original), body physics at a fixed rate.
+  s.planted = gorillaHands(s.rig, s.hands, s.headLocal, s.world, cfg, s.gorilla, frameDt);
   const fixed = 1 / cfg.physicsHz;
   s.accumulator += frameDt;
   let steps = 0;

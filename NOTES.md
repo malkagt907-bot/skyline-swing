@@ -51,3 +51,16 @@ We keep pushMultiplier 1.5 / maxPushSpeed 10 (user found push weak). Added to ma
 - pushMinSpeed 0.4 (GT velocityLimit): slow hand motion while touching = hold still.
 - Hand sphere drawn at the contact point (GT hand follower), not sunk into the surface.
 - tapCooldown 0.12 s so haptics don't buzz while scraping.
+
+## Real Gorilla Tag port (2026-12-08)
+User: "shorter body, stick to walls like GT, really the same as GT".
+- New src/physics/gorilla.js = port of GorillaLocomotion Player.cs (MIT): per rendered frame, sphere-sweep each
+  hand from last anchor → controller (+2·g·dt² down so floor contact holds), body moves (anchor − target)
+  (avg for two hands), head sweep, final sweep, velocity = avg body velocity over N frames × pushMultiplier
+  (if > pushMinSpeed, capped), unStickDistance 1.0, maxArmLength 1.5, slip 0.03, precision 0.995.
+- collision.sphereCast (box expanded by r). A sweep starting inside geometry is ignored (glitch / hands under floor).
+- Old applyHands (per physics step, overlap-based) removed. Body physics (gravity, feet/head) unchanged, fixed step.
+- Deviation from GT, `catchSurfaces: true`: the first-touch pop-out isn't counted as speed, and grabbing a WALL
+  clears the speed history so you catch on instead of sliding/bumping off. Floors keep momentum (GT running).
+- playerEyeHeight 0.95 → 0.75; desktopEyeHeight 1.6 → 0.75; handRadius 0.065 → 0.05.
+- Desktop check: J jump peak 2.14 m, K run hits the 10 m/s cap. Tests: 26 (added wall climb + wall hang).

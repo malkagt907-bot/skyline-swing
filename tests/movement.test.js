@@ -19,6 +19,7 @@ function setup(boxes = arenaBoxes(), spawn = { x: 0, y: 0, z: 0 }) {
   const webs = [createWeb('left'), createWeb('right')];
   const world = { grid: createGrid(boxes, 8), groundY: 0 };
   const s = createSimState(rig, hands, webs, world, CONFIG);
+  s.headLocal.y = CONFIG.playerEyeHeight;   // short gorilla body, like in VR
   return s;
 }
 
@@ -68,9 +69,9 @@ test('run stroke: hands sweep backward on the floor → body moves forward and k
   let z = -0.5, y = 0.1;
   handsAt(s, y, z);
   run(s, 0.2);
-  y = 0.0; // press onto the floor
+  run(s, 0.15, () => { if (!s.hands[0].contact) y -= 1 * FRAME; handsAt(s, y, z); }); // lower until the hands touch
   run(s, 0.6, (t) => {
-    if (t < 0.18) z += 3.5 * FRAME;      // sweep backward relative to body (toward +z)
+    if (t < 0.18) { z += 3.5 * FRAME; y -= 0.05 * FRAME; } // sweep backward (toward +z), light pressure
     else y += 3 * FRAME;                 // then lift
     handsAt(s, y, z);
   });
@@ -226,4 +227,36 @@ test('gorilla height: short body (eyes at playerEyeHeight) stands still with han
     handsAt(s, y);
   });
   assert.ok(peak > 0.5, `peak=${peak}`);
+});
+
+test('wall climb (Gorilla Tag style): hand pressed on a wall and pulled down lifts the body up the wall', () => {
+  const s = setup(undefined, { x: 10.2, y: 3, z: -20 });   // in the air next to the building face at x = 11
+  const h = s.hands[1];
+  s.hands[0].connected = false;
+  let x = 0.6, y = 0.6;
+  set(h.gripPos, x, y, 0); h.connected = true;
+  run(s, 0.05);
+  // reach into the wall, then pull down while keeping a little pressure on it
+  let touched = false, touchY = null;
+  const peak = run(s, 0.5, (t) => {
+    if (touched && touchY === null) touchY = s.rig.position.y;
+    touched = touched || h.contact; if (!touched) { x += 1 * FRAME; } else { y -= 1.5 * FRAME; x += 0.3 * FRAME; }   // pull down, hand pressing into the wall a bit (real hands do)
+    set(h.gripPos, x, y, 0);
+  });
+  assert.ok(peak > touchY + 0.25, `climbed from ${touchY.toFixed(2)} to ${peak.toFixed(2)}`);
+  assert.ok(s.rig.position.x < 11, 'still outside the wall');
+});
+
+test('hanging on a wall: a hand pressed into the wall and held still keeps you from falling', () => {
+  const s = setup(undefined, { x: 10.2, y: 3, z: -20 });
+  const h = s.hands[1];
+  s.hands[0].connected = false;
+  let x = 0.6;
+  set(h.gripPos, x, 0.6, 0); h.connected = true;
+  run(s, 0.05);
+  let touched = false;
+  run(s, 0.3, () => { touched = touched || h.contact; if (!touched) { x += 1 * FRAME; } set(h.gripPos, x, 0.6, 0); });
+  const y0 = s.rig.position.y;
+  run(s, 1.0, () => { x += 0.02 * FRAME; set(h.gripPos, x, 0.6, 0); });   // tiny steady pressure, like a real hand
+  assert.ok(y0 - s.rig.position.y < 0.15, `slid down ${(y0 - s.rig.position.y).toFixed(2)} m`);
 });

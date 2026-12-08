@@ -8,12 +8,12 @@ export const CONFIG = {
 
   // --- Player / spawn ---
   spawn: { x: 0, y: 0, z: 3 },   // rig origin = your real-world floor
-  playerEyeHeight: 0.95,         // VR: your eyes are put at this height (gorilla-short), so the floor is at hand level. Re-measured when you press A
+  playerEyeHeight: 0.75,         // VR: your eyes are put at this height (gorilla-short), so the floor is at hand level. Re-measured when you press A
   autoBodyHeight: true,          // false = use your real height (you have to crouch to touch the floor)
-  desktopEyeHeight: 1.6,         // desktop debug only (VR uses your real head height)
+  desktopEyeHeight: 0.75,        // desktop debug only (same short body as VR)
 
   // --- Hands ---
-  handRadius: 0.065,             // hand collider sphere radius (5–8 cm per brief)
+  handRadius: 0.05,              // hand collider sphere radius (Gorilla Tag uses 0.05)
   handVelocitySmoothingFrames: 3,// average of last N physics samples (kills tracking jitter)
   handVelocityCap: 10,           // m/s; any faster is treated as a tracking glitch and clamped
 
@@ -31,10 +31,12 @@ export const CONFIG = {
   pushMultiplier: 1.5,     // launch speed = hand speed × this. Main "jump power" knob
   maxPushSpeed: 10,         // cap on speed you can get from hands alone
   pushMinSpeed: 0.4,       // m/s: slower hand movement while touching = you just hold still (Gorilla Tag 'velocityLimit')
-  groundGrip: 1.0,         // 1 = hand sticks to floor/roof, 0 = ice
-  wallGrip: 1.0,           // same for walls
-  maxHandStretch: 0.35,    // m: hand further than this from where it touched → lets go
-  maxHandDepth: 0.12,      // m: a hand appearing deeper than this inside a surface is ignored (glitch guard)
+  catchSurfaces: true,     // true = a gentle touch catches walls (no bump-off). false = exactly like the original GT code
+  handSlip: 0.03,          // 0 = hands glue to surfaces, 1 = ice (Gorilla Tag default 0.03)
+  maxArmLength: 1.5,       // m: hands can't reach further than this from your head
+  unStickDistance: 1.0,    // m: a stuck hand pulled this far from where it's stuck lets go
+  handCastPrecision: 0.995,// GT 'precision': sweeps use a slightly smaller sphere so sliding along a surface doesn't scrape
+  handTeleportDistance: 0.6, // m: a hand jumping further than this in one frame is a tracking glitch → ignored
 
   // --- Webs ---
   webMaxRange: 70,
