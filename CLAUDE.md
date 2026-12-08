@@ -219,8 +219,8 @@ At the end of each milestone: summarize what changed, how to test it on the Ques
 
 ## Current state (update after every session)
 
-- Milestone: **1 done; 2 (hand-push) + 3 (webs) built together** on a tiny movement map (floor + two tall buildings, per user). Awaiting headset playtest of the FEEL.
-- Run: `npm start` → http://localhost:8080 ; tests: `npm test` (23 passing, incl. scripted movement simulations)
+- Milestone: **1 done; 2 + 3 built** on the tiny map. First headset playtest done: added gorilla body height (playerEyeHeight) + stronger push. Awaiting next playtest.
+- Run: `npm start` → http://localhost:8080 ; tests: `npm test` (24 passing). Live: https://malkagt907-bot.github.io/skyline-swing/ (push to main = deploy)
 - Physics: physics/{vec,handTracker,collision,locomotion,web,step}.js — step.js is shared by game and tests
 - Added assists (all in config.js): swingMinHeight, wallPivotAssist, swingAssist, maxHandDepth glitch guard
 - Last tuned values: see NOTES.md tuning log

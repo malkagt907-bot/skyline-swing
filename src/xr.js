@@ -34,11 +34,13 @@ export function setupXR(renderer, rigGroup, hands, { onGripConnected } = {}) {
     return slot;
   });
 
-  function update() {
+  // yOffset: how far the body is lowered (gorilla height). Grip positions are made relative to the
+  // physics rig, which stands on the virtual floor; the tracking space itself sits yOffset below it.
+  function update(yOffset = 0) {
     for (const s of slots) {
       const h = s.hand, gp = s.source?.gamepad;
       if (!h || !gp) continue;
-      h.gripPos.x = s.grip.position.x; h.gripPos.y = s.grip.position.y; h.gripPos.z = s.grip.position.z;
+      h.gripPos.x = s.grip.position.x; h.gripPos.y = s.grip.position.y - yOffset; h.gripPos.z = s.grip.position.z;
       s.ray.getWorldPosition(_p);
       s.ray.getWorldQuaternion(_q);
       _d.set(0, 0, -1).applyQuaternion(_q);

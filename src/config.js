@@ -8,6 +8,8 @@ export const CONFIG = {
 
   // --- Player / spawn ---
   spawn: { x: 0, y: 0, z: 3 },   // rig origin = your real-world floor
+  playerEyeHeight: 0.95,         // VR: your eyes are put at this height (gorilla-short), so the floor is at hand level. Re-measured when you press A
+  autoBodyHeight: true,          // false = use your real height (you have to crouch to touch the floor)
   desktopEyeHeight: 1.6,         // desktop debug only (VR uses your real head height)
 
   // --- Hands ---
@@ -26,8 +28,8 @@ export const CONFIG = {
   fallRespawnY: -10,       // below this → respawn
 
   // --- Gorilla hand-push locomotion ---
-  pushMultiplier: 1.25,    // launch speed = hand speed × this. Main "jump power" knob
-  maxPushSpeed: 8.5,       // cap on speed you can get from hands alone
+  pushMultiplier: 1.5,     // launch speed = hand speed × this. Main "jump power" knob
+  maxPushSpeed: 10,         // cap on speed you can get from hands alone
   groundGrip: 1.0,         // 1 = hand sticks to floor/roof, 0 = ice
   wallGrip: 1.0,           // same for walls
   maxHandStretch: 0.35,    // m: hand further than this from where it touched → lets go

@@ -210,3 +210,20 @@ test('web on a side wall swings you down the street, not into the wall', () => {
   assert.ok(minX > -8, `stayed in the street (min x ${minX.toFixed(1)})`);
   assert.ok(s.rig.position.z < -25, `passed the anchor (z ${s.rig.position.z.toFixed(1)})`);
 });
+
+test('gorilla height: short body (eyes at playerEyeHeight) stands still with hands up, and a hand stroke still jumps', () => {
+  const s = setup();
+  s.headLocal.y = CONFIG.playerEyeHeight;
+  handsAt(s, 0.5);
+  run(s, 2);
+  assert.ok(Math.abs(s.rig.position.y) < 0.01, `no sinking without hands: y=${s.rig.position.y}`);
+  // Relaxed arms are now near the floor: a short downward push launches you.
+  let y = 0.05;
+  handsAt(s, y);
+  run(s, 0.2);
+  const peak = run(s, 1.2, (t) => {
+    if (t < 0.12) y -= 4 * FRAME; else y += 3 * FRAME;
+    handsAt(s, y);
+  });
+  assert.ok(peak > 0.5, `peak=${peak}`);
+});

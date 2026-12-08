@@ -63,14 +63,19 @@ const handViews = createHandViews(scene, rigGroup, hands);
 const webViews = createWebViews(scene);
 const desktop = createDesktopMode(renderer.domElement, camera, rig, hands);
 
+// Gorilla body height: the tracking space is lowered by bodyLower so your eyes sit at
+// CONFIG.playerEyeHeight. Measured from your real head height at VR start and whenever you press A.
+let bodyLower = 0, needCalibrate = false;
+
 function respawn() {
   respawnRig(rig, CONFIG.spawn, hands);
   webs.forEach(detachWeb);
 }
 
-renderer.xr.addEventListener('sessionstart', () => { respawn(); document.body.classList.add('in-vr'); });
+renderer.xr.addEventListener('sessionstart', () => { needCalibrate = true; respawn(); document.body.classList.add('in-vr'); });
 renderer.xr.addEventListener('sessionend', () => {
   document.body.classList.remove('in-vr');
+  bodyLower = 0;
   hands.forEach((h) => { h.connected = false; });
   desktop.resetCamera();
 });
@@ -118,10 +123,15 @@ renderer.setAnimationLoop(() => {
   // 1) Input → shared hand state
   let actions = { respawn: false, toggleHud: false };
   if (inXR) {
-    xrInput.update();
+    if (rightHand.primaryPressed) needCalibrate = true;  // A also re-measures your height (stand up straight)
+    if (needCalibrate && camera.position.y > 0.8) {
+      bodyLower = CONFIG.autoBodyHeight ? Math.max(0, camera.position.y - CONFIG.playerEyeHeight) : 0;
+      needCalibrate = false;
+    }
+    xrInput.update(bodyLower);
     actions.respawn = rightHand.primaryPressed;     // A
     actions.toggleHud = leftHand.secondaryPressed;  // Y (wrist menu arrives in Milestone 5)
-    sim.headLocal.x = camera.position.x; sim.headLocal.y = camera.position.y; sim.headLocal.z = camera.position.z;
+    sim.headLocal.x = camera.position.x; sim.headLocal.y = camera.position.y - bodyLower; sim.headLocal.z = camera.position.z;
   } else {
     actions = desktop.update(frameDt);
     sim.headLocal.x = 0; sim.headLocal.y = CONFIG.desktopEyeHeight; sim.headLocal.z = 0;
@@ -146,14 +156,14 @@ renderer.setAnimationLoop(() => {
   }
 
   // 3) Sync visuals
-  rigGroup.position.set(rig.position.x, rig.position.y, rig.position.z);
+  rigGroup.position.set(rig.position.x, rig.position.y - (inXR ? bodyLower : 0), rig.position.z);
   sky.dome.position.copy(rigGroup.position);
   for (let i = 0; i < 2; i++) {
     handWorld[i].x = rig.position.x + hands[i].gripPos.x;
     handWorld[i].y = rig.position.y + hands[i].gripPos.y;
     handWorld[i].z = rig.position.z + hands[i].gripPos.z;
   }
-  handViews.update();
+  handViews.update(handWorld);
   const eye = { x: rig.position.x + sim.headLocal.x, y: rig.position.y + sim.headLocal.y, z: rig.position.z + sim.headLocal.z };
   webViews.update(frameDt, webs, handWorld, targets, eye);
   hud.update(frameDt, physicsMs, renderer.info, inXR, `speed ${len(rig.velocity).toFixed(1)} m/s`);

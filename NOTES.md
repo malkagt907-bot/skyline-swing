@@ -36,3 +36,8 @@
 - Live at https://malkagt907-bot.github.io/skyline-swing/ (GitHub Pages, main branch, root). User plays on Quest with no cable.
 - To update: commit + git push; Pages rebuilds in about 1 min. gh CLI is at C:\Program Files\GitHub CLI\gh.exe.
 
+
+## Gorilla body height (2026-12-08, from first headset playtest)
+- Feedback: "it counted my real height so I needed to crouch", hard to reach floor, push too weak. User wants hands = legs, real room-walking may stay.
+- Fix: VR tracking space is lowered so eyes sit at `playerEyeHeight` (0.95 m); measured at VR start and on A. Physics unchanged: rig stays on the virtual floor (GT-style: no hands = you just stay up). Hand spheres now drawn in world space.
+- Tuning: pushMultiplier 1.25 → 1.5, maxPushSpeed 8.5 → 10.

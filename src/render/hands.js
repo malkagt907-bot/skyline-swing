@@ -12,7 +12,7 @@ export function createHandViews(scene, rigGroup, hands) {
     const sphere = new THREE.Mesh(
       new THREE.IcosahedronGeometry(CONFIG.handRadius, 1),
       new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true }));
-    rigGroup.add(sphere);
+    scene.add(sphere);
 
     const lineGeo = new THREE.BufferGeometry();
     lineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
@@ -22,12 +22,12 @@ export function createHandViews(scene, rigGroup, hands) {
     return { sphere, line };
   });
 
-  function update() {
+  function update(handWorld) {
     hands.forEach((h, i) => {
       const v = views[i];
       v.sphere.visible = v.line.visible = h.connected;
       if (!h.connected) return;
-      v.sphere.position.set(h.gripPos.x, h.gripPos.y, h.gripPos.z);
+      v.sphere.position.set(handWorld[i].x, handWorld[i].y, handWorld[i].z);
       v.sphere.material.color.copy(h.gripDown ? COL_GRIP : h.triggerDown ? COL_TRIGGER : COL_IDLE);
       const p = v.line.geometry.attributes.position;
       p.setXYZ(0, h.aimOrigin.x, h.aimOrigin.y, h.aimOrigin.z);
