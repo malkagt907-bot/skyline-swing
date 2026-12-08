@@ -31,3 +31,8 @@
 - Swing at 20+ m/s with no vignette yet (vignette is Milestone 5) — watch for discomfort.
 - Perf HUD panel angle on the wrist is a guess (`perfHud.js`: position/rotation.x).
 - Controller models load from the WebXR input-profiles CDN; first entry may take a second.
+
+## Hosting (2026-12-08)
+- Live at https://malkagt907-bot.github.io/skyline-swing/ (GitHub Pages, main branch, root). User plays on Quest with no cable.
+- To update: commit + git push; Pages rebuilds in about 1 min. gh CLI is at C:\Program Files\GitHub CLI\gh.exe.
+
