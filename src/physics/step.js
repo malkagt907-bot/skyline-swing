@@ -36,6 +36,8 @@ export function runFrame(s, frameDt) {
   for (const h of s.hands) {
     if (h.connected && frameDt > 0) updateHandTracker(h.tracker, h.gripPos, frameDt, cfg.handVelocityCap);
   }
+  // Grip on a hand with no web = hold on to walls (grip with a web = reel in).
+  for (let i = 0; i < s.hands.length; i++) s.hands[i].holdGrip = cfg.gripHold && s.hands[i].gripDown && !s.webs[i].active;
   // Gorilla hands run once per rendered frame (like the original), body physics at a fixed rate.
   s.planted = gorillaHands(s.rig, s.hands, s.headLocal, s.world, cfg, s.gorilla, frameDt);
   const fixed = 1 / cfg.physicsHz;

@@ -260,3 +260,88 @@ test('hanging on a wall: a hand pressed into the wall and held still keeps you f
   run(s, 1.0, () => { x += 0.02 * FRAME; set(h.gripPos, x, 0.6, 0); });   // tiny steady pressure, like a real hand
   assert.ok(y0 - s.rig.position.y < 0.15, `slid down ${(y0 - s.rig.position.y).toFixed(2)} m`);
 });
+
+// --- Grip-hold (wall stick) and real climbing ---------------------------------------------------
+
+/** Hand i on a wall at x = 11 (rig spawned at x = 10.2): reach in until it touches. */
+function reachWall(s, i, y = 0.6) {
+  const h = s.hands[i];
+  let x = 0.6;
+  set(h.gripPos, x, y, i ? 0.15 : -0.15);
+  for (let k = 0; k < 40 && !h.contact; k++) { x += 1 * FRAME; set(h.gripPos, x, y, h.gripPos.z); runFrame(s, FRAME); }
+  return x;
+}
+
+test('grip-hold: holding Grip on a wall keeps you there even while pulling the hand away from it', () => {
+  const s = setup(undefined, { x: 10.2, y: 3, z: -20 });
+  s.hands[0].connected = false; s.hands[1].connected = true;
+  const h = s.hands[1];
+  run(s, 0.05);
+  let x = reachWall(s, 1);
+  h.gripDown = true;
+  run(s, 0.1);
+  const y0 = s.rig.position.y, x0 = s.rig.position.x;
+  run(s, 1.0, () => { x -= 0.1 * FRAME; set(h.gripPos, x, 0.6, 0.15); });  // hand pulls back from the wall
+  assert.ok(Math.abs(s.rig.position.y - y0) < 0.05, `fell ${(y0 - s.rig.position.y).toFixed(2)} m`);
+  assert.ok(s.rig.position.x > x0 + 0.05, 'pulling the grabbed hand back pulls the body toward the wall');
+  assert.ok(h.contact && h.grabbing);
+  // let go of grip → you drop
+  h.gripDown = false;
+  run(s, 0.4, () => { x -= 0.5 * FRAME; set(h.gripPos, x, 0.6, 0.15); });
+  assert.ok(s.rig.position.y < y0 - 0.3, 'released grip → falls');
+});
+
+test('grip-hold: Grip pressed a few cm from a wall grabs it (no exact touch needed)', () => {
+  const s = setup(undefined, { x: 10.2, y: 3, z: -20 });
+  s.hands[0].connected = false;
+  const h = s.hands[1]; h.connected = true;
+  set(h.gripPos, 11 - 10.2 - CONFIG.handRadius - 0.05, 0.6, 0);   // hand 5 cm short of the wall
+  run(s, 0.05, () => set(h.gripPos, 11 - s.rig.position.x - CONFIG.handRadius - 0.05, 0.6, 0));
+  h.gripDown = true;
+  const y0 = s.rig.position.y;
+  run(s, 0.5);
+  assert.ok(h.grabbing, 'grabbed');
+  assert.ok(y0 - s.rig.position.y < 0.1, `fell ${(y0 - s.rig.position.y).toFixed(2)} m`);
+});
+
+test('grip with a web attached still reels (does not grab)', () => {
+  const s = setup(undefined, { x: 10.2, y: 3, z: -20 });
+  s.webs[1].active = true; s.hands[1].gripDown = true; s.hands[0].connected = false; s.hands[1].connected = true;
+  set(s.hands[1].gripPos, 0.3, 0.6, 0);
+  runFrame(s, FRAME);
+  assert.equal(s.hands[1].holdGrip, false);
+});
+
+test('climbing (Gorilla Tag style): alternating hand strokes climb a tall wall', () => {
+  const s = setup(undefined, { x: 10.2, y: 0, z: -20 });
+  s.hands.forEach((h) => { h.connected = true; });
+  // Each reach the player aims at the wall they see, about 3 cm "into" it (no real wall in VR).
+  const base = [0, 0], onWall = [false, false];
+  const wallX = (i) => base[i];
+  const period = 0.5;
+  s.hands.forEach((h, i) => set(h.gripPos, 0.5, 0.6, i ? 0.15 : -0.15));
+  run(s, 0.1);
+  run(s, 4, (t) => {
+    for (let i = 0; i < 2; i++) {
+      const p = ((t / period) + i * 0.5) % 1;           // hands half a cycle apart
+      const h = s.hands[i];
+      // first 60%: hand on the wall pulling down 0.95 → 0.35; rest: hand off the wall, back up
+      if (p < 0.6 && !onWall[i]) base[i] = 11 - s.rig.position.x - CONFIG.handRadius + 0.03;
+      onWall[i] = p < 0.6;
+      if (p < 0.6) set(h.gripPos, wallX(i), 0.95 - p / 0.6 * 0.6, i ? 0.15 : -0.15);
+      else set(h.gripPos, wallX(i) - 0.15, 0.35 + (p - 0.6) / 0.4 * 0.6, i ? 0.15 : -0.15);
+    }
+  });
+  assert.ok(s.rig.position.y > 2.5, `climbed to ${s.rig.position.y.toFixed(2)} m`);
+  assert.ok(s.rig.position.x < 11, 'still outside the wall');
+});
+
+test('wall jump: a hard shove off a wall still launches you away from it', () => {
+  const s = setup(undefined, { x: 10.2, y: 3, z: -20 });
+  s.hands[0].connected = false; s.hands[1].connected = true;
+  const h = s.hands[1];
+  run(s, 0.05);
+  let x = reachWall(s, 1);
+  run(s, 0.1, () => { x += 4 * FRAME; set(h.gripPos, x, 0.6, 0.15); });   // shove into the wall at 4 m/s
+  assert.ok(s.rig.velocity.x < -2, `vx=${s.rig.velocity.x.toFixed(2)}`);
+});

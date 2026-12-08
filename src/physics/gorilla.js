@@ -17,9 +17,16 @@
 //     that average is above pushMinSpeed, body velocity = average × pushMultiplier (capped).
 //     Let go → you keep it (jump / run). Below pushMinSpeed you just hold still.
 //  6. A hand stretched further than unStickDistance from where it's stuck lets go.
+//
+// Our additions (all switchable in config.js):
+//  - Grip-hold (wall stick): holding Grip (with no web on that hand) while the hand touches or is
+//    within gripReach of a surface GRABS it. A grabbed hand stays locked to that spot even when you
+//    pull it away from the surface, so you can hang from walls/ledges and pull yourself in.
+//  - Wall catch: touching a wall cancels your falling / into-the-wall speed so you catch on, but
+//    upward speed is kept, so Gorilla-style climbing flings still carry you up the wall.
 
 import { v3, set, copy, add, sub, scale, addScaled, dot, len } from './vec.js';
-import { sphereCast } from './collision.js';
+import { sphereCast, sphereVsWorld } from './collision.js';
 
 export function createGorillaState(frames) {
   return { hist: Array.from({ length: Math.max(1, frames) }, () => v3()), idx: 0, avg: v3(), lastPos: null };
@@ -27,7 +34,7 @@ export function createGorillaState(frames) {
 
 const _hit = { t: 0, normal: v3(), center: v3() };
 const _dir = v3(), _m = v3(), _rem = v3(), _end = v3(), _head = v3(), _off = v3();
-const _fix = v3();
+const _fix = v3(), _wallN = v3();
 const _target = [v3(), v3()], _contrib = [v3(), v3()], _hitN = [v3(), v3()], _cur = v3(), _mv = v3();
 
 /** Sweep a sphere from `from` to `to`. On a hit, writes the resting center (pushed out to the full
@@ -73,12 +80,29 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
     if (h.fresh) { copy(h.anchor, T); h.contact = false; h.fresh = false; h.wasContact = false; continue; }
     // Glitch guard: a hand that jumps further than this in one frame is a tracking error.
     sub(_m, T, h.anchor);
-    if (len(_m) > cfg.handTeleportDistance) { copy(h.anchor, T); h.contact = false; h.wasContact = false; continue; }
+    if (len(_m) > cfg.handTeleportDistance) { copy(h.anchor, T); h.contact = false; h.wasContact = false; h.grabbing = false; continue; }
+
+    // Grip-hold: an already grabbed hand stays exactly where it grabbed (pushing AND pulling).
+    h.wasGrabbing = h.grabbing;
+    if (h.grabbing && h.holdGrip) {
+      h.contact = true;
+      sub(_contrib[i], h.anchor, T);
+      set(rig.velocity, 0, 0, 0);
+      continue;
+    }
+    h.grabbing = false;
 
     set(_end, T.x, T.y - 2 * -cfg.gravity * dt * dt, T.z); // tiny downward bit (keeps floor contact)
+    // Sticky surfaces: a hand already touching stays on until it moves surfaceStick off the surface
+    // (in VR there is no real wall, so without this a hand drifting 1 cm back loses its grip).
+    if (h.wasContact && cfg.surfaceStick > 0) addScaled(_end, _end, h.normal, -cfg.surfaceStick);
     h.contact = castTo(world, h.anchor, _end, r, cfg, _cur, _hitN[i]);
     if (h.contact) {
       sub(_contrib[i], h.wasContact ? h.anchor : _cur, T);
+      // A hand held on only by surfaceStick (moving away from the surface) never pulls you toward
+      // it: only pushing and sliding count. Pulling toward a wall is what Grip-hold is for.
+      const pull = dot(_contrib[i], h.normal);
+      if (h.wasContact && pull < 0) addScaled(_contrib[i], _contrib[i], h.normal, -pull);
       if (!h.wasContact) {
         copy(h.normal, _hitN[i]);
         sub(_mv, T, h.anchor);
@@ -86,7 +110,19 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
         h.hitSpeed = Math.max(0, -dot(_mv, h.normal) / dt - dot(rig.velocity, h.normal));
       }
       set(rig.velocity, 0, 0, 0);                          // touching stops the body
+    } else if (h.holdGrip && cfg.gripReach > 0) {
+      // Grip pressed near a surface (not touching yet): reach out and grab it.
+      const d = sphereVsWorld(world, T, r + cfg.gripReach, _hitN[i]);
+      if (d > 0) {
+        addScaled(h.anchor, T, _hitN[i], Math.max(0, d - cfg.gripReach));
+        h.contact = true;
+        copy(h.normal, _hitN[i]);
+        h.justHit = true; h.hitSpeed = 0;
+        sub(_contrib[i], h.anchor, T);
+        set(rig.velocity, 0, 0, 0);
+      }
     }
+    if (h.contact && h.holdGrip) h.grabbing = true;
   }
 
   // 3) combine, head sweep, apply
@@ -97,11 +133,13 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
   // position correction, not a push, so it is kept out of the velocity history below. Otherwise
   // gently reaching a wall bumps you away from it and you can't catch on.
   set(_fix, 0, 0, 0);
-  let grabbedWall = false;
+  let grabbedWall = false, gripCaught = false;
   for (let i = 0; i < hands.length; i++) {
-    if (!hands[i].contact || hands[i].wasContact) continue;
+    const h = hands[i];
+    if (h.grabbing && !h.wasGrabbing) gripCaught = true;
+    if (!h.contact || h.wasContact) continue;
     add(_fix, _fix, _contrib[i]);
-    if (Math.abs(hands[i].normal.y) < 0.5) grabbedWall = true;
+    if (Math.abs(h.normal.y) < 0.5) { grabbedWall = true; copy(_wallN, h.normal); }
   }
   if (both) scale(_fix, _fix, 0.5);
   if (len(_mv) > 1e-9) {
@@ -110,24 +148,33 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
     add(rig.position, rig.position, _mv);
   }
 
+  let onWall = false;
   // 4) final sweep: hand rests on the surface or follows the controller
   for (let i = 0; i < hands.length; i++) {
     const h = hands[i];
     if (!h.connected) continue;
     const T = _target[i];
     add(T, T, _mv);                                         // body moved, so did the real hand
-    if (castTo(world, h.anchor, T, r, cfg, _cur, _hitN[i])) { copy(h.anchor, _cur); copy(h.normal, _hitN[i]); }
+    if (h.grabbing) { /* grabbed hand stays locked where it is */ }
+    else if (castTo(world, h.anchor, T, r, cfg, _cur, _hitN[i])) { copy(h.anchor, _cur); copy(h.normal, _hitN[i]); }
     else copy(h.anchor, T);
-    if (h.contact) touching++;
+    if (h.contact) { touching++; if (Math.abs(h.normal.y) < 0.5) { onWall = true; copy(_wallN, h.normal); } }
   }
 
   // 5) velocity history → push velocity while touching
   if (!g.lastPos) g.lastPos = v3(rig.position.x, rig.position.y, rig.position.z);
   else if (cfg.catchSurfaces) {
     add(g.lastPos, g.lastPos, _fix);
-    // Grabbing a wall catches you: forget the fall/approach speed (floors keep it, so running
-    // momentum through hand taps still works like Gorilla Tag).
-    if (grabbedWall) { for (const v of g.hist) set(v, 0, 0, 0); copy(g.lastPos, rig.position); }
+    // Grip-grab: a full stop. Touching a wall: drop falling and toward/away-from-wall speed but keep upward
+    // speed (climbing flings). Floors keep everything, so running through hand taps works like GT.
+    if (gripCaught) { for (const v of g.hist) set(v, 0, 0, 0); copy(g.lastPos, rig.position); }
+    else if (grabbedWall) {
+      for (const v of g.hist) {
+        if (v.y < 0) v.y = 0;
+        addScaled(v, v, _wallN, -dot(v, _wallN));        // no speed toward/away from the wall
+      }
+      copy(g.lastPos, rig.position);
+    }
   }
   sub(_cur, rig.position, g.lastPos); scale(_cur, _cur, 1 / dt);
   copy(g.lastPos, rig.position);
@@ -137,10 +184,17 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
   for (const v of g.hist) add(g.avg, g.avg, v);
   scale(g.avg, g.avg, 1 / g.hist.length);
   if (touching > 0) {
-    const s = len(g.avg);
+    copy(_cur, g.avg);
+    // On a wall, gently pressing in (real hands always drift a bit into a wall that isn't there)
+    // must not slowly push you off it. Only a real shove (>= wallPushOffSpeed) pushes you away.
+    if (onWall) {
+      const away = dot(_cur, _wallN);
+      if (away > 0 && away < cfg.wallPushOffSpeed) addScaled(_cur, _cur, _wallN, -away);
+    }
+    const s = len(_cur);
     if (s > cfg.pushMinSpeed) {
       const k = Math.min(s * cfg.pushMultiplier, cfg.maxPushSpeed) / s;
-      scale(rig.velocity, g.avg, k);
+      scale(rig.velocity, _cur, k);
     }
   }
 
@@ -150,7 +204,7 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
     if (!h.contact) continue;
     add(_end, rig.position, h.gripPos);
     sub(_m, _end, h.anchor);
-    if (len(_m) > cfg.unStickDistance) { copy(h.anchor, _end); h.contact = false; }
+    if (len(_m) > cfg.unStickDistance) { copy(h.anchor, _end); h.contact = false; h.grabbing = false; }
   }
   return touching;
 }

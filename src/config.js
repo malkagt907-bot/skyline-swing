@@ -8,7 +8,10 @@ export const CONFIG = {
 
   // --- Player / spawn ---
   spawn: { x: 0, y: 0, z: 3 },   // rig origin = your real-world floor
-  playerEyeHeight: 0.75,         // VR: your eyes are put at this height (gorilla-short), so the floor is at hand level. Re-measured when you press A
+  playerEyeHeight: 0.75,         // tests + typical result of the VR measurement below
+  bodyHeightRatio: 0.46,         // VR: your game eye height = real eye height × this (gorilla-short). Lower = shorter body
+  handsIntoFloor: 0.05,          // m: relaxed hanging hands sit this far "into" the floor, so they hold your body up
+  minEyeHeight: 0.45,            // m: never shorter than this
   autoBodyHeight: true,          // false = use your real height (you have to crouch to touch the floor)
   desktopEyeHeight: 0.75,        // desktop debug only (same short body as VR)
 
@@ -32,11 +35,15 @@ export const CONFIG = {
   maxPushSpeed: 10,         // cap on speed you can get from hands alone
   pushMinSpeed: 0.4,       // m/s: slower hand movement while touching = you just hold still (Gorilla Tag 'velocityLimit')
   catchSurfaces: true,     // true = a gentle touch catches walls (no bump-off). false = exactly like the original GT code
+  surfaceStick: 0.03,      // m: a touching hand stays stuck until pulled this far off the surface (higher = stickier walls)
+  wallPushOffSpeed: 1.5,   // m/s: pushing off a wall slower than this keeps you on it; faster = wall jump
   handSlip: 0.03,          // 0 = hands glue to surfaces, 1 = ice (Gorilla Tag default 0.03)
   maxArmLength: 1.5,       // m: hands can't reach further than this from your head
   unStickDistance: 1.0,    // m: a stuck hand pulled this far from where it's stuck lets go
   handCastPrecision: 0.995,// GT 'precision': sweeps use a slightly smaller sphere so sliding along a surface doesn't scrape
   handTeleportDistance: 0.6, // m: a hand jumping further than this in one frame is a tracking glitch → ignored
+  gripHold: true,          // Grip (no web on that hand) = grab and stick to walls/ledges, even pulling away from them
+  gripReach: 0.08,         // m: Grip grabs a surface this close to your hand (no need to touch exactly)
 
   // --- Webs ---
   webMaxRange: 70,

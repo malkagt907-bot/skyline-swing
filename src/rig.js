@@ -41,5 +41,5 @@ export function createRig(spawn) {
 export function respawnRig(rig, spawn, hands) {
   set(rig.position, spawn.x, spawn.y, spawn.z);
   set(rig.velocity, 0, 0, 0);
-  for (const h of hands) { resetHandTracker(h.tracker); h.contact = false; h.fresh = true; }
+  for (const h of hands) { resetHandTracker(h.tracker); h.contact = false; h.fresh = true; h.grabbing = false; }
 }

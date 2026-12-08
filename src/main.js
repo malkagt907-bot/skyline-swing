@@ -65,9 +65,20 @@ const handViews = createHandViews(scene, rigGroup, hands);
 const webViews = createWebViews(scene);
 const desktop = createDesktopMode(renderer.domElement, camera, rig, hands);
 
-// Gorilla body height: the tracking space is lowered by bodyLower so your eyes sit at
-// CONFIG.playerEyeHeight. Measured from your real head height at VR start and whenever you press A.
+// Gorilla body height: the tracking space is lowered by bodyLower so that your hands, hanging
+// relaxed at your sides, rest on the floor (a bit into it → they hold your body up, like GT).
+// Measured at VR start and whenever you press A. If both hands are hanging down, their real height
+// is used; otherwise it's estimated from your eye height (relaxed hands ≈ half your eye height).
 let bodyLower = 0, needCalibrate = false;
+
+function measureBodyLower(eyeY, old) {
+  let lower = eyeY * (1 - CONFIG.bodyHeightRatio);              // estimate from eye height
+  if (hands[0].connected && hands[1].connected) {
+    const hy = Math.min(hands[0].gripPos.y, hands[1].gripPos.y) + old; // real hand height
+    if (hy < eyeY * 0.6) lower = hy + CONFIG.handsIntoFloor;     // arms are hanging → use them
+  }
+  return Math.max(0, Math.min(lower, eyeY - CONFIG.minEyeHeight));
+}
 
 function respawn() {
   respawnRig(rig, CONFIG.spawn, hands);
@@ -126,12 +137,14 @@ renderer.setAnimationLoop(() => {
   // 1) Input → shared hand state
   let actions = { respawn: false, toggleHud: false };
   if (inXR) {
-    if (rightHand.primaryPressed) needCalibrate = true;  // A also re-measures your height (stand up straight)
+    if (rightHand.primaryPressed) needCalibrate = true;  // A also re-measures your height (stand straight, arms relaxed)
+    xrInput.update(bodyLower);
     if (needCalibrate && camera.position.y > 0.8) {
-      bodyLower = CONFIG.autoBodyHeight ? Math.max(0, camera.position.y - CONFIG.playerEyeHeight) : 0;
+      const old = bodyLower;
+      bodyLower = CONFIG.autoBodyHeight ? measureBodyLower(camera.position.y, old) : 0;
+      for (const h of hands) h.gripPos.y -= bodyLower - old;
       needCalibrate = false;
     }
-    xrInput.update(bodyLower);
     actions.respawn = rightHand.primaryPressed;     // A
     actions.toggleHud = leftHand.secondaryPressed;  // Y (wrist menu arrives in Milestone 5)
     sim.headLocal.x = camera.position.x; sim.headLocal.y = camera.position.y - bodyLower; sim.headLocal.z = camera.position.z;

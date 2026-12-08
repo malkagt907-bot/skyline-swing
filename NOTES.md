@@ -64,3 +64,19 @@ User: "shorter body, stick to walls like GT, really the same as GT".
   clears the speed history so you catch on instead of sliding/bumping off. Floors keep momentum (GT running).
 - playerEyeHeight 0.95 → 0.75; desktopEyeHeight 1.6 → 0.75; handRadius 0.065 → 0.05.
 - Desktop check: J jump peak 2.14 m, K run hits the 10 m/s cap. Tests: 26 (added wall climb + wall hang).
+
+## Climbing + grip-hold + hand-based height (2026-12-09)
+Playtest 2: "really good". Asked for GT wall climbing, Spider-Man wall grip on the Grip button, shorter body
+where relaxed hands hold you up.
+- **surfaceStick 0.03**: a touching hand stays on until it moves 3 cm off the surface (VR has no real wall,
+  hands drift back). A sticky-only hand never PULLS you toward the surface (pull component removed).
+- **wallPushOffSpeed 1.5**: on walls, push-away speed under this is ignored → gently pressing in no longer
+  slowly drifts you off the wall (this is what broke multi-stroke climbing). Hard shove = wall jump still works.
+- **Wall catch** now only drops falling + toward/away-from-wall speed; upward speed kept (climb flings).
+- **gripHold / gripReach 0.08**: Grip on a hand with no web = grab. Grabbed hand is locked in place
+  (push AND pull), full velocity stop on grab, can grab surfaces up to 8 cm away. Grip with a web = reel (unchanged).
+- **Height**: game eye = real eye × bodyHeightRatio (0.46). On A / VR start, if both hands hang below
+  60% of eye height, uses real hand height + handsIntoFloor (0.05) instead → relaxed hands rest just into the
+  floor and hold the body up, like GT. Works for any player height (kids too).
+- Tests: climbing alternating strokes (~1 m per stroke), grip hold/pull-in/release, grip reach, web grip = reel,
+  wall jump. 31 passing.

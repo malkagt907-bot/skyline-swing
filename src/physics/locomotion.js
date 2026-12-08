@@ -5,7 +5,8 @@ import { v3, set, copy, add, sub, scale, addScaled, dot, len, clampLen } from '.
 import { sphereVsWorld } from './collision.js';
 
 export function createHandContact() {
-  return { contact: false, wasContact: false, fresh: true, anchor: v3(), normal: v3(0, 1, 0), justHit: false, hitSpeed: 0 };
+  return { contact: false, wasContact: false, fresh: true, anchor: v3(), normal: v3(0, 1, 0), justHit: false, hitSpeed: 0,
+    holdGrip: false, grabbing: false, wasGrabbing: false };
 }
 
 /** Integrate gravity, drag and position. Call first in each physics step. */
