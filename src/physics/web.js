@@ -2,7 +2,9 @@
 //  • A web is a ROPE (not a rod): only stops you going further than ropeLength from the anchor.
 //  • When taut: project the body back onto the rope sphere and remove the outward velocity,
 //    keeping the tangential part → natural pendulum arc, momentum kept on release.
-//  • Reel (Grip): shorten the rope over time + accelerate toward the anchor.
+//  • Hand-pull (BattleGlide style): yank the web hand back (away from the anchor) and you are
+//    launched toward the anchor. Faster yank = faster launch (like a Gorilla push, on a rope).
+//  • Old button reel (Grip) still exists behind cfg.gripReel (off by default).
 //  • swingAssist: a small push along the swing direction while taut, so swings don't die out
 //    (a pure pendulum can never gain height; games cheat a little here).
 
@@ -76,6 +78,28 @@ export function applyWeb(web, rig, point, reeling, cfg, dt) {
   addScaled(_t, rig.velocity, _n, -dot(rig.velocity, _n));
   const ts = len(_t);
   if (ts > 0.5 && cfg.swingAssist > 0) addScaled(rig.velocity, rig.velocity, _t, cfg.swingAssist * dt / ts);
+}
+
+/**
+ * Hand-pull: `handVel` = the web hand's velocity relative to the body (rig-local = world axes).
+ * If the hand moves away from the anchor faster than webPullMinSpeed, the body's speed toward the
+ * anchor is raised to (yank speed × webPullMultiplier), capped at webPullMaxSpeed. Raising (not
+ * adding) means holding a yank never stacks up into a runaway. Returns the yank speed (0 = none).
+ */
+export function applyWebPull(web, rig, point, handVel, cfg) {
+  if (!web.active || !cfg.webPull) return 0;
+  sub(_d, web.anchor, point);
+  const d = len(_d);
+  if (d < 1e-6) return 0;
+  scale(_n, _d, 1 / d);
+  const yank = -dot(handVel, _n);
+  if (yank < cfg.webPullMinSpeed) return 0;
+  const target = Math.min(cfg.webPullMaxSpeed, yank * cfg.webPullMultiplier);
+  const cur = dot(rig.velocity, _n);
+  if (cur < target) addScaled(rig.velocity, rig.velocity, _n, target - cur);
+  web.length = Math.max(cfg.minRopeLength, Math.min(web.length, d));
+  web.targetLength = Math.min(web.targetLength, web.length);
+  return yank;
 }
 
 /**

@@ -114,11 +114,15 @@ function updateWebs(frameDt) {
     }
     if (h.triggerReleased && w.active) { detachWeb(w); xrInput.pulse(h.side, 0.2, 15); }
   }
-  // light continuous rumble while reeling
+  // rumble while pulling a web (stronger yank = stronger buzz), or while Grip-reeling (old mode)
   reelBuzzT -= frameDt;
   if (reelBuzzT <= 0) {
     reelBuzzT = 0.06;
-    for (let i = 0; i < 2; i++) if (webs[i].active && hands[i].gripDown) xrInput.pulse(hands[i].side, 0.15, 60);
+    for (let i = 0; i < 2; i++) {
+      if (!webs[i].active) continue;
+      if (sim.pulls[i] > 0) xrInput.pulse(hands[i].side, Math.min(1, 0.3 + sim.pulls[i] * 0.15), 60);
+      else if (CONFIG.gripReel && hands[i].gripDown) xrInput.pulse(hands[i].side, 0.15, 60);
+    }
   }
 }
 

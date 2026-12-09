@@ -112,3 +112,15 @@ HUD (left wrist) now shows "eye X m" = your game eye height.
 
 ## Movement approved (2026-12-10)
 User: Gorilla Tag movement is good (will upgrade later). Next: user finishes a player model, we connect it, then Spider-Man web movement.
+
+## 2026-12-10 — Web pull by hand (BattleGlide style), Grip-reel removed
+- Research: public info on BattleGlide is thin (one review: trigger fires a web at a building; then you either
+  "hold on and swing" or "pull on it" to launch forward). No official control docs found.
+- User asked: no Grip-reel. Instead **yank the web hand back** to pull yourself in.
+- `applyWebPull` (web.js), run once per frame in step.js: hand speed away from the anchor (relative to body)
+  above `webPullMinSpeed` (1.2) raises body speed toward the anchor to yank × `webPullMultiplier` (3.5),
+  capped `webPullMaxSpeed` (24). Raise, not add → holding a yank can't run away. Rope takes up the slack.
+- Grip now always = hold walls (also with a web). Old reel kept behind `gripReel: false`.
+- Haptics: buzz while pulling, stronger for harder yanks. Desktop: Shift+G = yank hands back.
+- Tests: 40 passing (pull launches, harder = faster + cap, slow arm drift / hand forward / no web = no pull,
+  release keeps momentum, grip+web doesn't reel).

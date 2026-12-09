@@ -161,8 +161,9 @@ test('slack rope applies no force', () => {
   assert.ok(Math.abs(s.rig.velocity.y - (-9.81 * 0.5)) < 0.3, `free fall vy=${s.rig.velocity.y}`);
 });
 
-test('reel (grip) pulls you toward the anchor and shortens the rope', () => {
+test('old grip-reel mode (gripReel on) pulls you toward the anchor and shortens the rope', () => {
   const s = setup([]);
+  s.cfg = { ...CONFIG, gripReel: true };
   set(s.rig.position, 0, 5, 0);
   handsAt(s, 1.2, -0.3, false);
   const anchor = v3(0, 30, -20);
@@ -304,12 +305,91 @@ test('grip-hold: Grip pressed a few cm from a wall grabs it (no exact touch need
   assert.ok(y0 - s.rig.position.y < 0.1, `fell ${(y0 - s.rig.position.y).toFixed(2)} m`);
 });
 
-test('grip with a web attached still reels (does not grab)', () => {
-  const s = setup(undefined, { x: 10.2, y: 3, z: -20 });
-  s.webs[1].active = true; s.hands[1].gripDown = true; s.hands[0].connected = false; s.hands[1].connected = true;
-  set(s.hands[1].gripPos, 0.3, 0.6, 0);
-  runFrame(s, FRAME);
-  assert.equal(s.hands[1].holdGrip, false);
+test('grip with a web attached does NOT reel any more (grip = hold walls)', () => {
+  const s = setup([]);
+  set(s.rig.position, 0, 20, 0);
+  handsAt(s, 0.3, -0.3);
+  attachWeb(s.webs[1], v3(0, 40, -10), v3(0, 20.2, 0), CONFIG);
+  const L0 = s.webs[1].length;
+  s.hands[1].gripDown = true;
+  run(s, 0.5);
+  assert.equal(s.hands[1].holdGrip, true);
+  assert.ok(s.webs[1].length > L0 - 0.01, 'rope not reeled');
+});
+
+// --- Web hand-pull (BattleGlide style): yank the web hand back = launch toward the anchor ---
+function pullSetup() {
+  const s = setup([]);
+  set(s.rig.position, 0, 20, 0);
+  handsAt(s, 0.3, -0.5);
+  run(s, 0.05);                               // trackers settle (hands still)
+  const anchor = v3(0, 30, -30);              // ahead and up
+  attachWeb(s.webs[1], anchor, v3(0, 20.2, 0), CONFIG);
+  return { s, anchor };
+}
+/** Move the right hand straight back (+z) at `speed` m/s for `time` s. */
+function yank(s, speed, time) {
+  run(s, time, () => { s.hands[1].gripPos.z += speed * FRAME; });
+}
+const towardSpeed = (s, anchor) => {
+  const dx = anchor.x - s.rig.position.x, dy = anchor.y - (s.rig.position.y + 0.2), dz = anchor.z - s.rig.position.z;
+  const d = Math.hypot(dx, dy, dz);
+  return (s.rig.velocity.x * dx + s.rig.velocity.y * dy + s.rig.velocity.z * dz) / d;
+};
+
+test('web pull: yanking the web hand back launches you toward the anchor', () => {
+  const { s, anchor } = pullSetup();
+  const d0 = dist(v3(0, 20.2, 0), anchor);
+  yank(s, 3, 0.2);                            // a 60 cm, 3 m/s yank
+  const sp = towardSpeed(s, anchor);
+  assert.ok(sp > 7, `launched toward the anchor at ${sp.toFixed(1)} m/s`);
+  assert.ok(s.pulls[1] > 0 || sp > 7);
+  run(s, 1);
+  const d1 = dist(v3(s.rig.position.x, s.rig.position.y + 0.2, s.rig.position.z), anchor);
+  assert.ok(d1 < d0 - 6, `got closer: ${d0.toFixed(1)} → ${d1.toFixed(1)} m`);
+});
+
+test('web pull: a harder yank launches faster (capped)', () => {
+  const a = pullSetup(); yank(a.s, 2, 0.15);
+  const b = pullSetup(); yank(b.s, 5, 0.15);
+  const c = pullSetup(); yank(c.s, 10, 0.1);
+  const sa = towardSpeed(a.s, a.anchor), sb = towardSpeed(b.s, b.anchor), sc = towardSpeed(c.s, c.anchor);
+  assert.ok(sb > sa + 3, `5 m/s yank ${sb.toFixed(1)} vs 2 m/s yank ${sa.toFixed(1)}`);
+  assert.ok(sc <= CONFIG.webPullMaxSpeed + 1, `capped: ${sc.toFixed(1)}`);
+});
+
+test('web pull: slow arm movement while swinging does not pull', () => {
+  const { s, anchor } = pullSetup();
+  const ref = pullSetup();
+  yank(s, 0.8, 0.3);                          // relaxed arm drift
+  run(ref.s, 0.3);
+  assert.ok(Math.abs(towardSpeed(s, anchor) - towardSpeed(ref.s, ref.anchor)) < 0.5);
+});
+
+test('web pull: pushing the hand toward the anchor does not pull', () => {
+  const { s, anchor } = pullSetup();
+  const ref = pullSetup();
+  yank(s, -3, 0.2);                           // hand forward, toward the anchor
+  run(ref.s, 0.2);
+  assert.ok(Math.abs(towardSpeed(s, anchor) - towardSpeed(ref.s, ref.anchor)) < 0.5);
+});
+
+test('web pull: yanking with no web does nothing', () => {
+  const s = setup([]);
+  set(s.rig.position, 0, 20, 0);
+  handsAt(s, 0.3, -0.5);
+  run(s, 0.05);
+  yank(s, 4, 0.2);
+  assert.ok(Math.abs(s.rig.velocity.z) < 0.1, `vz ${s.rig.velocity.z}`);
+});
+
+test('web pull then release: you fly past the anchor line with momentum (launch)', () => {
+  const { s, anchor } = pullSetup();
+  yank(s, 4, 0.2);
+  s.webs[1].active = false;                   // let go of the trigger
+  const v = len(s.rig.velocity);
+  run(s, 0.3);
+  assert.ok(v > 10 && len(s.rig.velocity) > v * 0.8, `kept speed ${v.toFixed(1)} → ${len(s.rig.velocity).toFixed(1)}`);
 });
 
 test('climbing (Gorilla Tag style): alternating hand strokes climb a tall wall', () => {

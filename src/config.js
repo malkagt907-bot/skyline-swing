@@ -48,8 +48,13 @@ export const CONFIG = {
   // --- Webs ---
   webMaxRange: 70,
   aimAssistAngle: 6,       // degrees: forgiving cone if the ray narrowly misses
-  reelSpeed: 9,            // m/s rope shortening while Grip held
-  reelAcceleration: 16,    // m/s² pull toward the anchor while Grip held
+  webPull: true,           // yank a web hand back (away from the anchor) = launch toward it (BattleGlide style)
+  webPullMultiplier: 3.5,  // launch speed = how fast you yank × this. Main "pull power" knob
+  webPullMinSpeed: 1.2,    // m/s: hand moving back slower than this does nothing (so normal arm moves don't pull)
+  webPullMaxSpeed: 24,     // m/s: fastest a single pull can launch you
+  gripReel: false,         // true = old style: hold Grip with a web to reel in automatically
+  reelSpeed: 9,            // m/s rope shortening while Grip held (only if gripReel)
+  reelAcceleration: 16,    // m/s² pull toward the anchor while Grip held (only if gripReel)
   minRopeLength: 1.5,
   wallPivotAssist: 0.85,   // 0 = pure physics (swing into the wall), 1 = pivot directly above your line
   swingMinHeight: 3,       // m: rope auto-shortens so the lowest point of a swing stays this far above the floor
