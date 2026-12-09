@@ -8,7 +8,7 @@ import { createWeb, attachWeb, releaseWeb, findWebTarget } from '../src/physics/
 import { createSimState, runFrame } from '../src/physics/step.js';
 import { arenaBoxes } from '../src/world/arenaLayout.js';
 const FRAME = 1 / 72;
-export function street(label, { start = [0, 0, 0], vel = [0, 0, 0], aims = [], time = 3, arms = 0, cfg = CONFIG, releaseAt = null } = {}) {
+export function street(label, { start = [0, 0, 0], vel = [0, 0, 0], aims = [], time = 3, arms = 0, cfg = CONFIG, releaseAt = null, yankAt = null } = {}) {
   const rig = createRig({ x: start[0], y: start[1], z: start[2] });
   set(rig.velocity, ...vel);
   const hands = [createHand('left', 3), createHand('right', 3)];
@@ -30,6 +30,7 @@ export function street(label, { start = [0, 0, 0], vel = [0, 0, 0], aims = [], t
   let t = 0, maxSp = 0, wallHits = 0, maxY = 0, lastWall = false, pulls = 0, firstSp = [];
   while (t < time) {
     if (arms) hands.forEach((h, i) => { h.gripPos.z = -0.35 + 0.3 * Math.sin(2 * Math.PI * arms * t + i); h.gripPos.y = 0.35 + 0.15 * Math.cos(2 * Math.PI * arms * t); });
+    if (yankAt !== null && t >= yankAt && t < yankAt + 0.25) hands.forEach((h) => { h.gripPos.y -= 3.5 * FRAME; h.gripPos.z += 1 * FRAME; });
     if (releaseAt !== null && Math.abs(t - releaseAt) < FRAME / 2) s.webs.forEach((w) => releaseWeb(w, rig, cfg));
     runFrame(s, FRAME); t += FRAME;
     const sp = len(rig.velocity); maxSp = Math.max(maxSp, sp); maxY = Math.max(maxY, rig.position.y);
@@ -47,4 +48,8 @@ if (process.argv[1]?.endsWith('streetSim.mjs')) {
   street('D roof-height run, web high right', { start: [0, 25, 0], vel: [0, 0, -8], aims: [[1, [0.5, 1, -1]]] });
   street('E same + relaxed arm swinging', { start: [0, 25, 0], vel: [0, 0, -8], aims: [[1, [0.5, 1, -1]]], arms: 1 });
   street('F floor high web + arm swinging', { aims: [[1, [0.5, 1.2, -1]]], arms: 1 });
+}
+if (process.argv[1]?.endsWith('streetSim.mjs')) {
+  // BattleGlide opener: two webs high up the building, both hands yanked down → zip up
+  street("G floor, 2 high webs + double yank", { aims: [[0, [0.45, 1.6, -1]], [1, [0.55, 1.6, -1]]], time: 2.5, yankAt: 0.2 });
 }

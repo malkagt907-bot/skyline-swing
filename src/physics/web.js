@@ -84,7 +84,25 @@ export function applyWeb(web, rig, point, reeling, cfg, dt) {
     web.length = Math.max(web.targetLength, web.length - cfg.autoShortenSpeed * dt); // swing-height assist
   }
 
-  web.taut = d >= web.length;
+  // BattleGlide-style "pull-swing": while you hold a web it keeps pulling you toward the anchor
+  // (up to webTensionMaxSpeed toward it), and the rope takes up any slack, so instead of a long
+  // low pendulum you arc forward AND up the building, then let go near the top.
+  if (cfg.webTension > 0 && d > cfg.webTensionStopDist) {
+    const vIn = dot(rig.velocity, _n);
+    if (vIn < cfg.webTensionMaxSpeed) addScaled(rig.velocity, rig.velocity, _n, Math.min(cfg.webTension * dt, cfg.webTensionMaxSpeed - vIn));
+  }
+  // Holding the web slowly reels it in (rope shortens), until webHoldReelStop from the anchor.
+  // Only for webs well above you: a low web must never drag you along the floor into a wall.
+  if (cfg.webHoldReel > 0 && web.length > cfg.webHoldReelStop && web.anchor.y - point.y > cfg.webHoldReelMinAbove) {
+    web.length = Math.max(cfg.webHoldReelStop, Math.min(web.length, d) - cfg.webHoldReel * dt);
+    web.targetLength = Math.min(web.targetLength, web.length);
+  }
+  if (cfg.webTakeUpSlack && d < web.length) {
+    web.length = Math.max(cfg.minRopeLength, d);
+    web.targetLength = Math.min(web.targetLength, web.length);
+  }
+
+  web.taut = d >= web.length - 1e-6;
   if (!web.taut) return;                      // slack rope: no force
 
   // Swing gravity: heavier while hanging on a taut web → quicker, weightier swings (game trick).

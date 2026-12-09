@@ -150,3 +150,19 @@ User: Gorilla Tag movement is good (will upgrade later). Next: user finishes a p
   3. Calmer numbers: maxSpeed 20 (soft), swingGravityScale 1.4, swingAssist 1.5, ropeCatchKeep 0.6,
      release pops 1.0/1.0, autoShortenSpeed 11.
 - Result: street swings top out ~14–17 m/s (was 21–28), low web from floor ≤ 4 m/s. 48 tests pass.
+
+## 2026-12-10 — Copy BattleGlide web movement (from the user's BattleGlide video)
+- Studied the video frame by frame (ffmpeg contact sheets). What BattleGlide does:
+  webs always go HIGH up a building ahead (red/blue reticle per hand); holding the web is a
+  "pull-swing": you arc forward AND rise toward the anchor, rope stays tight, release near the top
+  and fly over; opening move = both webs high + both hands pulled down → zip up the building;
+  moderate speed (~a building width per 1.5–2 s), you stay high above the street.
+- Ours was a pure long low pendulum → felt wrong. Added (web.js applyWeb, all in config.js):
+  `webHoldReel` 5 m/s (rope shortens by itself while held, stops `webHoldReelStop` 5 m from the anchor,
+  only when the anchor is ≥ `webHoldReelMinAbove` 8 m above your chest so low webs never drag you),
+  `webTakeUpSlack` (rope never goes slack), optional `webTension` (0 = off).
+  `webPullMinSpeed` 2.1 (relaxed arm swinging no longer counts).
+- Probe results: mid-air swing rises 20 → 40 m while moving forward at 11–18 m/s; floor → high web
+  lifts to 19 m; double yank zips to 32 m; low webs still ≤ 7 m/s. 50 tests pass
+  (basic rope tests run with the BattleGlide extras off: `ROPE` config in movement.test.js).
+- Not copied yet (visual only): thick pink rope with a hanging tail, smoke puff on fire, wind streaks.

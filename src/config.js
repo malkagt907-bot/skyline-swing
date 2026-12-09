@@ -50,7 +50,7 @@ export const CONFIG = {
   aimAssistAngle: 6,       // degrees: forgiving cone if the ray narrowly misses
   webPull: true,           // yank a web hand back (away from the anchor) = launch toward it (BattleGlide style)
   webPullMultiplier: 2.2,  // speed added = how fast you yank × this. Main "pull power" knob
-  webPullMinSpeed: 1.8,    // m/s: hand moving back slower than this does nothing (so normal arm moves don't pull)
+  webPullMinSpeed: 2.1,    // m/s: hand moving back slower than this does nothing (so normal arm moves don't pull)
   webPullCooldown: 0.4,    // s: after a yank, wait this long before the next one counts
   webPullSpeedCap: 15,     // m/s: pulling never takes you faster than this (swinging can go a bit faster)
   webPullSwingBlend: 0.6,  // 0 = pull straight at the anchor, 1 = pull fully along your swing direction
@@ -65,6 +65,13 @@ export const CONFIG = {
   swingMaxShorten: 0.1,    // 0..1: for LOW webs, the auto-shortening never takes more than this part of the rope
   swingHighAnchor: 15,     // m above the street: webs at least this high are "real swings" (full lift off the floor)
   swingAssist: 1.5,        // m/s² extra push along your swing direction while the rope is taut
+  webTension: 0,           // m/s² pull toward the anchor while you hold a web (BattleGlide pull-swing). 0 = pure pendulum
+  webTensionMaxSpeed: 9,   // m/s: that pull stops adding once you move toward the anchor this fast
+  webTensionStopDist: 4,   // m: no pull when this close to the anchor (so it doesn't drag you into the wall)
+  webHoldReel: 5,          // m/s the rope shortens by itself while you hold the web (pulls you up the swing)
+  webHoldReelStop: 5,      // m: stop shortening this close to the anchor
+  webHoldReelMinAbove: 8,  // m: only reels when the web is at least this far above your chest
+  webTakeUpSlack: true,    // rope stays tight: never goes slack once you move toward the anchor
   swingGravityScale: 1.4,  // gravity × this while hanging on a taut web: quicker, weightier swings (1 = real)
   ropeCatchKeep: 0.6,      // 0..1: when the rope snaps tight, this much of your fall/run speed turns into swing speed
   releaseBoost: 1.0,       // m/s extra along your motion when you let go on the upswing

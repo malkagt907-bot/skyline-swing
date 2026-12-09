@@ -11,6 +11,9 @@ import { createWeb, attachWeb, releaseWeb, findWebTarget } from '../src/physics/
 import { createSimState, runFrame } from '../src/physics/step.js';
 import { arenaBoxes } from '../src/world/arenaLayout.js';
 
+// Pure rope physics (no BattleGlide hold-reel / slack take-up), for the basic rope tests.
+const ROPE = { ...CONFIG, webHoldReel: 0, webTakeUpSlack: false, webTension: 0 };
+
 const FRAME = 1 / 72;
 
 function setup(boxes = arenaBoxes(), spawn = { x: 0, y: 0, z: 0 }) {
@@ -118,6 +121,7 @@ test('a tracking glitch (hand teleports) cannot launch the player', () => {
 
 test('pendulum: rope never stretches, swing carries you forward', () => {
   const s = setup([]);
+  s.cfg = ROPE;
   set(s.rig.position, 0, 20, 0);
   handsAt(s, 1.2, -0.3, false);
   const anchor = v3(0, 40, -15);            // ahead and above
@@ -153,6 +157,7 @@ test('release at the bottom of a swing keeps the momentum (launch)', () => {
 
 test('slack rope applies no force', () => {
   const s = setup([]);
+  s.cfg = ROPE;
   set(s.rig.position, 0, 20, 0);
   handsAt(s, 1.2, -0.3, false);
   attachWeb(s.webs[0], v3(0, 30, 0), v3(0, 21.2, 0), CONFIG);
@@ -307,6 +312,7 @@ test('grip-hold: Grip pressed a few cm from a wall grabs it (no exact touch need
 
 test('grip with a web attached does NOT reel any more (grip = hold walls)', () => {
   const s = setup([]);
+  s.cfg = ROPE;
   set(s.rig.position, 0, 20, 0);
   handsAt(s, 0.3, -0.3);
   attachWeb(s.webs[1], v3(0, 40, -10), v3(0, 20.2, 0), CONFIG);
@@ -494,7 +500,7 @@ function swingFrom(vz, anchor = v3(0, 40, -18), cfg = CONFIG) {
 }
 
 test('swing: rope snapping tight keeps most of your speed (turned into swing)', () => {
-  const free = { ...CONFIG, maxSpeed: 99 };
+  const free = { ...ROPE, maxSpeed: 99 };
   const s = swingFrom(-14, v3(0, 30, -40), free);  // fast run, far anchor → slack, then a hard catch
   let maxSp = 0;
   run(s, 2.5, () => { maxSp = Math.max(maxSp, len(s.rig.velocity)); });
@@ -560,4 +566,29 @@ test('pulls cannot stack you past webPullSpeedCap', () => {
   const s = swingFrom(-6);
   run(s, 3, (t) => { const p = (t % 0.6) < 0.2; s.hands[1].gripPos.y += (p ? -3 : 1.5) * FRAME; });
   assert.ok(len(s.rig.velocity) < CONFIG.webPullSpeedCap + 4, `speed ${len(s.rig.velocity).toFixed(1)}`);
+});
+
+// --- BattleGlide pull-swing (video 2026-12-10) ---
+test('pull-swing: holding a high web carries you forward AND up toward the anchor', () => {
+  const s = setup([]);
+  set(s.rig.position, 0, 20, 10); set(s.rig.velocity, 0, 0, -8);
+  handsAt(s, 0.35, -0.35);
+  run(s, 0.05);
+  const anchor = v3(2, 38, -12);
+  attachWeb(s.webs[1], anchor, v3(0, 20 + s.headLocal.y - CONFIG.chestOffset, s.rig.position.z), CONFIG, 0, s.headLocal.y - CONFIG.chestOffset);
+  let maxSp = 0;
+  run(s, 3, () => { maxSp = Math.max(maxSp, len(s.rig.velocity)); });
+  assert.ok(s.rig.position.y > 28, `rose to y ${s.rig.position.y.toFixed(1)}`);
+  assert.ok(s.rig.position.z < -15, `went forward to z ${s.rig.position.z.toFixed(1)}`);
+  assert.ok(maxSp < 20, `top speed ${maxSp.toFixed(1)}`);
+});
+
+test('pull-swing: rope stays tight (never slack) while held', () => {
+  const s = setup([]);
+  set(s.rig.position, 0, 20, 0); set(s.rig.velocity, 0, 6, -6);   // moving toward the anchor
+  handsAt(s, 0.35, -0.35);
+  attachWeb(s.webs[1], v3(0, 40, -15), v3(0, 20.2, 0), CONFIG);
+  run(s, 0.5);
+  const c = v3(s.rig.position.x, s.rig.position.y + s.headLocal.y - CONFIG.chestOffset, s.rig.position.z);
+  assert.ok(Math.abs(dist(c, s.webs[1].anchor) - s.webs[1].length) < 0.3, 'rope length follows you');
 });
