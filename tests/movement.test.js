@@ -7,7 +7,7 @@ import { CONFIG } from '../src/config.js';
 import { v3, set, dist, len } from '../src/physics/vec.js';
 import { createRig, createHand } from '../src/rig.js';
 import { createGrid, makeBox, raycast } from '../src/physics/collision.js';
-import { createWeb, attachWeb, findWebTarget } from '../src/physics/web.js';
+import { createWeb, attachWeb, releaseWeb, findWebTarget } from '../src/physics/web.js';
 import { createSimState, runFrame } from '../src/physics/step.js';
 import { arenaBoxes } from '../src/world/arenaLayout.js';
 
@@ -481,4 +481,59 @@ test('GT unstick: a stuck hand does not let go through a wall between head and h
   // shove the real hand 1.2 m "into" the building (further than unStickDistance)
   run(s, 0.1, () => { x += 12 * FRAME; set(h.gripPos, Math.min(x, 1.5), 0.4, 0.15); });
   assert.ok(s.rig.position.x < 11, 'body never goes through the wall');
+});
+
+// --- Swing feel (Spider-Man style tricks) ---
+function swingFrom(vz, anchor = v3(0, 40, -18), cfg = CONFIG) {
+  const s = setup([]);
+  s.cfg = cfg;
+  set(s.rig.position, 0, 25, 0); set(s.rig.velocity, 0, 0, vz);
+  s.hands.forEach((h, i) => { set(h.gripPos, i ? 0.2 : -0.2, 0.3, -0.4); h.connected = true; });
+  run(s, 0.05);
+  attachWeb(s.webs[1], anchor, v3(0, 25 + s.headLocal.y - cfg.chestOffset, 0), cfg, 0, s.headLocal.y - cfg.chestOffset);
+  return s;
+}
+
+test('swing: rope snapping tight keeps most of your speed (turned into swing)', () => {
+  const s = swingFrom(-14, v3(0, 30, -40));       // fast run, far anchor → slack, then a hard catch
+  let maxSp = 0;
+  run(s, 2.5, () => { maxSp = Math.max(maxSp, len(s.rig.velocity)); });
+  const off = swingFrom(-14, v3(0, 30, -40), { ...CONFIG, ropeCatchKeep: 0 });
+  let maxOff = 0;
+  run(off, 2.5, () => { maxOff = Math.max(maxOff, len(off.rig.velocity)); });
+  assert.ok(maxSp > maxOff + 1, `catch keeps speed: ${maxSp.toFixed(1)} vs ${maxOff.toFixed(1)} without`);
+});
+
+test('swing: heavier swing gravity makes the swing quicker', () => {
+  const fast = swingFrom(-6), slow = swingFrom(-6, v3(0, 40, -18), { ...CONFIG, swingGravityScale: 1 });
+  run(fast, 1.2); run(slow, 1.2);
+  assert.ok(len(fast.rig.velocity) > len(slow.rig.velocity) + 0.5,
+    `${len(fast.rig.velocity).toFixed(1)} vs ${len(slow.rig.velocity).toFixed(1)} m/s after 1.2 s`);
+});
+
+test('swing: steady swing never gains energy by itself (no runaway)', () => {
+  const s = swingFrom(0, v3(0, 40, 0));           // hang straight below: should just stay
+  run(s, 3);
+  assert.ok(len(s.rig.velocity) < 1, `hanging still: ${len(s.rig.velocity).toFixed(2)} m/s`);
+});
+
+test('web pull mid-swing adds speed along the swing', () => {
+  const a = swingFrom(-6), b = swingFrom(-6);
+  run(a, 0.8); run(b, 0.8);
+  run(a, 0.2, () => { a.hands[1].gripPos.z += 3 * FRAME; });   // yank
+  run(b, 0.2);
+  assert.ok(len(a.rig.velocity) > len(b.rig.velocity) + 2.5, `${len(a.rig.velocity).toFixed(1)} vs ${len(b.rig.velocity).toFixed(1)}`);
+  assert.ok(-a.rig.velocity.z > -b.rig.velocity.z + 1, 'more forward speed');
+});
+
+test('release on the upswing gives a small launch pop; release while falling does not', () => {
+  const s = setup([]);
+  set(s.rig.velocity, 0, 3, -10);
+  s.webs[0].active = true; s.webs[0].taut = true;
+  assert.ok(releaseWeb(s.webs[0], s.rig, CONFIG));
+  assert.ok(s.rig.velocity.y > 3 + CONFIG.releaseUpBoost * 0.9 && -s.rig.velocity.z > 10);
+  set(s.rig.velocity, 0, -6, -10);
+  s.webs[0].active = true; s.webs[0].taut = true;
+  assert.ok(!releaseWeb(s.webs[0], s.rig, CONFIG));
+  assert.equal(s.rig.velocity.y, -6);
 });

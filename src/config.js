@@ -49,9 +49,10 @@ export const CONFIG = {
   webMaxRange: 70,
   aimAssistAngle: 6,       // degrees: forgiving cone if the ray narrowly misses
   webPull: true,           // yank a web hand back (away from the anchor) = launch toward it (BattleGlide style)
-  webPullMultiplier: 3.5,  // launch speed = how fast you yank × this. Main "pull power" knob
-  webPullMinSpeed: 1.2,    // m/s: hand moving back slower than this does nothing (so normal arm moves don't pull)
-  webPullMaxSpeed: 24,     // m/s: fastest a single pull can launch you
+  webPullMultiplier: 3.0,  // launch speed = how fast you yank × this. Main "pull power" knob
+  webPullMinSpeed: 1.0,    // m/s: hand moving back slower than this does nothing (so normal arm moves don't pull)
+  webPullSwingBlend: 0.6,  // 0 = pull straight at the anchor, 1 = pull fully along your swing direction
+  webPullMaxSpeed: 16,     // m/s: most speed a single pull can add
   gripReel: false,         // true = old style: hold Grip with a web to reel in automatically
   reelSpeed: 9,            // m/s rope shortening while Grip held (only if gripReel)
   reelAcceleration: 16,    // m/s² pull toward the anchor while Grip held (only if gripReel)
@@ -60,6 +61,10 @@ export const CONFIG = {
   swingMinHeight: 3,       // m: rope auto-shortens so the lowest point of a swing stays this far above the floor
   autoShortenSpeed: 12,    // m/s: how fast that auto-shortening happens
   swingAssist: 3.0,        // m/s² extra push along your swing direction while the rope is taut
+  swingGravityScale: 1.8,  // gravity × this while hanging on a taut web: quicker, weightier swings (1 = real)
+  ropeCatchKeep: 0.8,      // 0..1: when the rope snaps tight, this much of your fall/run speed turns into swing speed
+  releaseBoost: 1.5,       // m/s extra along your motion when you let go on the upswing
+  releaseUpBoost: 1.5,     // m/s extra upward when you let go on the upswing
   webSag: 0.35,            // visual sag when slack
   chestOffset: 0.4,        // rope attaches this far below the head
 

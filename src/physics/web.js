@@ -12,7 +12,7 @@ import { v3, set, copy, sub, scale, addScaled, dot, len, dist, normalize } from 
 
 export function createWeb(side) {
   // anchor = physics pivot; visualAnchor = where the web actually sticks (drawn).
-  return { side, active: false, anchor: v3(), visualAnchor: v3(), length: 0, targetLength: 0, taut: false };
+  return { side, active: false, anchor: v3(), visualAnchor: v3(), length: 0, targetLength: 0, taut: false, pulling: false, pullBase: 0 };
 }
 
 /**
@@ -42,9 +42,23 @@ export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 
   web.taut = false;
 }
 
-export function detachWeb(web) { web.active = false; web.taut = false; }
+export function detachWeb(web) { web.active = false; web.taut = false; web.pulling = false; }
 
-const _d = v3(), _n = v3(), _t = v3();
+/**
+ * Let go of a web (trigger released). Keeps all momentum; if you let go while swinging upward on
+ * a taut rope, add a small pop along your motion + up (the classic "release launch").
+ */
+export function releaseWeb(web, rig, cfg) {
+  const wasTaut = web.active && web.taut;
+  detachWeb(web);
+  const sp = len(rig.velocity);
+  if (!wasTaut || sp < 4 || rig.velocity.y < -1) return false;
+  addScaled(rig.velocity, rig.velocity, rig.velocity, cfg.releaseBoost / sp);
+  rig.velocity.y += cfg.releaseUpBoost;
+  return true;
+}
+
+const _d = v3(), _n = v3(), _t = v3(), _pd = v3();
 
 /**
  * Apply one web for one physics step. `point` = world position of the rope point on the body
@@ -68,11 +82,21 @@ export function applyWeb(web, rig, point, reeling, cfg, dt) {
   web.taut = d >= web.length;
   if (!web.taut) return;                      // slack rope: no force
 
+  // Swing gravity: heavier while hanging on a taut web → quicker, weightier swings (game trick).
+  rig.velocity.y += cfg.gravity * (cfg.swingGravityScale - 1) * dt;
   // Pull back onto the rope sphere.
   addScaled(rig.position, rig.position, _n, d - web.length);
-  // Remove velocity going away from the anchor (outward), keep the rest.
+  // Remove velocity going away from the anchor (outward)...
   const vToward = dot(rig.velocity, _n);
-  if (vToward < 0) addScaled(rig.velocity, rig.velocity, _n, -vToward);
+  if (vToward < 0) {
+    addScaled(rig.velocity, rig.velocity, _n, -vToward);
+    // ...but when the rope snaps tight, turn (part of) that speed into swing speed instead of
+    // losing it: tangential speed → sqrt(ts² + (keep·lost)²). Tiny per-step losses add ~nothing,
+    // so this never pumps energy into a normal swing; it only saves the speed of a hard catch.
+    addScaled(_t, rig.velocity, _n, -dot(rig.velocity, _n));
+    const ts = len(_t), lost = -vToward * cfg.ropeCatchKeep;
+    if (ts > 0.3 && lost > 0) addScaled(rig.velocity, rig.velocity, _t, (Math.sqrt(ts * ts + lost * lost) - ts) / ts);
+  }
 
   // Swing assist along the tangential velocity.
   addScaled(_t, rig.velocity, _n, -dot(rig.velocity, _n));
@@ -82,21 +106,30 @@ export function applyWeb(web, rig, point, reeling, cfg, dt) {
 
 /**
  * Hand-pull: `handVel` = the web hand's velocity relative to the body (rig-local = world axes).
- * If the hand moves away from the anchor faster than webPullMinSpeed, the body's speed toward the
- * anchor is raised to (yank speed × webPullMultiplier), capped at webPullMaxSpeed. Raising (not
- * adding) means holding a yank never stacks up into a runaway. Returns the yank speed (0 = none).
+ * If the hand moves away from the anchor faster than webPullMinSpeed, a "pull" starts: your speed
+ * in the pull direction is raised to (speed when the pull started + yank × webPullMultiplier).
+ * So a yank ADDS speed on top of your swing, but holding one yank never stacks up into a runaway.
+ * The added part is capped at webPullMaxSpeed. Returns the yank speed (0 = none).
  */
 export function applyWebPull(web, rig, point, handVel, cfg) {
-  if (!web.active || !cfg.webPull) return 0;
+  if (!web.active || !cfg.webPull) { web.pulling = false; return 0; }
   sub(_d, web.anchor, point);
   const d = len(_d);
   if (d < 1e-6) return 0;
   scale(_n, _d, 1 / d);
   const yank = -dot(handVel, _n);
-  if (yank < cfg.webPullMinSpeed) return 0;
-  const target = Math.min(cfg.webPullMaxSpeed, yank * cfg.webPullMultiplier);
-  const cur = dot(rig.velocity, _n);
-  if (cur < target) addScaled(rig.velocity, rig.velocity, _n, target - cur);
+  if (yank < cfg.webPullMinSpeed) { web.pulling = false; return 0; }
+  // Pull direction: toward the anchor, bent toward the way you're already swinging, so a yank
+  // mid-swing throws you along the swing (not straight into the wall).
+  addScaled(_t, rig.velocity, _n, -dot(rig.velocity, _n));
+  const ts = len(_t);
+  const w = ts > 2 ? cfg.webPullSwingBlend : 0;
+  set(_pd, _n.x * (1 - w) + (w ? _t.x / ts * w : 0), _n.y * (1 - w) + (w ? _t.y / ts * w : 0), _n.z * (1 - w) + (w ? _t.z / ts * w : 0));
+  normalize(_pd, _pd);
+  const cur = dot(rig.velocity, _pd);
+  if (!web.pulling) { web.pulling = true; web.pullBase = Math.max(0, cur); }
+  const target = web.pullBase + Math.min(cfg.webPullMaxSpeed, yank * cfg.webPullMultiplier);
+  if (cur < target) addScaled(rig.velocity, rig.velocity, _pd, target - cur);
   web.length = Math.max(cfg.minRopeLength, Math.min(web.length, d));
   web.targetLength = Math.min(web.targetLength, web.length);
   return yank;

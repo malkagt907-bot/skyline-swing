@@ -7,7 +7,7 @@ import { CONFIG } from './config.js';
 import { createRig, createHand, respawnRig } from './rig.js';
 import { setupXR } from './xr.js';
 import { createGrid, raycast } from './physics/collision.js';
-import { createWeb, attachWeb, detachWeb, findWebTarget } from './physics/web.js';
+import { createWeb, attachWeb, detachWeb, releaseWeb, findWebTarget } from './physics/web.js';
 import { createSimState, runFrame } from './physics/step.js';
 import { v3, len } from './physics/vec.js';
 import { arenaBoxes } from './world/arenaLayout.js';
@@ -112,7 +112,7 @@ function updateWebs(frameDt) {
         xrInput.pulse(h.side, 0.15, 15);
       }
     }
-    if (h.triggerReleased && w.active) { detachWeb(w); xrInput.pulse(h.side, 0.2, 15); }
+    if (h.triggerReleased && w.active) { releaseWeb(w, rig, CONFIG); xrInput.pulse(h.side, 0.2, 15); }
   }
   // rumble while pulling a web (stronger yank = stronger buzz), or while Grip-reeling (old mode)
   reelBuzzT -= frameDt;

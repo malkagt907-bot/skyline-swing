@@ -124,3 +124,16 @@ User: Gorilla Tag movement is good (will upgrade later). Next: user finishes a p
 - Haptics: buzz while pulling, stronger for harder yanks. Desktop: Shift+G = yank hands back.
 - Tests: 40 passing (pull launches, harder = faster + cap, slow arm drift / hand forward / no web = no pull,
   release keeps momentum, grip+web doesn't reel).
+
+## 2026-12-10 — Swing makes sense (feedback: "hard to swing, pull has delay, doesn't push the way of the swing")
+- Probe: `node tests/swingSim.mjs` prints typical swings (speed, lowest point, best release). Found:
+  swings slow/floaty (~2.7 s to release point), yank mid-swing made it SLOWER (pulled straight at the
+  anchor), fast run → web lost speed when the rope snapped tight (outward speed was just deleted).
+- Fixes (all config.js): `swingGravityScale` 1.8 (heavier gravity only while on a taut web),
+  `ropeCatchKeep` 0.8 (rope snap turns fall/run speed into swing speed: ts → sqrt(ts² + (k·lost)²),
+  no energy gain in normal swings), pull direction bent toward the swing (`webPullSwingBlend` 0.6),
+  pull is now ADDITIVE per yank (speed at yank start + yank × 3.0, add capped `webPullMaxSpeed` 16),
+  pull uses the newest hand sample (no smoothing delay), min yank 1.0 m/s,
+  release pop on the upswing (`releaseBoost` 1.5 along motion, `releaseUpBoost` 1.5 up).
+- Result (probe): ~20% quicker swings, mid-swing yank +4–5 m/s, fast run keeps its speed. 45 tests pass.
+- Public Spider-Man info is thin: pendulum base + "custom hero states"/player control over pure physics.
