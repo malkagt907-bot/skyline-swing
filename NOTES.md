@@ -109,3 +109,6 @@ Fix: standEye = highest head height seen (A resets it); bodyLower = standEye × 
 whenever standEye grows. Dropped the hand-based measurement + handsIntoFloor. bodyHeightRatio 0.40
 (photo: relaxed fists at ~54% of eye height → 0.46 = just touching; 0.40 = hands ~6% of eye height into floor).
 HUD (left wrist) now shows "eye X m" = your game eye height.
+
+## Movement approved (2026-12-10)
+User: Gorilla Tag movement is good (will upgrade later). Next: user finishes a player model, we connect it, then Spider-Man web movement.

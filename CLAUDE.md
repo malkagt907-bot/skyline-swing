@@ -219,10 +219,10 @@ At the end of each milestone: summarize what changed, how to test it on the Ques
 
 ## Current state (update after every session)
 
-- Milestone: **1 done; 2 + 3 built** on the tiny map. Playtest 2 "really good" → added GT climbing fixes (surfaceStick, wallPushOffSpeed), Grip = hold walls (gripHold), height from relaxed hands (bodyHeightRatio). Next: Spider-Man movement work.
+- Milestone: **1 done; 2 (Gorilla movement) APPROVED by user 2026-12-10** ("good, will upgrade later"); 3 built. Body = torso only (standEye tracking).
 - Run: `npm start` → http://localhost:8080 ; tests: `npm test` (34 passing). Live: https://malkagt907-bot.github.io/skyline-swing/ (push to main = deploy)
 - Physics: physics/{vec,handTracker,collision,gorilla,locomotion,web,step}.js — gorilla.js = GT hand port (per frame); step.js shared by game and tests
 - Added assists (all in config.js): swingMinHeight, wallPivotAssist, swingAssist, maxHandDepth glitch guard
 - Last tuned values: see NOTES.md tuning log
 - Known issues: see NOTES.md
-- Next step: user playtests on Quest 3S → translate feel feedback into config.js changes. Then M4 (test district).
+- Next step: user is making a player model → connect it (ask for .glb, rigged or simple). Then Spider-Man web movement work (M3 tuning).
