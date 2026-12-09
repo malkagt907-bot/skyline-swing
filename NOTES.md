@@ -86,3 +86,17 @@ where relaxed hands hold you up.
   (1.6 m eye → ~0.62–0.67 m in game.)
 - "Less stick, wall-run like Lucio, climb without sticking": surfaceStick 0.03→0.01, wallPushOffSpeed 1.5→0.8.
   Grip-hold is the way to really stick now. Added wall-run test. 32 passing.
+
+## GT research pass (2026-12-09)
+Re-read GorillaLocomotion Player.cs + Surface.cs (github.com/Another-Axiom/GorillaLocomotion). Inspector values
+(velocityLimit, maxJumpSpeed, jumpMultiplier, history size) are NOT in the repo (prefab only).
+Fixed to match GT exactly:
+- Slip: first sweep always 0.001 (handSlipOneHand); final sweep 0.03 only while BOTH hands touch, else 0.001.
+  (We used 0.03 everywhere → hands slid on surfaces more than GT.)
+- Final sweep hit also counts as touching (GT sets handColliding there too).
+- Unstick: needs >unStickDistance AND a clear line head→hand (no unsticking through walls); uses arm-clamped hand.
+- pushMinSpeed 0.4 → 0.3 (common GT velocityLimit).
+Kept on purpose (checked each by turning it off): catchSurfaces (off → slapping a wall while falling throws you
+~2 m off and you fall ~6 m), surfaceStick 0.01 + wallPushOffSpeed 0.8 (off → multi-stroke climb and wall-run fail
+with gentle VR hands). pushMultiplier 1.5 / maxPushSpeed 10 kept (user chose stronger than GT's 1.1 / 6.5).
+34 tests passing.

@@ -39,7 +39,7 @@ const _target = [v3(), v3()], _contrib = [v3(), v3()], _hitN = [v3(), v3()], _cu
 
 /** Sweep a sphere from `from` to `to`. On a hit, writes the resting center (pushed out to the full
  *  radius, plus a sliver of slide along the surface) into out and returns true. */
-function castTo(world, from, to, r, cfg, out, outNormal) {
+function castTo(world, from, to, r, cfg, out, outNormal, slip) {
   sub(_m, to, from);
   const d = len(_m);
   if (d < 1e-9) return false;
@@ -51,7 +51,7 @@ function castTo(world, from, to, r, cfg, out, outNormal) {
   // Slide: a small part of the leftover move continues along the surface (0 = glue, 1 = ice).
   sub(_rem, to, out);
   addScaled(_rem, _rem, _hit.normal, -dot(_rem, _hit.normal));
-  addScaled(out, out, _rem, cfg.handSlip);
+  addScaled(out, out, _rem, slip);
   copy(outNormal, _hit.normal);
   return true;
 }
@@ -96,7 +96,8 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
     // Sticky surfaces: a hand already touching stays on until it moves surfaceStick off the surface
     // (in VR there is no real wall, so without this a hand drifting 1 cm back loses its grip).
     if (h.wasContact && cfg.surfaceStick > 0) addScaled(_end, _end, h.normal, -cfg.surfaceStick);
-    h.contact = castTo(world, h.anchor, _end, r, cfg, _cur, _hitN[i]);
+    // GT: the first sweep always uses the one-hand slip (0.001 = practically glued).
+    h.contact = castTo(world, h.anchor, _end, r, cfg, _cur, _hitN[i], cfg.handSlipOneHand);
     if (h.contact) {
       sub(_contrib[i], h.wasContact ? h.anchor : _cur, T);
       // A hand held on only by surfaceStick (moving away from the surface) never pulls you toward
@@ -144,7 +145,7 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
   if (both) scale(_fix, _fix, 0.5);
   if (len(_mv) > 1e-9) {
     add(_end, _head, _mv);
-    if (castTo(world, _head, _end, cfg.headRadius, cfg, _cur, _off)) sub(_mv, _cur, _head);
+    if (castTo(world, _head, _end, cfg.headRadius, cfg, _cur, _off, 0)) sub(_mv, _cur, _head);
     add(rig.position, rig.position, _mv);
   }
 
@@ -156,7 +157,10 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
     const T = _target[i];
     add(T, T, _mv);                                         // body moved, so did the real hand
     if (h.grabbing) { /* grabbed hand stays locked where it is */ }
-    else if (castTo(world, h.anchor, T, r, cfg, _cur, _hitN[i])) { copy(h.anchor, _cur); copy(h.normal, _hitN[i]); }
+    // GT: slip is 0.03 only while BOTH hands touch, else 0.001. A hit here also counts as touching.
+    else if (castTo(world, h.anchor, T, r, cfg, _cur, _hitN[i], both ? cfg.handSlip : cfg.handSlipOneHand)) {
+      copy(h.anchor, _cur); copy(h.normal, _hitN[i]); h.contact = true;
+    }
     else copy(h.anchor, T);
     if (h.contact) { touching++; if (Math.abs(h.normal.y) < 0.5) { onWall = true; copy(_wallN, h.normal); } }
   }
@@ -202,9 +206,15 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
   for (let i = 0; i < hands.length; i++) {
     const h = hands[i];
     if (!h.contact) continue;
-    add(_end, rig.position, h.gripPos);
-    sub(_m, _end, h.anchor);
-    if (len(_m) > cfg.unStickDistance) { copy(h.anchor, _end); h.contact = false; h.grabbing = false; }
+    const T = _target[i];                                   // current (arm-clamped) hand position
+    sub(_m, T, h.anchor);
+    if (len(_m) <= cfg.unStickDistance) continue;
+    // GT: only let go if nothing is between your head and your real hand (no unsticking through a wall).
+    add(_head, rig.position, headLocal);
+    sub(_off, T, _head);
+    const d = len(_off);
+    if (d > r && sphereCast(world, _head, scale(_dir, _off, 1 / d), d - r, r * cfg.handCastPrecision, _hit)) continue;
+    copy(h.anchor, T); h.contact = false; h.grabbing = false;
   }
   return touching;
 }

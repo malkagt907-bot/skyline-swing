@@ -367,3 +367,38 @@ test('wall run: running along a wall with hand taps keeps your speed and you sta
   assert.ok(s.rig.position.y > 1.5, `height ${s.rig.position.y.toFixed(2)} m`);
   assert.ok(s.rig.position.x > 9.8 && s.rig.position.x < 11, `x ${s.rig.position.x.toFixed(2)}`);
 });
+
+// --- Exact Gorilla Tag rules (from GorillaLocomotion Player.cs) ------------------------------------
+
+test('GT slip: one hand on the floor barely slides; two hands slide a little more', () => {
+  const slide = (twoHands) => {
+    const s = setup();
+    handsAt(s, 0.3, -0.3, false);
+    s.hands[1].connected = true; if (twoHands) s.hands[0].connected = true;
+    let y = 0.3;
+    run(s, 0.3, () => { if (y > 0.03) y -= 1 * FRAME; s.hands.forEach((h, i) => set(h.gripPos, i ? 0.2 : -0.2, y, -0.3)); });
+    // drag the hand sideways along the floor, pressing down; measure slide only while touching
+    let x = 0.2, a0 = null, a1 = null;
+    run(s, 0.5, () => {
+      x += 0.5 * FRAME; y -= 0.05 * FRAME;
+      set(s.hands[1].gripPos, x, y, -0.3); if (twoHands) set(s.hands[0].gripPos, -0.2, y, -0.3);
+      if (s.hands[1].contact) { if (a0 === null) a0 = s.hands[1].anchor.x; a1 = s.hands[1].anchor.x; }
+    });
+    assert.ok(a0 !== null, 'hand touched the floor');
+    return a1 - a0;
+  };
+  const one = slide(false), two = slide(true);
+  assert.ok(Math.abs(one) < 0.01, `one hand slid ${one.toFixed(3)} m`);
+  assert.ok(Math.abs(two) >= Math.abs(one), `two hands ${two.toFixed(3)} vs one ${one.toFixed(3)}`);
+});
+
+test('GT unstick: a stuck hand does not let go through a wall between head and hand', () => {
+  const s = setup(undefined, { x: 10.2, y: 0, z: -20 });
+  s.hands[0].connected = false;
+  const h = s.hands[1]; h.connected = true;
+  let x = reachWall(s, 1, 0.4);
+  assert.ok(h.contact);
+  // shove the real hand 1.2 m "into" the building (further than unStickDistance)
+  run(s, 0.1, () => { x += 12 * FRAME; set(h.gripPos, Math.min(x, 1.5), 0.4, 0.15); });
+  assert.ok(s.rig.position.x < 11, 'body never goes through the wall');
+});

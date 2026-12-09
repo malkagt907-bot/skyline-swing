@@ -220,7 +220,7 @@ At the end of each milestone: summarize what changed, how to test it on the Ques
 ## Current state (update after every session)
 
 - Milestone: **1 done; 2 + 3 built** on the tiny map. Playtest 2 "really good" → added GT climbing fixes (surfaceStick, wallPushOffSpeed), Grip = hold walls (gripHold), height from relaxed hands (bodyHeightRatio). Next: Spider-Man movement work.
-- Run: `npm start` → http://localhost:8080 ; tests: `npm test` (32 passing). Live: https://malkagt907-bot.github.io/skyline-swing/ (push to main = deploy)
+- Run: `npm start` → http://localhost:8080 ; tests: `npm test` (34 passing). Live: https://malkagt907-bot.github.io/skyline-swing/ (push to main = deploy)
 - Physics: physics/{vec,handTracker,collision,gorilla,locomotion,web,step}.js — gorilla.js = GT hand port (per frame); step.js shared by game and tests
 - Added assists (all in config.js): swingMinHeight, wallPivotAssist, swingAssist, maxHandDepth glitch guard
 - Last tuned values: see NOTES.md tuning log

@@ -33,11 +33,12 @@ export const CONFIG = {
   // --- Gorilla hand-push locomotion ---
   pushMultiplier: 1.5,     // launch speed = hand speed × this. Main "jump power" knob
   maxPushSpeed: 10,         // cap on speed you can get from hands alone
-  pushMinSpeed: 0.4,       // m/s: slower hand movement while touching = you just hold still (Gorilla Tag 'velocityLimit')
+  pushMinSpeed: 0.3,       // m/s: slower hand movement while touching = you just hold still (Gorilla Tag 'velocityLimit')
   catchSurfaces: true,     // true = a gentle touch catches walls (no bump-off). false = exactly like the original GT code
   surfaceStick: 0.01,      // m: a touching hand stays stuck until pulled this far off the surface (higher = stickier walls)
   wallPushOffSpeed: 0.8,   // m/s: pushing off a wall slower than this keeps you on it; faster = wall jump
-  handSlip: 0.03,          // 0 = hands glue to surfaces, 1 = ice (Gorilla Tag default 0.03)
+  handSlip: 0.03,          // slide while BOTH hands touch (GT defaultSlideFactor)
+  handSlipOneHand: 0.001,  // slide with one hand / first sweep (GT: 0.001). 0 = glue, 1 = ice
   maxArmLength: 1.5,       // m: hands can't reach further than this from your head
   unStickDistance: 1.0,    // m: a stuck hand pulled this far from where it's stuck lets go
   handCastPrecision: 0.995,// GT 'precision': sweeps use a slightly smaller sphere so sliding along a surface doesn't scrape
