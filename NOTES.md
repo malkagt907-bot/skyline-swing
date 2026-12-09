@@ -100,3 +100,12 @@ Kept on purpose (checked each by turning it off): catchSurfaces (off → slappin
 ~2 m off and you fall ~6 m), surfaceStick 0.01 + wallPushOffSpeed 0.8 (off → multi-stroke climb and wall-run fail
 with gentle VR hands). pushMultiplier 1.5 / maxPushSpeed 10 kept (user chose stronger than GT's 1.1 / 6.5).
 34 tests passing.
+
+## Body height bug fix (2026-12-10, playtest 4)
+User: "it's counting the legs, can't reach the ground without crouching". Sent photos: wants torso-only body
+(relaxed hands = floor). Cause: height was measured ONCE at the first frame the head passed 0.8 m after
+ENTER VR (often while still bending / putting the headset on) → measured short → too tall when standing.
+Fix: standEye = highest head height seen (A resets it); bodyLower = standEye × (1 − bodyHeightRatio) updates
+whenever standEye grows. Dropped the hand-based measurement + handsIntoFloor. bodyHeightRatio 0.40
+(photo: relaxed fists at ~54% of eye height → 0.46 = just touching; 0.40 = hands ~6% of eye height into floor).
+HUD (left wrist) now shows "eye X m" = your game eye height.

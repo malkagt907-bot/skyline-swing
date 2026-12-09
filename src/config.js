@@ -9,8 +9,7 @@ export const CONFIG = {
   // --- Player / spawn ---
   spawn: { x: 0, y: 0, z: 3 },   // rig origin = your real-world floor
   playerEyeHeight: 0.62,         // tests + typical result of the VR measurement below
-  bodyHeightRatio: 0.39,         // VR: your game eye height = real eye height × this (gorilla-short). Lower = shorter body
-  handsIntoFloor: 0.15,          // m: relaxed hanging hands sit this far "into" the floor (higher = shorter body; bend arms a little to touch)
+  bodyHeightRatio: 0.40,         // VR: game eye height = real standing eye height × this. 0.46 = relaxed hands just touch the floor; lower = shorter, hands reach deeper
   minEyeHeight: 0.45,            // m: never shorter than this
   autoBodyHeight: true,          // false = use your real height (you have to crouch to touch the floor)
   desktopEyeHeight: 0.62,        // desktop debug only (same short body as VR)

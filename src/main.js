@@ -65,19 +65,14 @@ const handViews = createHandViews(scene, rigGroup, hands);
 const webViews = createWebViews(scene);
 const desktop = createDesktopMode(renderer.domElement, camera, rig, hands);
 
-// Gorilla body height: the tracking space is lowered by bodyLower so that your hands, hanging
-// relaxed at your sides, rest on the floor (a bit into it → they hold your body up, like GT).
-// Measured at VR start and whenever you press A. If both hands are hanging down, their real height
-// is used; otherwise it's estimated from your eye height (relaxed hands ≈ half your eye height).
-let bodyLower = 0, needCalibrate = false;
+// Gorilla body = torso only (no legs): the tracking space is lowered by bodyLower so your hands,
+// hanging relaxed at your sides, rest on the floor. Your standing eye height is tracked as the
+// HIGHEST your head has been (so putting the headset on while bent over, or crouching, can't make
+// you tall). A resets it (stand straight). Relaxed hands hang at ~54% of eye height.
+let bodyLower = 0, standEye = 0;
 
-function measureBodyLower(eyeY, old) {
-  let lower = eyeY * (1 - CONFIG.bodyHeightRatio);              // estimate from eye height
-  if (hands[0].connected && hands[1].connected) {
-    const hy = Math.min(hands[0].gripPos.y, hands[1].gripPos.y) + old; // real hand height
-    if (hy < eyeY * 0.6) lower = hy + CONFIG.handsIntoFloor;     // arms are hanging → use them
-  }
-  return Math.max(0, Math.min(lower, eyeY - CONFIG.minEyeHeight));
+function bodyLowerFor(eyeY) {
+  return Math.max(0, Math.min(eyeY * (1 - CONFIG.bodyHeightRatio), eyeY - CONFIG.minEyeHeight));
 }
 
 function respawn() {
@@ -86,10 +81,10 @@ function respawn() {
   webs.forEach(detachWeb);
 }
 
-renderer.xr.addEventListener('sessionstart', () => { needCalibrate = true; respawn(); document.body.classList.add('in-vr'); });
+renderer.xr.addEventListener('sessionstart', () => { standEye = 0; respawn(); document.body.classList.add('in-vr'); });
 renderer.xr.addEventListener('sessionend', () => {
   document.body.classList.remove('in-vr');
-  bodyLower = 0;
+  bodyLower = 0; standEye = 0;
   hands.forEach((h) => { h.connected = false; });
   desktop.resetCamera();
 });
@@ -137,13 +132,13 @@ renderer.setAnimationLoop(() => {
   // 1) Input → shared hand state
   let actions = { respawn: false, toggleHud: false };
   if (inXR) {
-    if (rightHand.primaryPressed) needCalibrate = true;  // A also re-measures your height (stand straight, arms relaxed)
+    if (rightHand.primaryPressed) standEye = 0;       // A also re-measures your height (stand straight)
     xrInput.update(bodyLower);
-    if (needCalibrate && camera.position.y > 0.8) {
+    if (camera.position.y > standEye && camera.position.y > 0.5) {
+      standEye = camera.position.y;
       const old = bodyLower;
-      bodyLower = CONFIG.autoBodyHeight ? measureBodyLower(camera.position.y, old) : 0;
+      bodyLower = CONFIG.autoBodyHeight ? bodyLowerFor(standEye) : 0;
       for (const h of hands) h.gripPos.y -= bodyLower - old;
-      needCalibrate = false;
     }
     actions.respawn = rightHand.primaryPressed;     // A
     actions.toggleHud = leftHand.secondaryPressed;  // Y (wrist menu arrives in Milestone 5)
@@ -189,7 +184,7 @@ renderer.setAnimationLoop(() => {
   handViews.update(handWorld);
   const eye = { x: rig.position.x + sim.headLocal.x, y: rig.position.y + sim.headLocal.y, z: rig.position.z + sim.headLocal.z };
   webViews.update(frameDt, webs, handWorld, targets, eye);
-  hud.update(frameDt, physicsMs, renderer.info, inXR, `speed ${len(rig.velocity).toFixed(1)} m/s`);
+  hud.update(frameDt, physicsMs, renderer.info, inXR, `speed ${len(rig.velocity).toFixed(1)} m/s · eye ${(inXR ? standEye - bodyLower : CONFIG.desktopEyeHeight).toFixed(2)} m`);
 
   renderer.render(scene, camera);
 });
