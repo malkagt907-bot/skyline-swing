@@ -137,3 +137,16 @@ User: Gorilla Tag movement is good (will upgrade later). Next: user finishes a p
   release pop on the upswing (`releaseBoost` 1.5 along motion, `releaseUpBoost` 1.5 up).
 - Result (probe): ~20% quicker swings, mid-swing yank +4–5 m/s, fast run keeps its speed. 45 tests pass.
 - Public Spider-Man info is thin: pendulum base + "custom hero states"/player control over pure physics.
+
+## 2026-12-10 — Playtest video fixes ("too fast, still not good")
+- Watched the user's Quest video (frames via ffmpeg). Seen: webbing low on a wall from the floor yanked
+  the player (speed 2 → 11 m/s), speeds 21–28 m/s in the 22 m street, slamming into walls.
+- Probe `node tests/streetSim.mjs` reproduces it in the real arena. Causes + fixes:
+  1. Swing-height assist shortened a low web from 19 m to 3 m at 12 m/s → violent reel. Now webs lower than
+     `swingHighAnchor` (15 m) shorten at most `swingMaxShorten` (10%); high webs still lift you off the floor.
+  2. Relaxed arm motion counted as yanks (each added ~5 m/s). Now `webPullMinSpeed` 1.8, `webPullCooldown`
+     0.4 s between yanks, pulls never exceed `webPullSpeedCap` 15, add per yank ≤ 7 (×2.2).
+     Note: with a web high above, yank DOWN along the rope (pure backward barely counts).
+  3. Calmer numbers: maxSpeed 20 (soft), swingGravityScale 1.4, swingAssist 1.5, ropeCatchKeep 0.6,
+     release pops 1.0/1.0, autoShortenSpeed 11.
+- Result: street swings top out ~14–17 m/s (was 21–28), low web from floor ≤ 4 m/s. 48 tests pass.

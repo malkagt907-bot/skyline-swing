@@ -22,7 +22,7 @@ export const CONFIG = {
   // --- Gravity / body ---
   gravity: -9.81,
   airDrag: 0.04,           // per second, always on (keeps speed controllable)
-  maxSpeed: 32,            // soft limit: above this, extra drag kicks in (not a hard clamp)
+  maxSpeed: 20,            // soft limit: above this, extra drag kicks in (not a hard clamp)
   overspeedDrag: 1.5,      // strength of that extra drag
   groundFriction: 5,       // per second, horizontal slow-down while feet are on the ground
   headRadius: 0.18,        // head collider (keeps you out of walls)
@@ -49,22 +49,26 @@ export const CONFIG = {
   webMaxRange: 70,
   aimAssistAngle: 6,       // degrees: forgiving cone if the ray narrowly misses
   webPull: true,           // yank a web hand back (away from the anchor) = launch toward it (BattleGlide style)
-  webPullMultiplier: 3.0,  // launch speed = how fast you yank × this. Main "pull power" knob
-  webPullMinSpeed: 1.0,    // m/s: hand moving back slower than this does nothing (so normal arm moves don't pull)
+  webPullMultiplier: 2.2,  // speed added = how fast you yank × this. Main "pull power" knob
+  webPullMinSpeed: 1.8,    // m/s: hand moving back slower than this does nothing (so normal arm moves don't pull)
+  webPullCooldown: 0.4,    // s: after a yank, wait this long before the next one counts
+  webPullSpeedCap: 15,     // m/s: pulling never takes you faster than this (swinging can go a bit faster)
   webPullSwingBlend: 0.6,  // 0 = pull straight at the anchor, 1 = pull fully along your swing direction
-  webPullMaxSpeed: 16,     // m/s: most speed a single pull can add
+  webPullMaxSpeed: 7,      // m/s: most speed a single pull can add
   gripReel: false,         // true = old style: hold Grip with a web to reel in automatically
   reelSpeed: 9,            // m/s rope shortening while Grip held (only if gripReel)
   reelAcceleration: 16,    // m/s² pull toward the anchor while Grip held (only if gripReel)
   minRopeLength: 1.5,
   wallPivotAssist: 0.85,   // 0 = pure physics (swing into the wall), 1 = pivot directly above your line
   swingMinHeight: 3,       // m: rope auto-shortens so the lowest point of a swing stays this far above the floor
-  autoShortenSpeed: 12,    // m/s: how fast that auto-shortening happens
-  swingAssist: 3.0,        // m/s² extra push along your swing direction while the rope is taut
-  swingGravityScale: 1.8,  // gravity × this while hanging on a taut web: quicker, weightier swings (1 = real)
-  ropeCatchKeep: 0.8,      // 0..1: when the rope snaps tight, this much of your fall/run speed turns into swing speed
-  releaseBoost: 1.5,       // m/s extra along your motion when you let go on the upswing
-  releaseUpBoost: 1.5,     // m/s extra upward when you let go on the upswing
+  autoShortenSpeed: 11,    // m/s: how fast that auto-shortening happens
+  swingMaxShorten: 0.1,    // 0..1: for LOW webs, the auto-shortening never takes more than this part of the rope
+  swingHighAnchor: 15,     // m above the street: webs at least this high are "real swings" (full lift off the floor)
+  swingAssist: 1.5,        // m/s² extra push along your swing direction while the rope is taut
+  swingGravityScale: 1.4,  // gravity × this while hanging on a taut web: quicker, weightier swings (1 = real)
+  ropeCatchKeep: 0.6,      // 0..1: when the rope snaps tight, this much of your fall/run speed turns into swing speed
+  releaseBoost: 1.0,       // m/s extra along your motion when you let go on the upswing
+  releaseUpBoost: 1.0,     // m/s extra upward when you let go on the upswing
   webSag: 0.35,            // visual sag when slack
   chestOffset: 0.4,        // rope attaches this far below the head
 

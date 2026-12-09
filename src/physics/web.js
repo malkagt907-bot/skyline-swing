@@ -12,7 +12,7 @@ import { v3, set, copy, sub, scale, addScaled, dot, len, dist, normalize } from 
 
 export function createWeb(side) {
   // anchor = physics pivot; visualAnchor = where the web actually sticks (drawn).
-  return { side, active: false, anchor: v3(), visualAnchor: v3(), length: 0, targetLength: 0, taut: false, pulling: false, pullBase: 0 };
+  return { side, active: false, anchor: v3(), visualAnchor: v3(), length: 0, targetLength: 0, taut: false, pulling: false, pullBase: 0, pullCooldown: 0 };
 }
 
 /**
@@ -37,12 +37,17 @@ export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 
   web.targetLength = web.length;
   if (groundY !== null && cfg.swingMinHeight > 0) {
     const maxLen = anchor.y - groundY - cfg.swingMinHeight - ropeToFeet;
-    web.targetLength = Math.max(cfg.minRopeLength, Math.min(web.length, maxLen));
+    // High anchor = a real swing: shorten as needed so the swing clears the street.
+    // Low anchor (a spot just above the street): never shorten more than swingMaxShorten, or it
+    // would reel you violently into the wall.
+    const lowAnchor = anchor.y - groundY < cfg.swingHighAnchor;
+    const floor = lowAnchor ? web.length * (1 - cfg.swingMaxShorten) : 0;
+    web.targetLength = Math.max(cfg.minRopeLength, floor, Math.min(web.length, maxLen));
   }
   web.taut = false;
 }
 
-export function detachWeb(web) { web.active = false; web.taut = false; web.pulling = false; }
+export function detachWeb(web) { web.active = false; web.taut = false; web.pulling = false; web.pullCooldown = 0; }
 
 /**
  * Let go of a web (trigger released). Keeps all momentum; if you let go while swinging upward on
@@ -111,14 +116,20 @@ export function applyWeb(web, rig, point, reeling, cfg, dt) {
  * So a yank ADDS speed on top of your swing, but holding one yank never stacks up into a runaway.
  * The added part is capped at webPullMaxSpeed. Returns the yank speed (0 = none).
  */
-export function applyWebPull(web, rig, point, handVel, cfg) {
+export function applyWebPull(web, rig, point, handVel, cfg, dt = 0) {
+  web.pullCooldown = Math.max(0, web.pullCooldown - dt);
   if (!web.active || !cfg.webPull) { web.pulling = false; return 0; }
   sub(_d, web.anchor, point);
   const d = len(_d);
   if (d < 1e-6) return 0;
   scale(_n, _d, 1 / d);
   const yank = -dot(handVel, _n);
-  if (yank < cfg.webPullMinSpeed) { web.pulling = false; return 0; }
+  if (yank < cfg.webPullMinSpeed) {
+    if (web.pulling) web.pullCooldown = cfg.webPullCooldown;   // one yank done → short rest before the next
+    web.pulling = false;
+    return 0;
+  }
+  if (!web.pulling && web.pullCooldown > 0) return 0;
   // Pull direction: toward the anchor, bent toward the way you're already swinging, so a yank
   // mid-swing throws you along the swing (not straight into the wall).
   addScaled(_t, rig.velocity, _n, -dot(rig.velocity, _n));
@@ -128,7 +139,8 @@ export function applyWebPull(web, rig, point, handVel, cfg) {
   normalize(_pd, _pd);
   const cur = dot(rig.velocity, _pd);
   if (!web.pulling) { web.pulling = true; web.pullBase = Math.max(0, cur); }
-  const target = web.pullBase + Math.min(cfg.webPullMaxSpeed, yank * cfg.webPullMultiplier);
+  // Adds on top of your speed, but a pull never takes you past webPullSpeedCap (no runaway speed).
+  const target = Math.min(Math.max(web.pullBase, cfg.webPullSpeedCap), web.pullBase + Math.min(cfg.webPullMaxSpeed, yank * cfg.webPullMultiplier));
   if (cur < target) addScaled(rig.velocity, rig.velocity, _pd, target - cur);
   web.length = Math.max(cfg.minRopeLength, Math.min(web.length, d));
   web.targetLength = Math.min(web.targetLength, web.length);
