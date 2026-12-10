@@ -237,3 +237,17 @@ web hand back, which flies you toward the spot you webbed (video 1: up the wall;
 - Bot: pulls every swing (like players), looks up for a target if none, steers on predicted drift.
   Results: street chain avg height 24–28 m, ~18 m/s, peak ≤ 4.4 g. 80 random styles: 1 rope bump (was 21).
 - 60 tests.
+
+## 2026-12-11 (3) — playtest: "pull NOT WORKING AT ALL" (standing in the street, web the wall, pull = nothing)
+Cause (reproduced in tests/groundPull.probe.mjs): standing still, the swing pivot had been moved
+straight above you (wallPivotAssist), so a pull only lifted you a bit and you hung there. And the pull
+counted only the hand speed exactly along the rope: a natural pull (back + down) with a high web read ~1 m/s.
+- Zip: slower than `webZipMaxSpeed 6`, a pull snaps the pivot back to where the web really sticks → you fly
+  to the wall. Hand pull within ~65° of "away from the web" (`webPullAngleCos 0.4`) counts at ~full arm speed.
+- Zip landing: speed INTO the web's wall is braked smoothly (`webArriveDecel 20`, stop `webArriveDist 0.5`),
+  sliding up/along it is kept. Was 54–73 g slam → ≤ 6 g.
+- Hands slide past walls while carried by a tight web faster than `webHandGhostSpeed 2.5` (they used to catch
+  the wall and stop you dead = the "glitch" stop at the wall).
+- webPullAccel 35 → 40.
+- Tests: 3 zip tests; random-styles test now starts already swinging (zips from the street are their own
+  tests); street chain test checks rope jolts (floor landings allowed). 63 tests.

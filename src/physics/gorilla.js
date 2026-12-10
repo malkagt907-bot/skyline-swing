@@ -67,7 +67,10 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
   let touching = 0;
   // Fast (swinging/falling): hands brush past walls instead of catching on them, so a hand touching
   // a building at swing speed never stops you dead. The body still slides along walls. Grip grabs.
-  const fast = cfg.handGhostSpeed > 0 && len(rig.velocity) > cfg.handGhostSpeed;
+  // Same while a web is carrying you (zipping / swinging on a tight web): your hands slide up the wall
+  // with you instead of stopping you dead against it.
+  const sp = len(rig.velocity);
+  const fast = cfg.handGhostSpeed > 0 && (sp > cfg.handGhostSpeed || (rig.webPull && sp > cfg.webHandGhostSpeed));
 
   // 1+2) targets and first sweep
   for (let i = 0; i < hands.length; i++) {

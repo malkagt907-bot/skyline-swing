@@ -45,6 +45,7 @@ export const CONFIG = {
   handTeleportDistance: 0.6, // m: a hand jumping further than this in one frame is a tracking glitch → ignored
   gripHold: true,          // Grip (no web on that hand) = grab and stick to walls/ledges, even pulling away from them
   handGhostSpeed: 9,       // m/s: faster than this, hands brush past walls (no dead stop at swing speed). 0 = off
+  webHandGhostSpeed: 2.5, // m/s: on a tight web and moving faster than this, hands slide past walls too (zip up the wall)
   gripReach: 0.08,         // m: Grip grabs a surface this close to your hand (no need to touch exactly)
 
   // --- Webs ---
@@ -56,8 +57,12 @@ export const CONFIG = {
   webPullMinSpeed: 1.0,    // m/s: hand moving back slower than this does nothing (so normal arm moves don't pull)
   webPullSpeedCap: 20,     // m/s: pulling never takes you faster than this (swinging can go a bit faster)
   webPullSwingBlend: 0,    // 0 = pull straight at the anchor, 1 = pull fully along your swing direction
-  webPullAccel: 35,        // m/s²: a pull adds speed at most this fast (~4 g): smooth, follows your arm
+  webPullAccel: 40,        // m/s²: a pull adds speed at most this fast (~4 g): smooth, follows your arm
   webPullFollow: 0.3,      // s: after a short sharp pull, its speed keeps arriving (smoothly) for up to this long
+  webPullAngleCos: 0.4,    // a hand pull within ~65° of 'straight away from the web' counts at (almost) full arm speed
+  webZipMaxSpeed: 6,       // m/s: slower than this, a pull zips you to where the web really sticks (not the swing pivot)
+  webArriveDecel: 20,      // m/s²: zipping to a wall, you brake this smoothly over the last metres (no slam)
+  webArriveDist: 0.5,      // m: ...and come to rest about this far from where the web sticks
   webPullMaxSpeed: 12,     // m/s: most speed a single pull can add
   gripReel: false,         // true = old style: hold Grip with a web to reel in automatically
   reelSpeed: 9,            // m/s rope shortening while Grip held (only if gripReel)

@@ -12,7 +12,7 @@ import { v3, set, copy, sub, scale, addScaled, dot, len, dist, normalize } from 
 
 export function createWeb(side) {
   // anchor = physics pivot; visualAnchor = where the web actually sticks (drawn).
-  return { side, active: false, anchor: v3(), visualAnchor: v3(), length: 0, targetLength: 0, taut: false, pulling: false, pullBase: 0, pullCooldown: 0, caught: 0, pullT: 0, pullTarget: 0 };
+  return { side, active: false, anchor: v3(), visualAnchor: v3(), length: 0, targetLength: 0, taut: false, pulling: false, pullBase: 0, pullCooldown: 0, caught: 0, pullT: 0, pullTarget: 0, zip: false, normal: v3(0, 1, 0) };
 }
 
 /**
@@ -26,6 +26,8 @@ export function createWeb(side) {
  */
 export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 1.2, surfaceNormal = null, vel = null) {
   web.active = true;
+  web.zip = false;
+  if (surfaceNormal) copy(web.normal, surfaceNormal); else set(web.normal, 0, 1, 0);
   copy(web.visualAnchor, anchor);
   copy(web.anchor, anchor);
   // Wall pivot assist: on a vertical wall, move the pivot out from the wall toward the player,
@@ -82,7 +84,7 @@ export function liftWebAnchor(hit, box, eyeY, cfg) {
   return hit;
 }
 
-export function detachWeb(web) { web.active = false; web.taut = false; web.pulling = false; web.pullCooldown = 0; web.caught = 0; }
+export function detachWeb(web) { web.zip = false; web.active = false; web.taut = false; web.pulling = false; web.pullCooldown = 0; web.caught = 0; }
 
 /**
  * Let go of a web (trigger released). Keeps all momentum; if you let go while swinging upward on
@@ -110,6 +112,15 @@ export function applyWeb(web, rig, point, reeling, cfg, dt) {
   const d = len(_d);
   if (d < 1e-6) return;
   scale(_n, _d, 1 / d);                       // unit, body → anchor
+  // Zip landing: flying in to where the web sticks, you slow down smoothly over the last metres
+  // (at most webArriveDecel) and arrive gently at the wall instead of slamming into it.
+  // (braking only your speed INTO the surface the web is on; sliding up/along it is kept)
+  if (web.zip && cfg.webArriveDecel > 0) {
+    const nm = web.normal;
+    const gap = (point.x - web.visualAnchor.x) * nm.x + (point.y - web.visualAnchor.y) * nm.y + (point.z - web.visualAnchor.z) * nm.z;
+    const vInto = -dot(rig.velocity, nm), vMax = Math.sqrt(2 * cfg.webArriveDecel * Math.max(0, gap - cfg.webArriveDist));
+    if (vInto > vMax) addScaled(rig.velocity, rig.velocity, nm, Math.min(vInto - vMax, 2.5 * cfg.webArriveDecel * dt));
+  }
   let pullIn = 0;   // metres the rope was actively shortened this step (auto-shorten + hold-reel)
 
   if (reeling) {
@@ -215,8 +226,22 @@ export function applyWebPull(web, rig, point, handVel, cfg, dt = 0) {
   const d = len(_d);
   if (d < 1e-6) return 0;
   scale(_n, _d, 1 / d);
-  const back = -dot(handVel, _n);
+  // Spider-Man zip: when you're slow (standing, hanging), a pull takes you to where the web REALLY
+  // sticks — the swing pivot (moved over your path for swinging) snaps back to the web's spot.
+  const hvx = handVel.x, hvy = handVel.y, hvz = handVel.z, hs = Math.hypot(hvx, hvy, hvz);
+  let back = -(hvx * _n.x + hvy * _n.y + hvz * _n.z);
+  // A pull "roughly away from the web" (back, down, back-and-down) counts at almost full arm speed,
+  // so a natural pull works even when the web is high above you.
+  if (hs > 0 && back > cfg.webPullAngleCos * hs) back = Math.max(back, hs * 0.9);
   const extra = back - cfg.webPullMinSpeed;
+  if (extra > 0 && !web.pulling && len(rig.velocity) < cfg.webZipMaxSpeed && dist(web.anchor, web.visualAnchor) > 0.01) {
+    copy(web.anchor, web.visualAnchor);
+    web.zip = true;
+    sub(_d, web.anchor, point);
+    const d2 = len(_d); if (d2 < 1e-6) return 0;
+    scale(_n, _d, 1 / d2);
+    web.length = Math.max(web.length, d2); web.targetLength = Math.max(web.targetLength, Math.min(web.length, d2));
+  }
   if (extra > 0) web.pullT = 0; else web.pullT += dt;
   if (extra <= 0 && (!web.pulling || web.pullT > cfg.webPullFollow)) { web.pulling = false; return 0; }
   // Pull direction: toward the anchor, bent toward the way you're already swinging (forward).
