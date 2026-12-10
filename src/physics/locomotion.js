@@ -13,6 +13,8 @@ export function createHandContact() {
 export function integrateBody(rig, cfg, dt) {
   const v = rig.velocity;
   v.y += cfg.gravity * dt;
+  // Heavier falling: in the air (no floor, no tight web) and going down, gravity × fallGravityScale.
+  if (!rig.grounded && !rig.webPull && v.y < 0) v.y += cfg.gravity * ((cfg.fallGravityScale || 1) - 1) * dt;
   const speed = len(v);
   let k = cfg.airDrag;
   if (speed > cfg.maxSpeed) k += cfg.overspeedDrag * (speed - cfg.maxSpeed) / cfg.maxSpeed;

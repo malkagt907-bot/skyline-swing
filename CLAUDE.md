@@ -220,9 +220,9 @@ At the end of each milestone: summarize what changed, how to test it on the Ques
 ## Current state (update after every session)
 
 - Milestone: **1 done; 2 (Gorilla movement) APPROVED by user 2026-12-10** ("good, will upgrade later"); 3 built. Body = torso only (standEye tracking).
-- Run: `npm start` → http://localhost:8080 ; tests: `npm test` (57 passing). Live: https://malkagt907-bot.github.io/skyline-swing/ (push to main = deploy)
+- Run: `npm start` → http://localhost:8080 ; tests: `npm test` (59 passing). Live: https://malkagt907-bot.github.io/skyline-swing/ (push to main = deploy)
 - Physics: physics/{vec,handTracker,collision,gorilla,locomotion,web,step}.js — gorilla.js = GT hand port (per frame); step.js shared by game and tests
 - Added assists (all in config.js): swingMinHeight, wallPivotAssist, swingAssist, maxHandDepth glitch guard
 - Last tuned values: see NOTES.md tuning log
 - Known issues: see NOTES.md
-- M3 web work 2026-12-10: web pull = yank the web hand back (additive, along the swing); swing gravity, rope-catch momentum, release pop. Grip-reel off (config gripReel). Probes: `node tests/swingSim.mjs`, `node tests/streetSim.mjs`. Video-fix pass done. BattleGlide pull-swing copied. Swing-chain bot `node tests/chainSim.mjs` (long 430 m street). Video-3 pass: webs lift high on walls (webAnchorAbove), soft rope catch, real pull (webTension). Next: user playtests swing feel; player model (.glb) later.
+- M3 web work 2026-12-10: web pull = yank the web hand back (additive, along the swing); swing gravity, rope-catch momentum, release pop. Grip-reel off (config gripReel). Probes: `node tests/swingSim.mjs`, `node tests/streetSim.mjs`. Video-fix pass done. BattleGlide pull-swing copied. Swing-chain bot `node tests/chainSim.mjs` (long 430 m street). Video-3 pass: webs lift high on walls (webAnchorAbove), soft rope catch, real pull (webTension). 12-11: smooth S-curve yank (webPullTime), fallGravityScale, faster. Next: user playtests swing feel; player model (.glb) later.

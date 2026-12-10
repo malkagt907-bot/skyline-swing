@@ -12,7 +12,7 @@ import { createSimState, runFrame } from '../src/physics/step.js';
 import { arenaBoxes } from '../src/world/arenaLayout.js';
 
 // Pure rope physics (no BattleGlide hold-reel / slack take-up), for the basic rope tests.
-const ROPE = { ...CONFIG, webHoldReel: 0, webTakeUpSlack: false, webTension: 0 };
+const ROPE = { ...CONFIG, webHoldReel: 0, webTakeUpSlack: false, webTension: 0, fallGravityScale: 1 };
 
 const FRAME = 1 / 72;
 
@@ -523,12 +523,38 @@ test('swing: steady swing never gains energy by itself (no runaway)', () => {
 });
 
 test('web pull mid-swing adds speed along the swing', () => {
-  const a = swingFrom(-6), b = swingFrom(-6);
+  const cfg = { ...CONFIG, webPullSpeedCap: 99 };   // (the cap has its own test)
+  const a = swingFrom(-6, undefined, cfg), b = swingFrom(-6, undefined, cfg);
   run(a, 0.8); run(b, 0.8);
   run(a, 0.2, () => { a.hands[1].gripPos.y -= 2.6 * FRAME; a.hands[1].gripPos.z += 1.5 * FRAME; }); // yank down along the rope
   run(b, 0.2);
+  run(a, 0.1); run(b, 0.1);                         // let the smooth pull finish easing in
   assert.ok(len(a.rig.velocity) > len(b.rig.velocity) + 2, `${len(a.rig.velocity).toFixed(1)} vs ${len(b.rig.velocity).toFixed(1)}`);
   assert.ok(-a.rig.velocity.z > -b.rig.velocity.z + 1, 'more forward speed');
+});
+
+test('a yank comes in smoothly: no one-frame kick (max ~6 g per frame), still adds its speed', () => {
+  const cfg = { ...CONFIG, webPullSpeedCap: 99 };
+  const a = swingFrom(-6, undefined, cfg), b = swingFrom(-6, undefined, cfg);
+  run(a, 0.8); run(b, 0.8);
+  let worst = 0, gain = 0, prev = { ...a.rig.velocity }, prevB = { ...b.rig.velocity };
+  run(a, 0.4, (t) => {
+    if (t < 0.15) a.hands[1].gripPos.y -= 4 * FRAME;   // a hard, fast yank
+    run(b, FRAME);
+    const da = Math.hypot(a.rig.velocity.x - prev.x, a.rig.velocity.y - prev.y, a.rig.velocity.z - prev.z);
+    const db = Math.hypot(b.rig.velocity.x - prevB.x, b.rig.velocity.y - prevB.y, b.rig.velocity.z - prevB.z);
+    worst = Math.max(worst, da - db);                  // extra change per frame caused by the yank
+    gain = Math.max(gain, len(a.rig.velocity) - len(b.rig.velocity));
+    prev = { ...a.rig.velocity }; prevB = { ...b.rig.velocity };
+  });
+  assert.ok(worst / FRAME / 9.81 < 6, `sharpest frame ${(worst / FRAME / 9.81).toFixed(1)} g`);
+  assert.ok(gain > 2.5, `added ${gain.toFixed(1)} m/s`);
+});
+
+test('falling in the air is heavier (fallGravityScale); rising and the floor are not affected', () => {
+  const s = setup([]); set(s.rig.position, 0, 50, 0); set(s.rig.velocity, 0, 0, 0);
+  run(s, 1);
+  assert.ok(-s.rig.velocity.y > 9.81 * CONFIG.fallGravityScale * 0.9, `fall speed after 1 s: ${(-s.rig.velocity.y).toFixed(1)}`);
 });
 
 test('release on the upswing gives a small launch pop; release while falling does not', () => {
@@ -580,7 +606,7 @@ test('pull-swing: holding a high web carries you forward AND up toward the ancho
   run(s, 3, () => { maxSp = Math.max(maxSp, len(s.rig.velocity)); });
   assert.ok(s.rig.position.y > 28, `rose to y ${s.rig.position.y.toFixed(1)}`);
   assert.ok(s.rig.position.z < -15, `went forward to z ${s.rig.position.z.toFixed(1)}`);
-  assert.ok(maxSp < 20, `top speed ${maxSp.toFixed(1)}`);
+  assert.ok(maxSp < 22, `top speed ${maxSp.toFixed(1)}`);
 });
 
 test('pull-swing: rope stays tight (never slack) while held', () => {

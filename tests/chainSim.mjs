@@ -73,8 +73,7 @@ export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp 
     // felt acceleration (minus gravity), in g — spikes = jerky / uncomfortable
     const ax = (v.x - prevV.x) / FRAME, ay = (v.y - prevV.y) / FRAME - cfg.gravity, az = (v.z - prevV.z) / FRAME;
     const gNow = Math.hypot(ax, ay, az) / 9.81;
-    const yanking = s.webs.some(w => w.pulling); if (yanking) { set(prevV, v.x, v.y, v.z); }
-    else {
+    {
     if (verbose && gNow > 4) log.push(`  !! ${gNow.toFixed(1)} g at t${t.toFixed(2)} gr=${rig.grounded} wall=${rig.wallHit} hands=${hands.map(h=>h.contact?1:0)} v=${len(v).toFixed(1)} taut=${s.webs.map(w=>w.taut?1:0)} held=${held} heldT=${heldT.toFixed(2)} y${rig.position.y.toFixed(2)} dv=(${(v.x-prevV.x).toFixed(2)},${(v.y-prevV.y).toFixed(2)},${(v.z-prevV.z).toFixed(2)}) L=${held>=0?s.webs[held].length.toFixed(2):"-"}`);
     maxJerk = Math.max(maxJerk, gNow);
     if (gNow > 7) spikes.push(`${gNow.toFixed(0)}g ${rig.grounded ? (rig.position.y < 0.5 ? 'floor' : 'roof') : ''}${rig.wallHit ? 'wall' : ''}${hands.some(h => h.contact) ? 'hand' : ''}${s.webs.some(w => w.taut) ? 'rope' : ''}${held < 0 ? '(free)' : ''} L${held >= 0 ? s.webs[held].length.toFixed(0) : '-'} v${len(v).toFixed(0)}`);

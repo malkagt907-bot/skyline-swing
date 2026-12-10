@@ -21,8 +21,9 @@ export const CONFIG = {
 
   // --- Gravity / body ---
   gravity: -9.81,
+  fallGravityScale: 1.6,     // gravity × this while falling in the air (not on a web): heavier, snappier arcs
   airDrag: 0.04,           // per second, always on (keeps speed controllable)
-  maxSpeed: 14,            // soft limit: above this, extra drag kicks in (not a hard clamp)
+  maxSpeed: 16,            // soft limit: above this, extra drag kicks in (not a hard clamp)
   overspeedDrag: 1.5,      // strength of that extra drag
   groundFriction: 5,       // per second, horizontal slow-down while feet are on the ground
   headRadius: 0.18,        // head collider (keeps you out of walls)
@@ -49,13 +50,14 @@ export const CONFIG = {
   // --- Webs ---
   webMaxRange: 70,
   aimAssistAngle: 6,       // degrees: forgiving cone if the ray narrowly misses
-  webAnchorAbove: 14,      // m: a web on a building side slides up to at least this far above your eyes (0 = off)
+  webAnchorAbove: 16,      // m: a web on a building side slides up to at least this far above your eyes (0 = off)
   webPull: true,           // yank a web hand back (away from the anchor) = launch toward it (BattleGlide style)
   webPullMultiplier: 2.2,  // speed added = how fast you yank × this. Main "pull power" knob
   webPullMinSpeed: 2.1,    // m/s: hand moving back slower than this does nothing (so normal arm moves don't pull)
   webPullCooldown: 0.4,    // s: after a yank, wait this long before the next one counts
-  webPullSpeedCap: 18,     // m/s: pulling never takes you faster than this (swinging can go a bit faster)
+  webPullSpeedCap: 20,     // m/s: pulling never takes you faster than this (swinging can go a bit faster)
   webPullSwingBlend: 0.6,  // 0 = pull straight at the anchor, 1 = pull fully along your swing direction
+  webPullTime: 0.25,       // s: a pull's speed builds up smoothly over this long (S-curve, no sharp kick)
   webPullMaxSpeed: 7,      // m/s: most speed a single pull can add
   gripReel: false,         // true = old style: hold Grip with a web to reel in automatically
   reelSpeed: 9,            // m/s rope shortening while Grip held (only if gripReel)
@@ -66,17 +68,17 @@ export const CONFIG = {
   swingMinHeight: 3,       // m: rope auto-shortens so the lowest point of a swing stays this far above the floor
   autoShortenSpeed: 11,    // m/s: how fast that auto-shortening happens
   swingMaxShorten: 0.1,    // 0..1: for LOW webs, the auto-shortening never takes more than this part of the rope
-  swingHighAnchor: 15,     // m above the street: webs at least this high are "real swings" (full lift off the floor)
+  swingHighAnchor: 12,     // m above the street: webs at least this high are "real swings" (full lift off the floor)
   swingAssist: 0,          // m/s² extra push along your swing direction while the rope is taut
   webTension: 4,           // m/s² pull toward the anchor while you hold a web (BattleGlide pull-swing). 0 = pure pendulum
   webTensionMaxSpeed: 9,   // m/s: that pull stops adding once you move toward the anchor this fast
   webTensionStopDist: 4,   // m: no pull when this close to the anchor (so it doesn't drag you into the wall)
-  webHoldReel: 6,          // m/s the rope shortens by itself while you hold the web (pulls you up the swing)
+  webHoldReel: 8,          // m/s the rope shortens by itself while you hold the web (pulls you up the swing)
   webHoldReelStop: 5,      // m: stop shortening this close to the anchor
   webHoldReelMinSpeed: 6,  // m/s: holding only reels while you move at least this fast (no hanging on walls)
   webHoldReelMinAbove: 8,  // m: only reels when the web is at least this far above your chest
   webTakeUpSlack: true,    // rope stays tight: never goes slack once you move toward the anchor
-  swingGravityScale: 1.2,  // gravity × this while hanging on a taut web: quicker, weightier swings (1 = real)
+  swingGravityScale: 1.4,  // gravity × this while hanging on a taut web: quicker, weightier swings (1 = real)
   ropeCatchDecel: 40,      // m/s²: hardest a web may catch you (~5 g); a bigger catch is spread over a few frames
   ropeStretch: 1.5,        // m: how far the web may stretch while soaking up a hard catch
   ropeStretchReturn: 4,    // m/s: how fast that stretch goes away afterwards (smooth, no jump)

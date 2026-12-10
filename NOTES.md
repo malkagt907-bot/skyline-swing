@@ -207,3 +207,15 @@ Bot: yanks when slow, releases on the upswing (~30° up, like the BG video), tra
 wall contact (`rig.wallHit`), tags every >7 g bump with its cause. Result: from the floor with flat aim
 220–235 m in 14 s, average height 13–30 m (peaks at roofs), peak ≤ 5.1 g; 40 random play styles: no
 rope jolts, no wall slams (only landings). 57 tests.
+
+## 2026-12-11 — "more gravity, a bit faster, pull must be smooth (no instant/sharp push)"
+- Hand-pull (yank) is no longer a one-frame velocity set (~48 g kick). Its speed is added along an
+  S-curve over `webPullTime 0.25` s (soft start/finish, rate capped at the S-curve peak ≈ 4 g); it
+  builds up while the arm is still yanking. While it eases in: the rope's reel carry pauses in the
+  air (not on the floor), the rope catch is half as hard. A yank on a web above you never pulls DOWN.
+- Gravity: new `fallGravityScale 1.6` (in the air, not on a web, going down); `swingGravityScale` 1.2 → 1.4.
+- Faster: maxSpeed 14 → 16, webPullSpeedCap → 20. To keep the height with heavier gravity:
+  webAnchorAbove 14 → 16, webHoldReel 6 → 8, swingHighAnchor 15 → 12 (lifted webs ≈ 14.8 m counted as
+  "low" → swing went through the street).
+- Bot (yanks now counted in the g figure): ~18 m/s average (was 16), 16–31 m average height, peak ≈ 5.3 g
+  everywhere including yanks; 40 random styles: no rope jolts / wall slams. 59 tests.

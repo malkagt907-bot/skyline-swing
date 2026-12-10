@@ -12,7 +12,7 @@ import { v3, set, copy, sub, scale, addScaled, dot, len, dist, normalize } from 
 
 export function createWeb(side) {
   // anchor = physics pivot; visualAnchor = where the web actually sticks (drawn).
-  return { side, active: false, anchor: v3(), visualAnchor: v3(), length: 0, targetLength: 0, taut: false, pulling: false, pullBase: 0, pullCooldown: 0, caught: 0 };
+  return { side, active: false, anchor: v3(), visualAnchor: v3(), length: 0, targetLength: 0, taut: false, pulling: false, pullBase: 0, pullCooldown: 0, caught: 0, pullT: -1, pullTotal: 0, pullGiven: 0 };
 }
 
 /**
@@ -82,7 +82,7 @@ export function liftWebAnchor(hit, box, eyeY, cfg) {
   return hit;
 }
 
-export function detachWeb(web) { web.active = false; web.taut = false; web.pulling = false; web.pullCooldown = 0; web.caught = 0; }
+export function detachWeb(web) { web.active = false; web.taut = false; web.pulling = false; web.pullCooldown = 0; web.caught = 0; web.pullT = -1; }
 
 /**
  * Let go of a web (trigger released). Keeps all momentum; if you let go while swinging upward on
@@ -155,7 +155,8 @@ export function applyWeb(web, rig, point, reeling, cfg, dt) {
   // frames, at most ropeCatchDecel m/s² (~5 g), the rope stretching a little meanwhile, like a
   // real web. A normal swing needs far less than that, so swinging stays an exact pendulum.
   const vToward = dot(rig.velocity, _n);
-  const maxRemove = cfg.ropeCatchDecel > 0 ? cfg.ropeCatchDecel * dt : Infinity;
+  // (half as hard while a hand-pull is easing in, so the two together stay smooth)
+  const maxRemove = cfg.ropeCatchDecel > 0 ? cfg.ropeCatchDecel * dt * (web.pullT >= 0 ? 0.5 : 1) : Infinity;
   const stretch = d - web.length;
   // Pull back onto the rope sphere (allowing ropeStretch metres of give while a catch is soaked up).
   // Once the catch is over, the stretch goes away smoothly (ropeStretchReturn m/s), never in a jump.
@@ -171,7 +172,7 @@ export function applyWeb(web, rig, point, reeling, cfg, dt) {
   // is raised toward the shortening speed (smoothly, ≤ ropeCatchDecel). Without this the rope would
   // move only your POSITION and you'd keep "falling" while held up, then thump into the floor.
   let budget = maxRemove;   // carry + catch together never exceed ropeCatchDecel in one step
-  if (pullIn > 0) {
+  if (pullIn > 0 && (web.pullT < 0 || rig.grounded)) {   // (in the air, a hand-pull easing in moves you alone)
     const need = pullIn / dt, vt = dot(rig.velocity, _n);
     if (vt < need) { const a = Math.min(need - vt, budget); addScaled(rig.velocity, rig.velocity, _n, a); budget -= a; }
   }
@@ -215,27 +216,43 @@ export function applyWebPull(web, rig, point, handVel, cfg, dt = 0) {
   if (d < 1e-6) return 0;
   scale(_n, _d, 1 / d);
   const yank = -dot(handVel, _n);
-  if (yank < cfg.webPullMinSpeed) {
+  const yanking = yank >= cfg.webPullMinSpeed && (web.pulling || web.pullCooldown <= 0);
+  if (!yanking) {
     if (web.pulling) web.pullCooldown = cfg.webPullCooldown;   // one yank done → short rest before the next
     web.pulling = false;
-    return 0;
+    if (web.pullT < 0) return 0;                               // no pull still easing in
   }
-  if (!web.pulling && web.pullCooldown > 0) return 0;
   // Pull direction: toward the anchor, bent toward the way you're already swinging, so a yank
   // mid-swing throws you along the swing (not straight into the wall).
   addScaled(_t, rig.velocity, _n, -dot(rig.velocity, _n));
   const ts = len(_t);
   const w = ts > 2 ? cfg.webPullSwingBlend : 0;
   set(_pd, _n.x * (1 - w) + (w ? _t.x / ts * w : 0), _n.y * (1 - w) + (w ? _t.y / ts * w : 0), _n.z * (1 - w) + (w ? _t.z / ts * w : 0));
+  if (_pd.y < 0 && _n.y > 0) _pd.y = 0;   // a yank on a web above you never pulls you DOWN (into the street)
   normalize(_pd, _pd);
   const cur = dot(rig.velocity, _pd);
-  if (!web.pulling) { web.pulling = true; web.pullBase = Math.max(0, cur); }
-  // Adds on top of your speed, but a pull never takes you past webPullSpeedCap (no runaway speed).
-  const target = Math.min(Math.max(web.pullBase, cfg.webPullSpeedCap), web.pullBase + Math.min(cfg.webPullMaxSpeed, yank * cfg.webPullMultiplier));
-  if (cur < target) addScaled(rig.velocity, rig.velocity, _pd, target - cur);
+  if (yanking) {
+    if (!web.pulling) { web.pulling = true; web.pullBase = Math.max(0, cur); web.pullGiven = 0; web.pullTotal = 0; web.pullT = 0; }
+    // Adds on top of your speed, but a pull never takes you past webPullSpeedCap (no runaway speed).
+    const target = Math.min(Math.max(web.pullBase, cfg.webPullSpeedCap), web.pullBase + Math.min(cfg.webPullMaxSpeed, yank * cfg.webPullMultiplier));
+    // pullTotal = speed this pull adds; a harder yank mid-pull raises it, never lowers it.
+    web.pullTotal = Math.max(web.pullTotal, target - web.pullBase);
+  }
+  // Smooth: the speed is added along an S-curve over webPullTime (soft start, soft finish, ≈5 g at
+  // most) instead of all in one frame — it builds up while your arm is still yanking.
+  if (web.pullT >= 0) {
+    web.pullT += dt;
+    const x = cfg.webPullTime > 0 ? Math.min(1, web.pullT / cfg.webPullTime) : 1;
+    const maxRate = 1.5 * cfg.webPullMaxSpeed / Math.max(cfg.webPullTime, 0.01);   // S-curve's own peak (~5 g)
+    let add = Math.min(maxRate * dt, Math.max(0, web.pullTotal * x * x * (3 - 2 * x) - web.pullGiven));
+    web.pullGiven += add;
+    if (cur + add > cfg.webPullSpeedCap) add = Math.max(0, cfg.webPullSpeedCap - cur);
+    if (add > 0) addScaled(rig.velocity, rig.velocity, _pd, add);
+    if (x >= 1 && !web.pulling && web.pullGiven >= web.pullTotal - 1e-6) web.pullT = -1;   // done
+  }
   web.length = Math.max(cfg.minRopeLength, Math.min(web.length, d));
   web.targetLength = Math.min(web.targetLength, web.length);
-  return yank;
+  return yanking ? yank : 0;
 }
 
 /**
