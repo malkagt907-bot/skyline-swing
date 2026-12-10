@@ -14,7 +14,7 @@ export function buildArena(scene, boxes) {
     new THREE.MeshLambertMaterial({ color: 0x5d6b73 }));
   scene.add(floor);
 
-  const grid = new THREE.GridHelper(size, size / 2, 0x8796a0, 0x6f7d86);
+  const grid = new THREE.GridHelper(size, size / 4, 0x8796a0, 0x6f7d86);
   grid.position.y = 0.002;
   scene.add(grid);
 

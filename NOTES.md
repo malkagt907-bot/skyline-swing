@@ -166,3 +166,18 @@ User: Gorilla Tag movement is good (will upgrade later). Next: user finishes a p
   lifts to 19 m; double yank zips to 32 m; low webs still ≤ 7 m/s. 50 tests pass
   (basic rope tests run with the BattleGlide extras off: `ROPE` config in movement.test.js).
 - Not copied yet (visual only): thick pink rope with a hanging tail, smoke puff on fire, wind streaks.
+
+## 2026-12-10 — Swing-chain pass ("still not perfect")
+- Test street was only 70 m (2–3 swings). Now ~430 m (`arenaLayout.js`: first pair unchanged, then
+  blocks 28–52 m long, 24–62 m tall, 12 m cross streets). Floor 960 m.
+- New bot probe `node tests/chainSim.mjs`: swings down the street like a player (alternate hands,
+  web the far side when near a wall, release when the upswing slows) and reports distance, speed,
+  height, peak g (jerk), floor/wall time. Found + fixed:
+  1. Webs hitting the FRONT face of the next building: wall pivot assist moved the pivot back toward
+     you along the wall line → swung straight into the building (79 g crash). Now when moving
+     (> `pivotTravelMinSpeed` 3 m/s) the pivot is moved only SIDEWAYS over your travel line.
+  2. Hands brushing a wall at swing speed = Gorilla "hand on surface stops you" → dead stop (100 g).
+     Now above `handGhostSpeed` 9 m/s hands brush past (body still slides along walls; Grip grabs).
+  3. Release pop (instant +1.4 m/s) = 10 g kick each release → off (`releaseBoost`/`releaseUpBoost` 0).
+  4. Speed pinned at the 20 m/s limit → maxSpeed 16, swingAssist 0, swingGravityScale 1.2, webHoldReel 6.
+- Result: every bot run ~16 m/s average, stays 7–30 m up, 0 floor/wall time, peak ≤ 5.6 g. 52 tests pass.

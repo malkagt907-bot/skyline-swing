@@ -65,6 +65,9 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
   const r = cfg.handRadius;
   add(_head, rig.position, headLocal);
   let touching = 0;
+  // Fast (swinging/falling): hands brush past walls instead of catching on them, so a hand touching
+  // a building at swing speed never stops you dead. The body still slides along walls. Grip grabs.
+  const fast = cfg.handGhostSpeed > 0 && len(rig.velocity) > cfg.handGhostSpeed;
 
   // 1+2) targets and first sweep
   for (let i = 0; i < hands.length; i++) {
@@ -78,6 +81,8 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
     const arm = len(_off);
     if (arm > cfg.maxArmLength) addScaled(T, _head, _off, cfg.maxArmLength / arm);
     if (h.fresh) { copy(h.anchor, T); h.contact = false; h.fresh = false; h.wasContact = false; continue; }
+    if (fast && !h.holdGrip && !h.grabbing) { copy(h.anchor, T); h.contact = false; h.wasContact = false; h.ghost = true; continue; }
+    h.ghost = false;
     // Glitch guard: a hand that jumps further than this in one frame is a tracking error.
     sub(_m, T, h.anchor);
     if (len(_m) > cfg.handTeleportDistance) { copy(h.anchor, T); h.contact = false; h.wasContact = false; h.grabbing = false; continue; }
@@ -156,7 +161,8 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
     if (!h.connected) continue;
     const T = _target[i];
     add(T, T, _mv);                                         // body moved, so did the real hand
-    if (h.grabbing) { /* grabbed hand stays locked where it is */ }
+    if (h.ghost) copy(h.anchor, T);
+    else if (h.grabbing) { /* grabbed hand stays locked where it is */ }
     // GT: slip is 0.03 only while BOTH hands touch, else 0.001. A hit here also counts as touching.
     else if (castTo(world, h.anchor, T, r, cfg, _cur, _hitN[i], both ? cfg.handSlip : cfg.handSlipOneHand)) {
       copy(h.anchor, _cur); copy(h.normal, _hitN[i]); h.contact = true;

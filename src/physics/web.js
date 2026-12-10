@@ -21,14 +21,23 @@ export function createWeb(side) {
  * the ground, the rope auto-shortens (at autoShortenSpeed) to a targetLength that keeps the arc
  * off the floor. `ropeToFeet` = distance from the rope point down to the feet.
  * `surfaceNormal` (optional) enables the wall pivot assist (see cfg.wallPivotAssist).
+ * `vel` (optional) = your velocity: when moving, the pivot is moved SIDEWAYS only, over your line of
+ * travel (keeps the forward distance), so every swing carries you forward instead of into a wall.
  */
-export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 1.2, surfaceNormal = null) {
+export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 1.2, surfaceNormal = null, vel = null) {
   web.active = true;
   copy(web.visualAnchor, anchor);
   copy(web.anchor, anchor);
   // Wall pivot assist: on a vertical wall, move the pivot out from the wall toward the player,
   // so the swing's low point is in the street instead of inside the building.
-  if (surfaceNormal && Math.abs(surfaceNormal.y) < 0.5 && cfg.wallPivotAssist > 0) {
+  const hs = vel ? Math.hypot(vel.x, vel.z) : 0;
+  if (hs > cfg.pivotTravelMinSpeed && cfg.wallPivotAssist > 0 && (!surfaceNormal || surfaceNormal.y < 0.5)) {
+    // Travel-line pivot: remove the forward part of (you − anchor), move the pivot by the sideways rest.
+    const fx = vel.x / hs, fz = vel.z / hs;
+    const hx = point.x - anchor.x, hz = point.z - anchor.z;
+    const along = hx * fx + hz * fz;
+    addScaled(web.anchor, anchor, { x: hx - fx * along, y: 0, z: hz - fz * along }, cfg.wallPivotAssist);
+  } else if (surfaceNormal && Math.abs(surfaceNormal.y) < 0.5 && cfg.wallPivotAssist > 0) {
     const perp = (point.x - anchor.x) * surfaceNormal.x + (point.z - anchor.z) * surfaceNormal.z;
     if (perp > 0) addScaled(web.anchor, anchor, surfaceNormal, perp * cfg.wallPivotAssist);
   }

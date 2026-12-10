@@ -22,7 +22,7 @@ export const CONFIG = {
   // --- Gravity / body ---
   gravity: -9.81,
   airDrag: 0.04,           // per second, always on (keeps speed controllable)
-  maxSpeed: 20,            // soft limit: above this, extra drag kicks in (not a hard clamp)
+  maxSpeed: 16,            // soft limit: above this, extra drag kicks in (not a hard clamp)
   overspeedDrag: 1.5,      // strength of that extra drag
   groundFriction: 5,       // per second, horizontal slow-down while feet are on the ground
   headRadius: 0.18,        // head collider (keeps you out of walls)
@@ -43,6 +43,7 @@ export const CONFIG = {
   handCastPrecision: 0.995,// GT 'precision': sweeps use a slightly smaller sphere so sliding along a surface doesn't scrape
   handTeleportDistance: 0.6, // m: a hand jumping further than this in one frame is a tracking glitch → ignored
   gripHold: true,          // Grip (no web on that hand) = grab and stick to walls/ledges, even pulling away from them
+  handGhostSpeed: 9,       // m/s: faster than this, hands brush past walls (no dead stop at swing speed). 0 = off
   gripReach: 0.08,         // m: Grip grabs a surface this close to your hand (no need to touch exactly)
 
   // --- Webs ---
@@ -59,23 +60,24 @@ export const CONFIG = {
   reelSpeed: 9,            // m/s rope shortening while Grip held (only if gripReel)
   reelAcceleration: 16,    // m/s² pull toward the anchor while Grip held (only if gripReel)
   minRopeLength: 1.5,
+  pivotTravelMinSpeed: 3,  // m/s: moving faster than this → the pivot lines up over your line of travel
   wallPivotAssist: 0.85,   // 0 = pure physics (swing into the wall), 1 = pivot directly above your line
   swingMinHeight: 3,       // m: rope auto-shortens so the lowest point of a swing stays this far above the floor
   autoShortenSpeed: 11,    // m/s: how fast that auto-shortening happens
   swingMaxShorten: 0.1,    // 0..1: for LOW webs, the auto-shortening never takes more than this part of the rope
   swingHighAnchor: 15,     // m above the street: webs at least this high are "real swings" (full lift off the floor)
-  swingAssist: 1.5,        // m/s² extra push along your swing direction while the rope is taut
+  swingAssist: 0,          // m/s² extra push along your swing direction while the rope is taut
   webTension: 0,           // m/s² pull toward the anchor while you hold a web (BattleGlide pull-swing). 0 = pure pendulum
   webTensionMaxSpeed: 9,   // m/s: that pull stops adding once you move toward the anchor this fast
   webTensionStopDist: 4,   // m: no pull when this close to the anchor (so it doesn't drag you into the wall)
-  webHoldReel: 5,          // m/s the rope shortens by itself while you hold the web (pulls you up the swing)
+  webHoldReel: 6,          // m/s the rope shortens by itself while you hold the web (pulls you up the swing)
   webHoldReelStop: 5,      // m: stop shortening this close to the anchor
   webHoldReelMinAbove: 8,  // m: only reels when the web is at least this far above your chest
   webTakeUpSlack: true,    // rope stays tight: never goes slack once you move toward the anchor
-  swingGravityScale: 1.4,  // gravity × this while hanging on a taut web: quicker, weightier swings (1 = real)
+  swingGravityScale: 1.2,  // gravity × this while hanging on a taut web: quicker, weightier swings (1 = real)
   ropeCatchKeep: 0.6,      // 0..1: when the rope snaps tight, this much of your fall/run speed turns into swing speed
-  releaseBoost: 1.0,       // m/s extra along your motion when you let go on the upswing
-  releaseUpBoost: 1.0,     // m/s extra upward when you let go on the upswing
+  releaseBoost: 0,         // m/s extra along your motion when you let go on the upswing
+  releaseUpBoost: 0,       // m/s extra upward when you let go on the upswing
   webSag: 0.35,            // visual sag when slack
   chestOffset: 0.4,        // rope attaches this far below the head
 
@@ -92,7 +94,7 @@ export const CONFIG = {
   ambientIntensity: 1.6,
 
   // --- Test arena (Milestone 1/2) ---
-  arenaSize: 200,          // floor is arenaSize × arenaSize meters
+  arenaSize: 960,          // floor is arenaSize × arenaSize meters (centered on the origin)
 
   // --- Desktop debug mode ---
   desktopMoveSpeed: 5,     // WASD fly speed

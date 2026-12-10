@@ -86,7 +86,7 @@ test('querySphere returns each nearby box once', () => {
 
 test('arena layout: boxes are valid and spawn is clear', () => {
   const boxes = arenaBoxes();
-  assert.equal(boxes.length, 2);
+  assert.ok(boxes.length >= 2);
   const n = v3();
   for (const b of boxes) {
     assert.ok(b.min.x < b.max.x && b.min.y < b.max.y && b.min.z < b.max.z);

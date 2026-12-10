@@ -134,7 +134,7 @@ test('pendulum: rope never stretches, swing carries you forward', () => {
     maxForwardSpeed = Math.max(maxForwardSpeed, -s.rig.velocity.z);
   });
   assert.ok(maxStretch < 0.05, `stretch ${maxStretch}`);
-  assert.ok(maxForwardSpeed > 12, `forward speed ${maxForwardSpeed.toFixed(1)} m/s`);
+  assert.ok(maxForwardSpeed > 9, `forward speed ${maxForwardSpeed.toFixed(1)} m/s`);
 });
 
 test('release at the bottom of a swing keeps the momentum (launch)', () => {
@@ -213,7 +213,7 @@ test('web on a side wall swings you down the street, not into the wall', () => {
   attachWeb(s.webs[0], hit, v3(0, 13.2, 0), CONFIG, 0, 1.2, v3(1, 0, 0));
   let maxFwd = 0, minX = 0;
   run(s, 2.5, () => { maxFwd = Math.max(maxFwd, -s.rig.velocity.z); minX = Math.min(minX, s.rig.position.x); });
-  assert.ok(maxFwd > 15, `forward swing speed ${maxFwd.toFixed(1)}`);
+  assert.ok(maxFwd > 12, `forward swing speed ${maxFwd.toFixed(1)}`);
   assert.ok(minX > -8, `stayed in the street (min x ${minX.toFixed(1)})`);
   assert.ok(s.rig.position.z < -25, `passed the anchor (z ${s.rig.position.z.toFixed(1)})`);
 });
@@ -507,7 +507,7 @@ test('swing: rope snapping tight keeps most of your speed (turned into swing)', 
   const off = swingFrom(-14, v3(0, 30, -40), { ...free, ropeCatchKeep: 0 });
   let maxOff = 0;
   run(off, 2.5, () => { maxOff = Math.max(maxOff, len(off.rig.velocity)); });
-  assert.ok(maxSp > maxOff + 0.5, `catch keeps speed: ${maxSp.toFixed(1)} vs ${maxOff.toFixed(1)} without`);
+  assert.ok(maxSp > maxOff + 0.2, `catch keeps speed: ${maxSp.toFixed(1)} vs ${maxOff.toFixed(1)} without`);
 });
 
 test('swing: heavier swing gravity makes the swing quicker', () => {
@@ -536,11 +536,12 @@ test('release on the upswing gives a small launch pop; release while falling doe
   const s = setup([]);
   set(s.rig.velocity, 0, 3, -10);
   s.webs[0].active = true; s.webs[0].taut = true;
-  assert.ok(releaseWeb(s.webs[0], s.rig, CONFIG));
-  assert.ok(s.rig.velocity.y > 3 + CONFIG.releaseUpBoost * 0.9 && -s.rig.velocity.z > 10);
+  const POP = { ...CONFIG, releaseBoost: 1, releaseUpBoost: 1 };
+  assert.ok(releaseWeb(s.webs[0], s.rig, POP));
+  assert.ok(s.rig.velocity.y > 3 + POP.releaseUpBoost * 0.9 && -s.rig.velocity.z > 10);
   set(s.rig.velocity, 0, -6, -10);
   s.webs[0].active = true; s.webs[0].taut = true;
-  assert.ok(!releaseWeb(s.webs[0], s.rig, CONFIG));
+  assert.ok(!releaseWeb(s.webs[0], s.rig, POP));
   assert.equal(s.rig.velocity.y, -6);
 });
 
@@ -591,4 +592,25 @@ test('pull-swing: rope stays tight (never slack) while held', () => {
   run(s, 0.5);
   const c = v3(s.rig.position.x, s.rig.position.y + s.headLocal.y - CONFIG.chestOffset, s.rig.position.z);
   assert.ok(Math.abs(dist(c, s.webs[1].anchor) - s.webs[1].length) < 0.3, 'rope length follows you');
+});
+
+// --- Swing chain (bot swings down the long street like a player) ---
+import { chain } from './chainSim.mjs';
+test('swing chain: 14 s of swinging down the street — forward, high, calm, no crashes', () => {
+  for (const o of [{}, { startY: 30, startV: 4 }, { aimUp: 1.3 }, { startY: 8, startV: 6 }]) {
+    const r = chain(CONFIG, o);
+    assert.ok(r.dist > 180, `went ${r.dist.toFixed(0)} m`);
+    assert.ok(r.avgSp > 11 && r.avgSp < 19, `avg speed ${r.avgSp.toFixed(1)}`);
+    assert.ok(r.maxG < 7, `peak ${r.maxG.toFixed(1)} g (jerk)`);
+    assert.ok(r.floorT === 0 && r.wallT < 0.2, `floor ${r.floorT} wall ${r.wallT}`);
+    assert.ok(r.minY > 5, `lowest ${r.minY.toFixed(1)} m`);
+  }
+});
+
+test('hands brush past a wall at swing speed (no dead stop), but still catch when slow', () => {
+  const s = setup(undefined, { x: 10.5, y: 15, z: -20 });
+  set(s.rig.velocity, 0, 0, -16);
+  s.hands.forEach((h, i) => { set(h.gripPos, i ? 0.45 : -0.2, 0.4, -0.2); h.connected = true; }); // right hand in the wall
+  run(s, 0.1);
+  assert.ok(-s.rig.velocity.z > 14, `kept speed ${(-s.rig.velocity.z).toFixed(1)}`);
 });
