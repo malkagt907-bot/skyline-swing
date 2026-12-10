@@ -46,7 +46,7 @@ export function runFrame(s, frameDt) {
   // Web hand-pull: yank a web hand back → launched toward its anchor (once per frame, like the hands).
   set(_chest, s.rig.position.x + s.headLocal.x, s.rig.position.y + s.headLocal.y - cfg.chestOffset, s.rig.position.z + s.headLocal.z);
   for (let i = 0; i < s.webs.length; i++) {
-    s.pulls[i] = s.hands[i].connected ? applyWebPull(s.webs[i], s.rig, _chest, latestHandVel(s.hands[i].tracker), cfg, frameDt) : 0;
+    s.pulls[i] = s.hands[i].connected ? applyWebPull(s.webs[i], s.rig, _chest, s.hands[i].tracker.velocity, cfg, frameDt) : 0;
   }
   // Gorilla hands run once per rendered frame (like the original), body physics at a fixed rate.
   s.planted = gorillaHands(s.rig, s.hands, s.headLocal, s.world, cfg, s.gorilla, frameDt);

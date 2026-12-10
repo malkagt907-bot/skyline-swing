@@ -29,20 +29,21 @@ export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp 
     if (held < 0) {
       air -= FRAME;
       if (air <= 0) {
-        if (rig.position.x > 3) hand = 0; else if (rig.position.x < -3) hand = 1;   // steer: web the far side
+        const px = rig.position.x + rig.velocity.x * 0.6;   // where you're drifting to (a player sees the wall coming)
+        if (px > 3) hand = 0; else if (px < -3) hand = 1;   // steer: web the far side
         const o = v3(rig.position.x, rig.position.y + s.headLocal.y, rig.position.z);
         const side = hand ? aimSide : -aimSide;
         let hit = null;
-        for (const up of [aimUp, aimUp * 0.6, aimUp * 0.3]) {      // a player looks for a reticle
+        for (const up of [aimUp, aimUp * 0.6, aimUp * 0.3, 0.8, 1.2]) {      // a player looks for a reticle (and looks up if none)
           const l = Math.hypot(side, up, 1), d = v3(side / l, up / l, -1 / l);
           hit = findWebTarget(rc, o, d, cfg.webMaxRange, cfg.aimAssistAngle, { point: v3(), normal: v3() });
-          if (hit) liftWebAnchor(hit, world.grid.boxes[hit.boxIndex], o.y, cfg);
+          if (hit) liftWebAnchor(hit, world.grid.boxes[hit.boxIndex], o.y, cfg);   // (no-op unless webAnchorAbove > 0)
           if (hit && hit.point.y - o.y > picky) break;
           hit = null;
         }
         if (hit) {
           attachWeb(s.webs[hand], hit.point, chest, cfg, 0, s.headLocal.y - cfg.chestOffset, hit.normal, rig.velocity);
-          held = hand; heldT = 0; swings++; peakVy = 0; yankSp = len(rig.velocity) < 9 ? yank : 0;   // slow → yank the hand back
+          held = hand; heldT = 0; swings++; peakVy = 0; yankSp = yank;   // BattleGlide players pull the hand back on every swing
           if (verbose) log.push(`t${t.toFixed(1)} web${hand} → (${hit.point.x.toFixed(0)},${hit.point.y.toFixed(0)},${hit.point.z.toFixed(0)}) from x${rig.position.x.toFixed(1)} y${rig.position.y.toFixed(0)} z${rig.position.z.toFixed(0)} v${len(rig.velocity).toFixed(0)} pivot x${s.webs[hand].anchor.x.toFixed(1)}`);
         } else { misses++; air = 0.2; }
         hand = 1 - hand;

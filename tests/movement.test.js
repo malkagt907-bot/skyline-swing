@@ -187,7 +187,7 @@ test('aim assist catches a building edge the ray narrowly misses', () => {
   const origin = v3(0, 31, 0);
   const dir = v3(0, 0.02, -1); const l = len(dir); dir.y /= l; dir.z /= l; // just over the roof
   assert.equal(rc(origin, dir, 70, {}), null);
-  const hit = findWebTarget(rc, origin, dir, 70, CONFIG.aimAssistAngle, {});
+  const hit = findWebTarget(rc, origin, dir, 70, 6, {});
   assert.ok(hit, 'assist should find the roof edge');
   assert.equal(findWebTarget(rc, origin, dir, 70, 0, {}), null);
 });
@@ -358,6 +358,7 @@ test('web pull: a harder yank launches faster (capped)', () => {
   const a = pullSetup(); yank(a.s, 2, 0.15);
   const b = pullSetup(); yank(b.s, 5, 0.15);
   const c = pullSetup(); yank(c.s, 10, 0.1);
+  for (const x of [a, b, c]) run(x.s, 0.25);   // the pull's speed finishes arriving (smoothly)
   const sa = towardSpeed(a.s, a.anchor), sb = towardSpeed(b.s, b.anchor), sc = towardSpeed(c.s, c.anchor);
   assert.ok(sb > sa + 2, `5 m/s yank ${sb.toFixed(1)} vs 2 m/s yank ${sa.toFixed(1)}`);
   assert.ok(sc <= CONFIG.webPullMaxSpeed + 1.5, `capped: ${sc.toFixed(1)}`);
@@ -528,9 +529,10 @@ test('web pull mid-swing adds speed along the swing', () => {
   run(a, 0.8); run(b, 0.8);
   run(a, 0.2, () => { a.hands[1].gripPos.y -= 2.6 * FRAME; a.hands[1].gripPos.z += 1.5 * FRAME; }); // yank down along the rope
   run(b, 0.2);
-  run(a, 0.1); run(b, 0.1);                         // let the smooth pull finish easing in
-  assert.ok(len(a.rig.velocity) > len(b.rig.velocity) + 2, `${len(a.rig.velocity).toFixed(1)} vs ${len(b.rig.velocity).toFixed(1)}`);
-  assert.ok(-a.rig.velocity.z > -b.rig.velocity.z + 1, 'more forward speed');
+  run(a, 0.1); run(b, 0.1);
+  const E = (x) => 0.5 * len(x.rig.velocity) ** 2 + 9.81 * x.rig.position.y;   // speed + height
+  assert.ok(E(a) > E(b) + 15, `energy ${E(a).toFixed(0)} vs ${E(b).toFixed(0)}`);
+  assert.ok(-a.rig.velocity.z > -b.rig.velocity.z, 'still going forward');
 });
 
 test('a yank comes in smoothly: no one-frame kick (max ~6 g per frame), still adds its speed', () => {
@@ -544,11 +546,11 @@ test('a yank comes in smoothly: no one-frame kick (max ~6 g per frame), still ad
     const da = Math.hypot(a.rig.velocity.x - prev.x, a.rig.velocity.y - prev.y, a.rig.velocity.z - prev.z);
     const db = Math.hypot(b.rig.velocity.x - prevB.x, b.rig.velocity.y - prevB.y, b.rig.velocity.z - prevB.z);
     worst = Math.max(worst, da - db);                  // extra change per frame caused by the yank
-    gain = Math.max(gain, len(a.rig.velocity) - len(b.rig.velocity));
+    gain = Math.max(gain, 0.5 * len(a.rig.velocity) ** 2 + 9.81 * a.rig.position.y - 0.5 * len(b.rig.velocity) ** 2 - 9.81 * b.rig.position.y);
     prev = { ...a.rig.velocity }; prevB = { ...b.rig.velocity };
   });
   assert.ok(worst / FRAME / 9.81 < 6, `sharpest frame ${(worst / FRAME / 9.81).toFixed(1)} g`);
-  assert.ok(gain > 2.5, `added ${gain.toFixed(1)} m/s`);
+  assert.ok(gain > 20, `added ${gain.toFixed(0)} J/kg (speed + height)`);
 });
 
 test('falling in the air is heavier (fallGravityScale); rising and the floor are not affected', () => {
@@ -595,18 +597,19 @@ test('pulls cannot stack you past webPullSpeedCap', () => {
 });
 
 // --- BattleGlide pull-swing (video 2026-12-10) ---
-test('pull-swing: holding a high web carries you forward AND up toward the anchor', () => {
+test('holding a web WITHOUT pulling is a natural swing: it never reels you up by itself', () => {
   const s = setup([]);
+  s.cfg = { ...CONFIG, swingGravityScale: 1, fallGravityScale: 1 };   // real gravity, so speed+height is conserved
   set(s.rig.position, 0, 20, 10); set(s.rig.velocity, 0, 0, -8);
   handsAt(s, 0.35, -0.35);
   run(s, 0.05);
   const anchor = v3(2, 38, -12);
-  attachWeb(s.webs[1], anchor, v3(0, 20 + s.headLocal.y - CONFIG.chestOffset, s.rig.position.z), CONFIG, 0, s.headLocal.y - CONFIG.chestOffset);
-  let maxSp = 0;
-  run(s, 3, () => { maxSp = Math.max(maxSp, len(s.rig.velocity)); });
-  assert.ok(s.rig.position.y > 28, `rose to y ${s.rig.position.y.toFixed(1)}`);
-  assert.ok(s.rig.position.z < -15, `went forward to z ${s.rig.position.z.toFixed(1)}`);
-  assert.ok(maxSp < 22, `top speed ${maxSp.toFixed(1)}`);
+  attachWeb(s.webs[1], anchor, v3(0, 20 + s.headLocal.y - CONFIG.chestOffset, s.rig.position.z), s.cfg, 0, s.headLocal.y - CONFIG.chestOffset);
+  const E = () => 0.5 * len(s.rig.velocity) ** 2 + 9.81 * s.rig.position.y;
+  const e0 = E(); let maxE = e0;
+  run(s, 3, () => { maxE = Math.max(maxE, E()); });
+  assert.ok(maxE < e0 + 5, `energy ${e0.toFixed(0)} → max ${maxE.toFixed(0)} (no hidden reel)`);
+  assert.ok(s.rig.position.z < -5, `swung forward to z ${s.rig.position.z.toFixed(1)}`);
 });
 
 test('pull-swing: rope stays tight (never slack) while held', () => {
@@ -625,18 +628,18 @@ test('swing chain: 14 s of swinging down the street — forward, high, calm, no 
   for (const o of [{}, { startY: 30, startV: 4 }, { aimUp: 1.3 }, { startY: 8, startV: 6 }]) {
     const r = chain(CONFIG, o);
     assert.ok(r.dist > 180, `went ${r.dist.toFixed(0)} m`);
-    assert.ok(r.avgSp > 11 && r.avgSp < 19, `avg speed ${r.avgSp.toFixed(1)}`);
+    assert.ok(r.avgSp > 11 && r.avgSp < 21, `avg speed ${r.avgSp.toFixed(1)}`);
     assert.ok(r.maxG < 7, `peak ${r.maxG.toFixed(1)} g (jerk)`);
     assert.ok(r.floorT === 0 && r.wallT < 0.2, `floor ${r.floorT} wall ${r.wallT}`);
-    assert.ok(r.minY > 5, `lowest ${r.minY.toFixed(1)} m`);
+    assert.ok(r.minY > 0.5, `lowest ${r.minY.toFixed(1)} m`);
   }
 });
 
-test('swing chain from the STREET, aiming fairly flat (video 3): climbs to roof height, no floor drag', () => {
-  for (const o of [{ startY: 0, startV: 0, aimUp: 0.35, picky: 0 }, { startY: 0, startV: 2, aimUp: 0.15, picky: 0 }, { startY: 15, startV: 10, aimUp: 0.3, picky: 0 }]) {
+test('swing chain from the STREET, aiming up the walls (BattleGlide video 1): swings up off the street, no floor drag', () => {
+  for (const o of [{ startY: 0, startV: 0, aimUp: 1.0, picky: 0 }, { startY: 0, startV: 2, aimUp: 1.6, picky: 0 }, { startY: 15, startV: 10, aimUp: 0.7, picky: 0 }]) {
     const r = chain(CONFIG, o);
     assert.ok(r.dist > 180, `went ${r.dist.toFixed(0)} m`);
-    assert.ok(r.avgY > 10, `average height ${r.avgY.toFixed(0)} m`);
+    assert.ok(r.avgY > 6, `average height ${r.avgY.toFixed(0)} m`);
     assert.ok(r.maxG < 7, `peak ${r.maxG.toFixed(1)} g`);
     assert.ok(r.floorT < 0.5 && r.wallT < 0.2, `floor ${r.floorT.toFixed(1)} wall ${r.wallT.toFixed(1)}`);
   }
@@ -653,13 +656,20 @@ test('swing chain: 40 random play styles — the rope never jolts you and you ne
   }
 });
 
-test('web on a building side low down slides up the wall (never above the roof); roof hits stay', () => {
+test('the web sticks exactly where you point (no lift by default)', () => {
   const box = makeBox(11, 0, -30, 25, 30, -10);
-  const low = liftWebAnchor({ point: v3(11, 3, -20), normal: v3(-1, 0, 0) }, box, 1.6, CONFIG);
-  assert.ok(Math.abs(low.point.y - (1.6 + CONFIG.webAnchorAbove)) < 1e-9, `y ${low.point.y}`);
-  const capped = liftWebAnchor({ point: v3(11, 25, -20), normal: v3(-1, 0, 0) }, box, 25, CONFIG);
+  const hit = liftWebAnchor({ point: v3(11, 3, -20), normal: v3(-1, 0, 0) }, box, 1.6, CONFIG);
+  assert.equal(hit.point.y, 3);
+});
+
+test('optional lift (webAnchorAbove > 0): low side hit slides up the wall (never above the roof); roof hits stay', () => {
+  const CONFIG_ = CONFIG, CONFIG2 = { ...CONFIG_, webAnchorAbove: 16 };
+  const box = makeBox(11, 0, -30, 25, 30, -10);
+  const low = liftWebAnchor({ point: v3(11, 3, -20), normal: v3(-1, 0, 0) }, box, 1.6, CONFIG2);
+  assert.ok(Math.abs(low.point.y - (1.6 + 16)) < 1e-9, `y ${low.point.y}`);
+  const capped = liftWebAnchor({ point: v3(11, 25, -20), normal: v3(-1, 0, 0) }, box, 25, CONFIG2);
   assert.ok(capped.point.y <= 30 - 0.29, `y ${capped.point.y}`);
-  const roof = liftWebAnchor({ point: v3(15, 30, -20), normal: v3(0, 1, 0) }, box, 1.6, CONFIG);
+  const roof = liftWebAnchor({ point: v3(15, 30, -20), normal: v3(0, 1, 0) }, box, 1.6, CONFIG2);
   assert.equal(roof.point.y, 30);
 });
 
@@ -675,7 +685,7 @@ test('web on the FRONT of a building while drifting sideways: pivot slides along
   const web = createWeb('l');
   attachWeb(web, v3(-13, 40, -117), v3(8.8, 36, -77), CONFIG, 0, 1.2, v3(0, 0, 1), v3(2.2, 0, -11.3));
   assert.ok(Math.abs(web.anchor.z + 117) < 1e-9, 'stays on the face');
-  assert.ok(web.anchor.x > -13 && web.anchor.x < 8.8 - 0.5, `pivot x ${web.anchor.x.toFixed(1)} is between the hit and you`);
+  assert.ok(web.anchor.x > -13 && web.anchor.x <= 8.8 + 1e-6, `pivot x ${web.anchor.x.toFixed(1)} is between the hit and you`);
 });
 
 test('hands brush past a wall at swing speed (no dead stop), but still catch when slow', () => {

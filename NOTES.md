@@ -219,3 +219,21 @@ rope jolts, no wall slams (only landings). 57 tests.
   "low" → swing went through the street).
 - Bot (yanks now counted in the g figure): ~18 m/s average (was 16), 16–31 m average height, peak ≈ 5.3 g
   everywhere including yanks; 40 random styles: no rope jolts / wall slams. 59 tests.
+
+## 2026-12-11 (2) — playtest: "still bad". Web control, natural swing, pull with the swing (3 new BattleGlide videos)
+Watched the BattleGlide videos frame by frame: the web sticks exactly where the controller points (red/blue
+dot), holding a web is a plain pendulum (nothing pulls you by itself), and the speed comes from PULLING the
+web hand back, which flies you toward the spot you webbed (video 1: up the wall; video 3: along the street).
+- WEB CONTROL: no more lifting the anchor up the wall (`webAnchorAbove 0`); aim assist 6° → 2.5°. The web
+  goes where you point. (liftWebAnchor still exists, off.)
+- NATURAL SWING: hidden pulls removed: `webTension 0`, `webHoldReel 0` (they added ~250 J/kg of push the
+  player never asked for = the "sharp push"). New test: holding without pulling never adds energy.
+  `swingMinHeight 3 → 5` (keeps the low point of a swing off the street). `wallPivotAssist 1` (pivot over
+  your path, so a swing carries you down the street, not across it into a wall).
+- PULL: rewritten. Continuous, follows the arm: speed toward the web = (speed at pull start +
+  (hand-back speed − 1.0) × 5), capped +12, added at most 35 m/s² (~3.5 g); keeps arriving for 0.3 s after
+  a short sharp pull (`webPullFollow`). Straight toward the web (`webPullSwingBlend 0`). No cooldown, no
+  S-curve, smoothed hand velocity (no single-frame spikes).
+- Bot: pulls every swing (like players), looks up for a target if none, steers on predicted drift.
+  Results: street chain avg height 24–28 m, ~18 m/s, peak ≤ 4.4 g. 80 random styles: 1 rope bump (was 21).
+- 60 tests.

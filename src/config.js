@@ -49,31 +49,31 @@ export const CONFIG = {
 
   // --- Webs ---
   webMaxRange: 70,
-  aimAssistAngle: 6,       // degrees: forgiving cone if the ray narrowly misses
-  webAnchorAbove: 16,      // m: a web on a building side slides up to at least this far above your eyes (0 = off)
+  aimAssistAngle: 2.5,     // degrees: small forgiving cone if the ray narrowly misses (web goes where you point)
+  webAnchorAbove: 0,       // m: a web on a building side slides up to at least this far above your eyes (0 = off)
   webPull: true,           // yank a web hand back (away from the anchor) = launch toward it (BattleGlide style)
-  webPullMultiplier: 2.2,  // speed added = how fast you yank × this. Main "pull power" knob
-  webPullMinSpeed: 2.1,    // m/s: hand moving back slower than this does nothing (so normal arm moves don't pull)
-  webPullCooldown: 0.4,    // s: after a yank, wait this long before the next one counts
+  webPullMultiplier: 5,    // speed added = how fast you pull the hand back × this. Main "pull power" knob
+  webPullMinSpeed: 1.0,    // m/s: hand moving back slower than this does nothing (so normal arm moves don't pull)
   webPullSpeedCap: 20,     // m/s: pulling never takes you faster than this (swinging can go a bit faster)
-  webPullSwingBlend: 0.6,  // 0 = pull straight at the anchor, 1 = pull fully along your swing direction
-  webPullTime: 0.25,       // s: a pull's speed builds up smoothly over this long (S-curve, no sharp kick)
-  webPullMaxSpeed: 7,      // m/s: most speed a single pull can add
+  webPullSwingBlend: 0,    // 0 = pull straight at the anchor, 1 = pull fully along your swing direction
+  webPullAccel: 35,        // m/s²: a pull adds speed at most this fast (~4 g): smooth, follows your arm
+  webPullFollow: 0.3,      // s: after a short sharp pull, its speed keeps arriving (smoothly) for up to this long
+  webPullMaxSpeed: 12,     // m/s: most speed a single pull can add
   gripReel: false,         // true = old style: hold Grip with a web to reel in automatically
   reelSpeed: 9,            // m/s rope shortening while Grip held (only if gripReel)
   reelAcceleration: 16,    // m/s² pull toward the anchor while Grip held (only if gripReel)
   minRopeLength: 1.5,
   pivotTravelMinSpeed: 3,  // m/s: moving faster than this → the pivot lines up over your line of travel
-  wallPivotAssist: 0.85,   // 0 = pure physics (swing into the wall), 1 = pivot directly above your line
-  swingMinHeight: 3,       // m: rope auto-shortens so the lowest point of a swing stays this far above the floor
+  wallPivotAssist: 1,      // 0 = pure physics (swing into the wall), 1 = pivot directly above your line
+  swingMinHeight: 5,       // m: rope auto-shortens so the lowest point of a swing stays this far above the floor
   autoShortenSpeed: 11,    // m/s: how fast that auto-shortening happens
   swingMaxShorten: 0.1,    // 0..1: for LOW webs, the auto-shortening never takes more than this part of the rope
   swingHighAnchor: 12,     // m above the street: webs at least this high are "real swings" (full lift off the floor)
   swingAssist: 0,          // m/s² extra push along your swing direction while the rope is taut
-  webTension: 4,           // m/s² pull toward the anchor while you hold a web (BattleGlide pull-swing). 0 = pure pendulum
+  webTension: 0,           // m/s² pull toward the anchor while you hold a web (BattleGlide pull-swing). 0 = pure pendulum
   webTensionMaxSpeed: 9,   // m/s: that pull stops adding once you move toward the anchor this fast
   webTensionStopDist: 4,   // m: no pull when this close to the anchor (so it doesn't drag you into the wall)
-  webHoldReel: 8,          // m/s the rope shortens by itself while you hold the web (pulls you up the swing)
+  webHoldReel: 0,          // m/s the rope shortens by itself while you hold the web (pulls you up the swing)
   webHoldReelStop: 5,      // m: stop shortening this close to the anchor
   webHoldReelMinSpeed: 6,  // m/s: holding only reels while you move at least this fast (no hanging on walls)
   webHoldReelMinAbove: 8,  // m: only reels when the web is at least this far above your chest
