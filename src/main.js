@@ -7,7 +7,7 @@ import { CONFIG } from './config.js';
 import { createRig, createHand, respawnRig } from './rig.js';
 import { setupXR } from './xr.js';
 import { createGrid, raycast } from './physics/collision.js';
-import { createWeb, attachWeb, detachWeb, releaseWeb, findWebTarget } from './physics/web.js';
+import { createWeb, attachWeb, detachWeb, releaseWeb, findWebTarget, liftWebAnchor } from './physics/web.js';
 import { createSimState, runFrame } from './physics/step.js';
 import { v3, len } from './physics/vec.js';
 import { arenaBoxes } from './world/arenaLayout.js';
@@ -102,6 +102,7 @@ function updateWebs(frameDt) {
     targets[i] = h.connected && !w.active
       ? findWebTarget(webRaycast, h.aimOrigin, h.aimDir, CONFIG.webMaxRange, CONFIG.aimAssistAngle, targetHits[i])
       : null;
+    if (targets[i]) liftWebAnchor(targets[i], world.grid.boxes[targets[i].boxIndex], rig.position.y + sim.headLocal.y, CONFIG);
     if (h.triggerPressed && !w.active) {
       if (targets[i]) {
         const chest = v3(rig.position.x + sim.headLocal.x, rig.position.y + sim.headLocal.y - CONFIG.chestOffset, rig.position.z + sim.headLocal.z);

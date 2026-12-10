@@ -181,3 +181,29 @@ User: Gorilla Tag movement is good (will upgrade later). Next: user finishes a p
   3. Release pop (instant +1.4 m/s) = 10 g kick each release → off (`releaseBoost`/`releaseUpBoost` 0).
   4. Speed pinned at the 20 m/s limit → maxSpeed 16, swingAssist 0, swingGravityScale 1.2, webHoldReel 6.
 - Result: every bot run ~16 m/s average, stays 7–30 m up, 0 floor/wall time, peak ≤ 5.6 g. 52 tests pass.
+
+## 2026-12-10 (night) — Video 3 vs BattleGlide: swing height + smooth rope
+Frame-by-frame compare (1 fps + 2 fps contact sheets of both videos):
+- BattleGlide: you are at rooftop height most of the time, looking DOWN on the street; webs go
+  steeply up to high on buildings / roof edges; long ropes, big forward arcs; release on the upswing.
+- Ours (video 3): the whole run is 1–6 m above the street, looking UP at walls; webs stick at eye
+  height (you aim fairly straight ahead); ends hanging against a wall at a close anchor.
+The bot reproduced it once given a real player's aim (`aimUp 0.35`, from the floor): 28 m in 14 s,
+glued to the floor. (The old bot only passed because it aimed steeply and started 20 m up.)
+Fixes:
+1. `liftWebAnchor` + `webAnchorAbove 14`: a web on a building SIDE slides up the wall to ≥ 14 m above
+   your eyes (capped 0.3 m under the roof). Roof hits unchanged. Main fix: big swings at roof height.
+2. Hold-reel only while moving > `webHoldReelMinSpeed` 6 m/s and shrinks the rope at its own speed
+   (no more being dragged up to hang on the wall).
+3. Rope moving you now moves your VELOCITY too (position-only correction made you "fall while held"
+   → floor bounces of 20–40 g). Real gentle pull instead: `webTension 4` m/s² (high webs only).
+4. Soft rope catch: `ropeCatchDecel 40` m/s² (~4 g) shared by catch + carry, `ropeStretch 1.5`,
+   `ropeStretchReturn 4`. Catch bonus (ropeCatchKeep) counted over the whole soft catch (`web.caught`).
+5. Front-face webs: pivot slides along the face toward you; side walls: pivot uses the wall direction,
+   not your drift (drifting into the far wall = 116 g crash before).
+6. Slack take-up never tighter than webHoldReelStop (no whip round a near anchor).
+7. maxSpeed 16 → 14 (avg swing speed back to ~16), webPullSpeedCap 15 → 18 (yank still helps mid-swing).
+Bot: yanks when slow, releases on the upswing (~30° up, like the BG video), tracks avg height and real
+wall contact (`rig.wallHit`), tags every >7 g bump with its cause. Result: from the floor with flat aim
+220–235 m in 14 s, average height 13–30 m (peaks at roofs), peak ≤ 5.1 g; 40 random play styles: no
+rope jolts, no wall slams (only landings). 57 tests.

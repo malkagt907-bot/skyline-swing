@@ -12,7 +12,7 @@ import { v3, set, copy, sub, scale, addScaled, dot, len, dist, normalize } from 
 
 export function createWeb(side) {
   // anchor = physics pivot; visualAnchor = where the web actually sticks (drawn).
-  return { side, active: false, anchor: v3(), visualAnchor: v3(), length: 0, targetLength: 0, taut: false, pulling: false, pullBase: 0, pullCooldown: 0 };
+  return { side, active: false, anchor: v3(), visualAnchor: v3(), length: 0, targetLength: 0, taut: false, pulling: false, pullBase: 0, pullCooldown: 0, caught: 0 };
 }
 
 /**
@@ -33,7 +33,19 @@ export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 
   const hs = vel ? Math.hypot(vel.x, vel.z) : 0;
   if (hs > cfg.pivotTravelMinSpeed && cfg.wallPivotAssist > 0 && (!surfaceNormal || surfaceNormal.y < 0.5)) {
     // Travel-line pivot: remove the forward part of (you − anchor), move the pivot by the sideways rest.
-    const fx = vel.x / hs, fz = vel.z / hs;
+    let fx = vel.x / hs, fz = vel.z / hs;
+    // Web on the FRONT of a building (face turned toward you): slide the pivot along that face
+    // toward you instead — following a drifting travel line there leads straight into a side wall.
+    const nl = surfaceNormal ? Math.hypot(surfaceNormal.x, surfaceNormal.z) : 0;
+    if (nl > 0.5) {
+      const nx = surfaceNormal.x / nl, nz = surfaceNormal.z / nl, vn = nx * fx + nz * fz;
+      if (Math.abs(vn) > 0.7) { fx = nx; fz = nz; }
+      else {
+        // Side wall: use the wall's own direction (= the street) instead of your drift, so a
+        // sideways drift is not carried on into the opposite wall; the swing pulls you back.
+        fx -= nx * vn; fz -= nz * vn; const fl = Math.hypot(fx, fz); fx /= fl; fz /= fl;
+      }
+    }
     const hx = point.x - anchor.x, hz = point.z - anchor.z;
     const along = hx * fx + hz * fz;
     addScaled(web.anchor, anchor, { x: hx - fx * along, y: 0, z: hz - fz * along }, cfg.wallPivotAssist);
@@ -54,9 +66,23 @@ export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 
     web.targetLength = Math.max(cfg.minRopeLength, floor, Math.min(web.length, maxLen));
   }
   web.taut = false;
+  web.caught = 0;
 }
 
-export function detachWeb(web) { web.active = false; web.taut = false; web.pulling = false; web.pullCooldown = 0; }
+/**
+ * BattleGlide-style high anchor: a web that hits the SIDE of a building low down (you aimed
+ * fairly straight ahead) slides up the wall to at least webAnchorAbove metres above your eyes
+ * (never above the roof edge). High anchor = long rope = big swing that lifts you to roof
+ * height, instead of skimming the street. Changes hit.point in place. box = the building hit.
+ */
+export function liftWebAnchor(hit, box, eyeY, cfg) {
+  if (!box || !(cfg.webAnchorAbove > 0) || Math.abs(hit.normal.y) > 0.5) return hit;
+  const want = eyeY + cfg.webAnchorAbove, top = box.max.y - 0.3;
+  if (hit.point.y < want) hit.point.y = Math.max(hit.point.y, Math.min(want, top));
+  return hit;
+}
+
+export function detachWeb(web) { web.active = false; web.taut = false; web.pulling = false; web.pullCooldown = 0; web.caught = 0; }
 
 /**
  * Let go of a web (trigger released). Keeps all momentum; if you let go while swinging upward on
@@ -84,51 +110,89 @@ export function applyWeb(web, rig, point, reeling, cfg, dt) {
   const d = len(_d);
   if (d < 1e-6) return;
   scale(_n, _d, 1 / d);                       // unit, body → anchor
+  let pullIn = 0;   // metres the rope was actively shortened this step (auto-shorten + hold-reel)
 
   if (reeling) {
     web.length = Math.max(cfg.minRopeLength, Math.min(web.length, d) - cfg.reelSpeed * dt);
     web.targetLength = Math.min(web.targetLength, web.length);
     addScaled(rig.velocity, rig.velocity, _n, cfg.reelAcceleration * dt);
   } else if (web.length > web.targetLength) {
+    const l0 = web.length;
     web.length = Math.max(web.targetLength, web.length - cfg.autoShortenSpeed * dt); // swing-height assist
+    pullIn += l0 - web.length;
   }
 
   // BattleGlide-style "pull-swing": while you hold a web it keeps pulling you toward the anchor
   // (up to webTensionMaxSpeed toward it), and the rope takes up any slack, so instead of a long
   // low pendulum you arc forward AND up the building, then let go near the top.
-  if (cfg.webTension > 0 && d > cfg.webTensionStopDist) {
+  if (cfg.webTension > 0 && d > cfg.webTensionStopDist && web.anchor.y - point.y > cfg.webHoldReelMinAbove) {
     const vIn = dot(rig.velocity, _n);
     if (vIn < cfg.webTensionMaxSpeed) addScaled(rig.velocity, rig.velocity, _n, Math.min(cfg.webTension * dt, cfg.webTensionMaxSpeed - vIn));
   }
   // Holding the web slowly reels it in (rope shortens), until webHoldReelStop from the anchor.
   // Only for webs well above you: a low web must never drag you along the floor into a wall.
-  if (cfg.webHoldReel > 0 && web.length > cfg.webHoldReelStop && web.anchor.y - point.y > cfg.webHoldReelMinAbove) {
-    web.length = Math.max(cfg.webHoldReelStop, Math.min(web.length, d) - cfg.webHoldReel * dt);
+  // And only while you are actually swinging (moving fast across the rope): a slow player is not
+  // dragged up to the anchor to hang there against the wall.
+  if (cfg.webHoldReel > 0 && web.length > cfg.webHoldReelStop && web.anchor.y - point.y > cfg.webHoldReelMinAbove &&
+      len(rig.velocity) > cfg.webHoldReelMinSpeed) {
+    const l0 = web.length;   // shrinks at its own speed; if you already move in faster, it just goes slack
+    web.length = Math.max(cfg.webHoldReelStop, l0 - cfg.webHoldReel * dt);
+    pullIn += l0 - web.length;
     web.targetLength = Math.min(web.targetLength, web.length);
   }
-  if (cfg.webTakeUpSlack && d < web.length) {
-    web.length = Math.max(cfg.minRopeLength, d);
+  // (never tighter than webHoldReelStop: flying close past the anchor must not whip you round it)
+  if (cfg.webTakeUpSlack && d < web.length && web.length > cfg.webHoldReelStop) {
+    web.length = Math.max(cfg.minRopeLength, cfg.webHoldReelStop, d);
     web.targetLength = Math.min(web.targetLength, web.length);
   }
 
   web.taut = d >= web.length - 1e-6;
-  if (!web.taut) return;                      // slack rope: no force
+  if (!web.taut) { web.caught = 0; return; }  // slack rope: no force
 
   // Swing gravity: heavier while hanging on a taut web → quicker, weightier swings (game trick).
   rig.velocity.y += cfg.gravity * (cfg.swingGravityScale - 1) * dt;
-  // Pull back onto the rope sphere.
-  addScaled(rig.position, rig.position, _n, d - web.length);
-  // Remove velocity going away from the anchor (outward)...
+  // Web stretch: a hard catch (rope snapping tight while you fly outward) is spread over a few
+  // frames, at most ropeCatchDecel m/s² (~5 g), the rope stretching a little meanwhile, like a
+  // real web. A normal swing needs far less than that, so swinging stays an exact pendulum.
   const vToward = dot(rig.velocity, _n);
-  if (vToward < 0) {
-    addScaled(rig.velocity, rig.velocity, _n, -vToward);
+  const maxRemove = cfg.ropeCatchDecel > 0 ? cfg.ropeCatchDecel * dt : Infinity;
+  const stretch = d - web.length;
+  // Pull back onto the rope sphere (allowing ropeStretch metres of give while a catch is soaked up).
+  // Once the catch is over, the stretch goes away smoothly (ropeStretchReturn m/s), never in a jump.
+  const catching = vToward < -maxRemove;
+  const give = Math.min(cfg.ropeStretch || 0, Math.max(0, stretch - (catching ? 0 : cfg.ropeStretchReturn * dt)));
+  const moved = Math.max(0, stretch - give);
+  if (moved > 0) addScaled(rig.position, rig.position, _n, moved);
+  // The rope moving you always moves you WITH velocity (else you'd keep "falling" while held up
+  // and then thump into the floor / bounce along it).
+  // (Only for webs well above you: a low web never drags you across the floor into the wall.)
+  if (web.anchor.y - point.y > cfg.webHoldReelMinAbove) pullIn = Math.max(pullIn, moved); else pullIn = 0;
+  // A shortening rope (auto-shorten / hold-reel) carries you with it: your speed toward the anchor
+  // is raised toward the shortening speed (smoothly, ≤ ropeCatchDecel). Without this the rope would
+  // move only your POSITION and you'd keep "falling" while held up, then thump into the floor.
+  let budget = maxRemove;   // carry + catch together never exceed ropeCatchDecel in one step
+  if (pullIn > 0) {
+    const need = pullIn / dt, vt = dot(rig.velocity, _n);
+    if (vt < need) { const a = Math.min(need - vt, budget); addScaled(rig.velocity, rig.velocity, _n, a); budget -= a; }
+  }
+
+  // Remove velocity going away from the anchor (outward)...
+  const vOut = -dot(rig.velocity, _n);
+  if (vOut > 0) {
+    addScaled(rig.velocity, rig.velocity, _n, Math.min(vOut, budget));   // (soft catch)
     // ...but when the rope snaps tight, turn (part of) that speed into swing speed instead of
     // losing it: tangential speed → sqrt(ts² + (keep·lost)²). Tiny per-step losses add ~nothing,
     // so this never pumps energy into a normal swing; it only saves the speed of a hard catch.
+    // A soft catch is spread over several steps, so it is counted as ONE catch (web.caught = speed
+    // removed so far): ts² grows by keep²·(caught_new² − caught_old²), same as one hard catch.
+    const removed = Math.min(vOut, budget);
     addScaled(_t, rig.velocity, _n, -dot(rig.velocity, _n));
-    const ts = len(_t), lost = -vToward * cfg.ropeCatchKeep;
-    if (ts > 0.3 && lost > 0) addScaled(rig.velocity, rig.velocity, _t, (Math.sqrt(ts * ts + lost * lost) - ts) / ts);
-  }
+    const ts = len(_t), k = cfg.ropeCatchKeep;
+    const c0 = vOut > 0.5 ? web.caught : 0, c1 = c0 + removed;
+    web.caught = vOut > 0.5 ? c1 : 0;
+    const add2 = k * k * (c1 * c1 - c0 * c0);
+    if (ts > 0.3 && add2 > 0) addScaled(rig.velocity, rig.velocity, _t, (Math.sqrt(ts * ts + add2) - ts) / ts);
+  } else web.caught = 0;
 
   // Swing assist along the tangential velocity.
   addScaled(_t, rig.velocity, _n, -dot(rig.velocity, _n));

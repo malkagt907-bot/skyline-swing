@@ -32,6 +32,7 @@ export function integrateBody(rig, cfg, dt) {
 const _c = v3(), _n = v3();
 export function collideBody(rig, headLocal, world, cfg) {
   rig.grounded = false;
+  rig.wallHit = false;   // body pressed against a wall this step (probes/tests read it)
   const spheres = [
     [cfg.feetRadius, headLocal.x, cfg.feetRadius, headLocal.z],
     [cfg.headRadius, headLocal.x, Math.max(headLocal.y, cfg.feetRadius * 2), headLocal.z],
@@ -44,7 +45,7 @@ export function collideBody(rig, headLocal, world, cfg) {
       addScaled(rig.position, rig.position, _n, depth);
       const vn = dot(rig.velocity, _n);
       if (vn < 0) addScaled(rig.velocity, rig.velocity, _n, -vn);   // slide, don't stick
-      if (_n.y > 0.7) rig.grounded = true;
+      if (_n.y > 0.7) rig.grounded = true; else rig.wallHit = true;
     }
   }
   // Small tolerance so standing still on the floor counts as grounded every step.
