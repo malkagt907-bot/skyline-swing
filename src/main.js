@@ -16,6 +16,7 @@ import { buildSky } from './render/sky.js';
 import { createHandViews } from './render/hands.js';
 import { createWebViews } from './render/webs.js';
 import { createPerfHud } from './render/perfHud.js';
+import { BUILD } from './version.js';
 import { createDesktopMode } from './debug/desktopMode.js';
 
 // --- Renderer ---
@@ -58,6 +59,7 @@ const lastTap = [-1, -1];   // time of last hand-tap pulse (s), for the cooldown
 let reelBuzzT = 0;
 
 const hud = createPerfHud(document.getElementById('hud'));
+{ const b = document.getElementById('build'); if (b) b.textContent = BUILD; }
 const xrInput = setupXR(renderer, rigGroup, handsBySide, {
   onGripConnected: (side, grip) => { if (side === 'left') grip.add(hud.panel); },
 });

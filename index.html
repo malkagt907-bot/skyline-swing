@@ -32,7 +32,7 @@
 </head>
 <body>
   <div id="info">
-    <h1>Skyline Swing <small>· movement test</small></h1>
+    <h1>Skyline Swing <small>· movement test · <span id="build"></span></small></h1>
     <div><b>VR:</b> push the floor with your hands to move · <b>Trigger</b> = web · <b>Grip</b> on a wall = hold on · <b>yank the web hand back</b> = pull yourself in · release trigger = launch ·
       <kbd>A</kbd> respawn · <kbd>Y</kbd> HUD</div>
     <div><b>Desktop:</b> click to capture mouse · <kbd>LMB</kbd>/<kbd>RMB</kbd> web · <kbd>Q</kbd>/<kbd>E</kbd> grip · <kbd>Shift</kbd>+<kbd>G</kbd> yank hands back (web pull) ·
@@ -42,6 +42,19 @@
   </div>
   <div id="crosshair"></div>
   <div id="hud"></div>
+  <script>
+    // Always load the newest game files (see sw.js). The first time this is installed, reload once so
+    // this page itself is fresh too (never while in VR).
+    if ('serviceWorker' in navigator) {
+      const hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController && !document.body.classList.contains('in-vr') && !sessionStorage.getItem('swReloaded')) {
+          sessionStorage.setItem('swReloaded', '1'); location.reload();
+        }
+      });
+    }
+  </script>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import { BUILD } from '../version.js';
 // Perf HUD: fps, draw calls, triangles, physics ms.
 // Desktop: a DOM overlay. VR: a small canvas panel on the left controller (wrist).
 // Redraws only CONFIG.hudUpdateHz times per second (canvas upload is not free).
@@ -29,7 +30,7 @@ export function createPerfHud(domEl) {
     if (!visible) return;
     const calls = info.render.calls, tris = info.render.triangles;
     const lines = [
-      `FPS ${fps.toFixed(0)}`,
+      `FPS ${fps.toFixed(0)}   ${BUILD}`,
       `draws ${calls}  tris ${(tris / 1000).toFixed(1)}k`,
       `physics ${physMs.toFixed(2)} ms`,
     ];

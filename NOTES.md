@@ -251,3 +251,9 @@ counted only the hand speed exactly along the rope: a natural pull (back + down)
 - webPullAccel 35 → 40.
 - Tests: 3 zip tests; random-styles test now starts already swinging (zips from the street are their own
   tests); street chain test checks rope jolts (floor landings allowed). 63 tests.
+
+## 2026-12-11 (4) — "nothing changed" on the headset = old cached files
+The live site had the new code (checked), but GitHub Pages lets browsers cache files 10 min (the Quest
+browser sometimes longer). Added `sw.js` (service worker, network-first with cache:'no-store' for every
+game file; cache only offline) + one reload the first time it installs. Version number `src/version.js`
+(BUILD) is shown on the wrist HUD first line ("FPS 90   v13") and the start page. Bump BUILD every publish.
