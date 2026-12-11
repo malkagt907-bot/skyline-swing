@@ -165,6 +165,9 @@ renderer.setAnimationLoop(() => {
   else runFrame(sim, frameDt);
   const physicsMs = performance.now() - t0;
   if (rig.position.y < CONFIG.fallRespawnY) respawn();
+  // Drawn body position: smoothed between physics steps (no judder); exact when not simulating.
+  const rp = (!inXR && desktop.noclip) ? rig.position : sim.renderPos;
+  if (rp !== rig.position && Math.abs(rp.y - rig.position.y) + Math.abs(rp.x - rig.position.x) + Math.abs(rp.z - rig.position.z) > 2) rp.x = rig.position.x, rp.y = rig.position.y, rp.z = rig.position.z;  // (respawn: no smear)
 
   // Hand-hit haptics: stronger for harder hits
   for (let i = 0; i < 2; i++) {
@@ -178,18 +181,18 @@ renderer.setAnimationLoop(() => {
   }
 
   // 3) Sync visuals
-  rigGroup.position.set(rig.position.x, rig.position.y - (inXR ? bodyLower : 0), rig.position.z);
+  rigGroup.position.set(rp.x, rp.y - (inXR ? bodyLower : 0), rp.z);
   sky.dome.position.copy(rigGroup.position);
   for (let i = 0; i < 2; i++) {
     if (hands[i].contact) { handWorld[i].x = hands[i].anchor.x; handWorld[i].y = hands[i].anchor.y; handWorld[i].z = hands[i].anchor.z; }
     else {
-      handWorld[i].x = rig.position.x + hands[i].gripPos.x;
-      handWorld[i].y = rig.position.y + hands[i].gripPos.y;
-      handWorld[i].z = rig.position.z + hands[i].gripPos.z;
+      handWorld[i].x = rp.x + hands[i].gripPos.x;
+      handWorld[i].y = rp.y + hands[i].gripPos.y;
+      handWorld[i].z = rp.z + hands[i].gripPos.z;
     }
   }
   handViews.update(handWorld);
-  const eye = { x: rig.position.x + sim.headLocal.x, y: rig.position.y + sim.headLocal.y, z: rig.position.z + sim.headLocal.z };
+  const eye = { x: rp.x + sim.headLocal.x, y: rp.y + sim.headLocal.y, z: rp.z + sim.headLocal.z };
   webViews.update(frameDt, webs, handWorld, targets, eye);
   hud.update(frameDt, physicsMs, renderer.info, inXR, `speed ${len(rig.velocity).toFixed(1)} m/s · eye ${(inXR ? standEye - bodyLower : CONFIG.desktopEyeHeight).toFixed(2)} m`);
 

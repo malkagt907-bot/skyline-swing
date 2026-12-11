@@ -23,6 +23,7 @@ export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp 
   let t = 0, hand = 1, held = -1, heldT = 0, air = airTime, swings = 0, misses = 0;
   let ySum = 0, maxSp = 0, minY = 1e9, maxY = -1e9, maxJerk = 0, floorT = 0, wallT = 0, spSum = 0, n = 0;
   const prevV = v3(); set(prevV, rig.velocity.x, rig.velocity.y, rig.velocity.z);
+  const hist = []; let touchT = 99, lastTouchGround = false, lastTouchWall = false;
   const log = [], spikes = [];
   while (t < time) {
     const chest = v3(rig.position.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z);
@@ -69,15 +70,22 @@ export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp 
       }
     }
     runFrame(s, FRAME); t += FRAME;
+    if (t <= FRAME * 1.5) hist.length = 0, hist.push({ x: prevV.x, y: prevV.y, z: prevV.z });
     if (trace && t >= trace[0] && t <= trace[1] && held >= 0) { const w = s.webs[held]; const c = v3(rig.position.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z); log.push(`   t${t.toFixed(3)} y${rig.position.y.toFixed(3)} vy${rig.velocity.y.toFixed(2)} vz${rig.velocity.z.toFixed(2)} gr${+rig.grounded} L${w.length.toFixed(2)} tgt${w.targetLength.toFixed(2)} d${Math.hypot(w.anchor.x-c.x,w.anchor.y-c.y,w.anchor.z-c.z).toFixed(2)} taut${+w.taut}`); }
     const v = rig.velocity, sp = len(v);
     // felt acceleration (minus gravity), in g — spikes = jerky / uncomfortable
-    const ax = (v.x - prevV.x) / FRAME, ay = (v.y - prevV.y) / FRAME - cfg.gravity, az = (v.z - prevV.z) / FRAME;
+    // measured over 3 frames (= exactly 5 physics steps at 72 fps / 120 Hz): a single frame holds
+    // 1 OR 2 steps, which made every reading flicker ±40% (aliasing), not the motion itself.
+    hist.push({ x: v.x, y: v.y, z: v.z }); const o = hist.length > 3 ? hist.shift() : hist[0], W = FRAME * Math.max(1, hist.length);
+    const ax = (v.x - o.x) / W, ay = (v.y - o.y) / W - cfg.gravity, az = (v.z - o.z) / W;
     const gNow = Math.hypot(ax, ay, az) / 9.81;
     {
     if (verbose && gNow > 4) log.push(`  !! ${gNow.toFixed(1)} g at t${t.toFixed(2)} gr=${rig.grounded} wall=${rig.wallHit} hands=${hands.map(h=>h.contact?1:0)} v=${len(v).toFixed(1)} taut=${s.webs.map(w=>w.taut?1:0)} held=${held} heldT=${heldT.toFixed(2)} y${rig.position.y.toFixed(2)} dv=(${(v.x-prevV.x).toFixed(2)},${(v.y-prevV.y).toFixed(2)},${(v.z-prevV.z).toFixed(2)}) L=${held>=0?s.webs[held].length.toFixed(2):"-"}`);
     maxJerk = Math.max(maxJerk, gNow);
-    if (gNow > 7) spikes.push(`${gNow.toFixed(0)}g ${rig.grounded ? (rig.position.y < 0.5 ? 'floor' : 'roof') : ''}${rig.wallHit ? 'wall' : ''}${hands.some(h => h.contact) ? 'hand' : ''}${s.webs.some(w => w.taut) ? 'rope' : ''}${held < 0 ? '(free)' : ''} L${held >= 0 ? s.webs[held].length.toFixed(0) : '-'} v${len(v).toFixed(0)}`);
+    touchT = (rig.grounded || rig.wallHit) ? 0 : touchT + 1;   // (a landing stays in the 3-frame window 2 more frames)
+    const gTouch = rig.grounded || (touchT < 3 && lastTouchGround), wTouch = rig.wallHit || (touchT < 3 && !lastTouchGround && touchT < 99 && lastTouchWall);
+    if (rig.grounded || rig.wallHit) { lastTouchGround = rig.grounded; lastTouchWall = rig.wallHit; }
+    if (gNow > 7) spikes.push(`${gNow.toFixed(0)}g ${gTouch ? (rig.position.y < 0.5 ? 'floor' : 'roof') : ''}${wTouch ? 'wall' : ''}${hands.some(h => h.contact) ? 'hand' : ''}${s.webs.some(w => w.taut) ? 'rope' : ''}${held < 0 ? '(free)' : ''} L${held >= 0 ? s.webs[held].length.toFixed(0) : '-'} v${len(v).toFixed(0)}`);
     }
     set(prevV, v.x, v.y, v.z);
     maxSp = Math.max(maxSp, sp); spSum += sp; ySum += rig.position.y; n++;

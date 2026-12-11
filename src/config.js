@@ -63,6 +63,7 @@ export const CONFIG = {
   webZipMaxSpeed: 6,       // m/s: slower than this, a pull zips you to where the web really sticks (not the swing pivot)
   webArriveDecel: 20,      // m/s²: zipping to a wall, you brake this smoothly over the last metres (no slam)
   webArriveDist: 0.5,      // m: ...and come to rest about this far from where the web sticks
+  webZipOvershoot: 2,      // m: a zip arrives fast enough to coast this far PAST the web spot (pop over a ledge), no more
   webPullMaxSpeed: 14,     // m/s: most speed a single pull can add
   gripReel: false,         // true = old style: hold Grip with a web to reel in automatically
   reelSpeed: 9,            // m/s rope shortening while Grip held (only if gripReel)
@@ -85,6 +86,8 @@ export const CONFIG = {
   webTakeUpSlack: true,    // rope stays tight: never goes slack once you move toward the anchor
   swingGravityScale: 1.4,  // gravity × this while hanging on a taut web: quicker, weightier swings (1 = real)
   ropeCatchDecel: 40,      // m/s²: hardest a web may catch you (~5 g); a bigger catch is spread over a few frames
+  ropeTurnMaxDecel: 60,    // m/s²: the swing assists never shorten the rope so much that it holds + turns you harder than this (~6 g)
+  ropeMaxTension: 55,      // m/s²: most a web pulls on you in total (swing + hand-pull together, ~5.6 g)
   ropeStretch: 1.5,        // m: how far the web may stretch while soaking up a hard catch
   ropeStretchReturn: 4,    // m/s: how fast that stretch goes away afterwards (smooth, no jump)
   ropeCatchKeep: 0.6,      // 0..1: when the rope snaps tight, this much of your fall/run speed turns into swing speed

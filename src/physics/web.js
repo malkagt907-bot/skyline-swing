@@ -102,11 +102,18 @@ export function releaseWeb(web, rig, cfg) {
 
 const _d = v3(), _n = v3(), _t = v3(), _pd = v3();
 
+/** Fastest you may close on a zip's web spot at distance d: arrive with enough speed to coast
+ *  webZipOvershoot m past it, braking at most webArriveDecel before that. */
+export function zipArriveSpeed(d, cfg) {
+  const h = cfg.webZipOvershoot ?? 2;
+  return Math.sqrt(2 * 9.81 * h + 2 * cfg.webArriveDecel * Math.max(0, d - cfg.webArriveDist));
+}
+
 /**
  * Apply one web for one physics step. `point` = world position of the rope point on the body
  * (rig.position + chest offset); the correction is applied to rig.position.
  */
-export function applyWeb(web, rig, point, reeling, cfg, dt) {
+export function applyWeb(web, rig, point, reeling, cfg, dt, swingGravity = true) {
   if (!web.active) return;
   sub(_d, web.anchor, point);                 // toward the anchor
   const d = len(_d);
@@ -120,16 +127,27 @@ export function applyWeb(web, rig, point, reeling, cfg, dt) {
     const gap = (point.x - web.visualAnchor.x) * nm.x + (point.y - web.visualAnchor.y) * nm.y + (point.z - web.visualAnchor.z) * nm.z;
     const vInto = -dot(rig.velocity, nm), vMax = Math.sqrt(2 * cfg.webArriveDecel * Math.max(0, gap - cfg.webArriveDist));
     if (vInto > vMax) addScaled(rig.velocity, rig.velocity, nm, Math.min(vInto - vMax, 2.5 * cfg.webArriveDecel * dt));
+    // ...and along the rope: you reach the web spot with just enough speed to rise webZipOvershoot
+    // metres past it (pop over a ledge), never so fast that the short rope has to yank you back.
+    const vTo = dot(rig.velocity, _n), vCap = zipArriveSpeed(d, cfg);
+    if (vTo > vCap) addScaled(rig.velocity, rig.velocity, _n, -Math.min(vTo - vCap, 2.5 * cfg.webArriveDecel * dt));
   }
   let pullIn = 0;   // metres the rope was actively shortened this step (auto-shorten + hold-reel)
+  // The assists below shorten the rope; they never make it so short that holding you on its circle
+  // would take more than ropeTurnMaxDecel (speed²/length). A real web doesn't reel itself in at
+  // all, so the assists must not whip you round a tight circle when you fly fast past the anchor.
+  addScaled(_t, rig.velocity, _n, -dot(rig.velocity, _n));
+  // (gravity along the rope counts too: the rope holds your weight AND turns you)
+  const turnMin = cfg.ropeTurnMaxDecel > 0 ? dot(_t, _t) / Math.max(10, cfg.ropeTurnMaxDecel - Math.max(0, -cfg.gravity * cfg.swingGravityScale * _n.y)) : 0;
 
   if (reeling) {
     web.length = Math.max(cfg.minRopeLength, Math.min(web.length, d) - cfg.reelSpeed * dt);
     web.targetLength = Math.min(web.targetLength, web.length);
     addScaled(rig.velocity, rig.velocity, _n, cfg.reelAcceleration * dt);
-  } else if (web.length > web.targetLength) {
+  } else if (web.length > web.targetLength && d <= web.length + 0.5 * (cfg.ropeStretch || 0) + 0.05) {   // (paused while a catch has used half the stretch: shortening then only adds stretch)
     const l0 = web.length;
-    web.length = Math.max(web.targetLength, web.length - cfg.autoShortenSpeed * dt); // swing-height assist
+    web.length = Math.max(web.targetLength, turnMin, web.length - cfg.autoShortenSpeed * dt); // swing-height assist
+    if (web.length > l0) web.length = l0;   // (the assist only ever shortens)
     pullIn += l0 - web.length;
   }
 
@@ -153,7 +171,7 @@ export function applyWeb(web, rig, point, reeling, cfg, dt) {
   }
   // (never tighter than webHoldReelStop: flying close past the anchor must not whip you round it)
   if (cfg.webTakeUpSlack && d < web.length && web.length > cfg.webHoldReelStop) {
-    web.length = Math.max(cfg.minRopeLength, cfg.webHoldReelStop, d);
+    web.length = Math.max(cfg.minRopeLength, cfg.webHoldReelStop, d, Math.min(web.length, turnMin));
     web.targetLength = Math.min(web.targetLength, web.length);
   }
 
@@ -161,14 +179,25 @@ export function applyWeb(web, rig, point, reeling, cfg, dt) {
   if (!web.taut) { web.caught = 0; return; }  // slack rope: no force
 
   // Swing gravity: heavier while hanging on a taut web → quicker, weightier swings (game trick).
-  rig.velocity.y += cfg.gravity * (cfg.swingGravityScale - 1) * dt;
+  // (once per step, however many webs are taut: two webs must not make you twice as heavy)
+  if (swingGravity) rig.velocity.y += cfg.gravity * (cfg.swingGravityScale - 1) * dt;
   // Web stretch: a hard catch (rope snapping tight while you fly outward) is spread over a few
   // frames, at most ropeCatchDecel m/s² (~5 g), the rope stretching a little meanwhile, like a
   // real web. A normal swing needs far less than that, so swinging stays an exact pendulum.
   const vToward = dot(rig.velocity, _n);
   // (half as hard while a hand-pull is easing in, so the two together stay smooth)
-  const maxRemove = cfg.ropeCatchDecel > 0 ? cfg.ropeCatchDecel * dt * (web.pulling ? 0.5 : 1) : Infinity;
   const stretch = d - web.length;
+  // Progressive web: it gets stiffer as it stretches, so it ALWAYS stops you inside its ropeStretch
+  // (deceleration = what's needed to stop in the give that's left). It never runs out of give and
+  // never has to snap you back (that snap was a jolt: position moved, speed not).
+  const vOut0 = -vToward, giveLeft = Math.max(0.05, (cfg.ropeStretch || 0) - Math.max(0, stretch));
+  const needDecel = vOut0 > 0 && cfg.ropeStretch > 0 ? vOut0 * vOut0 / (2 * giveLeft) : 0;
+  // The soft limit is only for the CATCH. On top of it the rope always gives what a pendulum needs
+  // to hold you on its circle (tangential speed²/length + gravity along the rope) — capping that
+  // made fast swings on short ropes stretch the rope to its end and then snap.
+  addScaled(_t, rig.velocity, _n, -vToward);
+  const holdDecel = dot(_t, _t) / Math.max(0.5, web.length) + Math.max(0, -cfg.gravity * cfg.swingGravityScale * _n.y);
+  const maxRemove = cfg.ropeCatchDecel > 0 ? Math.max(cfg.ropeCatchDecel * (web.pulling ? 0.5 : 1), needDecel, holdDecel) * dt : Infinity;
   // Pull back onto the rope sphere (allowing ropeStretch metres of give while a catch is soaked up).
   // Once the catch is over, the stretch goes away smoothly (ropeStretchReturn m/s), never in a jump.
   const catching = vToward < -maxRemove;
@@ -255,9 +284,19 @@ export function applyWebPull(web, rig, point, handVel, cfg, dt = 0) {
   if (!web.pulling) { web.pulling = true; web.pullBase = Math.max(0, cur); web.pullTarget = 0; }
   if (extra > 0) web.pullTarget = Math.max(web.pullTarget,
     Math.min(Math.max(web.pullBase, cfg.webPullSpeedCap), web.pullBase + Math.min(cfg.webPullMaxSpeed, extra * cfg.webPullMultiplier)));
-  if (cur < web.pullTarget) addScaled(rig.velocity, rig.velocity, _pd, Math.min(web.pullTarget - cur, cfg.webPullAccel * dt));
+  const tgt = web.zip ? Math.min(web.pullTarget, zipArriveSpeed(d, cfg)) : web.pullTarget;
+  // One web, one pull: the rope's pull on you (holding you on your swing circle + your yank) is
+  // at most ropeMaxTension. A yank on a fast tight swing adds only what is left, so pull + swing
+  // never stack into a hard hit; when you're slow or the rope is slack, the yank gets it all.
+  const hold = web.taut ? ts * ts / Math.max(0.5, d) + Math.max(0, -cfg.gravity * cfg.swingGravityScale * _n.y) : 0;
+  const acc = cfg.ropeMaxTension > 0 ? Math.max(0.25 * cfg.webPullAccel, Math.min(cfg.webPullAccel, cfg.ropeMaxTension - hold)) : cfg.webPullAccel;
+  if (cur < tgt) addScaled(rig.velocity, rig.velocity, _pd, Math.min(tgt - cur, acc * dt));
   else if (extra <= 0) web.pulling = false;   // reached the speed and the arm has stopped: pull done
-  web.length = Math.max(cfg.minRopeLength, Math.min(web.length, d));
+  // (the rope follows you in, but never shorter than holds you on a gentle-enough circle)
+  addScaled(_t, rig.velocity, _n, -dot(rig.velocity, _n));
+  // (gravity along the rope counts too: the rope holds your weight AND turns you)
+  const turnMin = cfg.ropeTurnMaxDecel > 0 ? dot(_t, _t) / Math.max(10, cfg.ropeTurnMaxDecel - Math.max(0, -cfg.gravity * cfg.swingGravityScale * _n.y)) : 0;
+  web.length = Math.max(cfg.minRopeLength, Math.min(web.length, Math.max(d, turnMin)));
   web.targetLength = Math.min(web.targetLength, web.length);
   return extra > 0 ? back : 0;
 }

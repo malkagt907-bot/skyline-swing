@@ -263,3 +263,41 @@ game file; cache only offline) + one reload the first time it installs. Version 
 index.html import map so every game file loads as file.js?v=vN, plus main.js?v=vN. A new version = new
 addresses, so the Quest can't reuse old cached modules. Open the game with ?v=N to also skip a cached page.
 v14. Tried pull ×6 / +14 m/s: swing bot hit walls → kept ×5 / +14.
+
+## 2026-12-11 (6) — Movement engineering pass (v15): analysis, root causes, fixes
+**Reference analysis (all videos re-watched; BattleGlide clips at 1–8 fps contact sheets):**
+- BattleGlide (12-10 clip + VIDEO 1/2/3): webs stick exactly where the hand points; a pull up a wall
+  is a smooth, steady climb (no kick) that ends AT the web spot, popping only a little over a ledge;
+  swings are long pendulums, speed visibly steady through the bottom; hanging still = gentle sway;
+  two webs are used together; no camera shake, view moves evenly every frame.
+- Our 12-10 / 12-11 recordings: grey test arena + street; low webs on walls while standing (pull did
+  nothing, pre-v13); "video 1 bug" = hanging near a wall, hands snagging, sliding down (hand ghosting, v13).
+**Bugs found (reproduced in tests/scenarios.mjs, root cause, fix):**
+1. Zip overshoot: a pull shot you 2.8 m PAST the web spot, then the 1.5 m rope yanked you back (12 g).
+   Cause: zip arrival only braked speed into the wall, not along the rope. Fix: closing speed is limited
+   so you coast at most `webZipOvershoot` (2 m) past the spot (`zipArriveSpeed`). Now 4 g, 1.3 m past.
+2. Rope over-stretch snap: the soft catch (`ropeCatchDecel`) also capped the force that holds you on a
+   swing circle, so fast swings on short ropes stretched the web to its end and the code then moved
+   your POSITION without your speed (a hidden snap — a camera jump). Fix: the rope always gives what a
+   pendulum needs (v²/L + gravity along it); the soft limit is for the catch only, and the catch is
+   progressive (stiffer as it stretches) so it always stops you inside `ropeStretch`.
+3. Assists tightening the circle: auto-shorten, take-up-slack and the hand-pull shortened the rope with
+   no limit, so flying fast past the anchor whipped you round a tiny circle (up to 9 g). Fix: they never
+   shorten below the length that holds+turns you at `ropeTurnMaxDecel` (60 m/s², ~6 g); auto-shorten
+   pauses while a catch has used half the stretch (shortening then only adds stretch).
+4. Pull + swing stacking: a yank during a fast taut swing added its 4 g on top of the rope's 4 g. Fix:
+   one web pulls at most `ropeMaxTension` (55 m/s²) in total; the yank gets what's left (≥ 1/4).
+5. Two webs = double swing gravity (extra gravity added once per taut web). Fix: once per step.
+6. JUDDER: 120 Hz physics in 72 Hz frames runs 1 or 2 steps per frame, so at speed the view moved
+   17 cm, 33 cm, 17 cm… every frame (60% uneven). Fix: the body is DRAWN at `sim.renderPos` (position
+   minus velocity × the not-yet-simulated part of a step, ≤ 8 ms) → 0% uneven. Physics unchanged.
+7. Test measurement aliasing: per-frame g readings flickered ±40% for the same reason; bot + scenarios
+   now measure over 3 frames (= exactly 5 steps). Landings stay labelled as landings in that window.
+**Checked, fine:** raycast keeps the nearest hit (webs can't stick through buildings); release never
+changes velocity; frame-rate independence (72/90/120/stutter end within 0.13 m); no NaN; no tunnelling
+at 32 m/s; physics ≈ 0.003–0.03 ms/frame in the browser.
+**Known / left as is:** hitting a wall at 17–21 m/s is a dead stop (a collision, not a rope jolt);
+landing on the street at speed brakes hard (groundFriction); the rope passes through building corners
+(no wrapping); hanging still sways ~0.8 m for a long time (very light damping, like a real pendulum).
+Swing height in the 40-style bot: 19.2 → 18.0 m average (trade for no hidden snaps).
+**Tests:** tests/scenarios.mjs (report: `node tests/scenarios.mjs`) + tests/scenarios.test.js. 86 passing.

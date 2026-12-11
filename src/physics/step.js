@@ -12,6 +12,7 @@ import { applyWeb, applyWebPull } from './web.js';
 
 export function createSimState(rig, hands, webs, world, cfg) {
   return { rig, hands, webs, world, cfg, headLocal: v3(0, 1.6, 0), accumulator: 0, planted: 0, pulls: [0, 0],
+    renderPos: v3(rig.position.x, rig.position.y, rig.position.z),   // where to DRAW the rig this frame (see runFrame)
     gorilla: createGorillaState(cfg.handVelocitySmoothingFrames) };
 }
 
@@ -28,7 +29,11 @@ export function physicsStep(s, dt) {
   rig.webPull = webs[0].taut || webs[1].taut;
   integrateBody(rig, cfg, dt);
   set(_chest, rig.position.x + s.headLocal.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z + s.headLocal.z);
-  for (let i = 0; i < webs.length; i++) applyWeb(webs[i], rig, _chest, cfg.gripReel && hands[i].gripDown, cfg, dt);
+  let swingG = true;   // the extra swing gravity is added once, by the first taut web
+  for (let i = 0; i < webs.length; i++) {
+    applyWeb(webs[i], rig, _chest, cfg.gripReel && hands[i].gripDown, cfg, dt, swingG);
+    if (webs[i].taut) swingG = false;
+  }
   collideBody(rig, s.headLocal, world, cfg);
 }
 
@@ -59,5 +64,10 @@ export function runFrame(s, frameDt) {
     steps++;
   }
   if (steps === cfg.maxSubstepsPerFrame) s.accumulator = 0; // drop backlog, never spiral
+  // Smooth drawing: 120 Hz physics in 72 Hz frames runs 1 or 2 steps per frame, so at speed the
+  // body would jump 1 step, then 2, then 1… (judder). Draw it where it was `fixed - accumulator`
+  // ago instead (≤ 1 step = 8 ms behind): it then moves the same distance every frame.
+  const back = fixed - s.accumulator, v = s.rig.velocity, p = s.rig.position;
+  set(s.renderPos, p.x - v.x * back, p.y - v.y * back, p.z - v.z * back);
   return steps;
 }
