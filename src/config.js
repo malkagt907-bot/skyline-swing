@@ -63,7 +63,7 @@ export const CONFIG = {
   webZipMaxSpeed: 6,       // m/s: slower than this, a pull zips you to where the web really sticks (not the swing pivot)
   webArriveDecel: 20,      // m/s²: zipping to a wall, you brake this smoothly over the last metres (no slam)
   webArriveDist: 0.5,      // m: ...and come to rest about this far from where the web sticks
-  webPullMaxSpeed: 12,     // m/s: most speed a single pull can add
+  webPullMaxSpeed: 14,     // m/s: most speed a single pull can add
   gripReel: false,         // true = old style: hold Grip with a web to reel in automatically
   reelSpeed: 9,            // m/s rope shortening while Grip held (only if gripReel)
   reelAcceleration: 16,    // m/s² pull toward the anchor while Grip held (only if gripReel)

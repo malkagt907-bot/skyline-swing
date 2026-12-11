@@ -257,3 +257,9 @@ The live site had the new code (checked), but GitHub Pages lets browsers cache f
 browser sometimes longer). Added `sw.js` (service worker, network-first with cache:'no-store' for every
 game file; cache only offline) + one reload the first time it installs. Version number `src/version.js`
 (BUILD) is shown on the wrist HUD first line ("FPS 90   v13") and the start page. Bump BUILD every publish.
+
+## 2026-12-11 (5) — "nothing changed" again → every release gets new file addresses
+`node tools/stamp.mjs vN` (run before EVERY publish): writes BUILD into src/version.js and rewrites the
+index.html import map so every game file loads as file.js?v=vN, plus main.js?v=vN. A new version = new
+addresses, so the Quest can't reuse old cached modules. Open the game with ?v=N to also skip a cached page.
+v14. Tried pull ×6 / +14 m/s: swing bot hit walls → kept ×5 / +14.
