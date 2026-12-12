@@ -48,51 +48,39 @@ export const CONFIG = {
   webHandGhostSpeed: 2.5, // m/s: on a tight web and moving faster than this, hands slide past walls too (zip up the wall)
   gripReach: 0.08,         // m: Grip grabs a surface this close to your hand (no need to touch exactly)
 
-  // --- Webs ---
+  // --- Webs --- (physics: src/physics/web.js; decisions: NOTES.md "Web rebuild")
   webMaxRange: 70,
   aimAssistAngle: 2.5,     // degrees: small forgiving cone if the ray narrowly misses (web goes where you point)
-  webAnchorAbove: 0,       // m: a web on a building side slides up to at least this far above your eyes (0 = off)
-  webPull: true,           // yank a web hand back (away from the anchor) = launch toward it (BattleGlide style)
-  webPullMultiplier: 5,    // speed added = how fast you pull the hand back × this. Main "pull power" knob
-  webPullMinSpeed: 1.0,    // m/s: hand moving back slower than this does nothing (so normal arm moves don't pull)
-  webPullSpeedCap: 20,     // m/s: pulling never takes you faster than this (swinging can go a bit faster)
-  webPullSwingBlend: 0,    // 0 = pull straight at the anchor, 1 = pull fully along your swing direction
-  webPullAccel: 40,        // m/s²: a pull adds speed at most this fast (~4 g): smooth, follows your arm
-  webPullFollow: 0.3,      // s: after a short sharp pull, its speed keeps arriving (smoothly) for up to this long
-  webPullAngleCos: 0.4,    // a hand pull within ~65° of 'straight away from the web' counts at (almost) full arm speed
-  webZipMaxSpeed: 6,       // m/s: slower than this, a pull zips you to where the web really sticks (not the swing pivot)
-  webArriveDecel: 20,      // m/s²: zipping to a wall, you brake this smoothly over the last metres (no slam)
+  // Pull (hold Grip on a web hand, or yank the web hand back): one force toward the web spot.
+  webPullAccel: 35,        // m/s² (~3.5 g): how hard a full pull accelerates you toward the web. MAIN "pull power" knob
+  webPullMaxSpeed: 18,     // m/s: a pull stops adding speed once you close on the web this fast
+  webGripPull: true,       // hold Grip on a hand with a web = pull (analog: harder squeeze = stronger)
+  webGripDeadzone: 0.15,   // grip below this does nothing
+  webYankPull: true,       // yanking the web hand back also pulls (BattleGlide style)
+  webPullMinSpeed: 1.0,    // m/s: hand moving back slower than this is not a yank (normal arm moves don't pull)
+  webYankFullSpeed: 1.5,   // m/s above webPullMinSpeed = full-strength pull
+  webPullFollow: 0.3,      // s: a yank keeps pulling this long after the arm stops
+  webPullAngleCos: 0.4,    // a yank within ~65° of 'straight away from the web' counts at (almost) full arm speed
+  webZipMaxSpeed: 6,       // m/s: slower than this when you start pulling = zip to the web spot; faster = pull along your swing
+  webArriveDecel: 20,      // m/s²: closing on the web spot, you brake this smoothly over the last metres (no slam)
   webArriveDist: 0.5,      // m: ...and come to rest about this far from where the web sticks
-  webZipOvershoot: 2,      // m: a zip arrives fast enough to coast this far PAST the web spot (pop over a ledge), no more
-  webPullMaxSpeed: 14,     // m/s: most speed a single pull can add
-  gripReel: false,         // true = old style: hold Grip with a web to reel in automatically
-  reelSpeed: 9,            // m/s rope shortening while Grip held (only if gripReel)
-  reelAcceleration: 16,    // m/s² pull toward the anchor while Grip held (only if gripReel)
+  webZipOvershoot: 2,      // m: you arrive fast enough to coast this far PAST the web spot (pop over a ledge), no more
+  // Rope / swing
   minRopeLength: 1.5,
-  pivotTravelMinSpeed: 3,  // m/s: moving faster than this → the pivot lines up over your line of travel
+  pivotTravelMinSpeed: 3,  // m/s: moving faster than this → the swing pivot lines up over your line of travel
   wallPivotAssist: 1,      // 0 = pure physics (swing into the wall), 1 = pivot directly above your line
   swingMinHeight: 5,       // m: rope auto-shortens so the lowest point of a swing stays this far above the floor
   autoShortenSpeed: 11,    // m/s: how fast that auto-shortening happens
   swingMaxShorten: 0.1,    // 0..1: for LOW webs, the auto-shortening never takes more than this part of the rope
   swingHighAnchor: 12,     // m above the street: webs at least this high are "real swings" (full lift off the floor)
-  swingAssist: 0,          // m/s² extra push along your swing direction while the rope is taut
-  webTension: 0,           // m/s² pull toward the anchor while you hold a web (BattleGlide pull-swing). 0 = pure pendulum
-  webTensionMaxSpeed: 9,   // m/s: that pull stops adding once you move toward the anchor this fast
-  webTensionStopDist: 4,   // m: no pull when this close to the anchor (so it doesn't drag you into the wall)
-  webHoldReel: 0,          // m/s the rope shortens by itself while you hold the web (pulls you up the swing)
-  webHoldReelStop: 5,      // m: stop shortening this close to the anchor
-  webHoldReelMinSpeed: 6,  // m/s: holding only reels while you move at least this fast (no hanging on walls)
-  webHoldReelMinAbove: 8,  // m: only reels when the web is at least this far above your chest
-  webTakeUpSlack: true,    // rope stays tight: never goes slack once you move toward the anchor
+  ropeTakeUpMinLength: 5,  // m: swinging (not pulling), the rope follows you in no tighter than this
+  ropeCarryMinAbove: 8,    // m: a rope shortening only carries your speed for webs at least this far above your chest
   swingGravityScale: 1.4,  // gravity × this while hanging on a taut web: quicker, weightier swings (1 = real)
   ropeCatchDecel: 40,      // m/s²: hardest a web may catch you (~5 g); a bigger catch is spread over a few frames
-  ropeTurnMaxDecel: 60,    // m/s²: the swing assists never shorten the rope so much that it holds + turns you harder than this (~6 g)
-  ropeMaxTension: 55,      // m/s²: most a web pulls on you in total (swing + hand-pull together, ~5.6 g)
+  ropeTurnMaxDecel: 60,    // m/s²: the rope never gets so short that holding + turning you takes more than this (~6 g)
   ropeStretch: 1.5,        // m: how far the web may stretch while soaking up a hard catch
   ropeStretchReturn: 4,    // m/s: how fast that stretch goes away afterwards (smooth, no jump)
   ropeCatchKeep: 0.6,      // 0..1: when the rope snaps tight, this much of your fall/run speed turns into swing speed
-  releaseBoost: 0,         // m/s extra along your motion when you let go on the upswing
-  releaseUpBoost: 0,       // m/s extra upward when you let go on the upswing
   webSag: 0.35,            // visual sag when slack
   chestOffset: 0.4,        // rope attaches this far below the head
 

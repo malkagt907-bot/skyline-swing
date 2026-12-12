@@ -39,7 +39,7 @@ export const energy = (m) => 0.5 * len(m.s.rig.velocity) ** 2 + G * m.s.rig.posi
 export function web(m, i, anchor, normal = v3(0, -1, 0)) {
   attachWeb(m.s.webs[i], anchor, chest(m), m.cfg, m.s.world.groundY, m.s.headLocal.y - m.cfg.chestOffset, normal, m.s.rig.velocity);
 }
-export function release(m, i) { releaseWeb(m.s.webs[i], m.s.rig, m.cfg); }
+export function release(m, i) { releaseWeb(m.s.webs[i]); }
 
 const _c = v3(), _n = v3();
 /** Run `seconds`; motion(m, t) moves the hands each frame. */

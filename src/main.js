@@ -7,7 +7,7 @@ import { CONFIG } from './config.js';
 import { createRig, createHand, respawnRig } from './rig.js';
 import { setupXR } from './xr.js';
 import { createGrid, raycast } from './physics/collision.js';
-import { createWeb, attachWeb, detachWeb, releaseWeb, findWebTarget, liftWebAnchor } from './physics/web.js';
+import { createWeb, attachWeb, detachWeb, releaseWeb, findWebTarget } from './physics/web.js';
 import { createSimState, runFrame } from './physics/step.js';
 import { v3, len } from './physics/vec.js';
 import { arenaBoxes } from './world/arenaLayout.js';
@@ -104,7 +104,6 @@ function updateWebs(frameDt) {
     targets[i] = h.connected && !w.active
       ? findWebTarget(webRaycast, h.aimOrigin, h.aimDir, CONFIG.webMaxRange, CONFIG.aimAssistAngle, targetHits[i])
       : null;
-    if (targets[i]) liftWebAnchor(targets[i], world.grid.boxes[targets[i].boxIndex], rig.position.y + sim.headLocal.y, CONFIG);
     if (h.triggerPressed && !w.active) {
       if (targets[i]) {
         const chest = v3(rig.position.x + sim.headLocal.x, rig.position.y + sim.headLocal.y - CONFIG.chestOffset, rig.position.z + sim.headLocal.z);
@@ -115,17 +114,13 @@ function updateWebs(frameDt) {
         xrInput.pulse(h.side, 0.15, 15);
       }
     }
-    if (h.triggerReleased && w.active) { releaseWeb(w, rig, CONFIG); xrInput.pulse(h.side, 0.2, 15); }
+    if (h.triggerReleased && w.active) { releaseWeb(w); xrInput.pulse(h.side, 0.2, 15); }
   }
-  // rumble while pulling a web (stronger yank = stronger buzz), or while Grip-reeling (old mode)
+  // rumble while a web pulls you (stronger pull = stronger buzz)
   reelBuzzT -= frameDt;
   if (reelBuzzT <= 0) {
     reelBuzzT = 0.06;
-    for (let i = 0; i < 2; i++) {
-      if (!webs[i].active) continue;
-      if (sim.pulls[i] > 0) xrInput.pulse(hands[i].side, Math.min(1, 0.3 + sim.pulls[i] * 0.15), 60);
-      else if (CONFIG.gripReel && hands[i].gripDown) xrInput.pulse(hands[i].side, 0.15, 60);
-    }
+    for (let i = 0; i < 2; i++) if (webs[i].active && sim.pulls[i] > 0) xrInput.pulse(hands[i].side, 0.15 + 0.35 * sim.pulls[i], 60);
   }
 }
 

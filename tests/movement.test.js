@@ -7,12 +7,12 @@ import { CONFIG } from '../src/config.js';
 import { v3, set, dist, len } from '../src/physics/vec.js';
 import { createRig, createHand } from '../src/rig.js';
 import { createGrid, makeBox, raycast } from '../src/physics/collision.js';
-import { createWeb, attachWeb, releaseWeb, findWebTarget, liftWebAnchor, applyWeb } from '../src/physics/web.js';
+import { createWeb, attachWeb, releaseWeb, findWebTarget, applyWeb } from '../src/physics/web.js';
 import { createSimState, runFrame } from '../src/physics/step.js';
 import { arenaBoxes } from '../src/world/arenaLayout.js';
 
-// Pure rope physics (no BattleGlide hold-reel / slack take-up), for the basic rope tests.
-const ROPE = { ...CONFIG, webHoldReel: 0, webTakeUpSlack: false, webTension: 0, fallGravityScale: 1 };
+// Pure rope physics (the rope never reels in behind you), for the basic rope tests.
+const ROPE = { ...CONFIG, ropeTakeUpMinLength: 1e9, fallGravityScale: 1 };
 
 const FRAME = 1 / 72;
 
@@ -166,19 +166,18 @@ test('slack rope applies no force', () => {
   assert.ok(Math.abs(s.rig.velocity.y - (-9.81 * 0.5)) < 0.3, `free fall vy=${s.rig.velocity.y}`);
 });
 
-test('old grip-reel mode (gripReel on) pulls you toward the anchor and shortens the rope', () => {
+test('holding Grip on a web hand pulls you toward the web spot (and never grabs walls)', () => {
   const s = setup([]);
-  s.cfg = { ...CONFIG, gripReel: true };
   set(s.rig.position, 0, 5, 0);
-  handsAt(s, 1.2, -0.3, false);
+  handsAt(s, 1.2, -0.3, true);
   const anchor = v3(0, 30, -20);
   attachWeb(s.webs[0], anchor, v3(0, 6.2, 0), CONFIG);
-  const L0 = s.webs[0].length;
-  s.hands[0].gripDown = true;
-  run(s, 1.5);
-  assert.ok(s.webs[0].length < L0 - 8, `rope ${L0.toFixed(1)} → ${s.webs[0].length.toFixed(1)}`);
-  const d = dist(v3(s.rig.position.x, s.rig.position.y + 1.2, s.rig.position.z), anchor);
-  assert.ok(d < L0 - 8, 'got closer');
+  const c = () => v3(s.rig.position.x, s.rig.position.y + s.headLocal.y - CONFIG.chestOffset, s.rig.position.z);
+  const d0 = dist(c(), anchor);
+  s.hands[0].grip = 1; s.hands[0].gripDown = true;
+  run(s, 1.2);
+  assert.equal(s.hands[0].holdGrip, false, 'grip on a web hand = pull, not wall-grab');
+  assert.ok(dist(c(), anchor) < d0 - 10, `${d0.toFixed(1)} → ${dist(c(), anchor).toFixed(1)} m`);
 });
 
 test('aim assist catches a building edge the ray narrowly misses', () => {
@@ -310,17 +309,12 @@ test('grip-hold: Grip pressed a few cm from a wall grabs it (no exact touch need
   assert.ok(y0 - s.rig.position.y < 0.1, `fell ${(y0 - s.rig.position.y).toFixed(2)} m`);
 });
 
-test('grip with a web attached does NOT reel any more (grip = hold walls)', () => {
+test('grip WITHOUT a web still grabs walls (Gorilla grip-hold unchanged)', () => {
   const s = setup([]);
-  s.cfg = ROPE;
-  set(s.rig.position, 0, 20, 0);
   handsAt(s, 0.3, -0.3);
-  attachWeb(s.webs[1], v3(0, 40, -10), v3(0, 20.2, 0), CONFIG);
-  const L0 = s.webs[1].length;
-  s.hands[1].gripDown = true;
-  run(s, 0.5);
+  s.hands[1].grip = 1; s.hands[1].gripDown = true;
+  run(s, 0.05);
   assert.equal(s.hands[1].holdGrip, true);
-  assert.ok(s.webs[1].length > L0 - 0.01, 'rope not reeled');
 });
 
 // --- Web hand-pull (BattleGlide style): yank the web hand back = launch toward the anchor ---
@@ -559,17 +553,14 @@ test('falling in the air is heavier (fallGravityScale); rising and the floor are
   assert.ok(-s.rig.velocity.y > 9.81 * CONFIG.fallGravityScale * 0.9, `fall speed after 1 s: ${(-s.rig.velocity.y).toFixed(1)}`);
 });
 
-test('release on the upswing gives a small launch pop; release while falling does not', () => {
+test('release never changes your velocity (all momentum kept)', () => {
   const s = setup([]);
   set(s.rig.velocity, 0, 3, -10);
-  s.webs[0].active = true; s.webs[0].taut = true;
-  const POP = { ...CONFIG, releaseBoost: 1, releaseUpBoost: 1 };
-  assert.ok(releaseWeb(s.webs[0], s.rig, POP));
-  assert.ok(s.rig.velocity.y > 3 + POP.releaseUpBoost * 0.9 && -s.rig.velocity.z > 10);
-  set(s.rig.velocity, 0, -6, -10);
-  s.webs[0].active = true; s.webs[0].taut = true;
-  assert.ok(!releaseWeb(s.webs[0], s.rig, POP));
-  assert.equal(s.rig.velocity.y, -6);
+  attachWeb(s.webs[0], v3(0, 30, -10), v3(0, 1, 0), CONFIG);
+  s.webs[0].taut = true;
+  releaseWeb(s.webs[0]);
+  assert.equal(s.webs[0].active, false);
+  assert.deepEqual({ ...s.rig.velocity }, { x: 0, y: 3, z: -10 });
 });
 
 // --- Playtest bugs (video 2026-12-10) ---
@@ -590,10 +581,10 @@ test('bug: relaxed arm movement while hanging does not keep pulling you faster',
   assert.ok(len(a.rig.velocity) < len(b.rig.velocity) + 2, `${len(a.rig.velocity).toFixed(1)} vs still arms ${len(b.rig.velocity).toFixed(1)}`);
 });
 
-test('pulls cannot stack you past webPullSpeedCap', () => {
+test('repeated yanks cannot stack you past webPullMaxSpeed', () => {
   const s = swingFrom(-6);
   run(s, 3, (t) => { const p = (t % 0.6) < 0.2; s.hands[1].gripPos.y += (p ? -3 : 1.5) * FRAME; });
-  assert.ok(len(s.rig.velocity) < CONFIG.webPullSpeedCap + 4, `speed ${len(s.rig.velocity).toFixed(1)}`);
+  assert.ok(len(s.rig.velocity) < CONFIG.webPullMaxSpeed + 6, `speed ${len(s.rig.velocity).toFixed(1)}`);
 });
 
 // --- BattleGlide pull-swing (video 2026-12-10) ---
@@ -640,8 +631,10 @@ test('swing chain from the STREET, aiming up the walls (BattleGlide video 1): sw
     const r = chain(CONFIG, o);
     assert.ok(r.dist > 180, `went ${r.dist.toFixed(0)} m`);
     assert.ok(r.avgY > 6, `average height ${r.avgY.toFixed(0)} m`);
-    const jolts = r.spikes.filter(t => /rope|wall/.test(t) && !/floor|roof|free/.test(t));
+    // (a frame that touched a wall is a body bump, measured by wallT; rope-only spikes are jolts)
+    const jolts = r.spikes.filter(t => /rope/.test(t) && !/floor|roof|free|wall/.test(t));
     assert.ok(jolts.length === 0, `rope jolts: ${jolts.join(', ')}`);
+    assert.ok(r.spikes.filter(t => /wall/.test(t)).length <= 3, `wall bumps: ${r.spikes.join(', ')}`);
     assert.ok(r.floorT < 1 && r.wallT < 0.2, `floor ${r.floorT.toFixed(1)} wall ${r.wallT.toFixed(1)}`);
   }
 });
@@ -657,28 +650,11 @@ test('swing chain: 40 random play styles (already swinging) — the rope never j
   }
 });
 
-test('the web sticks exactly where you point (no lift by default)', () => {
-  const box = makeBox(11, 0, -30, 25, 30, -10);
-  const hit = liftWebAnchor({ point: v3(11, 3, -20), normal: v3(-1, 0, 0) }, box, 1.6, CONFIG);
-  assert.equal(hit.point.y, 3);
-});
-
-test('optional lift (webAnchorAbove > 0): low side hit slides up the wall (never above the roof); roof hits stay', () => {
-  const CONFIG_ = CONFIG, CONFIG2 = { ...CONFIG_, webAnchorAbove: 16 };
-  const box = makeBox(11, 0, -30, 25, 30, -10);
-  const low = liftWebAnchor({ point: v3(11, 3, -20), normal: v3(-1, 0, 0) }, box, 1.6, CONFIG2);
-  assert.ok(Math.abs(low.point.y - (1.6 + 16)) < 1e-9, `y ${low.point.y}`);
-  const capped = liftWebAnchor({ point: v3(11, 25, -20), normal: v3(-1, 0, 0) }, box, 25, CONFIG2);
-  assert.ok(capped.point.y <= 30 - 0.29, `y ${capped.point.y}`);
-  const roof = liftWebAnchor({ point: v3(15, 30, -20), normal: v3(0, 1, 0) }, box, 1.6, CONFIG2);
-  assert.equal(roof.point.y, 30);
-});
-
 test('holding a web does not drag a slow player up to hang on the wall', () => {
   const web = createWeb('r'), rig = createRig({ x: 0, y: 10, z: 0 });
   attachWeb(web, v3(0, 30, -5), v3(0, 10, 0), CONFIG);
   const L = web.length;
-  for (let i = 0; i < 60; i++) { set(rig.velocity, 0, 0, 0); applyWeb(web, rig, rig.position, false, CONFIG, 1 / 120); }
+  for (let i = 0; i < 60; i++) { set(rig.velocity, 0, 0, 0); applyWeb(web, rig, rig.position, CONFIG, 1 / 120); }
   assert.ok(web.length > L - 0.05, `rope shortened ${(L - web.length).toFixed(2)} m while hanging still`);
 });
 

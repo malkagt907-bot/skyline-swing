@@ -31,7 +31,7 @@ export function street(label, { start = [0, 0, 0], vel = [0, 0, 0], aims = [], t
   while (t < time) {
     if (arms) hands.forEach((h, i) => { h.gripPos.z = -0.35 + 0.3 * Math.sin(2 * Math.PI * arms * t + i); h.gripPos.y = 0.35 + 0.15 * Math.cos(2 * Math.PI * arms * t); });
     if (yankAt !== null && t >= yankAt && t < yankAt + 0.25) hands.forEach((h) => { h.gripPos.y -= 3.5 * FRAME; h.gripPos.z += 1 * FRAME; });
-    if (releaseAt !== null && Math.abs(t - releaseAt) < FRAME / 2) s.webs.forEach((w) => releaseWeb(w, rig, cfg));
+    if (releaseAt !== null && Math.abs(t - releaseAt) < FRAME / 2) s.webs.forEach((w) => releaseWeb(w));
     runFrame(s, FRAME); t += FRAME;
     const sp = len(rig.velocity); maxSp = Math.max(maxSp, sp); maxY = Math.max(maxY, rig.position.y);
     if (s.pulls[0] || s.pulls[1]) pulls++;

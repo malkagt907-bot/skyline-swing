@@ -1,6 +1,6 @@
 // Desktop debug mode: mouse/keyboard fake two hands so the game runs in a normal browser.
 //   Click canvas → capture mouse. Mouse = look (aim = screen center).
-//   Left/Right mouse = left/right trigger (web). Q/E = left/right grip. Shift+G = yank hands back = web pull.
+//   Left/Right mouse = left/right trigger (web). Q/E = left/right grip (with a web = PULL). Shift+G = yank hands back = web pull too.
 //   F / V = hands down / up, T / G = hands forward / back (hold Shift = fast, like a hard push).
 //   J = scripted JUMP stroke (both hands push the floor), K = scripted RUN stroke (hold to repeat).
 //   WASD = walk like you would in your real room. N = noclip fly (Space / C up/down).

@@ -26,25 +26,25 @@
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-        "./src/config.js": "./src/config.js?v=v15",
-        "./src/debug/desktopMode.js": "./src/debug/desktopMode.js?v=v15",
-        "./src/main.js": "./src/main.js?v=v15",
-        "./src/physics/collision.js": "./src/physics/collision.js?v=v15",
-        "./src/physics/gorilla.js": "./src/physics/gorilla.js?v=v15",
-        "./src/physics/handTracker.js": "./src/physics/handTracker.js?v=v15",
-        "./src/physics/locomotion.js": "./src/physics/locomotion.js?v=v15",
-        "./src/physics/step.js": "./src/physics/step.js?v=v15",
-        "./src/physics/vec.js": "./src/physics/vec.js?v=v15",
-        "./src/physics/web.js": "./src/physics/web.js?v=v15",
-        "./src/render/hands.js": "./src/render/hands.js?v=v15",
-        "./src/render/perfHud.js": "./src/render/perfHud.js?v=v15",
-        "./src/render/sky.js": "./src/render/sky.js?v=v15",
-        "./src/render/webs.js": "./src/render/webs.js?v=v15",
-        "./src/rig.js": "./src/rig.js?v=v15",
-        "./src/version.js": "./src/version.js?v=v15",
-        "./src/world/arena.js": "./src/world/arena.js?v=v15",
-        "./src/world/arenaLayout.js": "./src/world/arenaLayout.js?v=v15",
-        "./src/xr.js": "./src/xr.js?v=v15"
+        "./src/config.js": "./src/config.js?v=v16",
+        "./src/debug/desktopMode.js": "./src/debug/desktopMode.js?v=v16",
+        "./src/main.js": "./src/main.js?v=v16",
+        "./src/physics/collision.js": "./src/physics/collision.js?v=v16",
+        "./src/physics/gorilla.js": "./src/physics/gorilla.js?v=v16",
+        "./src/physics/handTracker.js": "./src/physics/handTracker.js?v=v16",
+        "./src/physics/locomotion.js": "./src/physics/locomotion.js?v=v16",
+        "./src/physics/step.js": "./src/physics/step.js?v=v16",
+        "./src/physics/vec.js": "./src/physics/vec.js?v=v16",
+        "./src/physics/web.js": "./src/physics/web.js?v=v16",
+        "./src/render/hands.js": "./src/render/hands.js?v=v16",
+        "./src/render/perfHud.js": "./src/render/perfHud.js?v=v16",
+        "./src/render/sky.js": "./src/render/sky.js?v=v16",
+        "./src/render/webs.js": "./src/render/webs.js?v=v16",
+        "./src/rig.js": "./src/rig.js?v=v16",
+        "./src/version.js": "./src/version.js?v=v16",
+        "./src/world/arena.js": "./src/world/arena.js?v=v16",
+        "./src/world/arenaLayout.js": "./src/world/arenaLayout.js?v=v16",
+        "./src/xr.js": "./src/xr.js?v=v16"
       }
     }
   </script>
@@ -52,9 +52,9 @@
 <body>
   <div id="info">
     <h1>Skyline Swing <small>· movement test · <span id="build"></span></small></h1>
-    <div><b>VR:</b> push the floor with your hands to move · <b>Trigger</b> = web · <b>Grip</b> on a wall = hold on · <b>yank the web hand back</b> = pull yourself in · release trigger = launch ·
+    <div><b>VR:</b> push the floor with your hands to move · <b>Trigger</b> = web · <b>Grip</b> on a wall = hold on · <b>hold Grip on the web hand</b> (or yank it back) = pull yourself in · release trigger = launch ·
       <kbd>A</kbd> respawn · <kbd>Y</kbd> HUD</div>
-    <div><b>Desktop:</b> click to capture mouse · <kbd>LMB</kbd>/<kbd>RMB</kbd> web · <kbd>Q</kbd>/<kbd>E</kbd> grip · <kbd>Shift</kbd>+<kbd>G</kbd> yank hands back (web pull) ·
+    <div><b>Desktop:</b> click to capture mouse · <kbd>LMB</kbd>/<kbd>RMB</kbd> web · <kbd>Q</kbd>/<kbd>E</kbd> grip (with a web = pull) · <kbd>Shift</kbd>+<kbd>G</kbd> yank hands back (pull too) ·
       <kbd>J</kbd> jump stroke · <kbd>K</kbd> run stroke · <kbd>F</kbd>/<kbd>V</kbd> <kbd>T</kbd>/<kbd>G</kbd> move hands (<kbd>Shift</kbd> fast) ·
       <kbd>WASD</kbd> walk · <kbd>N</kbd> noclip · <kbd>R</kbd> respawn · <kbd>H</kbd> HUD</div>
     <div class="warn">Before entering VR: clear your play space. You will swing your arms.</div>
@@ -74,6 +74,6 @@
       });
     }
   </script>
-  <script type="module" src="./src/main.js?v=v15"></script>
+  <script type="module" src="./src/main.js?v=v16"></script>
 </body>
 </html>

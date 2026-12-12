@@ -6,7 +6,7 @@ import { CONFIG } from '../src/config.js';
 import { v3, set, len } from '../src/physics/vec.js';
 import { createRig, createHand } from '../src/rig.js';
 import { createGrid, raycast } from '../src/physics/collision.js';
-import { createWeb, attachWeb, releaseWeb, findWebTarget, liftWebAnchor } from '../src/physics/web.js';
+import { createWeb, attachWeb, releaseWeb, findWebTarget } from '../src/physics/web.js';
 import { createSimState, runFrame } from '../src/physics/step.js';
 import { arenaBoxes } from '../src/world/arenaLayout.js';
 const FRAME = 1 / 72;
@@ -38,7 +38,6 @@ export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp 
         for (const up of [aimUp, aimUp * 0.6, aimUp * 0.3, 0.8, 1.2]) {      // a player looks for a reticle (and looks up if none)
           const l = Math.hypot(side, up, 1), d = v3(side / l, up / l, -1 / l);
           hit = findWebTarget(rc, o, d, cfg.webMaxRange, cfg.aimAssistAngle, { point: v3(), normal: v3() });
-          if (hit) liftWebAnchor(hit, world.grid.boxes[hit.boxIndex], o.y, cfg);   // (no-op unless webAnchorAbove > 0)
           if (hit && hit.point.y - o.y > picky) break;
           hit = null;
         }
@@ -63,8 +62,8 @@ export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp 
       const topOfSwing = peakVy > 2 && rig.velocity.y < 0.4 * peakVy;   // upswing is slowing down
       const hv = Math.hypot(rig.velocity.x, rig.velocity.z);
       const launch = pastAnchorZ(rig, w) && rig.velocity.y > 0.6 * hv && hv > 4;   // upswing, ~30° up: the classic let-go
-      if (heldT > 0.4 && (dA < cfg.webHoldReelStop + 1.5 || topOfSwing || pastAnchor || launch) || heldT > 3) {
-        releaseWeb(w, rig, cfg);
+      if (heldT > 0.4 && (dA < cfg.ropeTakeUpMinLength + 1.5 || topOfSwing || pastAnchor || launch) || heldT > 3) {
+        releaseWeb(w);
         if (verbose) log.push(`t${t.toFixed(1)} release at x${rig.position.x.toFixed(1)} vx${rig.velocity.x.toFixed(1)} y${rig.position.y.toFixed(0)} z${rig.position.z.toFixed(0)} v(${rig.velocity.y.toFixed(1)} up, ${(-rig.velocity.z).toFixed(1)} fwd) held ${heldT.toFixed(1)}s`);
         held = -1; air = airTime;
       }
@@ -80,18 +79,18 @@ export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp 
     const ax = (v.x - o.x) / W, ay = (v.y - o.y) / W - cfg.gravity, az = (v.z - o.z) / W;
     const gNow = Math.hypot(ax, ay, az) / 9.81;
     {
-    if (verbose && gNow > 4) log.push(`  !! ${gNow.toFixed(1)} g at t${t.toFixed(2)} gr=${rig.grounded} wall=${rig.wallHit} hands=${hands.map(h=>h.contact?1:0)} v=${len(v).toFixed(1)} taut=${s.webs.map(w=>w.taut?1:0)} held=${held} heldT=${heldT.toFixed(2)} y${rig.position.y.toFixed(2)} dv=(${(v.x-prevV.x).toFixed(2)},${(v.y-prevV.y).toFixed(2)},${(v.z-prevV.z).toFixed(2)}) L=${held>=0?s.webs[held].length.toFixed(2):"-"}`);
+    if (verbose && gNow > 4) log.push(`  !! ${gNow.toFixed(1)} g at t${t.toFixed(2)} gr=${rig.grounded} wall=${(rig.wallHit || s.wallTouch)} hands=${hands.map(h=>h.contact?1:0)} v=${len(v).toFixed(1)} taut=${s.webs.map(w=>w.taut?1:0)} held=${held} heldT=${heldT.toFixed(2)} y${rig.position.y.toFixed(2)} dv=(${(v.x-prevV.x).toFixed(2)},${(v.y-prevV.y).toFixed(2)},${(v.z-prevV.z).toFixed(2)}) L=${held>=0?s.webs[held].length.toFixed(2):"-"}`);
     maxJerk = Math.max(maxJerk, gNow);
-    touchT = (rig.grounded || rig.wallHit) ? 0 : touchT + 1;   // (a landing stays in the 3-frame window 2 more frames)
-    const gTouch = rig.grounded || (touchT < 3 && lastTouchGround), wTouch = rig.wallHit || (touchT < 3 && !lastTouchGround && touchT < 99 && lastTouchWall);
-    if (rig.grounded || rig.wallHit) { lastTouchGround = rig.grounded; lastTouchWall = rig.wallHit; }
+    touchT = (rig.grounded || (rig.wallHit || s.wallTouch)) ? 0 : touchT + 1;   // (a landing stays in the 3-frame window 2 more frames)
+    const gTouch = rig.grounded || (touchT < 3 && lastTouchGround), wTouch = (rig.wallHit || s.wallTouch) || (touchT < 3 && !lastTouchGround && touchT < 99 && lastTouchWall);
+    if (rig.grounded || (rig.wallHit || s.wallTouch)) { lastTouchGround = rig.grounded; lastTouchWall = (rig.wallHit || s.wallTouch); }
     if (gNow > 7) spikes.push(`${gNow.toFixed(0)}g ${gTouch ? (rig.position.y < 0.5 ? 'floor' : 'roof') : ''}${wTouch ? 'wall' : ''}${hands.some(h => h.contact) ? 'hand' : ''}${s.webs.some(w => w.taut) ? 'rope' : ''}${held < 0 ? '(free)' : ''} L${held >= 0 ? s.webs[held].length.toFixed(0) : '-'} v${len(v).toFixed(0)}`);
     }
     set(prevV, v.x, v.y, v.z);
     maxSp = Math.max(maxSp, sp); spSum += sp; ySum += rig.position.y; n++;
     minY = Math.min(minY, rig.position.y); maxY = Math.max(maxY, rig.position.y);
     if (rig.grounded && rig.position.y < 0.5) floorT += FRAME;
-    if (rig.wallHit) wallT += FRAME;
+    if ((rig.wallHit || s.wallTouch)) wallT += FRAME;
   }
   const r = { spikes, avgY: ySum / n, dist: -rig.position.z, avgSp: spSum / n, maxSp, minY, maxY, maxG: maxJerk, floorT, wallT, swings, misses };
   if (verbose) console.log(log.join('\n'));

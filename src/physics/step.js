@@ -8,7 +8,7 @@ import { v3, set } from './vec.js';
 import { updateHandTracker } from './handTracker.js';
 import { integrateBody, collideBody } from './locomotion.js';
 import { createGorillaState, gorillaHands } from './gorilla.js';
-import { applyWeb, applyWebPull } from './web.js';
+import { applyWeb, pullInput } from './web.js';
 
 export function createSimState(rig, hands, webs, world, cfg) {
   return { rig, hands, webs, world, cfg, headLocal: v3(0, 1.6, 0), accumulator: 0, planted: 0, pulls: [0, 0],
@@ -18,20 +18,15 @@ export function createSimState(rig, hands, webs, world, cfg) {
 
 const _chest = v3();
 
-/** Newest raw hand velocity sample (the smoothed average lags ~2 frames; a yank should hit at once). */
-function latestHandVel(t) {
-  return t.count ? t.samples[(t.head + t.frames - 1) % t.frames] : t.velocity;
-}
-
 export function physicsStep(s, dt) {
   const { rig, hands, webs, world, cfg } = s;
-  // Floor friction is off while a taut web is pulling you (you slide instead of being braked).
-  rig.webPull = webs[0].taut || webs[1].taut;
+  // Floor friction (and the heavier falling gravity) are off while a web holds or pulls you.
+  rig.webPull = webs[0].taut || webs[1].taut || rig.webPulling;
   integrateBody(rig, cfg, dt);
   set(_chest, rig.position.x + s.headLocal.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z + s.headLocal.z);
   let swingG = true;   // the extra swing gravity is added once, by the first taut web
   for (let i = 0; i < webs.length; i++) {
-    applyWeb(webs[i], rig, _chest, cfg.gripReel && hands[i].gripDown, cfg, dt, swingG);
+    applyWeb(webs[i], rig, _chest, cfg, dt, swingG);
     if (webs[i].taut) swingG = false;
   }
   collideBody(rig, s.headLocal, world, cfg);
@@ -46,20 +41,30 @@ export function runFrame(s, frameDt) {
   for (const h of s.hands) {
     if (h.connected && frameDt > 0) updateHandTracker(h.tracker, h.gripPos, frameDt, cfg.handVelocityCap);
   }
-  // Grip = hold on to walls (unless the old Grip-reel is on and this hand has a web).
-  for (let i = 0; i < s.hands.length; i++) s.hands[i].holdGrip = cfg.gripHold && s.hands[i].gripDown && !(cfg.gripReel && s.webs[i].active);
-  // Web hand-pull: yank a web hand back → launched toward its anchor (once per frame, like the hands).
+  // Grip = hold on to walls — except on a hand with a web, where Grip = PULL (webGripPull).
+  for (let i = 0; i < s.hands.length; i++) s.hands[i].holdGrip = cfg.gripHold && s.hands[i].gripDown && !(cfg.webGripPull && s.webs[i].active);
+  // Web pull input (Grip held / arm yank), once per frame like all input. The force itself is
+  // applied in every fixed physics step (applyWeb), so it is frame-rate independent.
   set(_chest, s.rig.position.x + s.headLocal.x, s.rig.position.y + s.headLocal.y - cfg.chestOffset, s.rig.position.z + s.headLocal.z);
+  let pulling = 0;
   for (let i = 0; i < s.webs.length; i++) {
-    s.pulls[i] = s.hands[i].connected ? applyWebPull(s.webs[i], s.rig, _chest, s.hands[i].tracker.velocity, cfg, frameDt) : 0;
+    const h = s.hands[i];
+    s.pulls[i] = h.connected ? pullInput(s.webs[i], _chest, h.tracker.velocity, h.grip, cfg, frameDt) : (s.webs[i].pull = 0);
+    if (s.pulls[i] > 0) pulling++;
   }
+  // While a web pulls you, your hands slide over floors and walls instead of stopping you (a
+  // touching Gorilla hand sets your speed — it used to cancel the pull every frame).
+  s.rig.webPulling = pulling > 0;
+  for (const w of s.webs) w.pullShare = pulling > 1 ? 1 / pulling : 1;   // two webs share one pull strength
   // Gorilla hands run once per rendered frame (like the original), body physics at a fixed rate.
   s.planted = gorillaHands(s.rig, s.hands, s.headLocal, s.world, cfg, s.gorilla, frameDt);
   const fixed = 1 / cfg.physicsHz;
   s.accumulator += frameDt;
   let steps = 0;
+  s.wallTouch = false;   // body touched a wall in ANY step of this frame (tests / probes read it)
   while (s.accumulator >= fixed && steps < cfg.maxSubstepsPerFrame) {
     physicsStep(s, fixed);
+    if (s.rig.wallHit) s.wallTouch = true;
     s.accumulator -= fixed;
     steps++;
   }

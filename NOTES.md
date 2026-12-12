@@ -301,3 +301,45 @@ landing on the street at speed brakes hard (groundFriction); the rope passes thr
 (no wrapping); hanging still sways ~0.8 m for a long time (very light damping, like a real pendulum).
 Swing height in the 40-style bot: 19.2 → 18.0 m average (trade for no hidden snaps).
 **Tests:** tests/scenarios.mjs (report: `node tests/scenarios.mjs`) + tests/scenarios.test.js. 86 passing.
+
+## 2026-12-12 — Web rebuild (v16): "STOP PATCHING, rebuild the web; pull must work"
+**Why pulling failed on the headset (root causes, reproduced):**
+1. Gorilla hands cancelled it. A touching hand SETS your velocity every frame (Gorilla rule). With the
+   short body your hands rest on the floor, so standing in the street every pull was wiped each frame:
+   0 m closer (tests/old probes held the hands in the air, so they passed). Fix: while a web pulls you,
+   hands slide over surfaces (rig.webPulling → ghost hands, no floor friction).
+2. Pull was only an arm-yank impulse (speed target per yank, 0.3 s follow), never a held input; the
+   BattleGlide clip shows the hand held still while you are pulled steadily for ~2 s.
+3. Pull fought the swing: total rope tension shared with ropeMaxTension left a fast swing only 1/4 of the
+   pull (≈1 g, less than gravity), and the swing's extra gravity (×1.4) stayed on while pulling.
+4. Six places changed the rope length (auto-shorten, take-up slack, hold-reel, tension, grip reel, pull)
+   and 4 dead features (webTension, webHoldReel, swingAssist, release pop) were still in the code path.
+**Reference re-check (VIDEO 1 PUSH, 8 fps around 3.5–6.5 s and 25–29 s):** web shot, hand held out
+in front, the building grows slowly for ~1 s then fast: a steady pull from rest (≈25 m in ~2 s); at the
+wall it keeps going UP the wall to the web spot, then over the ledge. Same with two webs.
+**New design (src/physics/web.js, one stage = one job, every fixed step):**
+1. PULL — command 0..1 = max(Grip analog on the web hand, arm-yank). One force toward the rope's
+   anchor, `webPullAccel` 35 m/s² × command until closing at `webPullMaxSpeed` 18. Adds only; gravity
+   stays (plain ×1 while pulling). Rope strength first: pull gets `ropeTurnMaxDecel` − hold, ≥ half.
+   Two webs share one strength (pullShare). Zip (slow, or a web shot while not swinging): pivot → real
+   spot. Fast swing on a travel-line pivot: pulls along the swing rope (else it drags you into walls).
+2. ARRIVAL (zip) — closing speed ≤ v²=2·20·d (+2 m pop); into-wall brake only when in FRONT of the
+   web's surface (bug: a roof web braked your fall at 5 g while below the roof). Still holding at the
+   spot = held there by a velocity controller with the same force (bug: bobbed ±1 m forever).
+3. ROPE LENGTH — reel-in behind you (pulling: to minRopeLength; swinging: ≥ ropeTakeUpMinLength 5) +
+   swing-height auto-shorten; never shorter than turnMin (no whip).
+4. CONSTRAINT — unchanged from v15 (progressive catch, catch-keep, swing gravity once per step).
+Release = detach, velocity untouched. Grip on a web hand = pull (never wall-grab); Grip without a web =
+wall-hold as before. Removed config: webPullMultiplier/SpeedCap/SwingBlend, gripReel, reelSpeed/Accel,
+webTension*, webHoldReel*, swingAssist, releaseBoost/UpBoost, webAnchorAbove (+liftWebAnchor),
+ropeMaxTension, webTakeUpSlack. Renamed: webHoldReelStop → ropeTakeUpMinLength, webHoldReelMinAbove →
+ropeCarryMinAbove. New: webGripPull, webGripDeadzone, webYankPull, webYankFullSpeed.
+**Tests:** tests/pullScenarios.mjs (+ .test.js, 18 tests): attach on nearest face / no web into sky /
+spot never moves; pull standing with hands ON the floor (23 m → 0.5 m, wall at 1.0 s, spot 1.6 s,
+distance never rises, 3.6 g); falling; swinging (28 → 20 m in 1.2 s, speed 14 → 21); release mid-pull
+(Δv 0, flies 15 m); two webs; block in the way (never inside it); 3 m pull; 25 m/s pull; yank; 8/20/40/60 m
+× high/level/below (all reach the spot, ≤ 6.3 g); hold steady at spot; grip off; 72/90/120 fps; analog grip.
+s.wallTouch (any step of a frame) added so probes label wall bumps correctly. Swing scenarios unchanged
+vs v15 (normalSwing/highSpeed/hangStill/doubleWeb identical). 102 tests pass.
+**Known:** flying into a building that is in the way is a collision stop (17 m/s in the test); pulling
+while flying fast past a web uses the swing pivot, not the wall spot (by design, see above).
