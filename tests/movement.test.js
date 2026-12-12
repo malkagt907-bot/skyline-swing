@@ -12,7 +12,7 @@ import { createSimState, runFrame } from '../src/physics/step.js';
 import { arenaBoxes } from '../src/world/arenaLayout.js';
 
 // Pure rope physics (the rope never reels in behind you), for the basic rope tests.
-const ROPE = { ...CONFIG, ropeTakeUpMinLength: 1e9, fallGravityScale: 1 };
+const ROPE = { ...CONFIG, ropeTakeUpMinLength: 1e9 };
 
 const FRAME = 1 / 72;
 
@@ -163,7 +163,7 @@ test('slack rope applies no force', () => {
   attachWeb(s.webs[0], v3(0, 30, 0), v3(0, 21.2, 0), CONFIG);
   s.webs[0].length = 30;                    // far longer than needed
   run(s, 0.5);
-  assert.ok(Math.abs(s.rig.velocity.y - (-9.81 * 0.5)) < 0.3, `free fall vy=${s.rig.velocity.y}`);
+  assert.ok(Math.abs(s.rig.velocity.y - (ROPE.gravity * 0.5)) < 0.3, `free fall vy=${s.rig.velocity.y}`);
 });
 
 test('holding Grip on a web hand pulls you toward the web spot (and never grabs walls)', () => {
@@ -349,12 +349,12 @@ test('web pull: yanking the web hand back launches you toward the anchor', () =>
 });
 
 test('web pull: a harder yank launches faster (capped)', () => {
-  const a = pullSetup(); yank(a.s, 2, 0.15);
+  const a = pullSetup(); yank(a.s, 1.2, 0.15);   // a gentle arm move: part strength (full from ~1.8 m/s, v20)
   const b = pullSetup(); yank(b.s, 5, 0.15);
   const c = pullSetup(); yank(c.s, 10, 0.1);
   for (const x of [a, b, c]) run(x.s, 0.25);   // the pull's speed finishes arriving (smoothly)
   const sa = towardSpeed(a.s, a.anchor), sb = towardSpeed(b.s, b.anchor), sc = towardSpeed(c.s, c.anchor);
-  assert.ok(sb > sa + 2, `5 m/s yank ${sb.toFixed(1)} vs 2 m/s yank ${sa.toFixed(1)}`);
+  assert.ok(sb > sa + 2, `5 m/s yank ${sb.toFixed(1)} vs 1.2 m/s yank ${sa.toFixed(1)}`);
   assert.ok(sc <= CONFIG.webPullMaxSpeed + 1.5, `capped: ${sc.toFixed(1)}`);
 });
 
@@ -504,8 +504,8 @@ test('swing: rope snapping tight keeps most of your speed (turned into swing)', 
   assert.ok(a > b + 0.2, `catch keeps speed: ${a.toFixed(1)} vs ${b.toFixed(1)} without`);
 });
 
-test('swing: heavier swing gravity makes the swing quicker', () => {
-  const fast = swingFrom(-6), slow = swingFrom(-6, v3(0, 40, -18), { ...CONFIG, swingGravityScale: 1 });
+test('gravity: stronger gravity makes the same swing quicker (gravity acts on the web like everywhere)', () => {
+  const fast = swingFrom(-6), slow = swingFrom(-6, v3(0, 40, -18), { ...CONFIG, gravity: -9.81 });
   run(fast, 1.2); run(slow, 1.2);
   assert.ok(len(fast.rig.velocity) > len(slow.rig.velocity) + 0.3,
     `${len(fast.rig.velocity).toFixed(1)} vs ${len(slow.rig.velocity).toFixed(1)} m/s after 1.2 s`);
@@ -547,10 +547,20 @@ test('a yank comes in smoothly: no one-frame kick (max ~6 g per frame), still ad
   assert.ok(gain > 20, `added ${gain.toFixed(0)} J/kg (speed + height)`);
 });
 
-test('falling in the air is heavier (fallGravityScale); rising and the floor are not affected', () => {
-  const s = setup([]); set(s.rig.position, 0, 50, 0); set(s.rig.velocity, 0, 0, 0);
-  run(s, 1);
-  assert.ok(-s.rig.velocity.y > 9.81 * CONFIG.fallGravityScale * 0.9, `fall speed after 1 s: ${(-s.rig.velocity.y).toFixed(1)}`);
+test('gravity is ONE constant: the same going up and coming down (a symmetric jump arc), accelerating fall, terminal speed', () => {
+  const g = -CONFIG.gravity;
+  const up = setup([]); set(up.rig.position, 0, 50, 0); set(up.rig.velocity, 0, 6, 0);
+  const vs = []; run(up, 0.4, () => vs.push(up.rig.velocity.y));
+  const dv = (vs[5] - vs[25]) / (20 * FRAME);                     // rising: deceleration
+  const dn = setup([]); set(dn.rig.position, 0, 50, 0); set(dn.rig.velocity, 0, -0.5, 0);
+  const ws = []; run(dn, 0.4, () => ws.push(dn.rig.velocity.y));
+  const da = (ws[5] - ws[25]) / (20 * FRAME);                     // falling: acceleration
+  assert.ok(Math.abs(dv - g) < 0.4 && Math.abs(da - g) < 0.4, `rising ${dv.toFixed(2)} falling ${da.toFixed(2)} m/s² (gravity ${g})`);
+  const far = setup([]); set(far.rig.position, 0, 500, 0); set(far.rig.velocity, 0, 0, 0);
+  run(far, 1); const v1 = -far.rig.velocity.y;
+  run(far, 8); const vEnd = -far.rig.velocity.y;
+  assert.ok(v1 > 0.9 * g, `accelerates: ${v1.toFixed(1)} m/s after 1 s`);
+  assert.ok(Math.abs(vEnd - CONFIG.terminalVelocity) < 0.5, `tops out at terminalVelocity: ${vEnd.toFixed(1)}`);
 });
 
 test('release never changes your velocity (all momentum kept)', () => {
@@ -590,13 +600,13 @@ test('repeated yanks cannot stack you past webPullMaxSpeed', () => {
 // --- BattleGlide pull-swing (video 2026-12-10) ---
 test('holding a web WITHOUT pulling is a natural swing: it never reels you up by itself', () => {
   const s = setup([]);
-  s.cfg = { ...CONFIG, swingGravityScale: 1, fallGravityScale: 1 };   // real gravity, so speed+height is conserved
+  s.cfg = { ...CONFIG };
   set(s.rig.position, 0, 20, 10); set(s.rig.velocity, 0, 0, -8);
   handsAt(s, 0.35, -0.35);
   run(s, 0.05);
   const anchor = v3(2, 38, -12);
   attachWeb(s.webs[1], anchor, v3(0, 20 + s.headLocal.y - CONFIG.chestOffset, s.rig.position.z), s.cfg, 0, s.headLocal.y - CONFIG.chestOffset);
-  const E = () => 0.5 * len(s.rig.velocity) ** 2 + 9.81 * s.rig.position.y;
+  const E = () => 0.5 * len(s.rig.velocity) ** 2 - CONFIG.gravity * s.rig.position.y;
   const e0 = E(); let maxE = e0;
   run(s, 3, () => { maxE = Math.max(maxE, E()); });
   assert.ok(maxE < e0 + 5, `energy ${e0.toFixed(0)} → max ${maxE.toFixed(0)} (no hidden reel)`);

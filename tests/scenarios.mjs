@@ -17,7 +17,7 @@ import { createWeb, attachWeb, releaseWeb } from '../src/physics/web.js';
 import { createSimState, runFrame } from '../src/physics/step.js';
 
 export const FRAME = 1 / 72;
-const G = 9.81;
+const G = -CONFIG.gravity;   // the one gravity (v20)
 
 export function makeSim(cfg = CONFIG, boxes = [], spawn = { x: 0, y: 30, z: 0 }, vel = { x: 0, y: 0, z: 0 }) {
   const rig = createRig(spawn); set(rig.velocity, vel.x, vel.y, vel.z);

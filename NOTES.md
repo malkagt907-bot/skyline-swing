@@ -405,3 +405,33 @@ Seen in the video → cause found in the sim → fix:
 - The touch stop shows as ~4 g in a single step in the sims (1.5 m/s body touch); impact 0.
 - Tests: 117 pass (new: hang-to-wall). movement.test side-wall test now passes your speed to attachWeb, like the game.
 - Not tested on a headset.
+
+## 2026-12-12 — v20: one real gravity + arm-back pull (user video checkk.mp4 + gravity requirements list)
+User's gravity list (keep): strong weighty gravity, always on when unsupported, accelerating falls, natural
+jump arc, momentum kept, gravity active on webs (rope tension + pendulum), pulls add force, release keeps
+momentum, hand boosts not double jumps, catch walls while falling, ONE unified simulation, no sudden gravity
+changes, everything configurable (gravity, air resistance, terminal velocity).
+- Before v20 gravity switched: ×1.0 rising, ×1.6 falling in the air, ×1.4 on a taut web, ×1.0 while
+  pulling → "sudden changes in gravity". Now ONE constant `gravity: -13.5` (≈1.4 g) every step, everywhere
+  (locomotion.js). fallGravityScale / swingGravityScale removed. Zip "pop" uses cfg.gravity (was 9.81).
+- `terminalVelocity: 22` sets the extra air resistance above maxSpeed (drag = gravity at 22 m/s); same
+  feel as before (old overspeedDrag 1.5 ≈ the same). overspeedDrag only used by configs without it.
+- Jumps kept the same: pushMultiplier 1.5 → 1.75, maxPushSpeed 10 → 11.7 (jump peaks 0.70/1.39/2.00 m for
+  2/3/4 m/s strokes vs 0.60/1.31/2.16 before; air time within 6%). Side effect: hand strokes give ~17%
+  more speed on the ground too.
+- Pull vs gravity: webPullAccel 35 → 39 so a pull beats the stronger gravity by the same margin as before.
+- Video 3–10 s and 20–27 s: hanging on a wall web, drawing the arm back did nothing. The yank only counted
+  hand motion AWAY FROM THE WEB; with the web high up the wall, "arm back toward me" is sideways to it.
+  New `webArmPull`: the web hand drawn back in toward the chest (or level back from out in front) also
+  pulls — only while the hand is out on the web's side (a hand coming forward again from behind you is
+  the arm resetting). Thresholds: webPullMinSpeed 1.0 → 0.8, webYankFullSpeed 1.5 → 1.0 (full at 1.8 m/s).
+  Sim: hanging at the wall, arm drawn back 0.4 m at 1.8 m/s → up 7 m.
+- One rope, one strength: a pull mid-swing now only gets `webSwingPullMinShare` 0.15 of the pull when the
+  rope is already holding you on a fast tight arc (was 0.5 → 7–9 g jolts in the swing bot); zips keep 0.5.
+- Results vs v19: swing bot 285 → 268 m (avg 20.5 → 19.4 m/s, 13 → 10 swings: heavier gravity in the air
+  and during pulls). 40 random swing styles: no jolts. Tests 117 pass.
+- flyIntoWall scenario (32 m/s into a wall, no web): hands now catch the wall (32 g one-frame stop) because
+  the fall there is under handGhostSpeed 9; that's the existing Gorilla wall catch, unchanged.
+- NOT done (asked the user): air steering (item 5) and mid-air hand boosts (item 7) — need the user's
+  idea of the gesture; nothing invented.
+- Not tested on a headset.

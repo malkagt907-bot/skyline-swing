@@ -96,7 +96,7 @@ test('the rope can never create energy: a long soft catch adds at most what the 
   // Hanging on a web and pulled sideways in circles (rope catching every step), with Grip off.
   const m = makeSim(CONFIG, [], { x: 0, y: 20, z: 0 }, { x: 12, y: 0, z: 0 });
   web(m, 0, v3(0, 30, 0));
-  const E = () => 0.5 * len(m.s.rig.velocity) ** 2 + 9.81 * CONFIG.swingGravityScale * m.s.rig.position.y;
+  const E = () => 0.5 * len(m.s.rig.velocity) ** 2 + -CONFIG.gravity * m.s.rig.position.y;
   const e0 = E(); let maxE = e0;
   run(m, 6, () => { maxE = Math.max(maxE, E()); });
   assert.ok(maxE < e0 + 2, `energy ${e0.toFixed(0)} → max ${maxE.toFixed(0)}`);

@@ -13,7 +13,7 @@ const web = (m, i, anchor, normal) => attachWeb(m.s.webs[i], anchor, chest(m), m
 const TOWER = () => [makeBox(-5, 0, -5, 5, 60, 5)];
 // No gravity / drag: you fly round the tower like a tetherball, so every corner gets wrapped.
 const ROPE = { ...CONFIG, wallPivotAssist: 0 };
-const SPACE = { ...ROPE, gravity: 0, airDrag: 0, swingGravityScale: 1, fallGravityScale: 1, maxSpeed: 99, swingMinHeight: 0 };
+const SPACE = { ...ROPE, gravity: 0, airDrag: 0, maxSpeed: 99, terminalVelocity: 0, swingMinHeight: 0 };
 
 /** Does any straight piece of the rope (anchor → wraps → chest) go through a building? */
 function ropeBlocked(m, i) {

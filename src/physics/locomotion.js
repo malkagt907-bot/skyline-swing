@@ -9,15 +9,21 @@ export function createHandContact() {
     holdGrip: false, grabbing: false, wasGrabbing: false };
 }
 
+/** Strength of the extra air resistance above maxSpeed, chosen so a straight fall tops out at
+ *  cfg.terminalVelocity (drag = gravity there). Older configs without it: cfg.overspeedDrag. */
+export function overspeedDrag(cfg) {
+  const vt = cfg.terminalVelocity;
+  if (!(vt > cfg.maxSpeed)) return cfg.overspeedDrag || 0;
+  return Math.max(0, (-cfg.gravity / vt - cfg.airDrag) * cfg.maxSpeed / (vt - cfg.maxSpeed));
+}
+
 /** Integrate gravity, drag and position. Call first in each physics step. */
 export function integrateBody(rig, cfg, dt) {
   const v = rig.velocity;
-  v.y += cfg.gravity * dt;
-  // Heavier falling: in the air (no floor, no tight web) and going down, gravity × fallGravityScale.
-  if (!rig.grounded && !rig.webPull && v.y < 0) v.y += cfg.gravity * ((cfg.fallGravityScale || 1) - 1) * dt;
+  v.y += cfg.gravity * dt;   // one constant gravity, every step, in every situation
   const speed = len(v);
   let k = cfg.airDrag;
-  if (speed > cfg.maxSpeed) k += cfg.overspeedDrag * (speed - cfg.maxSpeed) / cfg.maxSpeed;
+  if (speed > cfg.maxSpeed) k += overspeedDrag(cfg) * (speed - cfg.maxSpeed) / cfg.maxSpeed;
   const f = Math.max(0, 1 - k * dt);
   scale(v, v, f);
   if (rig.grounded && !rig.webPull) {

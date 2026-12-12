@@ -20,19 +20,20 @@ export const CONFIG = {
   handVelocityCap: 10,           // m/s; any faster is treated as a tracking glitch and clamped
 
   // --- Gravity / body ---
-  gravity: -9.81,
-  fallGravityScale: 1.6,     // gravity × this while falling in the air (not on a web): heavier, snappier arcs
-  airDrag: 0.04,           // per second, always on (keeps speed controllable)
-  maxSpeed: 16,            // soft limit: above this, extra drag kicks in (not a hard clamp)
-  overspeedDrag: 1.5,      // strength of that extra drag
+  // ONE gravity, always on, the same everywhere (running, jumping, falling, swinging, pulling) — v20.
+  // (Before v20 it switched: ×1.0 going up, ×1.6 falling, ×1.4 on a web, ×1.0 pulling.)
+  gravity: -13.5,          // m/s² (≈ 1.4 × Earth): strong and weighty. MAIN "gravity strength" knob
+  airDrag: 0.04,           // per second, always on: light air resistance
+  maxSpeed: 16,            // m/s: above this, air resistance grows fast (soft, never a hard clamp)...
+  terminalVelocity: 22,    // m/s: ...so that a long fall tops out at this speed (sets that extra drag)
   groundFriction: 5,       // per second, horizontal slow-down while feet are on the ground
   headRadius: 0.18,        // head collider (keeps you out of walls)
   feetRadius: 0.25,        // feet collider (stands on floor / roofs)
   fallRespawnY: -10,       // below this → respawn
 
   // --- Gorilla hand-push locomotion ---
-  pushMultiplier: 1.5,     // launch speed = hand speed × this. Main "jump power" knob
-  maxPushSpeed: 10,         // cap on speed you can get from hands alone
+  pushMultiplier: 1.75,    // launch speed = hand speed × this. Main "jump power" knob (v20: 1.5 → 1.75 = same jump height under the stronger gravity)
+  maxPushSpeed: 11.7,      // cap on speed you can get from hands alone (v20: 10 → 11.7, same highest jump)
   pushMinSpeed: 0.3,       // m/s: slower hand movement while touching = you just hold still (Gorilla Tag 'velocityLimit')
   catchSurfaces: true,     // true = a gentle touch catches walls (no bump-off). false = exactly like the original GT code
   surfaceStick: 0.01,      // m: a touching hand stays stuck until pulled this far off the surface (higher = stickier walls)
@@ -52,14 +53,18 @@ export const CONFIG = {
   webMaxRange: 70,
   aimAssistAngle: 4,       // degrees: forgiving cone if the ray narrowly misses (v19: 2.5 → 4, easier to hit a web)
   // Pull (hold Grip on a web hand, or yank the web hand back): one force toward the web spot.
-  webPullAccel: 35,        // m/s² (~3.5 g): how hard a full pull accelerates you toward the web. MAIN "pull power" knob
+  webPullAccel: 39,        // m/s² (~4 g): how hard a full pull accelerates you toward the web. MAIN "pull power" knob (v20: 35 → 39 so a pull beats the stronger gravity by the same margin)
+  webPullMinShare: 0.5,    // a pull to the web spot (zip) always gets at least this part of webPullAccel...
+  webSwingPullMinShare: 0.15, // ...a pull mid-swing only this, when the rope is already holding you on a fast, tight arc
+                           //   (one rope, one strength: the swing comes first, so a pull never stacks into a 7–8 g jolt — v20)
   webPullMaxSpeed: 18,     // m/s: REEL SPEED — a pull stops adding speed once you close on the web this fast
                            //   (the rope reels in behind you as you go; a half-squeezed Grip pulls half as hard)
   webGripPull: true,       // hold Grip on a hand with a web = pull (analog: harder squeeze = stronger)
   webGripDeadzone: 0.15,   // grip below this does nothing
   webYankPull: true,       // yanking the web hand back also pulls (BattleGlide style)
-  webPullMinSpeed: 1.0,    // m/s: hand moving back slower than this is not a yank (normal arm moves don't pull)
-  webYankFullSpeed: 1.5,   // m/s above webPullMinSpeed = full-strength pull
+  webArmPull: true,        // ...also drawing the arm back in toward your body (rope hauled in), whatever way the web lies
+  webPullMinSpeed: 0.8,    // m/s: hand moving back slower than this is not a yank (normal arm moves don't pull)
+  webYankFullSpeed: 1.0,   // m/s above webPullMinSpeed = full-strength pull
   webPullFollow: 0.3,      // s: a yank keeps pulling this long after the arm stops
   webPullAngleCos: 0.4,    // a yank within ~65° of 'straight away from the web' counts at (almost) full arm speed
   webZipMaxSpeed: 6,       // m/s: slower than this when you start pulling = zip to the web spot; faster = pull along your swing
@@ -76,7 +81,6 @@ export const CONFIG = {
   swingHighAnchor: 12,     // m above the street: webs at least this high are "real swings" (full lift off the floor)
   ropeTakeUpMinLength: 5,  // m: swinging (not pulling), the rope follows you in no tighter than this
   ropeCarryMinAbove: 8,    // m: a rope shortening only carries your speed for webs at least this far above your chest
-  swingGravityScale: 1.4,  // gravity × this while hanging on a taut web: quicker, weightier swings (1 = real)
   ropeCatchDecel: 40,      // m/s²: hardest a web may catch you (~5 g); a bigger catch is spread over a few frames
   ropeTurnMaxDecel: 60,    // m/s²: the rope never gets so short that holding + turning you takes more than this (~6 g)
   ropeStretch: 1.5,        // m: how far the web may stretch while soaking up a hard catch

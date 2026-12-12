@@ -18,7 +18,7 @@ export function createSimState(rig, hands, webs, world, cfg) {
     gorilla: createGorillaState(cfg.handVelocitySmoothingFrames) };
 }
 
-const _chest = v3();
+const _chest = v3(), _rel = v3();
 const _wd = v3(), _wh = { point: v3(), normal: v3(), t: 0, boxIndex: -1 };
 
 /**
@@ -86,7 +86,8 @@ export function runFrame(s, frameDt) {
   let pulling = 0;
   for (let i = 0; i < s.webs.length; i++) {
     const h = s.hands[i];
-    s.pulls[i] = h.connected ? pullInput(s.webs[i], _chest, h.tracker.velocity, h.grip, cfg, frameDt) : (s.webs[i].pull = 0);
+    set(_rel, h.gripPos.x - s.headLocal.x, h.gripPos.y - (s.headLocal.y - cfg.chestOffset), h.gripPos.z - s.headLocal.z);
+    s.pulls[i] = h.connected ? pullInput(s.webs[i], _chest, h.tracker.velocity, h.grip, cfg, frameDt, _rel) : (s.webs[i].pull = 0);
     if (s.pulls[i] > 0) pulling++;
   }
   // While a web pulls you, your hands slide over floors and walls instead of stopping you (a

@@ -115,7 +115,7 @@ export function releaseWeb(web, vel = null, cfg = null) {
 /** Fastest you may close on the web spot at distance d while pulling: v² = 2·a·s braking to
  *  arrive at webArriveDist, plus enough left to coast webZipOvershoot m past it (pop over a ledge). */
 export function zipArriveSpeed(d, cfg) {
-  return Math.sqrt(2 * 9.81 * cfg.webZipOvershoot + 2 * cfg.webArriveDecel * Math.max(0, d - cfg.webArriveDist));
+  return Math.sqrt(2 * -cfg.gravity * cfg.webZipOvershoot + 2 * cfg.webArriveDecel * Math.max(0, d - cfg.webArriveDist));
 }
 
 /**
@@ -125,7 +125,7 @@ export function zipArriveSpeed(d, cfg) {
  *    kept for webPullFollow s after the arm stops, so a quick yank gives a short full-strength pull.
  * Both feed the SAME pull force (one model, no separate physics). Returns the command.
  */
-export function pullInput(web, point, handVel, grip, cfg, frameDt) {
+export function pullInput(web, point, handVel, grip, cfg, frameDt, handRel = null) {
   if (!web.active) { web.pull = 0; return 0; }
   let yank = 0;
   if (cfg.webYankPull) {
@@ -135,6 +135,19 @@ export function pullInput(web, point, handVel, grip, cfg, frameDt) {
     let back = -(handVel.x * dx + handVel.y * dy + handVel.z * dz) / d;
     // "roughly away from the web" (back, down, back-and-down) counts at almost the full arm speed
     if (hs > 0 && back > cfg.webPullAngleCos * hs) back = Math.max(back, hs * 0.9);
+    // v20: OR the arm drawn back in toward your body (hand moving back toward the chest), whatever
+    // way the web lies — like hauling a rope in hand over hand. Hanging under a web high on a wall,
+    // pulling your hand back toward you is "away from the wall", not "away from the web", and used
+    // to do nothing. handRel = hand position relative to the chest (play-space, the real arm).
+    // Only while the hand is out on the web's side of you (reaching for the rope): a hand that's
+    // already behind you coming forward again is the arm resetting, not a pull.
+    if (cfg.webArmPull && handRel && (handRel.x * dx + handRel.y * dy + handRel.z * dz) / d > 0.1) {
+      const rl = Math.hypot(handRel.x, handRel.y, handRel.z), hl = Math.hypot(handRel.x, handRel.z);
+      // straight in toward the chest...
+      if (rl > 0.15) back = Math.max(back, -(handVel.x * handRel.x + handVel.y * handRel.y + handVel.z * handRel.z) / rl);
+      // ...or level back from out in front of you (hand raised to a web up a wall, drawn back)
+      if (hl > 0.15) back = Math.max(back, -(handVel.x * handRel.x + handVel.z * handRel.z) / hl);
+    }
     yank = Math.min(1, Math.max(0, (back - cfg.webPullMinSpeed) / cfg.webYankFullSpeed));
   }
   if (yank > 0) { web.yank = Math.max(web.yank, yank); web.yankT = cfg.webPullFollow; }
@@ -179,8 +192,8 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
 
   addScaled(_t, v, _n, -dot(v, _n));                    // sideways (swing) part of your velocity
   const ts2 = dot(_t, _t);
-  // While pulling you are not a pendulum: plain gravity (the extra swing gravity is off).
-  const gAlong = Math.max(0, -cfg.gravity * (pull > 0 ? 1 : cfg.swingGravityScale) * _n.y);
+  // gravity's pull along the rope (the one gravity from locomotion.js — v20: no separate web gravity)
+  const gAlong = Math.max(0, -cfg.gravity * _n.y);
 
   // 1. PULL: a force toward the web spot, webPullAccel × command, until you close on it at
   //    webPullMaxSpeed. It only ADDS speed toward the web: sideways swing speed and speed you
@@ -189,7 +202,7 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   //    you on your arc (speed²/length + gravity along it) comes first, the pull gets the rest, but
   //    never less than half — so a pull is always felt, and never adds up to a whip.
   const room = cfg.ropeTurnMaxDecel > 0 ? cfg.ropeTurnMaxDecel - gAlong - ts2 / Math.max(0.5, d) : Infinity;
-  const pullA = pull * web.pullShare * Math.min(cfg.webPullAccel, Math.max(0.5 * cfg.webPullAccel, room));
+  const pullA = pull * web.pullShare * Math.min(cfg.webPullAccel, Math.max((web.zip ? cfg.webPullMinShare : cfg.webSwingPullMinShare) * cfg.webPullAccel, room));
   // Arrived and still pulling: the pull HOLDS you at the spot (like a winch): it steers your whole
   // velocity toward "closing at the speed you can still stop in" with the same pull force, so you
   // settle there instead of bobbing round it. Let go on arrival = you fly on (overshoot pop).
@@ -264,8 +277,6 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   // 4. CONSTRAINT: only when the rope is tight (d ≥ length). A rope, not a rod: slack = no force.
   web.taut = d >= web.length - 1e-6;
   if (!web.taut) { web.caught = 0; return; }
-  // Swing gravity: heavier while hanging on a taut web → quicker, weightier swings (game choice).
-  if (swingGravity && pull === 0) v.y += cfg.gravity * (cfg.swingGravityScale - 1) * dt;
   // How hard the rope may act this step: what a pendulum needs to hold you on its circle
   // (holdDecel), what stops an outward fall inside the stretch that's left (progressive: stiffer as
   // it stretches, so it never runs out and never has to snap you back), and the soft catch.
