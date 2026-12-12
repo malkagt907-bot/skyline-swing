@@ -101,3 +101,15 @@ test('the rope can never create energy: a long soft catch adds at most what the 
   run(m, 6, () => { maxE = Math.max(maxE, E()); });
   assert.ok(maxE < e0 + 2, `energy ${e0.toFixed(0)} → max ${maxE.toFixed(0)}`);
 });
+
+test('v19 video: hanging (slow) on a web up a wall, gravity swings you in to the wall and holds you there — not hanging far off it', () => {
+  for (const [gap0, vx] of [[3, 0], [5, 0], [5, 2]]) {
+    const m = makeSim(CONFIG, arenaBoxes(), { x: -11 + gap0, y: 6, z: 3 }, { x: vx, y: 0, z: 0 });
+    web(m, 0, v3(-11, 16, 3), v3(1, 0, 0));
+    run(m, 4);
+    const gap = chest(m).x + 11;
+    assert.ok(gap < 0.6, `from ${gap0} m off: ended ${gap.toFixed(2)} m from the wall`);
+    assert.ok(m.impact < 2 && m.pen < 0.05 && !m.nan, `soft touch (impact ${m.impact.toFixed(1)})`);
+    assert.ok(len(m.s.rig.velocity) < 0.5, 'resting against the wall');
+  }
+});

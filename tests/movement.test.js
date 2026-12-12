@@ -209,7 +209,7 @@ test('web on a side wall swings you down the street, not into the wall', () => {
   set(s.rig.velocity, 0, 0, -8);                          // already moving forward
   handsAt(s, 1.2, -0.3, false);
   const hit = v3(-11, 35, -25);
-  attachWeb(s.webs[0], hit, v3(0, 13.2, 0), CONFIG, 0, 1.2, v3(1, 0, 0));
+  attachWeb(s.webs[0], hit, v3(0, 13.2, 0), CONFIG, 0, 1.2, v3(1, 0, 0), s.rig.velocity);   // the game passes your speed
   let maxFwd = 0, minX = 0;
   run(s, 2.5, () => { maxFwd = Math.max(maxFwd, -s.rig.velocity.z); minX = Math.min(minX, s.rig.position.x); });
   assert.ok(maxFwd > 12, `forward swing speed ${maxFwd.toFixed(1)}`);

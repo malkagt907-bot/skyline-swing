@@ -50,7 +50,7 @@ export const CONFIG = {
 
   // --- Webs --- (physics: src/physics/web.js; decisions: NOTES.md "Web rebuild")
   webMaxRange: 70,
-  aimAssistAngle: 2.5,     // degrees: small forgiving cone if the ray narrowly misses (web goes where you point)
+  aimAssistAngle: 4,       // degrees: forgiving cone if the ray narrowly misses (v19: 2.5 → 4, easier to hit a web)
   // Pull (hold Grip on a web hand, or yank the web hand back): one force toward the web spot.
   webPullAccel: 35,        // m/s² (~3.5 g): how hard a full pull accelerates you toward the web. MAIN "pull power" knob
   webPullMaxSpeed: 18,     // m/s: REEL SPEED — a pull stops adding speed once you close on the web this fast
@@ -85,7 +85,9 @@ export const CONFIG = {
   webReleaseBoost: 1.5,    // m/s added along your travel when you let go of a TIGHT web (the brief's "small launch boost"; 0 = pure momentum)
   webReleaseBoostMinSpeed: 6, // m/s: no boost below this speed (letting go while hanging still does nothing)
   swingWallBrake: 12,      // m/s²: swinging at the wall your web is on, speed INTO it is eased off so you curve along it (0 = off)
-  swingWallMargin: 1.2,    // m: ...stopping this far from that wall
+  swingWallMargin: 0.4,    // m: ...the braking ends this far from that wall (chest to wall)
+  swingWallTouchSpeed: 1.5, // m/s: ...where you touch it this gently; then gravity holds you against it
+  swingWallFastMargin: 1.2, // m: swinging FAST along that wall (> 8 m/s) you stay this far off it instead
   webGroundSlack: 0.3,     // m of slack in a web shot while standing on the ground (it never tugs you while you stand)
   ropeMaxWraps: 4,         // corners a web can bend round (0 = rope passes through buildings, old behaviour)
   ropeWrapOffset: 0.05,    // m: the rope sits this far outside a building edge it wraps round

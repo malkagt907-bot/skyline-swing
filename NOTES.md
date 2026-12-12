@@ -391,3 +391,17 @@ Seen in the video → cause found in the sim → fix:
   flatAnchor 21.5 → 5.5 m/s; pulls within ±0.6 g. Tests: tests/video18.test.js (7). npm test 116 pass.
 - Chain bot: a body at y < 0.15 counts as a floor touch (a floor graze was labelled a rope jolt).
 - Not tested on a headset.
+
+## 2026-12-12 — v19: "pull me closer to the wall, don't let me be far" (user video GARVITY.mp4, 16 s)
+- Video 5–9 s: two webs on a wall, hanging slowly ~1.5–2 m OFF the wall. Causes:
+  (a) a web shot while slow (in the air) moved the swing pivot OUT from the wall to above you → you hung
+  in mid-air as far from the wall as you shot it from (sim: 3 m off, floating);
+  (b) v18 swingWallBrake stopped you swingWallMargin 1.2 m off the wall.
+- Fix: slow = rope to the real web spot (gravity swings you in to the wall). Wall assist now eases you
+  to a soft touch (`swingWallTouchSpeed` 1.5 m/s at `swingWallMargin` 0.4 m) when hanging/slow; swinging
+  FAST along the wall (> 8 m/s, blended from 3) still keeps `swingWallFastMargin` 1.2 m off it.
+  Fast swings (travel-line pivot) unchanged. Sim: hang from 3–5 m off → rest 0.3 m from the wall, impact 0.
+- "Make swing easier": aimAssistAngle 2.5 → 4° (webs catch more easily). Chain bot unchanged (285 m).
+- The touch stop shows as ~4 g in a single step in the sims (1.5 m/s body touch); impact 0.
+- Tests: 117 pass (new: hang-to-wall). movement.test side-wall test now passes your speed to attachWeb, like the game.
+- Not tested on a headset.

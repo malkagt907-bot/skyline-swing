@@ -26,7 +26,8 @@ const _wd = v3(), _wh = { point: v3(), normal: v3(), t: 0, boxIndex: -1 };
  * assistance"). A pendulum on a wall point carries you INTO that wall when you swing at it at an
  * angle (the Quest video: a slow drift, then face-first into the wall). If that same wall is really
  * in front of you (raycast), only your speed INTO it is limited to what you could stop in the gap
- * left (≤ swingWallBrake m/s², stopping swingWallMargin m off it). Speed along the wall and up/down
+ * left (≤ swingWallBrake m/s²), so you reach it at swingWallTouchSpeed (a soft touch, then gravity
+ * holds you against it — v19: it used to stop you swingWallMargin 1.2 m off it). Speed along the wall and up/down
  * is untouched, so you curve along the wall instead of crashing. Not while zipping to the web spot
  * (that has its own arrival). swingWallBrake 0 = off (pure physics).
  */
@@ -37,11 +38,18 @@ function wallAssist(web, rig, chest, grid, cfg, dt) {
   const wx = web.normal.x / nh, wz = web.normal.z / nh, v = rig.velocity;
   const vInto = -(v.x * wx + v.z * wz);
   if (vInto <= 0) return;
-  const range = vInto * vInto / (2 * cfg.swingWallBrake) + cfg.swingWallMargin + 1;
+  // Hanging / slow: a soft touch, gravity then holds you on the wall. Swinging fast along it: you
+  // keep swingWallFastMargin off it (no grazing the wall at swing speed). Blended in between.
+  const along = Math.hypot(v.x + wx * vInto, v.z + wz * vInto);
+  const f = Math.min(1, Math.max(0, (along - 3) / 5));
+  const vTouch = (cfg.swingWallTouchSpeed || 0) * (1 - f);
+  const margin = cfg.swingWallMargin + ((cfg.swingWallFastMargin ?? cfg.swingWallMargin) - cfg.swingWallMargin) * f;
+  if (vInto <= vTouch) return;
+  const range = vInto * vInto / (2 * cfg.swingWallBrake) + margin + 1;
   set(_wd, -wx, 0, -wz);
   if (!raycast(grid, chest, _wd, range, null, _wh)) return;
   if (_wh.normal.x * wx + _wh.normal.z * wz < 0.9) return;   // a different wall: not the web's
-  const vMax = Math.sqrt(2 * cfg.swingWallBrake * Math.max(0, _wh.t - cfg.swingWallMargin));
+  const vMax = Math.sqrt(vTouch * vTouch + 2 * cfg.swingWallBrake * Math.max(0, _wh.t - margin));
   if (vInto > vMax) { const cut = Math.min(vInto - vMax, 2 * cfg.swingWallBrake * dt); v.x += wx * cut; v.z += wz * cut; }
 }
 

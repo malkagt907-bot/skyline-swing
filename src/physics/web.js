@@ -79,10 +79,10 @@ export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 
     const along = hx * fx + hz * fz;
     addScaled(web.anchor, anchor, { x: hx - fx * along, y: 0, z: hz - fz * along }, cfg.wallPivotAssist);
     web.travelPivot = true;
-  } else if (surfaceNormal && Math.abs(surfaceNormal.y) < 0.5 && cfg.wallPivotAssist > 0) {
-    const perp = (point.x - anchor.x) * surfaceNormal.x + (point.z - anchor.z) * surfaceNormal.z;
-    if (perp > 0) addScaled(web.anchor, anchor, surfaceNormal, perp * cfg.wallPivotAssist);
   }
+  // v19: slow (hanging) on a wall web = the rope goes to where it really sticks, so gravity swings
+  // you in to the wall and holds you against it (it used to hang you under a hidden point in mid-air,
+  // as far from the wall as you shot it from). swingWallBrake eases that arrival into a soft touch.
   web.length = Math.max(cfg.minRopeLength, dist(point, web.anchor));
   web.targetLength = web.length;
   if (groundY !== null && cfg.swingMinHeight > 0) {
