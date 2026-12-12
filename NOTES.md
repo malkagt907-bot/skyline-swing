@@ -364,3 +364,30 @@ Brief: "master implementation prompt", Spider-Man movement only (Gorilla locomot
   with tension (silent when just hanging), wind with speed. `audioVolume` 0.8. Starts on first press/VR.
 - **Haptics**: besides the pull buzz, the web hand buzzes with rope tension above hanging (~17 m/s²).
 - Tests: tests/wrap.test.js (7). npm test 109 pass. Not tested on a headset; sound not listened to.
+
+## 2026-12-12 — v18: bugs from the user's Quest video of v17 (24 s, frames studied at 4 fps)
+Seen in the video → cause found in the sim → fix:
+1. **0–6 s, webs on building corners / end faces, stuck and thrown around.** Pull to a web on a building's
+   END face overshot beside it, then whirled round the spot on a 2 m rope: 9 → 81 m/s, 1777 g.
+   Causes: (a) `ropeCatchKeep` counted the whole catch (`web.caught`) again every step → energy pump;
+   (b) the rope "wrapped" the edges right next to its own web spot; (c) the hold only engaged inside 1.5 m.
+   Fixes: catch-keep adds at most k² × the energy the rope removed THIS step (same total for one real
+   catch, can never create energy; off while pulling); no wrapping while zipping/holding or with < 
+   `ropeWrapMinFree` 4 m of free rope; hold also engages at your closest approach within 3.5 m when slower
+   than 8 m/s; a zip never reels in rope you're already flying back out into.
+2. **1–2 s, a web shot while standing lifted you ~8 m** under a hidden pivot in mid-air (the slow
+   "pivot out from the wall" + swing-height shortening). Brief: "stationary attachments do not
+   automatically pull the player". Now: shot while standing (grounded, < pivotTravelMinSpeed) = plain
+   rope to the real spot with `webGroundSlack` 0.3 m, no take-up while standing. Grip still zips you up.
+3. **13–15 s, one web on a side wall, drifting face-first into that wall.** A pendulum on a wall point
+   carries you into it when you swing at it at an angle (25° → crash in the sim). New `swingWallBrake` 12
+   m/s² (step.js `wallAssist`, raycast confirms that wall is really in front of you): only speed INTO it is
+   eased so you stop `swingWallMargin` 1.2 m off it and curve along it. 0 = pure physics.
+4. **22–23 s, let go at the bottom → dropped to the street.** `webReleaseBoost` 0 → 1.5 m/s (the brief's
+   "small launch boost", along travel, tight web only). 2.5 gave 5.6 g peaks in the chain bot, 1.5 none.
+- Gravity numbers unchanged (user asked for more gravity on 12-11; Gorilla jumps use the air gravity).
+  Tried: swing gravity also while pulling → pulls failed up walls, hold bobbed → reverted.
+- Results vs v17: chain bot 281 → 285 m, avg height 16 → 17, peak 3.6 g same; swingIntoWall impact 17.1 → 0;
+  flatAnchor 21.5 → 5.5 m/s; pulls within ±0.6 g. Tests: tests/video18.test.js (7). npm test 116 pass.
+- Chain bot: a body at y < 0.15 counts as a floor touch (a floor graze was labelled a rope jolt).
+- Not tested on a headset.

@@ -48,7 +48,7 @@ export function createWeb(side) {
  * ground, the rope shortens (autoShortenSpeed) to targetLength. `ropeToFeet` = chest → feet.
  * `surfaceNormal` + `vel`: the wall pivot assist (pivot moved sideways over your line of travel).
  */
-export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 1.2, surfaceNormal = null, vel = null) {
+export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 1.2, surfaceNormal = null, vel = null, grounded = false) {
   web.active = true;
   web.pulled = false; web.zip = false; web.travelPivot = false;
   web.nWraps = 0; web.wrapLen = 0; web.prevOk = false; web.tension = 0; web.holding = false; web.pull = 0; web.yank = 0; web.yankT = 0;
@@ -56,6 +56,16 @@ export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 
   copy(web.visualAnchor, anchor);
   copy(web.anchor, anchor);
   const hs = vel ? Math.hypot(vel.x, vel.z) : 0;
+  // v18: shot while standing on the ground = a plain rope to where it sticks. It does nothing by
+  // itself ("stationary attachments do not pull you"): no hidden pivot in the air, no shortening
+  // that lifted you ~8 m. Grip pulls you in; running / jumping swings you on it.
+  if (grounded && hs < cfg.pivotTravelMinSpeed) {
+    // a little slack, like a real line lying there: standing still it never tugs you along the floor
+    web.length = Math.max(cfg.minRopeLength, dist(point, web.anchor) + cfg.webGroundSlack);
+    web.targetLength = web.length;
+    web.taut = false; web.caught = 0;
+    return;
+  }
   if (hs > cfg.pivotTravelMinSpeed && cfg.wallPivotAssist > 0 && (!surfaceNormal || surfaceNormal.y < 0.5)) {
     // Travel-line pivot: remove the forward part of (you − anchor), move the pivot by the sideways rest.
     let fx = vel.x / hs, fz = vel.z / hs;
@@ -186,6 +196,9 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   if (pull === 0 || !web.zip) web.holding = false;
   else if (wrapped) web.holding = false;
   else if (d < cfg.webArriveDist + 1) web.holding = true;
+  // v18: also when you've got as close as you will (no longer closing) near the spot — a zip that
+  // arrives beside a ledge or wall used to circle the spot on a short rope instead of holding you.
+  else if (d < cfg.webArriveDist + 3 && dot(v, _n) < 0.5 && len(v) < 8) web.holding = true;
   else if (d > cfg.webArriveDist + 3) web.holding = false;
   if (web.holding) {
     const vt = Math.min(cfg.webPullMaxSpeed, Math.sqrt(2 * cfg.webArriveDecel * Math.max(0, d - cfg.webArriveDist)));
@@ -223,8 +236,16 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   //  a) reel-in: moving toward the anchor, the rope follows you in (keeps what you gained; never
   //     pushes you). Pulling: all the way. Just swinging: not tighter than ropeTakeUpMinLength.
   const floor = web.pulled ? cfg.minRopeLength : cfg.ropeTakeUpMinLength;
-  if (d < web.length && web.length > floor) {
-    web.length = Math.max(cfg.minRopeLength, floor, d, Math.min(web.length, turnMin));
+  //     Zipping (v18): never reels in rope you are already flying back out into — passing beside
+  //     the web spot at vAway you'd reach d + vAway² / (2·ropeCatchDecel) anyway; reeling in tighter
+  //     than that only turned the pass into a hard rope catch (7–9 g) or a whirl round the spot.
+  const vAway = web.zip ? Math.max(0, -dot(v, _n)) : 0;
+  const reach = vAway > 0 && cfg.ropeCatchDecel > 0 ? d + vAway * vAway / (2 * cfg.ropeCatchDecel) : 0;
+  //     Standing (on the ground, slow, not pulling): no take-up (v18) — the slack stays, so a web never
+  //     tugs you along the floor while you stand (it was reeled tight, then dragged you ~0.1 m/s).
+  const standing = rig.grounded && pull === 0 && Math.hypot(v.x, v.z) < cfg.pivotTravelMinSpeed;
+  if (d < web.length && web.length > floor && !standing) {
+    web.length = Math.max(cfg.minRopeLength, floor, d, Math.min(web.length, Math.max(turnMin, reach)));
     web.targetLength = Math.min(web.targetLength, web.length);
   }
   //  a2) wrapped round a corner (v17): the rope can only pull on you up to ropeTurnMaxDecel; when a
@@ -275,13 +296,14 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
     addScaled(v, v, _n, removed);
     web.tension += removed / dt;
     // ...and when the rope snaps tight, turn part of that speed into swing speed instead of losing
-    // it (ropeCatchKeep). One soft catch over several steps counts as ONE catch (web.caught), so tiny
-    // per-step corrections of a normal swing add nothing (no energy is pumped into a swing).
+    // it (ropeCatchKeep). v18: the swing speed added is at most k² × the kinetic energy the rope
+    // took out in THIS step (vOut² − (vOut − removed)²). Over one soft catch this adds up to exactly
+    // k²·vOut₀² (as before), but it can never create energy: v17 counted the whole catch (web.caught)
+    // again every step, so circling a web spot while pulling pumped you up to 80 m/s.
     addScaled(_t, v, _n, -dot(v, _n));
     const ts = len(_t), k = cfg.ropeCatchKeep;
-    const c0 = vOut > 0.5 ? web.caught : 0, c1 = c0 + removed;
-    web.caught = vOut > 0.5 ? c1 : 0;
-    const add2 = k * k * (c1 * c1 - c0 * c0);
+    web.caught = vOut > 0.5 ? web.caught + removed : 0;
+    const add2 = vOut > 0.5 && !(pull > 0) ? k * k * removed * (2 * vOut - removed) : 0;
     if (ts > 0.3 && add2 > 0) addScaled(v, v, _t, (Math.sqrt(ts * ts + add2) - ts) / ts);
   } else web.caught = 0;
 }

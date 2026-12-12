@@ -82,11 +82,15 @@ export const CONFIG = {
   ropeStretch: 1.5,        // m: how far the web may stretch while soaking up a hard catch
   ropeStretchReturn: 4,    // m/s: how fast that stretch goes away afterwards (smooth, no jump)
   ropeCatchKeep: 0.6,      // 0..1: when the rope snaps tight, this much of your fall/run speed turns into swing speed
-  webReleaseBoost: 0,      // m/s added along your travel when you let go of a TIGHT web (0 = off: pure momentum)
+  webReleaseBoost: 1.5,    // m/s added along your travel when you let go of a TIGHT web (the brief's "small launch boost"; 0 = pure momentum)
   webReleaseBoostMinSpeed: 6, // m/s: no boost below this speed (letting go while hanging still does nothing)
+  swingWallBrake: 12,      // m/s²: swinging at the wall your web is on, speed INTO it is eased off so you curve along it (0 = off)
+  swingWallMargin: 1.2,    // m: ...stopping this far from that wall
+  webGroundSlack: 0.3,     // m of slack in a web shot while standing on the ground (it never tugs you while you stand)
   ropeMaxWraps: 4,         // corners a web can bend round (0 = rope passes through buildings, old behaviour)
   ropeWrapOffset: 0.05,    // m: the rope sits this far outside a building edge it wraps round
   ropeWrapBodyGap: 0.35,   // m: buildings closer than this to your chest don't wrap the rope (that's a body collision)
+  ropeWrapMinFree: 4,      // m: a free rope shorter than this never wraps (you're at the web spot, not swinging round a corner)
   webSag: 0.35,            // visual sag when slack
   chestOffset: 0.4,        // rope attaches this far below the head
 

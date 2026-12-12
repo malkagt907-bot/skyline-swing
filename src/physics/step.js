@@ -10,6 +10,7 @@ import { integrateBody, collideBody } from './locomotion.js';
 import { createGorillaState, gorillaHands } from './gorilla.js';
 import { applyWeb, pullInput } from './web.js';
 import { updateWrap } from './ropeWrap.js';
+import { raycast } from './collision.js';
 
 export function createSimState(rig, hands, webs, world, cfg) {
   return { rig, hands, webs, world, cfg, headLocal: v3(0, 1.6, 0), accumulator: 0, planted: 0, pulls: [0, 0],
@@ -18,6 +19,31 @@ export function createSimState(rig, hands, webs, world, cfg) {
 }
 
 const _chest = v3();
+const _wd = v3(), _wh = { point: v3(), normal: v3(), t: 0, boxIndex: -1 };
+
+/**
+ * WALL ASSIST while swinging on a web stuck to a wall (v18, the brief's "optional collision
+ * assistance"). A pendulum on a wall point carries you INTO that wall when you swing at it at an
+ * angle (the Quest video: a slow drift, then face-first into the wall). If that same wall is really
+ * in front of you (raycast), only your speed INTO it is limited to what you could stop in the gap
+ * left (≤ swingWallBrake m/s², stopping swingWallMargin m off it). Speed along the wall and up/down
+ * is untouched, so you curve along the wall instead of crashing. Not while zipping to the web spot
+ * (that has its own arrival). swingWallBrake 0 = off (pure physics).
+ */
+function wallAssist(web, rig, chest, grid, cfg, dt) {
+  if (!web.active || web.zip || !(cfg.swingWallBrake > 0) || Math.abs(web.normal.y) > 0.5) return;
+  const nh = Math.hypot(web.normal.x, web.normal.z);
+  if (nh < 1e-6) return;
+  const wx = web.normal.x / nh, wz = web.normal.z / nh, v = rig.velocity;
+  const vInto = -(v.x * wx + v.z * wz);
+  if (vInto <= 0) return;
+  const range = vInto * vInto / (2 * cfg.swingWallBrake) + cfg.swingWallMargin + 1;
+  set(_wd, -wx, 0, -wz);
+  if (!raycast(grid, chest, _wd, range, null, _wh)) return;
+  if (_wh.normal.x * wx + _wh.normal.z * wz < 0.9) return;   // a different wall: not the web's
+  const vMax = Math.sqrt(2 * cfg.swingWallBrake * Math.max(0, _wh.t - cfg.swingWallMargin));
+  if (vInto > vMax) { const cut = Math.min(vInto - vMax, 2 * cfg.swingWallBrake * dt); v.x += wx * cut; v.z += wz * cut; }
+}
 
 export function physicsStep(s, dt) {
   const { rig, hands, webs, world, cfg } = s;
@@ -29,6 +55,7 @@ export function physicsStep(s, dt) {
   for (let i = 0; i < webs.length; i++) {
     updateWrap(webs[i], _chest, world.grid, cfg);   // rope bends round building corners
     applyWeb(webs[i], rig, _chest, cfg, dt, swingG);
+    wallAssist(webs[i], rig, _chest, world.grid, cfg, dt);
     if (webs[i].taut) swingG = false;
   }
   collideBody(rig, s.headLocal, world, cfg);

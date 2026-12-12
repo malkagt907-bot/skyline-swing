@@ -112,7 +112,9 @@ export function updateWrap(web, C, grid, cfg) {
     web.length += seg;
     web.targetLength += seg;
   }
-  // WRAP
+  // WRAP — not while zipping to / held at the web spot, and not on a short rope (v18: a short rope
+  // next to its own web spot "wrapped" the edges right beside it and threw you around).
+  if (web.zip || web.holding || web.length < cfg.ropeWrapMinFree) { copy(web.prevChest, C); return; }
   for (let iter = 0; iter < 2 && web.nWraps < Math.min(cfg.ropeMaxWraps, MAX_WRAPS); iter++) {
     const P = ropePivot(web);
     sub(_dir, C, P);

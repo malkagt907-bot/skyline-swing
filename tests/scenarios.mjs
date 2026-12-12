@@ -37,7 +37,7 @@ export const energy = (m) => 0.5 * len(m.s.rig.velocity) ** 2 + G * m.s.rig.posi
 
 /** Attach web i (0 left, 1 right) at `anchor` (on a surface with `normal`), like main.js does. */
 export function web(m, i, anchor, normal = v3(0, -1, 0)) {
-  attachWeb(m.s.webs[i], anchor, chest(m), m.cfg, m.s.world.groundY, m.s.headLocal.y - m.cfg.chestOffset, normal, m.s.rig.velocity);
+  attachWeb(m.s.webs[i], anchor, chest(m), m.cfg, m.s.world.groundY, m.s.headLocal.y - m.cfg.chestOffset, normal, m.s.rig.velocity, m.s.rig.grounded);
 }
 export function release(m, i) { releaseWeb(m.s.webs[i]); }
 
