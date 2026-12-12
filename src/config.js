@@ -22,18 +22,18 @@ export const CONFIG = {
   // --- Gravity / body ---
   // ONE gravity, always on, the same everywhere (running, jumping, falling, swinging, pulling) — v20.
   // (Before v20 it switched: ×1.0 going up, ×1.6 falling, ×1.4 on a web, ×1.0 pulling.)
-  gravity: -19.62,         // m/s² = 2 × Earth (user's choice, v21): heavy and fast. MAIN "gravity strength" knob
+  gravity: -13.5,          // m/s² (≈ 1.4 × Earth): strong and weighty. MAIN "gravity strength" knob
   airDrag: 0.04,           // per second, always on: light air resistance
   maxSpeed: 16,            // m/s: above this, air resistance grows fast (soft, never a hard clamp)...
-  terminalVelocity: 24,    // m/s: ...so that a long fall tops out at this speed (sets that extra drag)
+  terminalVelocity: 22,    // m/s: ...so that a long fall tops out at this speed (sets that extra drag)
   groundFriction: 5,       // per second, horizontal slow-down while feet are on the ground
   headRadius: 0.18,        // head collider (keeps you out of walls)
   feetRadius: 0.25,        // feet collider (stands on floor / roofs)
   fallRespawnY: -10,       // below this → respawn
 
   // --- Gorilla hand-push locomotion ---
-  pushMultiplier: 2.12,    // launch speed = hand speed × this. Main "jump power" knob (v21: = 1.5 × √2, same jump height as v19 under 2× gravity)
-  maxPushSpeed: 14.1,      // cap on speed you can get from hands alone (v21: 10 × √2, same highest jump)
+  pushMultiplier: 1.75,    // launch speed = hand speed × this. Main "jump power" knob (v20: 1.5 → 1.75 = same jump height under the stronger gravity)
+  maxPushSpeed: 11.7,      // cap on speed you can get from hands alone (v20: 10 → 11.7, same highest jump)
   pushMinSpeed: 0.3,       // m/s: slower hand movement while touching = you just hold still (Gorilla Tag 'velocityLimit')
   catchSurfaces: true,     // true = a gentle touch catches walls (no bump-off). false = exactly like the original GT code
   surfaceStick: 0.01,      // m: a touching hand stays stuck until pulled this far off the surface (higher = stickier walls)
@@ -53,9 +53,9 @@ export const CONFIG = {
   webMaxRange: 70,
   aimAssistAngle: 4,       // degrees: forgiving cone if the ray narrowly misses (v19: 2.5 → 4, easier to hit a web)
   // Pull (hold Grip on a web hand, or yank the web hand back): one force toward the web spot.
-  webPullAccel: 45,        // m/s² (~4.6 g): how hard a full pull accelerates you toward the web. MAIN "pull power" knob (beats gravity by the same ~25 m/s² as before)
+  webPullAccel: 39,        // m/s² (~4 g): how hard a full pull accelerates you toward the web. MAIN "pull power" knob (v20: 35 → 39 so a pull beats the stronger gravity by the same margin)
   webPullMinShare: 0.5,    // a pull to the web spot (zip) always gets at least this part of webPullAccel...
-  webSwingPullMinShare: 0, // ...a pull mid-swing only this, when the rope is already holding you on a fast, tight arc (v21: 0 = only the rope strength left over, no jolts at 2× gravity)
+  webSwingPullMinShare: 0.15, // ...a pull mid-swing only this, when the rope is already holding you on a fast, tight arc
                            //   (one rope, one strength: the swing comes first, so a pull never stacks into a 7–8 g jolt — v20)
   webPullMaxSpeed: 18,     // m/s: REEL SPEED — a pull stops adding speed once you close on the web this fast
                            //   (the rope reels in behind you as you go; a half-squeezed Grip pulls half as hard)
@@ -82,7 +82,7 @@ export const CONFIG = {
   ropeTakeUpMinLength: 5,  // m: swinging (not pulling), the rope follows you in no tighter than this
   ropeCarryMinAbove: 8,    // m: a rope shortening only carries your speed for webs at least this far above your chest
   ropeCatchDecel: 40,      // m/s²: hardest a web may catch you (~5 g); a bigger catch is spread over a few frames
-  ropeTurnMaxDecel: 80,    // m/s²: the rope never gets so short that holding + turning you takes more than this (v21: 60 → 80, it now also carries 2× gravity)
+  ropeTurnMaxDecel: 60,    // m/s²: the rope never gets so short that holding + turning you takes more than this (~6 g)
   ropeStretch: 1.5,        // m: how far the web may stretch while soaking up a hard catch
   ropeStretchReturn: 4,    // m/s: how fast that stretch goes away afterwards (smooth, no jump)
   ropeCatchKeep: 0.6,      // 0..1: when the rope snaps tight, this much of your fall/run speed turns into swing speed

@@ -11,12 +11,6 @@ import { createSimState, runFrame } from '../src/physics/step.js';
 import { arenaBoxes } from '../src/world/arenaLayout.js';
 const FRAME = 1 / 72;
 
-/** A "jolt" = a felt load clearly above what the rope is built to carry (ropeTurnMaxDecel: the turn
- *  plus gravity at the bottom of a swing). Until v20 that was 60 m/s² (6.1 g) and the limit 7 g; with
- *  2× gravity the rope must carry more (v21: 80 m/s²), so the limit keeps the same 0.9 g margin above
- *  the rope's strength — a smooth pendulum load at full strength is not a jolt, a snap past it is. */
-export const JOLT_G = Math.max(7, CONFIG.ropeTurnMaxDecel / 9.81 + 0.9);
-
 export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp = 0.9, aimSide = 0.55, airTime = 0.35, picky = 6, yank = 3, trace = null, verbose = false } = {}) {
   const rig = createRig({ x: 0, y: startY, z: 0 }); set(rig.velocity, 0, 0, -startV);
   const hands = [createHand('left', 3), createHand('right', 3)];
@@ -90,7 +84,7 @@ export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp 
     touchT = (rig.grounded || (rig.wallHit || s.wallTouch)) ? 0 : touchT + 1;   // (a landing stays in the 3-frame window 2 more frames)
     const gTouch = rig.grounded || rig.position.y < 0.15 || (touchT < 3 && lastTouchGround), wTouch = (rig.wallHit || s.wallTouch) || (touchT < 3 && !lastTouchGround && touchT < 99 && lastTouchWall);
     if (rig.grounded || (rig.wallHit || s.wallTouch)) { lastTouchGround = rig.grounded; lastTouchWall = (rig.wallHit || s.wallTouch); }
-    if (gNow > JOLT_G) spikes.push(`${gNow.toFixed(0)}g ${gTouch ? (rig.position.y < 0.5 ? 'floor' : 'roof') : ''}${wTouch ? 'wall' : ''}${hands.some(h => h.contact) ? 'hand' : ''}${s.webs.some(w => w.taut) ? 'rope' : ''}${held < 0 ? '(free)' : ''} L${held >= 0 ? s.webs[held].length.toFixed(0) : '-'} v${len(v).toFixed(0)}`);
+    if (gNow > 7) spikes.push(`${gNow.toFixed(0)}g ${gTouch ? (rig.position.y < 0.5 ? 'floor' : 'roof') : ''}${wTouch ? 'wall' : ''}${hands.some(h => h.contact) ? 'hand' : ''}${s.webs.some(w => w.taut) ? 'rope' : ''}${held < 0 ? '(free)' : ''} L${held >= 0 ? s.webs[held].length.toFixed(0) : '-'} v${len(v).toFixed(0)}`);
     }
     set(prevV, v.x, v.y, v.z);
     maxSp = Math.max(maxSp, sp); spSum += sp; ySum += rig.position.y; n++;

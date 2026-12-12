@@ -1,5 +1,4 @@
 // The 10 movement scenarios (+ extras) from tests/scenarios.mjs, with their limits.
-import { CONFIG } from '../src/config.js';
 // "g" = felt acceleration measured over 3 frames; impacts (walls/floor) are counted separately.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,10 +36,8 @@ test('pull: brings you to the web spot and only a little past it (no overshoot s
   assert.ok(m.maxY < 22 + 2.5, `rose to ${m.maxY.toFixed(1)} (web at 22)`);
 });
 test('two webs: no doubled gravity (energy like one web), no sideways pull when symmetric', () => {
-  // the ropes alone (no air resistance): two webs keep the energy like one, no doubled gravity
-  const m = SCENARIOS.doubleWeb({ ...CONFIG, airDrag: 0, maxSpeed: 99 });
+  const m = SCENARIOS.doubleWeb();
   assert.ok(Math.abs(m.dEhold) < 25 && m.sideDrift < 0.01, fmt('doubleWeb', m));
-  assert.ok(SCENARIOS.doubleWeb().sideDrift < 0.01, 'no sideways pull (game settings)');
 });
 test('releasing one of two webs: no speed change, the other keeps holding', () => {
   const m = SCENARIOS.releaseOneOfTwo();
