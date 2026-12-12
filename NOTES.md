@@ -435,3 +435,26 @@ changes, everything configurable (gravity, air resistance, terminal velocity).
 - NOT done (asked the user): air steering (item 5) and mid-air hand boosts (item 7) — need the user's
   idea of the gesture; nothing invented.
 - Not tested on a headset.
+
+## 2026-12-12 — v21: 2× gravity (user's choice) + arm-back pull fixed ("nothing has been change")
+User on v20 (HUD showed v20): gravity felt the same, arm pull did "Nothing at all". Chose "2× real".
+- Why v20 felt the same: v20 averaged the old rise/fall/swing scales (1.0/1.6/1.4) into one 1.38 g.
+  Now gravity −19.62 (2× Earth), terminalVelocity 24.
+- Arm-pull bug: v20 only counted the arm pull if the hand was out TOWARD the web (handRel·dirToWeb > 0.1),
+  so a hand at chest/waist height with the web above never counted. Now: the hand must be out on the web's
+  wall side (or toward a roof web horizontally); then drawing it back toward you pulls. Probe: every hand
+  height (waist/chest/face/raised) climbs 7.6–9.6 m.
+- Jumps kept: pushMultiplier 1.75 → 2.12 (×√(19.62/13.5)), maxPushSpeed 14.1. tests/jumpProbe.mjs
+  (natural arm stroke, avg of 12 timings): v20 1.28/1.80/2.26/2.92 m vs v21 1.28/1.81/2.43/2.95 m for
+  hand 2.5/3/3.5/4 m/s. (A constant-speed hand probe is timing-chaotic; don't use it.)
+- Rope: ropeTurnMaxDecel 60 → 80 (it now carries 2× gravity at the bottom of a swing). webPullAccel 39 → 45
+  (same ~25 m/s² over gravity). webSwingPullMinShare 0.15 → 0: a pull mid-swing only uses rope strength
+  left over (it stacked into 8–9 g jolts at 2× gravity).
+- Hold at the web spot: target aims one step of gravity up (it sank slowly at 2 g) + linear settle in the
+  last cm; hold catches you circling up to 12 m/s (was 8; at 2 g the end-face pull circled at ~9).
+- Test limits changed (with reasons in the tests): chain/style jolt limit = rope strength + 0.9 g (was a
+  fixed 7 g = 6.1 g rope + 0.9); pull felt-load limit + gravity's extra share; hold tests measure real
+  movement, not the between-steps velocity; two-web energy test runs without air drag (drag is not the
+  rope's fault); zip to a 4 m web needs > 1.5 m lift (was 2) from one quick yank. Energy tests use CONFIG.gravity.
+- Chain bot: 265 m, avg 19.3 m/s, peak 5.5 g, 10 swings, 0 misses (v20: 268 m, 19.4).
+- Still NOT done: air steering, mid-air hand boosts (waiting for the user's description). Not tested on a headset.

@@ -10,7 +10,7 @@ import { runFrame } from '../src/physics/step.js';
 import { PULLS, distancesAndAngles, fmtPull, grip, track, dWeb } from './pullScenarios.mjs';
 import { makeSim, run, web } from './scenarios.mjs';
 
-const PULL_G = 6.5;   // most a pull may make you feel (g); the rope's own strength is ropeTurnMaxDecel (6.1 g)
+const PULL_G = 6.5 + Math.max(0, (-CONFIG.gravity - 13.73) / 9.81);   // + gravity's extra share at stronger gravity   // most a pull may make you feel (g); the rope's own strength is ropeTurnMaxDecel (6.1 g)
 
 // ---- Shooting / attaching ----
 const grid = createGrid([makeBox(-5, 0, -40, 5, 30, -30), makeBox(-5, 0, -80, 5, 60, -70)], 8);
@@ -98,9 +98,13 @@ test('keep holding at the web spot: you are held there, steady (no bobbing)', ()
   const m = makeSim(CONFIG, [makeBox(-30, 0, -50, 30, 40, -20)], { x: 0, y: 0, z: 0 });
   run(m, 0.3); web(m, 1, v3(0, 12, -20), v3(0, 0, 1)); grip(m, 1, 1);
   run(m, 3);
+  const p0 = { ...m.s.rig.position };
   const tr = track(m, 1, 2);
   const worst = Math.max(...tr.map((p) => Math.abs(p.d - tr[0].d)));
-  assert.ok(worst < 0.05 && len(m.s.rig.velocity) < 0.1, `moved ${worst.toFixed(2)} m, speed ${len(m.s.rig.velocity).toFixed(2)}`);
+  // real movement (position over the 2 s), not the velocity state between steps (that holds one
+  // step of gravity, which the hold cancels in the next step)
+  const drift = dist(p0, m.s.rig.position) / 2;
+  assert.ok(worst < 0.05 && drift < 0.02, `moved ${worst.toFixed(2)} m, drift ${drift.toFixed(3)} m/s`);
 });
 test('letting go of Grip stops the pull (the web stays, you keep your momentum)', () => {
   const m = makeSim(CONFIG, [makeBox(-30, 0, -80, 30, 60, -50)], { x: 0, y: 20, z: 0 });

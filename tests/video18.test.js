@@ -33,7 +33,8 @@ test('video 0–6 s: pull to a web on the END face of a building: you arrive and
   assert.equal(r.maxWraps, 0, 'the rope never wraps the edges next to its own web spot');
   assert.ok(m.maxG < 7.5 && m.impact < 5 && m.pen < 0.05 && !m.nan, `maxG ${m.maxG.toFixed(1)} impact ${m.impact.toFixed(1)}`);
   assert.ok(dist(chest(m), m.s.webs[0].visualAnchor) < 1, 'held at the web spot');
-  assert.ok(len(m.s.rig.velocity) < 0.5, 'held still');
+  const p0 = { ...m.s.rig.position }; run(m, 1);
+  assert.ok(dist(p0, m.s.rig.position) < 0.05, `held still (moved ${dist(p0, m.s.rig.position).toFixed(3)} m)`);
 });
 
 test('video 0–6 s: two webs on the same corner, both pulling: arrive and hold, no blow-up', () => {

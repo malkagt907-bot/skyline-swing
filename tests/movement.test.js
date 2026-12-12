@@ -524,7 +524,7 @@ test('web pull mid-swing adds speed along the swing', () => {
   run(a, 0.2, () => { a.hands[1].gripPos.y -= 2.6 * FRAME; a.hands[1].gripPos.z += 1.5 * FRAME; }); // yank down along the rope
   run(b, 0.2);
   run(a, 0.1); run(b, 0.1);
-  const E = (x) => 0.5 * len(x.rig.velocity) ** 2 + 9.81 * x.rig.position.y;   // speed + height
+  const E = (x) => 0.5 * len(x.rig.velocity) ** 2 + (-CONFIG.gravity) * x.rig.position.y;   // speed + height
   assert.ok(E(a) > E(b) + 15, `energy ${E(a).toFixed(0)} vs ${E(b).toFixed(0)}`);
   assert.ok(-a.rig.velocity.z > -b.rig.velocity.z, 'still going forward');
 });
@@ -540,7 +540,7 @@ test('a yank comes in smoothly: no one-frame kick (max ~6 g per frame), still ad
     const da = Math.hypot(a.rig.velocity.x - prev.x, a.rig.velocity.y - prev.y, a.rig.velocity.z - prev.z);
     const db = Math.hypot(b.rig.velocity.x - prevB.x, b.rig.velocity.y - prevB.y, b.rig.velocity.z - prevB.z);
     worst = Math.max(worst, da - db);                  // extra change per frame caused by the yank
-    gain = Math.max(gain, 0.5 * len(a.rig.velocity) ** 2 + 9.81 * a.rig.position.y - 0.5 * len(b.rig.velocity) ** 2 - 9.81 * b.rig.position.y);
+    gain = Math.max(gain, 0.5 * len(a.rig.velocity) ** 2 + (-CONFIG.gravity) * a.rig.position.y - 0.5 * len(b.rig.velocity) ** 2 - (-CONFIG.gravity) * b.rig.position.y);
     prev = { ...a.rig.velocity }; prevB = { ...b.rig.velocity };
   });
   assert.ok(worst / FRAME / 9.81 < 6, `sharpest frame ${(worst / FRAME / 9.81).toFixed(1)} g`);
@@ -624,13 +624,13 @@ test('pull-swing: rope stays tight (never slack) while held', () => {
 });
 
 // --- Swing chain (bot swings down the long street like a player) ---
-import { chain } from './chainSim.mjs';
+import { chain, JOLT_G } from './chainSim.mjs';
 test('swing chain: 14 s of swinging down the street — forward, high, calm, no crashes', () => {
   for (const o of [{}, { startY: 30, startV: 4 }, { aimUp: 1.3 }, { startY: 8, startV: 6 }]) {
     const r = chain(CONFIG, o);
     assert.ok(r.dist > 180, `went ${r.dist.toFixed(0)} m`);
     assert.ok(r.avgSp > 11 && r.avgSp < 21, `avg speed ${r.avgSp.toFixed(1)}`);
-    assert.ok(r.maxG < 7, `peak ${r.maxG.toFixed(1)} g (jerk)`);
+    assert.ok(r.maxG < JOLT_G, `peak ${r.maxG.toFixed(1)} g (jerk)`);
     assert.ok(r.floorT === 0 && r.wallT < 0.2, `floor ${r.floorT} wall ${r.wallT}`);
     assert.ok(r.minY > 0.5, `lowest ${r.minY.toFixed(1)} m`);
   }
@@ -689,7 +689,8 @@ test('zip: standing in the street, web a wall and pull back → you fly to the w
   for (const a of [v3(0, 12, -6), v3(0, 25, -6), v3(0, 4, -6)]) {
     const r = groundPull(CONFIG, a);
     assert.ok(r.z < -5, `reached the wall: z ${r.z.toFixed(1)} (web at ${a.y} m)`);
-    assert.ok(r.maxY > Math.min(4, a.y - 2), `went up: max y ${r.maxY.toFixed(1)}`);
+    // (one quick 0.25 s yank; under 2× gravity it lifts you ~1.7 m toward a web 4 m up — v21: was 2 m)
+    assert.ok(r.maxY > Math.min(4, a.y - 2.5), `went up: max y ${r.maxY.toFixed(1)}`);
   }
 });
 

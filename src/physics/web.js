@@ -139,14 +139,23 @@ export function pullInput(web, point, handVel, grip, cfg, frameDt, handRel = nul
     // way the web lies — like hauling a rope in hand over hand. Hanging under a web high on a wall,
     // pulling your hand back toward you is "away from the wall", not "away from the web", and used
     // to do nothing. handRel = hand position relative to the chest (play-space, the real arm).
-    // Only while the hand is out on the web's side of you (reaching for the rope): a hand that's
-    // already behind you coming forward again is the arm resetting, not a pull.
-    if (cfg.webArmPull && handRel && (handRel.x * dx + handRel.y * dy + handRel.z * dz) / d > 0.1) {
-      const rl = Math.hypot(handRel.x, handRel.y, handRel.z), hl = Math.hypot(handRel.x, handRel.z);
-      // straight in toward the chest...
-      if (rl > 0.15) back = Math.max(back, -(handVel.x * handRel.x + handVel.y * handRel.y + handVel.z * handRel.z) / rl);
-      // ...or level back from out in front of you (hand raised to a web up a wall, drawn back)
-      if (hl > 0.15) back = Math.max(back, -(handVel.x * handRel.x + handVel.z * handRel.z) / hl);
+    // v21: "the web's side" = toward the wall the web is on (out of its face), or for a web on a
+    // roof / ledge top the horizontal direction to it. Hanging under a web high up a wall, your hand
+    // held out in front at the wall is on that side even though the web is straight above (v20 used
+    // the direction to the web, so that pose never counted — the Quest video).
+    if (cfg.webArmPull && handRel) {
+      const nm = web.normal, nh = Math.hypot(nm.x, nm.z);
+      let sx, sz;
+      if (Math.abs(nm.y) < 0.5 && nh > 1e-6) { sx = -nm.x / nh; sz = -nm.z / nh; }
+      else { const hl = Math.hypot(dx, dz); sx = hl > 1e-6 ? dx / hl : 0; sz = hl > 1e-6 ? dz / hl : 0; }
+      const out = handRel.x * sx + handRel.z * sz;   // how far the hand is out toward the web's side
+      if (out > 0.05) {
+        // arm drawn back level, away from that side (hauling the rope in toward you)...
+        back = Math.max(back, -(handVel.x * sx + handVel.z * sz));
+        // ...or straight in toward the chest
+        const rl = Math.hypot(handRel.x, handRel.y, handRel.z);
+        if (rl > 0.15) back = Math.max(back, -(handVel.x * handRel.x + handVel.y * handRel.y + handVel.z * handRel.z) / rl);
+      }
     }
     yank = Math.min(1, Math.max(0, (back - cfg.webPullMinSpeed) / cfg.webYankFullSpeed));
   }
@@ -211,11 +220,16 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   else if (d < cfg.webArriveDist + 1) web.holding = true;
   // v18: also when you've got as close as you will (no longer closing) near the spot — a zip that
   // arrives beside a ledge or wall used to circle the spot on a short rope instead of holding you.
-  else if (d < cfg.webArriveDist + 3 && dot(v, _n) < 0.5 && len(v) < 8) web.holding = true;
+  else if (d < cfg.webArriveDist + 3 && dot(v, _n) < 0.5 && len(v) < 12) web.holding = true;
   else if (d > cfg.webArriveDist + 3) web.holding = false;
   if (web.holding) {
-    const vt = Math.min(cfg.webPullMaxSpeed, Math.sqrt(2 * cfg.webArriveDecel * Math.max(0, d - cfg.webArriveDist)));
-    const dx = _n.x * vt - v.x, dy = _n.y * vt - v.y, dz = _n.z * vt - v.z, dl = Math.hypot(dx, dy, dz);
+    // closing speed you can still stop in the gap left — and in the last few cm a gentle linear
+    // settle (gap / 0.1 s), so it comes to rest instead of hovering at a tiny closing speed (v21)
+    const gapLeft = Math.max(0, d - cfg.webArriveDist);
+    const vt = Math.min(cfg.webPullMaxSpeed, Math.sqrt(2 * cfg.webArriveDecel * gapLeft), gapLeft / 0.1);
+    // (aim one step of gravity above the target: the next step adds gravity before it moves you,
+    //  so the held point does not slowly sink — v21, visible at 2× gravity)
+    const dx = _n.x * vt - v.x, dy = _n.y * vt - cfg.gravity * dt - v.y, dz = _n.z * vt - v.z, dl = Math.hypot(dx, dy, dz);
     const a = Math.min(dl, pull * cfg.webPullAccel * dt);
     if (dl > 1e-9) { v.x += dx / dl * a; v.y += dy / dl * a; v.z += dz / dl * a; }
   } else if (pull > 0) {
