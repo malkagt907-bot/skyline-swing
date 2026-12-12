@@ -18,6 +18,7 @@ import { createWebViews } from './render/webs.js';
 import { createPerfHud } from './render/perfHud.js';
 import { BUILD } from './version.js';
 import { createDesktopMode } from './debug/desktopMode.js';
+import { createAudio } from './audio.js';
 
 // --- Renderer ---
 const renderer = new THREE.WebGLRenderer({ antialias: CONFIG.antialias, powerPreference: 'high-performance' });
@@ -83,6 +84,11 @@ function respawn() {
   webs.forEach(detachWeb);
 }
 
+// --- Sound (browsers only allow it after a press) ---
+const audio = createAudio();
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => audio.start(), { capture: true });
+const _tens = [0, 0];
+renderer.xr.addEventListener('sessionstart', () => { audio.start(); });
 renderer.xr.addEventListener('sessionstart', () => { standEye = 0; respawn(); document.body.classList.add('in-vr'); });
 renderer.xr.addEventListener('sessionend', () => {
   document.body.classList.remove('in-vr');
@@ -109,19 +115,29 @@ function updateWebs(frameDt) {
         const chest = v3(rig.position.x + sim.headLocal.x, rig.position.y + sim.headLocal.y - CONFIG.chestOffset, rig.position.z + sim.headLocal.z);
         attachWeb(w, targets[i].point, chest, CONFIG, world.groundY, sim.headLocal.y - CONFIG.chestOffset, targets[i].normal, rig.velocity);
         xrInput.pulse(h.side, 0.7, 40);
+        audio.shoot(); audio.attach();
       } else {
         webViews.showMiss(i, h.aimDir);
+        audio.miss();
         xrInput.pulse(h.side, 0.15, 15);
       }
     }
-    if (h.triggerReleased && w.active) { releaseWeb(w); xrInput.pulse(h.side, 0.2, 15); }
+    if (h.triggerReleased && w.active) { releaseWeb(w, rig.velocity, CONFIG); xrInput.pulse(h.side, 0.2, 15); audio.release(); }
   }
   // rumble while a web pulls you (stronger pull = stronger buzz)
   reelBuzzT -= frameDt;
   if (reelBuzzT <= 0) {
     reelBuzzT = 0.06;
-    for (let i = 0; i < 2; i++) if (webs[i].active && sim.pulls[i] > 0) xrInput.pulse(hands[i].side, 0.15 + 0.35 * sim.pulls[i], 60);
+    for (let i = 0; i < 2; i++) {
+      if (!webs[i].active) continue;
+      // pulling: buzz with the pull; otherwise buzz with how hard the rope is pulling on you (a catch,
+      // a tight swing). Just hanging (~14 m/s²) does not buzz.
+      const k = sim.pulls[i] > 0 ? 0.15 + 0.35 * sim.pulls[i] : Math.min(0.5, Math.max(0, (webs[i].tension - 17) / 90));
+      if (k > 0) xrInput.pulse(hands[i].side, k, 60);
+    }
   }
+  for (let i = 0; i < 2; i++) _tens[i] = webs[i].active ? webs[i].tension : 0;
+  audio.update(len(rig.velocity), _tens);
 }
 
 // --- Loop ---

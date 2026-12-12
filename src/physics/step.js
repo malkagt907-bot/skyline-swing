@@ -9,6 +9,7 @@ import { updateHandTracker } from './handTracker.js';
 import { integrateBody, collideBody } from './locomotion.js';
 import { createGorillaState, gorillaHands } from './gorilla.js';
 import { applyWeb, pullInput } from './web.js';
+import { updateWrap } from './ropeWrap.js';
 
 export function createSimState(rig, hands, webs, world, cfg) {
   return { rig, hands, webs, world, cfg, headLocal: v3(0, 1.6, 0), accumulator: 0, planted: 0, pulls: [0, 0],
@@ -26,6 +27,7 @@ export function physicsStep(s, dt) {
   set(_chest, rig.position.x + s.headLocal.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z + s.headLocal.z);
   let swingG = true;   // the extra swing gravity is added once, by the first taut web
   for (let i = 0; i < webs.length; i++) {
+    updateWrap(webs[i], _chest, world.grid, cfg);   // rope bends round building corners
     applyWeb(webs[i], rig, _chest, cfg, dt, swingG);
     if (webs[i].taut) swingG = false;
   }

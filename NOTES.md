@@ -343,3 +343,24 @@ s.wallTouch (any step of a frame) added so probes label wall bumps correctly. Sw
 vs v15 (normalSwing/highSpeed/hangStill/doubleWeb identical). 102 tests pass.
 **Known:** flying into a building that is in the way is a collision stop (17 m/s in the test); pulling
 while flying fast past a web uses the swing pivot, not the wall spot (by design, see above).
+
+## 2026-12-12 — v17: rope wraps round corners, web ribbon, web sounds, tension buzz
+Brief: "master implementation prompt", Spider-Man movement only (Gorilla locomotion untouched).
+- **Rope wrapping** (`src/physics/ropeWrap.js`, called in step.js before applyWeb): the web is anchor →
+  wrap corners → you. Only the last piece swings; `web.length` = free part, `web.wrapLen` = still part.
+  Wrap when the last piece passes through a building (corner = the box edge nearest the rope's sweep,
+  offset ropeWrapOffset outside), unwrap when the bend reverses and the line is clear. Up to
+  ropeMaxWraps (4; 0 = old behaviour). Pull goes toward the last corner (no zip/hold while wrapped).
+- **Rope slips over a wrapped corner** instead of whipping you round a tiny circle: while wrapped the
+  rope pulls at most max(ropeCatchDecel, ropeTurnMaxDecel) and pays out as you move out. First tries
+  (slack + reel-in, slip speed state) gave 15–242 g in the tetherball test; this one ≤ 6.5 g.
+  Unwrapped swings are byte-for-byte the v16 maths (chain bot 281 m, same g, all scenarios identical).
+- **Release boost** `webReleaseBoost` (m/s along travel, tight web, above webReleaseBoostMinSpeed): **0 = off**
+  (default; letting go is pure momentum, as in v16). The master prompt allows "a small launch boost".
+- **Reel speed** = `webPullMaxSpeed` (18 m/s), strength = `webPullAccel` (35); analog Grip scales it.
+- **Web look**: camera-facing ribbon (1.8–2.8 cm, a bit wider far away), whiter + thinner when tight,
+  follows every wrap corner. One draw call per web, no allocation per frame.
+- **Sound** (`src/audio.js`, WebAudio, no files): shoot thwip, attach thud, miss, release flick, rope hum
+  with tension (silent when just hanging), wind with speed. `audioVolume` 0.8. Starts on first press/VR.
+- **Haptics**: besides the pull buzz, the web hand buzzes with rope tension above hanging (~17 m/s²).
+- Tests: tests/wrap.test.js (7). npm test 109 pass. Not tested on a headset; sound not listened to.

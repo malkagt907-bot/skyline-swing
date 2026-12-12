@@ -53,7 +53,8 @@ export const CONFIG = {
   aimAssistAngle: 2.5,     // degrees: small forgiving cone if the ray narrowly misses (web goes where you point)
   // Pull (hold Grip on a web hand, or yank the web hand back): one force toward the web spot.
   webPullAccel: 35,        // m/s² (~3.5 g): how hard a full pull accelerates you toward the web. MAIN "pull power" knob
-  webPullMaxSpeed: 18,     // m/s: a pull stops adding speed once you close on the web this fast
+  webPullMaxSpeed: 18,     // m/s: REEL SPEED — a pull stops adding speed once you close on the web this fast
+                           //   (the rope reels in behind you as you go; a half-squeezed Grip pulls half as hard)
   webGripPull: true,       // hold Grip on a hand with a web = pull (analog: harder squeeze = stronger)
   webGripDeadzone: 0.15,   // grip below this does nothing
   webYankPull: true,       // yanking the web hand back also pulls (BattleGlide style)
@@ -81,6 +82,11 @@ export const CONFIG = {
   ropeStretch: 1.5,        // m: how far the web may stretch while soaking up a hard catch
   ropeStretchReturn: 4,    // m/s: how fast that stretch goes away afterwards (smooth, no jump)
   ropeCatchKeep: 0.6,      // 0..1: when the rope snaps tight, this much of your fall/run speed turns into swing speed
+  webReleaseBoost: 0,      // m/s added along your travel when you let go of a TIGHT web (0 = off: pure momentum)
+  webReleaseBoostMinSpeed: 6, // m/s: no boost below this speed (letting go while hanging still does nothing)
+  ropeMaxWraps: 4,         // corners a web can bend round (0 = rope passes through buildings, old behaviour)
+  ropeWrapOffset: 0.05,    // m: the rope sits this far outside a building edge it wraps round
+  ropeWrapBodyGap: 0.35,   // m: buildings closer than this to your chest don't wrap the rope (that's a body collision)
   webSag: 0.35,            // visual sag when slack
   chestOffset: 0.4,        // rope attaches this far below the head
 
@@ -108,5 +114,6 @@ export const CONFIG = {
   hudVisibleByDefault: true,
   hudUpdateHz: 4,
   hapticsStrength: 1.0,
+  audioVolume: 0.8,        // web sounds + wind, 0 = silent
   tapCooldown: 0.12,       // s: min time between hand-tap pulses per hand (no buzzing while scraping)    // 0..1 multiplier on every pulse
 };
