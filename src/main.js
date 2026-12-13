@@ -82,6 +82,7 @@ function respawn() {
   respawnRig(rig, CONFIG.spawn, hands);
   resetGorillaState(sim.gorilla);
   webs.forEach(detachWeb);
+  sim.zip = null; sim.swingPull = null; sim.zipPending = -1; sim.zipGhostT = 0; rig.boostLeft = 0;   // no throw/pull carries over
 }
 
 // --- Sound (browsers only allow it after a press) ---
@@ -122,7 +123,7 @@ function updateWebs(frameDt) {
         xrInput.pulse(h.side, 0.15, 15);
       }
     }
-    if (h.triggerReleased && w.active) { releaseWeb(w, rig.velocity, CONFIG); xrInput.pulse(h.side, 0.2, 15); audio.release(); }
+    if (h.triggerReleased && w.active) { releaseWeb(w, rig.velocity, CONFIG, rig); xrInput.pulse(h.side, 0.2, 15); audio.release(); }
   }
   // rumble while a web pulls you (stronger pull = stronger buzz)
   reelBuzzT -= frameDt;

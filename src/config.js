@@ -64,17 +64,22 @@ export const CONFIG = {
   zipThrow: true,          // on/off
   zipYankMin: 2.0,         // m/s: pull the web hand back at least this fast = a pull-back (v23: 1.2 → 2; a relaxed swinging arm reaches ~1.9)
   zipArmDelay: 0.12,       // s: after a web sticks, ignore the arm this long (the shooting gesture is not a pull-back)
-  zipSpeedMin: 13,         // m/s: throw speed for the smallest pull-back. MAIN "throw power" knob
-  zipSpeedPerYank: 5,      // m/s more throw per 1 m/s more pull-back speed (harder = faster)
-  zipSpeedMax: 26,         // m/s: fastest throw from one hand
+  // v24: the throw follows ONE smooth curve (user's picture 1) — no kick, no corner, no jolt
+  zipSpeedMin: 9,          // m/s: AVERAGE speed of the throw for the smallest pull-back. MAIN "throw power" knob
+  zipSpeedPerYank: 3,      // m/s more per 1 m/s faster pull-back (harder = faster)
+  zipSpeedMax: 16,         // m/s: fastest average from one hand
   zipTwoWebScale: 1.25,    // both hands pulled back together: one throw to the middle, this much faster
   zipPairWindow: 0.1,      // s: a pull-back is measured this long (its peak = strength); the other hand may join (two-web throw)
-  zipMinTime: 0.25,        // s: shortest flight (a very close web doesn't give an instant jolt)
-  zipMaxTime: 2.2,         // s: longest planned flight. With the game's air resistance a throw reaches ~30 m; farther webs fall short
-  zipMaxDeltaV: 40,        // m/s: most a single throw can change your velocity (very far webs fall short)
-  zipAccel: 90,            // m/s² (~9 g): the throw's push builds at most this fast (v23: 150 → 90, smoother; a harder pull-back up to ×2)...
-  zipRampTime: 0.15,       // s: ...growing from 0 to that over this long (soft start, no kick)...
-  zipPushTime: 0.5,        // s: ...within this long after the throw starts (v23: 0.3 → 0.5)
+  zipMinTime: 0.35,        // s: shortest throw (a very close web doesn't give an instant jolt)
+  zipMaxReach: 35,         // m: a farther web carries you this far toward it, then you fly on free
+  zipGuideMaxAccel: 45,    // m/s² (~4.6 g): the hardest push you feel on the way for a small pull-back (a throw is made longer rather than harder)...
+  zipGuideHardScale: 1.6,  // ...a harder pull-back allows up to this many times more (harder = sooner)
+  zipStartTug: 20,         // m/s² (~2 g): the throw starts with this tug at once (responsive), then builds smoothly
+  zipGuideKv: 30,          // 1/s: how tightly your body follows the curve (higher = more exact)...
+  zipGuideKp: 4,           // 1/s: ...and pulls back onto it if pushed off
+  zipOverSpeed: 5,         // m/s: going OVER a roof edge: still moving on over the roof this fast...
+  zipOverRise: 1.5,        // m/s: ...and still rising this much at the edge (rounded top, then down onto the roof)
+  zipOverIn: 1.2,          // m: ...aiming this far in past the edge
   // LOOK decides what a pull-back does (v23): looking at the web = the throw above; looking away =
   // a smooth push along your swing, web kept ("pull me straight to keep the swing").
   zipLookAngle: 30,        // degrees: the web this close to where you look = "looking at the web"
@@ -87,11 +92,7 @@ export const CONFIG = {
   zipEdgeHeight: 3,        // m: roof edge this close above the web spot = fly up and OVER onto the roof
   zipOverClear: 1.8,       // m: how far above the edge (or roof spot) the throw aims your chest
   zipWallStandoff: 0.6,    // m: middle-of-wall throw aims your chest this far off the wall...
-  zipWallApexShare: 0.8,   // ...arriving near the top of its arc (1 = exactly at the top, a dead stop; less = still rising)
-  zipWallBrake: 40,        // m/s²: ...and slows you into that wall at most this hard...
-  zipWallTouchSpeed: 1.5,  // m/s: ...to touch it this gently (then grab it with your hands)
-  zipArriveExtra: 0.6,     // s: the soft wall arrival stays on this long after the planned flight time
-  zipHandGhostTime: 0.3,   // s: right after a throw, hands touching the floor/walls don't stop you
+  zipWallTouchSpeed: 1.5,  // m/s: ...arriving moving into it this gently (then grab it with your hands)
   webGripPull: false,      // hold Grip on a hand with a web = pull (analog: harder squeeze = stronger)
   webGripDeadzone: 0.15,   // grip below this does nothing
   webYankPull: false,      // yanking the web hand back also pulls (BattleGlide style)
@@ -120,6 +121,7 @@ export const CONFIG = {
   ropeStretchReturn: 4,    // m/s: how fast that stretch goes away afterwards (smooth, no jump)
   ropeCatchKeep: 0.6,      // 0..1: when the rope snaps tight, this much of your fall/run speed turns into swing speed
   webReleaseBoost: 1.5,    // m/s added along your travel when you let go of a TIGHT web (the brief's "small launch boost"; 0 = pure momentum)
+  webReleaseBoostTime: 0.2,   // s: v24 — the boost is spread over this long (smooth, no pop)
   webReleaseBoostMinSpeed: 6, // m/s: no boost below this speed (letting go while hanging still does nothing)
   swingWallBrake: 12,      // m/s²: swinging at the wall your web is on, speed INTO it is eased off so you curve along it (0 = off)
   swingWallMargin: 0.4,    // m: ...the braking ends this far from that wall (chest to wall)

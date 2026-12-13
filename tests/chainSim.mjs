@@ -11,7 +11,7 @@ import { createSimState, runFrame } from '../src/physics/step.js';
 import { arenaBoxes } from '../src/world/arenaLayout.js';
 const FRAME = 1 / 72;
 
-export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp = 0.9, aimSide = 0.55, airTime = 0.35, picky = 6, yank = 3, trace = null, verbose = false } = {}) {
+export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp = 0.9, aimSide = 0.55, airTime = 0.35, picky = 6, yank = 3, trace = null, verbose = false, path = null } = {}) {
   const rig = createRig({ x: 0, y: startY, z: 0 }); set(rig.velocity, 0, 0, -startV);
   const hands = [createHand('left', 3), createHand('right', 3)];
   const world = { grid: createGrid(arenaBoxes(), 8), groundY: 0 };
@@ -63,12 +63,13 @@ export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp 
       const hv = Math.hypot(rig.velocity.x, rig.velocity.z);
       const launch = pastAnchorZ(rig, w) && rig.velocity.y > 0.6 * hv && hv > 4;   // upswing, ~30° up: the classic let-go
       if (heldT > 0.4 && (dA < cfg.ropeTakeUpMinLength + 1.5 || topOfSwing || pastAnchor || launch) || heldT > 3) {
-        releaseWeb(w, rig.velocity, cfg);
+        releaseWeb(w, rig.velocity, cfg, rig);
         if (verbose) log.push(`t${t.toFixed(1)} release at x${rig.position.x.toFixed(1)} vx${rig.velocity.x.toFixed(1)} y${rig.position.y.toFixed(0)} z${rig.position.z.toFixed(0)} v(${rig.velocity.y.toFixed(1)} up, ${(-rig.velocity.z).toFixed(1)} fwd) held ${heldT.toFixed(1)}s`);
         held = -1; air = airTime;
       }
     }
     runFrame(s, FRAME); t += FRAME;
+    if (path) path.push({ t, x: rig.position.x, y: rig.position.y, z: rig.position.z, vx: rig.velocity.x, vy: rig.velocity.y, vz: rig.velocity.z, held, sp: !!s.swingPull, webs: s.webs.map(w => +w.active).join("") });
     if (t <= FRAME * 1.5) hist.length = 0, hist.push({ x: prevV.x, y: prevV.y, z: prevV.z });
     if (trace && t >= trace[0] && t <= trace[1] && held >= 0) { const w = s.webs[held]; const c = v3(rig.position.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z); log.push(`   t${t.toFixed(3)} y${rig.position.y.toFixed(3)} vy${rig.velocity.y.toFixed(2)} vz${rig.velocity.z.toFixed(2)} gr${+rig.grounded} L${w.length.toFixed(2)} tgt${w.targetLength.toFixed(2)} d${Math.hypot(w.anchor.x-c.x,w.anchor.y-c.y,w.anchor.z-c.z).toFixed(2)} taut${+w.taut} pull${w.pull.toFixed(2)} zip${+w.zip} hold${+w.holding} piv(${w.anchor.x.toFixed(1)},${w.anchor.y.toFixed(1)},${w.anchor.z.toFixed(1)}) nW${w.nWraps}`); }
     const v = rig.velocity, sp = len(v);

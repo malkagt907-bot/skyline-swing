@@ -105,10 +105,11 @@ export function detachWeb(web) { web.nWraps = 0; web.wrapLen = 0; web.prevOk = f
  * default): only when letting go of a TIGHT rope while moving faster than webReleaseBoostMinSpeed,
  * added along your direction of travel (never turns you), so a well-timed release flings you on.
  */
-export function releaseWeb(web, vel = null, cfg = null) {
+export function releaseWeb(web, vel = null, cfg = null, rig = null) {
   if (vel && cfg && cfg.webReleaseBoost > 0 && web.active && web.taut) {
     const sp = len(vel);
-    if (sp > cfg.webReleaseBoostMinSpeed) scale(vel, vel, (sp + cfg.webReleaseBoost) / sp);
+    // v24: given the rig, the boost is spread over webReleaseBoostTime by the physics step (no pop)
+    if (sp > cfg.webReleaseBoostMinSpeed) { if (rig) rig.boostLeft = (rig.boostLeft || 0) + cfg.webReleaseBoost; else scale(vel, vel, (sp + cfg.webReleaseBoost) / sp); }
   }
   detachWeb(web);
 }
@@ -195,59 +196,44 @@ export function zipThrowSpeed(back, cfg) {
 }
 
 /**
- * Plan a throw from `from` to `target`: the flight time. t = distance / speed (harder pull-back =
- * faster throw = shorter t). Going OVER an edge (over = true), never longer than the time to rise to
- * the target at the top of the arc (t_apex = √(2·rise/g)): you arrive still rising or at the top, so
- * you clear the edge instead of dropping onto it. To the middle of a wall, never shorter than
- * zipWallApexShare × t_apex: you arrive near the top of the arc (a gentle stop at the spot, not
- * shooting on up the wall).
+ * THE THROW'S PATH (v24, the user's picture 1: "move like this" — one smooth curve, no corners).
+ * A quintic curve in time from where you are to the target: it starts with your current position,
+ * velocity AND acceleration, and ends with the chosen arrival velocity and acceleration. So the
+ * velocity never jumps and the felt push grows and fades smoothly (no kick at the start, no corner
+ * at the top, no jolt when you fly on free at the end). The game steers your body along it.
+ * plan = { c: [6 vec3 coefficients], T }.
  */
-export function zipPlanTime(from, target, speed, cfg, over = false) {
-  const dx = target.x - from.x, dy = target.y - from.y, dz = target.z - from.z;
-  let t = Math.hypot(dx, dy, dz) / Math.max(1e-3, speed);
-  if (dy > 0) { const ta = Math.sqrt(2 * dy / -cfg.gravity); t = over ? Math.min(t, ta) : Math.max(t, ta * cfg.zipWallApexShare); }
-  return Math.min(cfg.zipMaxTime, Math.max(cfg.zipMinTime, t));
-}
-
-/**
- * Solve the throw: the velocity to push you to (vReq, written to out) so that — pushed toward it at
- * most cfg.zipAccel for cfg.zipPushTime, then flying free with the game's own gravity AND air
- * resistance (integrateBody, the same function the game runs) — your chest is at `target` after t
- * seconds. Found by simulating the flight and correcting the aim (a few rounds). Change from your
- * current velocity capped at zipMaxDeltaV (very far webs fall short).
- */
-const _sim = { position: v3(), velocity: v3(), grounded: false, webPull: true };
-export function zipSolve(pos, vel, target, t, cfg, out, accel = cfg.zipAccel) {
-  const G = -cfg.gravity, dt = 1 / cfg.physicsHz, n = Math.max(1, Math.round(t / dt));
-  set(out, (target.x - pos.x) / t, (target.y - pos.y) / t + 0.5 * G * t, (target.z - pos.z) / t);
-  for (let it = 0; it < 10; it++) {
-    capDelta(out, vel, cfg.zipMaxDeltaV);
-    copy(_sim.position, pos); copy(_sim.velocity, vel);
-    let dvLeft = cfg.zipMaxDeltaV;
-    for (let k = 0; k < n; k++) {
-      integrateBody(_sim, cfg, dt);
-      if ((k + 1) * dt <= cfg.zipPushTime + 1e-9 && dvLeft > 0) dvLeft -= zipPush(_sim.velocity, out, Math.min(dvLeft, accel * Math.min(1, (k + 1) * dt / cfg.zipRampTime) * dt));
-    }
-    const ex = target.x - _sim.position.x, ey = target.y - _sim.position.y, ez = target.z - _sim.position.z;
-    if (Math.hypot(ex, ey, ez) < 0.03) break;
-    out.x += ex / t; out.y += ey / t; out.z += ez / t;
+export function guidePlan(p0, v0, a0, p1, v1, a1, T, plan) {
+  plan.T = T;
+  const T2 = T * T, T3 = T2 * T, T4 = T3 * T, T5 = T4 * T;
+  for (const k of ['x', 'y', 'z']) {
+    const d = p1[k] - p0[k];
+    plan.c[0][k] = p0[k]; plan.c[1][k] = v0[k]; plan.c[2][k] = a0[k] / 2;
+    plan.c[3][k] = (20 * d - (8 * v1[k] + 12 * v0[k]) * T - (3 * a0[k] - a1[k]) * T2) / (2 * T3);
+    plan.c[4][k] = (-30 * d + (14 * v1[k] + 16 * v0[k]) * T + (3 * a0[k] - 2 * a1[k]) * T2) / (2 * T4);
+    plan.c[5][k] = (12 * d - 6 * (v1[k] + v0[k]) * T - (a0[k] - a1[k]) * T2) / (2 * T5);
   }
-  capDelta(out, vel, cfg.zipMaxDeltaV);
-  return out;
+  return plan;
 }
-function capDelta(out, vel, max) {
-  const dx = out.x - vel.x, dy = out.y - vel.y, dz = out.z - vel.z, l = Math.hypot(dx, dy, dz);
-  if (l > max) { const k = max / l; set(out, vel.x + dx * k, vel.y + dy * k, vel.z + dz * k); }
+export const newGuide = () => ({ T: 1, t: 0, c: [v3(), v3(), v3(), v3(), v3(), v3()] });
+/** Position, velocity, acceleration on the curve at time t (any may be null). */
+export function guideEval(plan, t, p, v, a) {
+  const c = plan.c;
+  for (const k of ['x', 'y', 'z']) {
+    if (p) p[k] = c[0][k] + t * (c[1][k] + t * (c[2][k] + t * (c[3][k] + t * (c[4][k] + t * c[5][k]))));
+    if (v) v[k] = c[1][k] + t * (2 * c[2][k] + t * (3 * c[3][k] + t * (4 * c[4][k] + t * 5 * c[5][k])));
+    if (a) a[k] = 2 * c[2][k] + t * (6 * c[3][k] + t * (12 * c[4][k] + t * 20 * c[5][k]));
+  }
 }
-
-/** One physics step of the throw's push: move your velocity toward vReq by at most maxDv (an
- *  impulse spread over ~0.2 s, not a one-frame kick). Returns the change applied (m/s). */
-export function zipPush(vel, vReq, maxDv) {
-  let ix = vReq.x - vel.x, iy = vReq.y - vel.y, iz = vReq.z - vel.z;
-  const il = Math.hypot(ix, iy, iz);
-  if (il > maxDv) { const k = maxDv / il; ix *= k; iy *= k; iz *= k; }
-  vel.x += ix; vel.y += iy; vel.z += iz;
-  return Math.min(il, maxDv);
+const _ga = v3();
+/** The hardest push on the curve, minus gravity (= what you feel), m/s². */
+export function guidePeakAccel(plan, gravity) {
+  let m = 0;
+  for (let i = 0; i <= 24; i++) {
+    guideEval(plan, plan.T * i / 24, null, null, _ga);
+    m = Math.max(m, Math.hypot(_ga.x, _ga.y - gravity, _ga.z));
+  }
+  return m;
 }
 
 const _d = v3(), _n = v3(), _t = v3();

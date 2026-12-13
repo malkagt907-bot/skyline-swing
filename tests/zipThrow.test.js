@@ -110,7 +110,7 @@ test('throw: mid-swing pull-back throws you on toward the web spot (you keep fly
 
 // --- v23: LOOK decides. Looking away from the web while pulling back = a smooth push along the swing,
 // web kept ("pull me straight to keep the swing"). BattleGlide VIDEO 3 SWINGS 2–5 s / 12–18 s.
-function swingTrial(pull, look = v3(0, 0, -1)) {
+function swingTrial(pull, look = v3(0, 0, -1), secs = 0.7) {
   const m = makeSim(CONFIG, TALL(), { x: 0, y: 20, z: 15 }, { x: 0, y: 0, z: -10 });
   web(m, 1, v3(12, 32, -5), v3(-1, 0, 0));     // a web up and to the side; you swing on down the street (-z)
   run(m, 0.4);
@@ -118,7 +118,8 @@ function swingTrial(pull, look = v3(0, 0, -1)) {
   const t0 = m.t, a = v3(12, 32, -5);
   const r = { m, d0: dist(chest(m), a), v0: len(m.s.rig.velocity), maxJerk: 0 };
   m.maxG = 0; m.maxJerkG = 0;
-  run(m, 0.7, (mm, t) => { if (pull && t - t0 < 0.12) mm.s.hands[1].gripPos.z += 3 / 72; });
+  r.closest = 1e9;
+  run(m, secs, (mm, t) => { if (pull && t - t0 < 0.12) mm.s.hands[1].gripPos.z += 3 / 72; r.closest = Math.min(r.closest, dist(chest(mm), a)); });
   r.v1 = len(m.s.rig.velocity); r.d1 = dist(chest(m), a);
   return r;
 }
@@ -140,9 +141,10 @@ test('LOOK decides: the same pull-back while looking AT the web throws you to it
   const m0 = makeSim(CONFIG, TALL(), { x: 0, y: 20, z: 15 }, { x: 0, y: 0, z: -10 });
   const c = chest(m0), a = v3(12, 32, -5), l = dist(c, a);
   const look = v3((a.x - c.x) / l, (a.y - c.y - CONFIG.chestOffset) / l, (a.z - c.z) / l);
-  const p = swingTrial(true, look);
+  const p = swingTrial(true, look, 2.5);
   assert.equal(p.m.s.webs[1].active, false, 'web let go: thrown to the spot');
-  assert.ok(p.d1 < p.d0 - 4, `closer to the web spot: ${p.d0.toFixed(1)} → ${p.d1.toFixed(1)} m`);
+  // (v24: the throw's curve first carries on the way you were moving, then bends to the spot — no corner)
+  assert.ok(p.closest < 2, `reached the web spot: ${p.d0.toFixed(1)} → closest ${p.closest.toFixed(1)} m`);
 });
 
 test('swing chain bot (v23 controls: swings, pulls back on each swing looking down the street): far, fast, no crashes', async () => {
