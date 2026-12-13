@@ -30,7 +30,7 @@ export function createPerfHud(domEl) {
     if (!visible) return;
     const calls = info.render.calls, tris = info.render.triangles;
     const lines = [
-      `FPS ${fps.toFixed(0)}   ${BUILD} ${CONFIG.webModel === 'legacy' ? 'OLD web' : 'NEW web'}`,
+      `FPS ${fps.toFixed(0)}   ${BUILD}`,
       `draws ${calls}  tris ${(tris / 1000).toFixed(1)}k`,
       `physics ${physMs.toFixed(2)} ms`,
     ];

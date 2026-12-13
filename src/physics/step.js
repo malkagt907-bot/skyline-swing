@@ -11,7 +11,6 @@ import { createGorillaState, gorillaHands } from './gorilla.js';
 import { applyWeb, pullInput, yankBack, zipThrowSpeed, zipPlanTime, zipSolve, zipPush, detachWeb } from './web.js';
 import { updateWrap } from './ropeWrap.js';
 import { raycast } from './collision.js';
-import { createRope2State, rope2Frame, physicsStep2, rope2HandsOnWall } from './step2.js';
 
 export function createSimState(rig, hands, webs, world, cfg) {
   return { rig, hands, webs, world, cfg, headLocal: v3(0, 1.6, 0), accumulator: 0, planted: 0, pulls: [0, 0],
@@ -24,8 +23,7 @@ export function createSimState(rig, hands, webs, world, cfg) {
     zipEvent: -1,      // set for one frame when a pull-back acts: 0/1 = that hand, 2 = both (sounds/haptics)
     zipKind: '',       // ...'throw' (looked at the web) or 'swing' (looked away: pull along the swing)
     headFwd: v3(0, 0, -1),   // where the head looks (world, unit) — set by main.js every frame
-    swingPull: null,
-    r2: createRope2State() };   // v28 rope2 web model (step2.js)       // a pull along the swing in progress: { dv, t, T, webs: [i…] }    // set for one frame when a throw happens: 0/1 = that hand, 2 = both (sounds/haptics)
+    swingPull: null };       // a pull along the swing in progress: { dv, t, T, webs: [i…] }    // set for one frame when a throw happens: 0/1 = that hand, 2 = both (sounds/haptics)
 }
 
 const _chest = v3(), _rel = v3();
@@ -206,7 +204,6 @@ function doZip(s, i, back, both) {
 }
 
 export function physicsStep(s, dt) {
-  if (s.cfg.webModel === 'rope2') return physicsStep2(s, dt);
   const { rig, hands, webs, world, cfg } = s;
   // Floor friction (and the heavier falling gravity) are off while a web holds or pulls you.
   rig.webPull = webs[0].taut || webs[1].taut || rig.webPulling;
@@ -248,32 +245,6 @@ export function physicsStep(s, dt) {
   collideBody(rig, s.headLocal, world, cfg);
 }
 
-/** rope2 frame: hands → (yank) → Gorilla (free hands) → fixed physics steps → smooth drawing. */
-function runFrame2(s, frameDt) {
-  const { cfg } = s;
-  for (let i = 0; i < s.hands.length; i++) s.hands[i].holdGrip = cfg.gripHold && s.hands[i].gripDown && !s.webs[i].active;
-  const fixed = 1 / cfg.physicsHz;
-  const nSteps = Math.min(cfg.maxSubstepsPerFrame, Math.floor((s.accumulator + frameDt) / fixed + 1e-9));
-  rope2Frame(s, frameDt, nSteps);
-  s.zipEvent = s.r2.yankEvent; s.zipKind = s.r2.yankEvent >= 0 ? 'yank' : '';
-  s.rig.webPulling = false;
-  s.planted = gorillaHands(s.rig, s.hands, s.headLocal, s.world, cfg, s.gorilla, frameDt);
-  rope2HandsOnWall(s);
-  s.accumulator += frameDt;
-  let steps = 0;
-  s.wallTouch = false;
-  while (s.accumulator >= fixed && steps < cfg.maxSubstepsPerFrame) {
-    physicsStep(s, fixed);
-    if (s.rig.wallHit || s.r2.wall.entered) s.wallTouch = true;   // (touching a wall = a contact, like a landing)
-    s.accumulator -= fixed;
-    steps++;
-  }
-  if (steps === cfg.maxSubstepsPerFrame) s.accumulator = 0;
-  const back = fixed - s.accumulator, v = s.rig.velocity, p = s.rig.position;
-  set(s.renderPos, p.x - v.x * back, p.y - v.y * back, p.z - v.z * back);
-  return steps;
-}
-
 /**
  * Advance one rendered frame: update hand velocity trackers (once per frame, since input is
  * sampled per frame), then run fixed physics steps. Returns the number of steps run.
@@ -283,7 +254,6 @@ export function runFrame(s, frameDt) {
   for (const h of s.hands) {
     if (h.connected && frameDt > 0) updateHandTracker(h.tracker, h.gripPos, frameDt, cfg.handVelocityCap);
   }
-  if (cfg.webModel === 'rope2') return runFrame2(s, frameDt);
   // Grip = hold on to walls — except on a hand with a web, where Grip = PULL (webGripPull).
   for (let i = 0; i < s.hands.length; i++) s.hands[i].holdGrip = cfg.gripHold && s.hands[i].gripDown && !(cfg.webGripPull && s.webs[i].active);
   // Web pull input (Grip held / arm yank), once per frame like all input. The force itself is

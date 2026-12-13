@@ -20,7 +20,7 @@ export function overspeedDrag(cfg) {
 /** Integrate gravity, drag and position. Call first in each physics step. */
 export function integrateBody(rig, cfg, dt) {
   const v = rig.velocity;
-  if (!rig.onWall) v.y += cfg.gravity * dt;   // one constant gravity, every step (v28 rope2: none while stuck on a wall)
+  v.y += cfg.gravity * dt;   // one constant gravity, every step, in every situation
   const speed = len(v), od = overspeedDrag(cfg);
   // v26: the soft speed limit is maxSpeed on the ground (Gorilla running, unchanged) but airMaxSpeed
   // in the air (swings / launches were braked hard above 16 m/s: "slowing you down at the edge")

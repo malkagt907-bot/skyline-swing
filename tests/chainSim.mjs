@@ -6,13 +6,12 @@ import { CONFIG } from '../src/config.js';
 import { v3, set, len } from '../src/physics/vec.js';
 import { createRig, createHand } from '../src/rig.js';
 import { createGrid, raycast } from '../src/physics/collision.js';
-import { createWeb, attachWeb, releaseWeb as releaseWebLegacy, findWebTarget } from '../src/physics/web.js';
-import { attachRope, releaseRope } from '../src/physics/rope.js';
+import { createWeb, attachWeb, releaseWeb, findWebTarget } from '../src/physics/web.js';
 import { createSimState, runFrame } from '../src/physics/step.js';
 import { arenaBoxes } from '../src/world/arenaLayout.js';
 const FRAME = 1 / 72;
 
-export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp = 0.9, aimSide = 0.55, airTime = 0.35, picky = 6, yank = 3, trace = null, verbose = false, path = null, overlap = 0, reel = 0 } = {}) {
+export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp = 0.9, aimSide = 0.55, airTime = 0.35, picky = 6, yank = 3, trace = null, verbose = false, path = null, overlap = 0 } = {}) {
   const rig = createRig({ x: 0, y: startY, z: 0 }); set(rig.velocity, 0, 0, -startV);
   const hands = [createHand('left', 3), createHand('right', 3)];
   const world = { grid: createGrid(arenaBoxes(), 8), groundY: 0 };
@@ -23,9 +22,6 @@ export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp 
   let peakVy = 0, yankSp = 0;
   let t = 0, hand = 1, held = -1, heldT = 0, air = airTime, swings = 0, misses = 0;
   let oldWeb = null, oldT = 0;   // overlap: the next web is shot while the old one is still held (hand-over-hand)
-  // v28: either web model; timings for the gravity calibration (hold / free flight / rise after letting go)
-  const releaseWeb = (w, vel, c, rg) => (c.webModel === 'rope2' ? releaseRope(w, rg, c) : releaseWebLegacy(w, vel, c, rg));
-  const holds = [], flights = [], rises = []; let freeT = -1, riseT = -1;
   let ySum = 0, maxSp = 0, minY = 1e9, maxY = -1e9, maxJerk = 0, floorT = 0, wallT = 0, spSum = 0, n = 0;
   const prevV = v3(); set(prevV, rig.velocity.x, rig.velocity.y, rig.velocity.z);
   const hist = []; let touchT = 99, lastTouchGround = false, lastTouchWall = false;
@@ -47,9 +43,7 @@ export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp 
           hit = null;
         }
         if (hit) {
-          if (cfg.webModel === 'rope2') { const gp = hands[hand].gripPos; attachRope(s.webs[hand], hit.point, hit.normal, v3(rig.position.x + gp.x, rig.position.y + gp.y, rig.position.z + gp.z), cfg); }
-          else attachWeb(s.webs[hand], hit.point, chest, cfg, 0, s.headLocal.y - cfg.chestOffset, hit.normal, rig.velocity);
-          if (freeT >= 0) flights.push(freeT); freeT = -1;
+          attachWeb(s.webs[hand], hit.point, chest, cfg, 0, s.headLocal.y - cfg.chestOffset, hit.normal, rig.velocity);
           held = hand; heldT = 0; swings++; peakVy = 0; yankSp = yank;   // BattleGlide players pull the hand back on every swing
           if (verbose) log.push(`t${t.toFixed(1)} web${hand} → (${hit.point.x.toFixed(0)},${hit.point.y.toFixed(0)},${hit.point.z.toFixed(0)}) from x${rig.position.x.toFixed(1)} y${rig.position.y.toFixed(0)} z${rig.position.z.toFixed(0)} v${len(rig.velocity).toFixed(0)} pivot x${s.webs[hand].anchor.x.toFixed(1)}`);
         } else { misses++; air = 0.2; }
@@ -63,8 +57,6 @@ export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp 
         const k = heldT < 0.2 ? -yankSp : heldT < 0.6 ? yankSp * 0.5 : 0;
         g.x += ax / al * k * FRAME; g.y += ay / al * k * FRAME; g.z += az / al * k * FRAME;
       }
-      // reel (rope2: grip) on the way down a swing, let go of the grip on the way up
-      hands[held].grip = reel && rig.velocity.y < 0 ? reel : 0;
       const dA = Math.hypot(w.anchor.x - chest.x, w.anchor.y - chest.y, w.anchor.z - chest.z);
       const pastAnchor = rig.position.z < w.anchor.z - 1 && rig.velocity.y < 0;   // past it and already falling again
       peakVy = Math.max(peakVy, rig.velocity.y);
@@ -72,7 +64,6 @@ export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp 
       const hv = Math.hypot(rig.velocity.x, rig.velocity.z);
       const launch = pastAnchorZ(rig, w) && rig.velocity.y > 0.6 * hv && hv > 4;   // upswing, ~30° up: the classic let-go
       if (heldT > 0.4 && (dA < cfg.ropeTakeUpMinLength + 1.5 || topOfSwing || pastAnchor || launch) || heldT > 3) {
-        holds.push(heldT); freeT = 0; riseT = rig.velocity.y > 0 ? 0 : -1;
         if (overlap > 0) { oldWeb = w; oldT = overlap; held = -1; air = 0; }
         else releaseWeb(w, rig.velocity, cfg, rig);
         if (verbose) log.push(`t${t.toFixed(1)} release at x${rig.position.x.toFixed(1)} vx${rig.velocity.x.toFixed(1)} y${rig.position.y.toFixed(0)} z${rig.position.z.toFixed(0)} v(${rig.velocity.y.toFixed(1)} up, ${(-rig.velocity.z).toFixed(1)} fwd) held ${heldT.toFixed(1)}s`);
@@ -81,8 +72,6 @@ export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp 
     }
     if (oldWeb) { oldT -= FRAME; if (oldT <= 0) { releaseWeb(oldWeb, rig.velocity, cfg, rig); oldWeb = null; } }
     runFrame(s, FRAME); t += FRAME;
-    if (freeT >= 0) freeT += FRAME;
-    if (riseT >= 0) { riseT += FRAME; if (rig.velocity.y <= 0 || held >= 0) { rises.push(riseT); riseT = -1; } }
     if (path) path.push({ t, y: rig.position.y, vx: rig.velocity.x, vy: rig.velocity.y, vz: rig.velocity.z, webs: s.webs.map(w => +w.active).join(""), taut: s.webs.map(w => +w.taut).join("") });
     if (t <= FRAME * 1.5) hist.length = 0, hist.push({ x: prevV.x, y: prevV.y, z: prevV.z });
     if (trace && t >= trace[0] && t <= trace[1] && held >= 0) { const w = s.webs[held]; const c = v3(rig.position.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z); log.push(`   t${t.toFixed(3)} y${rig.position.y.toFixed(3)} vy${rig.velocity.y.toFixed(2)} vz${rig.velocity.z.toFixed(2)} gr${+rig.grounded} L${w.length.toFixed(2)} tgt${w.targetLength.toFixed(2)} d${Math.hypot(w.anchor.x-c.x,w.anchor.y-c.y,w.anchor.z-c.z).toFixed(2)} taut${+w.taut} pull${w.pull.toFixed(2)} zip${+w.zip} hold${+w.holding} piv(${w.anchor.x.toFixed(1)},${w.anchor.y.toFixed(1)},${w.anchor.z.toFixed(1)}) nW${w.nWraps}`); }
@@ -107,8 +96,7 @@ export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp 
     if (rig.grounded && rig.position.y < 0.5) floorT += FRAME;
     if ((rig.wallHit || s.wallTouch)) wallT += FRAME;
   }
-  const avg = (a) => a.length ? a.reduce((p, q) => p + q, 0) / a.length : NaN;
-  const r = { hold: avg(holds), flight: avg(flights), rise: avg(rises), spikes, avgY: ySum / n, dist: -rig.position.z, avgSp: spSum / n, maxSp, minY, maxY, maxG: maxJerk, floorT, wallT, swings, misses };
+  const r = { spikes, avgY: ySum / n, dist: -rig.position.z, avgSp: spSum / n, maxSp, minY, maxY, maxG: maxJerk, floorT, wallT, swings, misses };
   if (verbose) console.log(log.join('\n'));
   return r;
 }

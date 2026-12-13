@@ -1,7 +1,7 @@
 // Rope wrapping around building corners (v17). Real per-frame physics (runFrame).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEGACY27 as CONFIG } from './legacyWeb.mjs';   // v28: tests of the v27 (legacy) web system
+import { CONFIG } from '../src/config.js';
 import { v3, len, dist, sub } from '../src/physics/vec.js';
 import { makeBox, raycast } from '../src/physics/collision.js';
 import { ropePivot } from '../src/physics/ropeWrap.js';

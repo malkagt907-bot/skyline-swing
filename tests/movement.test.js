@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEGACY27 as CONFIG } from './legacyWeb.mjs';   // v28: tests of the v27 (legacy) web system
+import { CONFIG } from '../src/config.js';
 import { LEGACY } from './legacyPull.mjs';   // old hold-to-pull mode (v16–v20)
 import { v3, set, dist, len } from '../src/physics/vec.js';
 import { createRig, createHand } from '../src/rig.js';

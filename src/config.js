@@ -3,66 +3,6 @@
 
 export const CONFIG = {
   // --- Physics driver ---
-  // --- v28 WEB MODEL: 'rope2' = the SpidyVR-style rebuild (rope held by the hand, yank, walls you
-  // stick to, ground skim; src/physics/rope.js, step2.js, wall.js, ground.js). 'legacy' = v27 webs
-  // (web.js + throw), kept whole until the user approves rope2 on the Quest (git tag legacy-web-v27).
-  webModel: 'rope2',
-  // rope2 — the rope
-  ropeSolverPasses: 8,     // passes per step for one/two ropes (alternating left/right: no bias)
-  ropeNearlyTaut: 0.002,   // m
-  ropeHandSmooth: 0.03,    // s: the hand's speed (for pulling on the rope) is eased over this
-  ropeArmReach: 0.9,       // m: the hand point holding a web stays within this of the head (tracking glitches)
-  rope2CatchDecel: 32,     // m/s² (~3.3 g): a new web's first catch slows you at most this hard (the web stretches)...
-  ropeCatchMinTime: 0.18,  // s: ...for at least this long...
-  ropeCatchEndSpeed: 0.5,  // m/s: ...until you no longer move away from the web spot faster than this
-  ropeMaxPull: 38,         // m/s² (~3.9 g): a rope never pulls harder; past it, it slips (pays out) — e.g. a rope
-                           // bending round a corner at speed (no 10 g whip)
-  ropeReleaseFade: 0.1,    // s: letting go, the rope's last pull fades out over this long (no sudden change)
-  ropeReleasePullMax: 30,  // m/s²: ...from at most this strong
-  // rope2 — reel (GRIP on a web hand; SpidyVR's reel with webs on the trigger)
-  ropeReelSpeed: 12,       // m/s: full grip reels the rope in this fast (SpidyVR: 8 default, 16 in its game)...
-  ropeReelAccel: 30,       // m/s²: ...reaching it this fast (0 → 12 m/s in 0.4 s: no jolt)...
-  ropeReelMaxTension: 35,  // m/s² (~3.5 g): ...and it stops pulling while the rope already pulls this hard (arm strength)
-  // rope2 — the yank (a sharp pull of the web hand toward you; SpidyVR's numbers)
-  yankDistance: 0.14,      // m: the hand must move at least this far toward you...
-  yankWindow: 0.25,        // s: ...within this long...
-  yankSpeed: 1.3,          // m/s: ...and faster than this (relative to your head)
-  yankMultiplier: 4.5,     // push = hand speed × this...
-  yankMaxImpulse: 18,      // m/s: ...at most this (also for both hands together)
-  yankTime: 0.4,           // s: the push is spread over this long (SpidyVR gives it in one frame; spread = ≤ ~4 g, not a jolt)
-  yankPairWindow: 0.1,     // s: the other hand yanking within this = one push to the middle of the two webs
-  yankArmDelay: 0.12,      // s: after a web sticks, the arm is not read as a yank this long (the shooting gesture)
-  // rope2 — ground protection (skim; no rope shortening)
-  groundClearance: 0.5,    // m: feet stop this far above the ground while a tight web holds you from above
-  skimRange: 4,            // m: looked for at least this far below the feet (further when falling fast)
-  skimMinDecel: 2,         // m/s²: braking needed below this = not yet...
-  skimBand: 0.3,           // m: ...except within this of the clearance height (there it always holds you up)
-  skimMaxDecel: 12,        // m/s² (~1.2 g on top of holding you up): never brakes harder (the fall's speed goes on along the swing)
-  skimPlan: 0.6,           // starts looking early enough to stop at this share of skimMaxDecel...
-  skimRamp: 150,           // m/s³: ...because the brake builds up this fast (0 → full in ~0.2 s)
-  // rope2 — walls (stick like SpidyVR, run, corners, crest)
-  wallReach: 1.5,          // m: the wall is the nearest face within this of the head
-  wallClearance: 0.6,      // m: head kept this far off the wall (no face / camera in it)
-  wallHoldSpeed: 1.5,      // m/s: how fast the head eases to that distance
-  wallArriveDecel: 30,     // m/s² (~3 g): flying at a wall, the speed into it is taken off over the last metre at most this hard
-  wallEnterGap: 0.65,      // m: the head this close to a wall, moving toward it (or a hand on it) = on the wall
-  wallSlope: 0.5,          // |normal.y| below this = a wall
-  wallMinHeight: 0.6,      // m: feet must be this high above the street to catch a wall (standing next to one: no)
-  wallCarry: 0.35,         // of the speed INTO the wall goes on along it (SpidyVR)
-  wallRunSpeed: 6,         // m/s: above this you run along the wall...
-  wallRunBrake: 3,         // m/s²: ...slowing this gently...
-  wallStopRate: 6,         // per s: ...below it you come to rest (speed × e^(-6 t))...
-  wallStopBrake: 1,        // m/s²: ...minus this, and stay (stuck, no slide). No brake along the wall with a web on
-  wallUpBrake: 9,          // m/s²: running UP a wall slows like this
-  wallDownBrake: 15,       // m/s² (~1.5 g): falling down a wall you grab it and stop (12 m/s → 0.8 s)
-  wallLeaveSpeed: 1.2,     // m/s: pushed away from the wall faster than this = off it (Gorilla shove = jump off)
-  wallWebLeaveDist: 1,     // m: a tight web whose spot is this far out from the wall pulls you off it (into a swing)
-  wallGrace: 0.15,         // s: no wall within reach this long = off the end
-  wallCornerAccel: 30,     // m/s² (~3 g): turning round an outside corner harder than this = fly on past it
-  wallRecatchTime: 0.3,    // s: a wall you left can't take you again this soon
-  crestHop: 4.5,           // m/s up when you go over the top edge...
-  crestPush: 12,           // m/s² ...and pushed on over the roof...
-  crestTime: 0.4,          // s: ...this long
   physicsHz: 120,          // fixed physics step rate, independent of render rate
   maxSubstepsPerFrame: 6,  // safety: never run more than this many steps per rendered frame
 
@@ -82,10 +22,7 @@ export const CONFIG = {
   // --- Gravity / body ---
   // ONE gravity, always on, the same everywhere (running, jumping, falling, swinging, pulling) — v20.
   // (Before v20 it switched: ×1.0 going up, ×1.6 falling, ×1.4 on a web, ×1.0 pulling.)
-  gravity: -9.8,           // m/s² (v28 rope2: Earth; v27 used -13.5). MAIN "gravity strength" knob — ONE gravity
-                           // everywhere. The Gorilla push below is scaled with it so the jump height stays the
-                           // same (see the end of this file). The swing videos can't measure gravity (no known
-                           // distances in a first-person view), so this is a choice to playtest, not a measurement.
+  gravity: -13.5,          // m/s² (≈ 1.4 × Earth): strong and weighty. MAIN "gravity strength" knob
   airDrag: 0.04,           // per second, always on: light air resistance
   maxSpeed: 16,            // m/s: above this, air resistance grows fast (soft, never a hard clamp)...
   airMaxSpeed: 20,         // m/s: v26 — in the AIR (swinging, flying after a release) the soft limit is this instead (falls still top out at terminalVelocity)
@@ -227,16 +164,3 @@ export const CONFIG = {
   audioVolume: 0.8,        // web sounds + wind, 0 = silent
   tapCooldown: 0.12,       // s: min time between hand-tap pulses per hand (no buzzing while scraping)    // 0..1 multiplier on every pulse
 };
-
-// v28: the Gorilla jump stays as high as with v27's gravity: push speed × √(g / 13.5) (jump height
-// = push² / 2g). pushMultiplier 1.75 / maxPushSpeed 11.7 above are the values at g 13.5.
-export const V27_GRAVITY = -13.5;
-const _jump = Math.sqrt(CONFIG.gravity / V27_GRAVITY);
-CONFIG.pushMultiplier *= _jump;
-CONFIG.maxPushSpeed *= _jump;
-
-// The v27 web system (webModel 'legacy'), exactly as it was: its gravity and Gorilla push.
-export const V27_FEEL = { gravity: V27_GRAVITY, pushMultiplier: CONFIG.pushMultiplier / _jump, maxPushSpeed: CONFIG.maxPushSpeed / _jump };
-// In the browser, add ?web=legacy (or ?web=rope2) to the link to pick the web system without editing files.
-if (typeof location !== 'undefined') { const m = /[?&]web=(legacy|rope2)\b/.exec(location.search || ''); if (m) CONFIG.webModel = m[1]; }
-if (CONFIG.webModel === 'legacy') Object.assign(CONFIG, V27_FEEL);
