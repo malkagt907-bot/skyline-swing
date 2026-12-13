@@ -21,9 +21,14 @@ export function overspeedDrag(cfg) {
 export function integrateBody(rig, cfg, dt) {
   const v = rig.velocity;
   v.y += cfg.gravity * dt;   // one constant gravity, every step, in every situation
-  const speed = len(v);
-  let k = cfg.airDrag;
-  if (speed > cfg.maxSpeed) k += overspeedDrag(cfg) * (speed - cfg.maxSpeed) / cfg.maxSpeed;
+  const speed = len(v), od = overspeedDrag(cfg);
+  // v26: the soft speed limit is maxSpeed on the ground (Gorilla running, unchanged) but airMaxSpeed
+  // in the air (swings / launches were braked hard above 16 m/s: "slowing you down at the edge")
+  const air = !rig.grounded && cfg.airMaxSpeed > cfg.maxSpeed, th = air ? cfg.airMaxSpeed : cfg.maxSpeed;
+  let k = cfg.airDrag, ext = speed > th ? od * (speed - th) / th : 0;
+  // ...but falling still tops out at terminalVelocity: downward speed keeps the old limit
+  if (air && -v.y > cfg.maxSpeed) ext = Math.max(ext, od * (-v.y - cfg.maxSpeed) / cfg.maxSpeed);
+  k += ext;
   const f = Math.max(0, 1 - k * dt);
   scale(v, v, f);
   if (rig.grounded && !rig.webPull) {

@@ -216,6 +216,10 @@ export function physicsStep(s, dt) {
     rig.boostLeft -= dv;
     if (sp > 1e-3) { const k = (sp + dv) / sp; v.x *= k; v.y *= k; v.z *= k; }
   }
+  if (rig.liftLeft > 0) {   // v26 release lift (up), spread the same way
+    const dv = Math.min(rig.liftLeft, cfg.webReleaseLift / cfg.webReleaseBoostTime * dt + 1e-9);
+    rig.liftLeft -= dv; rig.velocity.y += dv;
+  }
   collideBody(rig, s.headLocal, world, cfg);
 }
 

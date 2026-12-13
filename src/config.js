@@ -25,9 +25,10 @@ export const CONFIG = {
   gravity: -13.5,          // m/s² (≈ 1.4 × Earth): strong and weighty. MAIN "gravity strength" knob
   airDrag: 0.04,           // per second, always on: light air resistance
   maxSpeed: 16,            // m/s: above this, air resistance grows fast (soft, never a hard clamp)...
+  airMaxSpeed: 20,         // m/s: v26 — in the AIR (swinging, flying after a release) the soft limit is this instead (falls still top out at terminalVelocity)
   terminalVelocity: 22,    // m/s: ...so that a long fall tops out at this speed (sets that extra drag)
   groundFriction: 5,       // per second, horizontal slow-down while feet are on the ground
-  headRadius: 0.18,        // head collider (keeps you out of walls)
+  headRadius: 0.25,        // head collider (keeps you out of walls; v26: 0.18 → 0.25, faces were ending up inside walls)
   feetRadius: 0.25,        // feet collider (stands on floor / roofs)
   fallRespawnY: -10,       // below this → respawn
 
@@ -120,7 +121,8 @@ export const CONFIG = {
   ropeStretchReturn: 4,    // m/s: how fast that stretch goes away afterwards (smooth, no jump)
   ropeCatchKeep: 0.6,      // 0..1: when the rope snaps tight, this much of your fall/run speed turns into swing speed
   webReleaseBoost: 1.5,    // m/s added along your travel when you let go of a TIGHT web (the brief's "small launch boost"; 0 = pure momentum)
-  webReleaseBoostTime: 0.2,   // s: v25 — the boost is spread over this long (no one-frame pop)
+  webReleaseBoostTime: 0.2,   // s: v25 — the boost (and v26 lift) is spread over this long (no one-frame pop)
+  webReleaseLift: 4,       // m/s UP added when you let go of a tight web while rising (end of a swing = bounce up; v26, Spider-Man videos)
   webReleaseBoostMinSpeed: 6, // m/s: no boost below this speed (letting go while hanging still does nothing)
   swingWallBrake: 12,      // m/s²: swinging at the wall your web is on, speed INTO it is eased off so you curve along it (0 = off)
   swingWallMargin: 0.4,    // m: ...the braking ends this far from that wall (chest to wall)

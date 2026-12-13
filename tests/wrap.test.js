@@ -104,13 +104,25 @@ test('releasing a wrapped web clears its wraps and keeps your velocity', () => {
 import { releaseWeb } from '../src/physics/web.js';
 function await_release(m) { releaseWeb(m.s.webs[1]); }
 
+test('release lift (v26): letting go of a tight web while RISING adds webReleaseLift up; falling / slack / slow: none', () => {
+  const c = { ...CONFIG, webReleaseBoost: 0, webReleaseLift: 4, webReleaseBoostMinSpeed: 6 };
+  const up = { x: 10, y: 5, z: 0 }; releaseWeb({ active: true, taut: true }, up, c);
+  assert.deepEqual(up, { x: 10, y: 9, z: 0 }, 'rising: +4 up');
+  const down = { x: 10, y: -5, z: 0 }; releaseWeb({ active: true, taut: true }, down, c);
+  assert.deepEqual(down, { x: 10, y: -5, z: 0 }, 'falling: nothing');
+  const slack = { x: 10, y: 5, z: 0 }; releaseWeb({ active: true, taut: false }, slack, c);
+  assert.deepEqual(slack, { x: 10, y: 5, z: 0 }, 'slack: nothing');
+  const slow = { x: 3, y: 2, z: 0 }; releaseWeb({ active: true, taut: true }, slow, c);
+  assert.deepEqual(slow, { x: 3, y: 2, z: 0 }, 'slow: nothing');
+});
+
 test('release boost: small (webReleaseBoost), only a tight web at speed, along your travel; 0 = pure momentum', () => {
   const vel = { x: 10, y: 0, z: 0 };
   releaseWeb({ active: true, taut: true }, vel, CONFIG);
   assert.ok(Math.abs(vel.x - (10 + CONFIG.webReleaseBoost)) < 1e-9 && vel.y === 0 && CONFIG.webReleaseBoost <= 2, 'default: small push along travel');
   const v0 = { x: 10, y: 0, z: 0 }; releaseWeb({ active: true, taut: true }, v0, { ...CONFIG, webReleaseBoost: 0 });
   assert.deepEqual(v0, { x: 10, y: 0, z: 0 }, '0 = no change');
-  const on = { ...CONFIG, webReleaseBoost: 3, webReleaseBoostMinSpeed: 6 };
+  const on = { ...CONFIG, webReleaseBoost: 3, webReleaseBoostMinSpeed: 6, webReleaseLift: 0 };
   const v2 = { x: 6, y: 8, z: 0 }; releaseWeb({ active: true, taut: true }, v2, on);
   assert.ok(Math.abs(Math.hypot(v2.x, v2.y) - 13) < 1e-9 && Math.abs(v2.x / v2.y - 0.75) < 1e-9, 'adds 3 m/s, same direction');
   const v3s = { x: 3, y: 0, z: 0 }; releaseWeb({ active: true, taut: true }, v3s, on);

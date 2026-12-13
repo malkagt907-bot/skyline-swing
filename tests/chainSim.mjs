@@ -11,7 +11,7 @@ import { createSimState, runFrame } from '../src/physics/step.js';
 import { arenaBoxes } from '../src/world/arenaLayout.js';
 const FRAME = 1 / 72;
 
-export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp = 0.9, aimSide = 0.55, airTime = 0.35, picky = 6, yank = 3, trace = null, verbose = false, path = null } = {}) {
+export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp = 0.9, aimSide = 0.55, airTime = 0.35, picky = 6, yank = 3, trace = null, verbose = false, path = null, overlap = 0 } = {}) {
   const rig = createRig({ x: 0, y: startY, z: 0 }); set(rig.velocity, 0, 0, -startV);
   const hands = [createHand('left', 3), createHand('right', 3)];
   const world = { grid: createGrid(arenaBoxes(), 8), groundY: 0 };
@@ -21,6 +21,7 @@ export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp 
   const rc = (o, d, m, out) => raycast(world.grid, o, d, m, null, out);
   let peakVy = 0, yankSp = 0;
   let t = 0, hand = 1, held = -1, heldT = 0, air = airTime, swings = 0, misses = 0;
+  let oldWeb = null, oldT = 0;   // overlap: the next web is shot while the old one is still held (hand-over-hand)
   let ySum = 0, maxSp = 0, minY = 1e9, maxY = -1e9, maxJerk = 0, floorT = 0, wallT = 0, spSum = 0, n = 0;
   const prevV = v3(); set(prevV, rig.velocity.x, rig.velocity.y, rig.velocity.z);
   const hist = []; let touchT = 99, lastTouchGround = false, lastTouchWall = false;
@@ -63,11 +64,13 @@ export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp 
       const hv = Math.hypot(rig.velocity.x, rig.velocity.z);
       const launch = pastAnchorZ(rig, w) && rig.velocity.y > 0.6 * hv && hv > 4;   // upswing, ~30° up: the classic let-go
       if (heldT > 0.4 && (dA < cfg.ropeTakeUpMinLength + 1.5 || topOfSwing || pastAnchor || launch) || heldT > 3) {
-        releaseWeb(w, rig.velocity, cfg, rig);
+        if (overlap > 0) { oldWeb = w; oldT = overlap; held = -1; air = 0; }
+        else releaseWeb(w, rig.velocity, cfg, rig);
         if (verbose) log.push(`t${t.toFixed(1)} release at x${rig.position.x.toFixed(1)} vx${rig.velocity.x.toFixed(1)} y${rig.position.y.toFixed(0)} z${rig.position.z.toFixed(0)} v(${rig.velocity.y.toFixed(1)} up, ${(-rig.velocity.z).toFixed(1)} fwd) held ${heldT.toFixed(1)}s`);
-        held = -1; air = airTime;
+        if (!(overlap > 0)) { held = -1; air = airTime; }
       }
     }
+    if (oldWeb) { oldT -= FRAME; if (oldT <= 0) { releaseWeb(oldWeb, rig.velocity, cfg, rig); oldWeb = null; } }
     runFrame(s, FRAME); t += FRAME;
     if (path) path.push({ t, y: rig.position.y, vx: rig.velocity.x, vy: rig.velocity.y, vz: rig.velocity.z, webs: s.webs.map(w => +w.active).join(""), taut: s.webs.map(w => +w.taut).join("") });
     if (t <= FRAME * 1.5) hist.length = 0, hist.push({ x: prevV.x, y: prevV.y, z: prevV.z });

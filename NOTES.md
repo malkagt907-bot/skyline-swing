@@ -482,3 +482,14 @@ Back to v23. v24 (smooth guided-curve throw, picture 1) is kept only as git tag 
 
 ## 2026-12-13 — v25: reference videos swing 1/2/3
 Observation log: docs/VIDEO_ANALYSIS_swing123.md. Found: every release added webReleaseBoost (1.4 m/s) in ONE frame = ~11 g spike. Fix: releaseWeb(web, vel, cfg, rig) hands it to the physics step, spread over webReleaseBoostTime 0.2 s (peak after release now ~1 g, distances unchanged). Respawn clears it. tests/release.test.js (+2). 132 tests pass. Not tested on a headset.
+
+
+## v26 (2026-12-13) — swing end "slows you down, doesn't bounce you up"; bug videos
+- Bug videos (BUGS, BUGS (2), BUGS (3); the 4th file com.oculus.browser-20261213-124933-0.mp4 was not in Downloads): (A) losing speed at the end of a swing / hand change, (B) swinging into a side wall and hanging there, ending at street level, (C) view inside walls.
+- Spider-Man videos (h_ToNJySgwE, WP2klYLxDtc, xpCVz45x5Pk VR, krQd75OXMik VR mod) — SEEN: release high at the end of the upswing → flung up and forward, rising above roofs; long fast arcs. Interpretation only, not measured: those games add lift at release.
+- MEASURED cause of (A): the soft speed limit maxSpeed 16 braked every swing at its fast bottom (energy lost even with no air drag). Fix: airMaxSpeed 20 in the air (ground running keeps 16; falls keep terminal 22 via the old limit on downward speed).
+- (A) end lift: webReleaseLift 4 m/s up when letting go of a TIGHT web while RISING and > 6 m/s, spread over 0.2 s like the boost. A config value the user asked for ("bouncing you up"), not physics — 0 turns it off.
+- Bot (80 random swing styles, no arm yanks): v25 → v26 speed 14.2 → 15.5 m/s, average height 14.8 → 17.5 m, street time 14.5 → 7.7 s, the same number of hard-bump runs (5, all from wall/floor hits that v25 has too). Hand-over-hand (new web before letting go) checked: no loss.
+- (B): a slow web on a side wall still swings you to the wall (v19 design: rope to the real spot). Verified: pushing off the wall with the hands (Gorilla) moves you ~3 m away. Not changed further — the user should report if it still feels stuck.
+- (C): headRadius 0.18 → 0.25. Not verified on the Quest.
+- Old hold-to-pull mode (tests/legacyPull.mjs) keeps v25 behaviour (airMaxSpeed 0, lift 0).

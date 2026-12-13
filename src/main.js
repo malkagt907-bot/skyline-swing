@@ -82,7 +82,7 @@ function respawn() {
   respawnRig(rig, CONFIG.spawn, hands);
   resetGorillaState(sim.gorilla);
   webs.forEach(detachWeb);
-  rig.boostLeft = 0;   // a release boost in progress does not carry over
+  rig.boostLeft = 0; rig.liftLeft = 0;   // a release boost / lift in progress does not carry over
 }
 
 // --- Sound (browsers only allow it after a press) ---

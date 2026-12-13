@@ -106,11 +106,14 @@ export function detachWeb(web) { web.nWraps = 0; web.wrapLen = 0; web.prevOk = f
  * added along your direction of travel (never turns you), so a well-timed release flings you on.
  */
 export function releaseWeb(web, vel = null, cfg = null, rig = null) {
-  if (vel && cfg && cfg.webReleaseBoost > 0 && web.active && web.taut) {
+  if (vel && cfg && web.active && web.taut) {
     const sp = len(vel);
+    // v26: letting go of a tight web while RISING (the end of a swing) adds webReleaseLift up — the
+    // bounce up at the end of each swing in the Spider-Man videos. Spread like the boost.
+    if (sp > cfg.webReleaseBoostMinSpeed && vel.y > 0 && cfg.webReleaseLift > 0) { if (rig) rig.liftLeft = (rig.liftLeft || 0) + cfg.webReleaseLift; else vel.y += cfg.webReleaseLift; }
     // v25: given the rig, the boost is handed to the physics step, which spreads it evenly over
     // webReleaseBoostTime (was added in one frame: a 1.4 m/s pop felt as an ~11 g spike at every release)
-    if (sp > cfg.webReleaseBoostMinSpeed) { if (rig) rig.boostLeft = (rig.boostLeft || 0) + cfg.webReleaseBoost; else scale(vel, vel, (sp + cfg.webReleaseBoost) / sp); }
+    if (cfg.webReleaseBoost > 0 && sp > cfg.webReleaseBoostMinSpeed) { if (rig) rig.boostLeft = (rig.boostLeft || 0) + cfg.webReleaseBoost; else scale(vel, vel, (sp + cfg.webReleaseBoost) / sp); }
   }
   detachWeb(web);
 }
