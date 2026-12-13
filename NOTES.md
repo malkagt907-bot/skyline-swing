@@ -567,3 +567,16 @@ off; Gorilla = "the version we started work on the webs" = approved 12-10, commi
    Probe after: every pull fires at 2.2 m/s, 3–5.4 m closer to the web, 1–5 m higher. 1.2 m/s arm moves: nothing.
 - Tests: v30.test.js +4 (far web from roof, pull-down closer+up, slow arm = nothing, medium strength); 163 pass.
 - Checkpoint tag checkpoint-before-v31. Not tested on the Quest by Claude.
+
+## v32 (2026-12-13) — user tested v31 + BUGGGGGGG.mp4 ("happened a lot, really hard to get out")
+- Video: at street level (eye ~0.6 m above the floor), tight web to a side wall ahead, sliding along the street at
+  12–17 m/s, never lifting off, ending against the wall. Repro (street, 8 m/s, web 35 m up 30 m ahead): v31 on the
+  floor 4.85 s of 5; v27 lifted at once (its swingMinHeight auto-shorten — switched off by swingNatural in v30).
+  Fix (swingNatural): a TIGHT web dragging you along a floor (moving > swingLiftMinSpeed 1.5) shortens at
+  autoShortenSpeed (carrying you) until the arc bottom is swingFloorClear 4 m above that floor (`liftFloor`,
+  step.js), then stops. After: 0.03 s on the floor, rises 17–27 m, peak 4.7 g (= v27). Standing still: nothing.
+- "Web too long, hard to swing and start it": swingMaxLength 28 m in clampSwingLength (pivot 28 m along the rope,
+  web drawn to where it sticks). Bot sweep: 30/28 keep ≥ 16 m/s; 27 → 14.6, 25 → 15.0, 20 → 14.1 (slower).
+- "Pull TOO strong": pullHand 8 + 2.5/(m/s) ≤ 13 → 6 + 1.5/(m/s) ≤ 9.5. Probe: still fires every time from
+  2.2 m/s, 2–3.5 m closer to the web (v31 3–5.4).
+- Tests: v30.test.js +3 (street lift, standing = nothing, rope ≤ 28); 166 pass. Tag checkpoint-before-v32.

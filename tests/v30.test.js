@@ -94,7 +94,7 @@ test('pull (v31): hand pulled back → a medium push toward the web, the web let
   assert.ok(dropped, 'drop visual event');
   const dv = Math.hypot(s.rig.velocity.x - v0.x, s.rig.velocity.y - v0.y, s.rig.velocity.z - v0.z);
   assert.ok(s.rig.velocity.z - v0.z < -4, `pushed toward the web (-z): ${(s.rig.velocity.z - v0.z).toFixed(2)}`);
-  assert.ok(dv > 6 && dv < 18, `medium strength: ${dv.toFixed(1)} m/s`);
+  assert.ok(dv > 5 && dv < 12, `medium strength (v32: v31 was too strong): ${dv.toFixed(1)} m/s`);
 });
 
 // v31 user: "the pull is not pulling you; when it does it's a really weak tiny move up"
@@ -116,8 +116,8 @@ function pullDown(cfg, sp) {
 test('pull (v31): a normal pull DOWN (2.2 m/s) counts and brings you closer to the web and up', () => {
   const r = pullDown(NEW, 2.2);
   assert.ok(r.fired, 'pull fired');
-  assert.ok(r.closer > 2, `closer by ${r.closer.toFixed(2)} m`);
-  assert.ok(r.rise > 0.5, `rose ${r.rise.toFixed(2)} m`);
+  assert.ok(r.closer > 1.5, `closer by ${r.closer.toFixed(2)} m`);
+  assert.ok(r.rise > 0, `rose ${r.rise.toFixed(2)} m`);
 });
 
 test('pull (v31): a slow relaxed arm move (1.2 m/s) does nothing', () => {
@@ -161,4 +161,37 @@ test('far web (70 m) from a roof: the swing catches you above the street and car
 test('pull switched off (v27 mode) = the old v27 pull (no hand push)', () => {
   const { s } = pullFrom({ ...CONFIG, v27Mode: true });
   assert.equal(s.handPull, null);
+});
+
+// v32 bug video: on the street, a tight web to a wall ahead dragged you along the floor at 12–17 m/s
+function streetWeb(cfg, v, T = 4) {
+  const s = setup(cfg, [makeBox(-40, 0, -300, -8, 60, 20), makeBox(8, 0, -300, 40, 60, 20)], { x: 0, y: 0, z: 0 });
+  set(s.headFwd, 0, 0, -1);
+  for (let k = 0; k < 5; k++) runFrame(s, FRAME);
+  set(s.rig.velocity, 0, 0, -v);
+  attachWeb(s.webs[0], { x: -8, y: 35, z: -30 }, chestOf(s), s.cfg, 0, s.headLocal.y - s.cfg.chestOffset, { x: 1, y: 0, z: 0 }, s.rig.velocity, s.rig.grounded, s.headFwd);
+  let floorT = 0, maxY = 0;
+  for (let k = 0; k < T * 72; k++) { runFrame(s, FRAME); if (s.rig.position.y < 0.2) floorT += FRAME; maxY = Math.max(maxY, s.rig.position.y); }
+  return { floorT, maxY };
+}
+
+test('v32: a web while moving on the street lifts you into a swing (was dragged along the floor)', () => {
+  for (const v of [5, 8, 12]) {
+    const r = streetWeb(NEW, v);
+    assert.ok(r.floorT < 0.3, `v ${v}: ${r.floorT.toFixed(2)} s on the floor`);
+    assert.ok(r.maxY > 8, `v ${v}: rose to ${r.maxY.toFixed(1)} m`);
+  }
+});
+
+test('v32: standing still on the street holding a web does nothing', () => {
+  const r = streetWeb(NEW, 0, 2);
+  assert.ok(r.maxY < 0.2, `stayed down (${r.maxY.toFixed(2)} m)`);
+});
+
+test('v32: a far web in the air swings on at most swingMaxLength of rope', () => {
+  const s = setup(NEW, [makeBox(-40, 0, -300, -8, 80, 20)], { x: 0, y: 30, z: 0 });
+  const w = s.webs[0];
+  attachWeb(w, { x: -8, y: 60, z: -50 }, chestOf(s), s.cfg, 0, s.headLocal.y - s.cfg.chestOffset, { x: 1, y: 0, z: 0 }, { x: 0, y: 0, z: -10 }, false, s.headFwd);
+  assert.ok(w.length <= NEW.featureValues.swingNatural.swingMaxLength + 0.01, `rope ${w.length.toFixed(1)} m`);
+  assert.equal(w.visualAnchor.y, 60, 'web still drawn to where it sticks');
 });

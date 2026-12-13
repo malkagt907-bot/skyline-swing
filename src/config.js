@@ -24,14 +24,17 @@ export const CONFIG = {
     gorilla1210: { gravity: -9.81, maxSpeed: 32, overspeedDrag: 1.5, terminalVelocity: 0, airMaxSpeed: 0,
       headRadius: 0.18, pushMultiplier: 1.5, maxPushSpeed: 10, handGhostSpeed: 0 },
     swingNatural: { ropeStretch: 0, swingMinHeight: 0, swingWallBrake: 0, airMaxSpeed: 30,
-      swingFloorClear: 4 },              // v31: m — a web too long for the space below you is shortened WHEN SHOT (or when you
+      swingFloorClear: 4,                // (also: a web dragging you along the floor lifts you until the arc bottom is this high — v32)
+      swingLiftMinSpeed: 1.5,
+      swingMaxLength: 28 },              // v32: m — longest swing rope (a farther web swings from a point 28 m along it; drawn to
+                                         //   where it sticks). Bot: 28 keeps ≥ 16 m/s, 25 and shorter got slower          // v32: m/s along the floor before a tight web lifts you (standing still = nothing)              // v31: m — a web too long for the space below you is shortened WHEN SHOT (or when you
                                          //   step off the roof), so the bottom of the swing stays this high above the street (feet)
     swingMiddle: { wallPivotAssist: 0.94, // the swing pivot moves 94 % of the way over your line (6 % pull to the web side = gentle curve; bot: < 0.9 loses height to the street)
       middleMinSpeed: 1.5 },             // m/s: moving (any direction) faster than this = keep the line; slower = hanging still
     pullHand: { pullHandYankMin: 1.6,    // v31: m/s — a pull-back of the web hand at least this fast counts (was 2: down-pulls often didn't)
-      pullHandMin: 8,                    // m/s: push from the smallest pull-back (v31: 4 → 8, "not strong, not weak")
-      pullHandPerYank: 2.5,              // m/s more per 1 m/s faster pull-back
-      pullHandMax: 13,                   // m/s: most from one hand (two hands × zipTwoWebScale)
+      pullHandMin: 6,                    // m/s: push from the smallest pull-back (v30 4 weak, v31 8 too strong → v32 6)
+      pullHandPerYank: 1.5,              // m/s more per 1 m/s faster pull-back (v31 2.5)
+      pullHandMax: 9.5,                  // m/s: most from one hand (two hands × zipTwoWebScale) (v31 13)
       pullHandTime: 0.3,                 // s: the push is spread over this long (smooth, no kick); it carries your weight meanwhile
       pullHandHandShare: 0.6,            // v31: direction = toward the web + this × the way your hand pulls (your hand steers it)
       pullHandGroundUp: 0.5,             // on the ground the push goes at least this much upward (lifts you)

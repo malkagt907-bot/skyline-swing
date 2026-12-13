@@ -127,9 +127,13 @@ export function placePivot(web, anchor, point, cfg, surfaceNormal, vel, look = n
 export function clampSwingLength(web, point, cfg, groundY, ropeToFeet) {
   if (groundY == null || !(cfg.swingFloorClear > 0) || !featureOn(cfg, 'swingNatural')) return false;
   const a = web.anchor, dx = a.x - point.x, dy = a.y - point.y, dz = a.z - point.z, D = Math.hypot(dx, dy, dz);
+  if (D < 1e-6) return false;
   const room = point.y - (groundY + cfg.swingFloorClear + ropeToFeet);   // how far below you the arc may go
-  if (room < 2 || D < 1e-6 || D - dy <= room) return false;               // lowest point (a.y − D) already clear
-  const f = Math.max(cfg.minRopeLength / D, room / (D - dy));
+  let f = 1;
+  if (room >= 2 && D - dy > room) f = room / (D - dy);                   // lowest point (a.y − D) not clear
+  // v32 (user: "the web is too long so it's hard to swing and start it"): never longer than swingMaxLength
+  if (cfg.swingMaxLength > 0 && D * f > cfg.swingMaxLength) f = cfg.swingMaxLength / D;
+  f = Math.max(cfg.minRopeLength / D, f);
   if (f >= 1) return false;
   set(a, point.x + dx * f, point.y + dy * f, point.z + dz * f);
   web.length = web.targetLength = f * D;

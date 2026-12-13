@@ -418,6 +418,21 @@ export function runFrame(s, frameDt) {
       if (clampSwingLength(w, _chest, cfg, s.world.groundY, s.headLocal.y - cfg.chestOffset)) w.taut = false;
     }
   }
+  // v32 swingNatural (bug video: dragged along the street on a tight web at 12–17 m/s, couldn't get up):
+  // a tight web that drags you along the floor shortens (autoShortenSpeed, carrying you) until the bottom
+  // of its arc is swingFloorClear above the floor you were on — it lifts you into a swing. v27 did this
+  // all the time (swingMinHeight); here only from the floor, and it ends once that height is reached.
+  if (featureOn(cfg, 'swingNatural') && cfg.swingFloorClear > 0) {
+    const r = s.rig, hs = Math.hypot(r.velocity.x, r.velocity.z), feet = s.headLocal.y - cfg.chestOffset;
+    for (const w of s.webs) {
+      if (!w.active || w.zip) { w.liftFloor = null; continue; }
+      if (r.grounded && w.taut && hs > cfg.swingLiftMinSpeed && w.anchor.y > r.position.y + feet + cfg.swingFloorClear) w.liftFloor = r.position.y;
+      if (w.liftFloor == null) continue;
+      const target = Math.max(cfg.minRopeLength, w.anchor.y - w.liftFloor - cfg.swingFloorClear - feet);
+      if (w.length <= target + 0.05) { w.liftFloor = null; continue; }
+      w.targetLength = Math.min(w.targetLength, target);
+    }
+  }
   // Gorilla hands run once per rendered frame (like the original), body physics at a fixed rate.
   mark(s);
   s.planted = gorillaHands(s.rig, s.hands, s.headLocal, s.world, s.bodyCfg, s.gorilla, frameDt);
