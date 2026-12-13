@@ -50,3 +50,17 @@ test('hanging against a wall on a web: the head stays out of the wall, and pushi
   run(m, 1.0, (mm) => { minX = Math.min(minX, chest(mm).x); });
   assert.ok(minX < 6.5, 'pushed off to x ' + minX.toFixed(2));
 });
+
+test('v27: mid-swing pull-back at a web in the middle of a side wall keeps the web (swing pull), no pin to the wall; standing still it still throws', () => {
+  const trial = (sp) => {
+    const y = 4, spot = v3(8, y + 1.6 + 6, -8);
+    const m = makeSim(CONFIG, street(), { x: 0, y, z: 0 }, { x: 0, y: 0, z: -sp }); web(m, 1, spot, v3(-1, 0, 0)); run(m, 0.15);
+    const c = chest(m), dx = spot.x - c.x, dy = spot.y - c.y - CONFIG.chestOffset, dz = spot.z - c.z, l = Math.hypot(dx, dy, dz);
+    m.s.headFwd.x = dx / l; m.s.headFwd.y = dy / l; m.s.headFwd.z = dz / l;   // looking at the web
+    const t0 = m.t; let wallT = 0;
+    run(m, 3, (mm, t) => { if (t - t0 < 0.12) mm.s.hands[1].gripPos.x -= 2.5 / 72; if (mm.s.rig.wallHit || mm.s.wallTouch) wallT += 1 / 72; });
+    return { kind: m.s.zipKind, kept: m.s.webs[1].active, wallT, y: m.s.rig.position.y };
+  };
+  for (const sp of [5, 10, 15]) { const r = trial(sp); assert.ok(r.kind === 'swing' && r.kept && r.wallT < 0.05 && r.y > 4, `${sp} m/s: ${JSON.stringify(r)}`); }
+  const r0 = trial(0.5); assert.equal(r0.kind, 'throw', 'nearly still: a throw (climbing a wall)');
+});

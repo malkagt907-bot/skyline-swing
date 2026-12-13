@@ -78,6 +78,7 @@ export const CONFIG = {
   zipPushTime: 0.5,        // s: ...within this long after the throw starts (v23: 0.3 → 0.5)
   // LOOK decides what a pull-back does (v23): looking at the web = the throw above; looking away =
   // a smooth push along your swing, web kept ("pull me straight to keep the swing").
+  zipWallSwingSpeed: 3,    // m/s: v27 (same as pivotTravelMinSpeed = "moving") — moving faster than this along a wall, a pull-back at a web in the MIDDLE of that wall is a swing pull (web kept), not a throw that pins you to the wall (0 = off)
   zipLookAngle: 30,        // degrees: the web this close to where you look = "looking at the web"
   swingPull: true,         // on/off (off = every pull-back is a throw)
   swingPullMin: 5,         // m/s: speed a small pull-back adds along your swing. MAIN "swing pull" knob

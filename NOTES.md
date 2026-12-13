@@ -493,3 +493,11 @@ Observation log: docs/VIDEO_ANALYSIS_swing123.md. Found: every release added web
 - (B): a slow web on a side wall still swings you to the wall (v19 design: rope to the real spot). Verified: pushing off the wall with the hands (Gorilla) moves you ~3 m away. Not changed further — the user should report if it still feels stuck.
 - (C): headRadius 0.18 → 0.25. Not verified on the Quest.
 - Old hold-to-pull mode (tests/legacyPull.mjs) keeps v25 behaviour (airMaxSpeed 0, lift 0).
+
+
+## v27 (2026-12-13) — Quest video com.oculus.browser-20261213-131118-0.mp4
+- SEEN: 5–6.3 s wild flight between two buildings (view tilting, two webs); 6.5–10 s low along the street; 10.8–15 s pressed flat against the green side wall with the web on it, sliding down near the street; 15–17 s against a grey wall; then the menu.
+- REPRODUCED: moving along a street, a web on the side wall + a small arm pull-back (2.5 m/s) while looking at the web = THROW to the middle of the wall: you stop against it, the web lets go, you slide down to the street (bot: end y 2.0 m, pressed at the wall).
+- FIX 1: zipWallSwingSpeed 3 — moving along that wall (faster than 3 m/s, and more along it than toward it), a pull-back at a web in the MIDDLE of the wall is the swing pull (web kept). Throws over roof edges / onto roofs, at a wall ahead, and from standing still work as before.
+- FIX 2: the bot found a throw at a far web (60 m) asking for ~40 m/s at ~10 g for 0.5 s (zipMaxDeltaV 40 was the only limit). Now a throw never asks for more than zipSpeedMax 26 (×1.25 two hands) or your speed now. Bot with arm pull-backs: top speed 42 → 32 m/s, street time 21 → 17 s.
+- Not changed: the throw's push strength (zipAccel 90 ≈ 9 g) still makes hard bumps in the bot; pre-existing design.

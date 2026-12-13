@@ -4,7 +4,7 @@
 // state = { rig, hands:[left,right], webs:[left,right], world, cfg, headLocal:{x,y,z}, accumulator }
 // Order per fixed step: gravity/drag/integrate → webs (rope + reel) → hands (push) → body collision.
 
-import { v3, set } from './vec.js';
+import { v3, set, len, scale } from './vec.js';
 import { updateHandTracker } from './handTracker.js';
 import { integrateBody, collideBody } from './locomotion.js';
 import { createGorillaState, gorillaHands } from './gorilla.js';
@@ -113,13 +113,30 @@ const _tA = v3(), _tB = v3();
  *  • looking elsewhere → a smooth push along the swing, web kept (swing pull).
  */
 const _lk = v3();
+const _zt = v3();
+/** v27: a throw at the MIDDLE of a wall face (no roof / edge to go over) while you're moving along
+ *  that wall: it would stop you dead against the wall and let go of the web, so you slide down to the
+ *  street (Quest video 2026-12-13 13:11). Moving faster than zipWallSwingSpeed along the wall → no throw. */
+function wallThrowMidSwing(s, i, both) {
+  const { webs, rig, cfg } = s;
+  if (!(cfg.zipWallSwingSpeed > 0)) return false;
+  for (const k of both ? [i, 1 - i] : [i]) {
+    if (zipTarget(webs[k], s.world.grid, cfg, _zt, _chest) !== 'wall') continue;
+    const n = webs[k].normal, nh = Math.hypot(n.x, n.z); if (nh < 0.5) continue;
+    const v = rig.velocity, nx = n.x / nh, nz = n.z / nh, vn = v.x * nx + v.z * nz;
+    const along = Math.hypot(v.x - nx * vn, v.z - nz * vn);
+    if (along > cfg.zipWallSwingSpeed && along > Math.abs(vn)) return true;   // going ALONG the wall (a wall ahead still throws)
+  }
+  return false;
+}
+
 function doPullBack(s, i, back, both) {
   const { webs, cfg } = s;
   const a = webs[i].visualAnchor, b = both ? webs[1 - i].visualAnchor : a;
   set(_lk, (a.x + b.x) / 2 - _chest.x, (a.y + b.y) / 2 - (_chest.y + cfg.chestOffset), (a.z + b.z) / 2 - _chest.z);
   const l = Math.hypot(_lk.x, _lk.y, _lk.z) || 1, h = s.headFwd;
   const cosA = (_lk.x * h.x + _lk.y * h.y + _lk.z * h.z) / l;
-  if (!cfg.swingPull || cosA >= Math.cos(cfg.zipLookAngle * Math.PI / 180)) { doZip(s, i, back, both); s.zipKind = 'throw'; return; }
+  if (!cfg.swingPull || (cosA >= Math.cos(cfg.zipLookAngle * Math.PI / 180) && !wallThrowMidSwing(s, i, both))) { doZip(s, i, back, both); s.zipKind = 'throw'; return; }
   const dv = Math.min(cfg.swingPullMax * (both ? cfg.zipTwoWebScale : 1),
     (cfg.swingPullMin + Math.max(0, back - cfg.zipYankMin) * cfg.swingPullPerYank) * (both ? cfg.zipTwoWebScale : 1));
   s.swingPull = { dv, t: 0, T: cfg.swingPullTime, webs: both ? [0, 1] : [i] };
@@ -173,7 +190,12 @@ function doZip(s, i, back, both) {
   const t = zipPlanTime(_chest, _tA, speed, cfg, kind === 'over');
   // a harder pull-back also pushes harder (still soft-started): accel scales with the throw speed
   const accel = cfg.zipAccel * Math.min(2, Math.max(1, speed / cfg.zipSpeedMin));
-  s.zip = { vReq: zipSolve(_chest, rig.velocity, _tA, t, cfg, v3(), accel), push: cfg.zipPushTime, dvLeft: cfg.zipMaxDeltaV, accel };
+  const vReq = zipSolve(_chest, rig.velocity, _tA, t, cfg, v3(), accel);
+  // v27: never faster than the fastest throw (zipSpeedMax; or your speed now, if already faster). A far
+  // web used to ask for ~40 m/s (at ~10 g for half a second): it should fall short instead, as planned.
+  const cap = Math.max(cfg.zipSpeedMax * (both ? cfg.zipTwoWebScale : 1), len(rig.velocity)), vl = len(vReq);
+  if (vl > cap) scale(vReq, vReq, cap / vl);
+  s.zip = { vReq, push: cfg.zipPushTime, dvLeft: cfg.zipMaxDeltaV, accel };
   const nh = wall ? Math.hypot(wall.normal.x, wall.normal.z) : 0;
   s.zipArrive = wall && nh > 1e-6 && Math.abs(wall.normal.y) < 0.5 ? { wx: wall.normal.x / nh, wz: wall.normal.z / nh, t: t + cfg.zipArriveExtra } : null;
   s.zipGhostT = Math.min(t, cfg.zipHandGhostTime);
