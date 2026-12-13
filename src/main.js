@@ -8,6 +8,7 @@ import { createRig, createHand, respawnRig } from './rig.js';
 import { setupXR } from './xr.js';
 import { createGrid, raycast } from './physics/collision.js';
 import { createWeb, attachWeb, detachWeb, releaseWeb, findWebTarget } from './physics/web.js';
+import { attachRope, releaseRope } from './physics/rope.js';   // v28 rope2 (CONFIG.webModel)
 import { createSimState, runFrame } from './physics/step.js';
 import { v3, len } from './physics/vec.js';
 import { arenaBoxes } from './world/arenaLayout.js';
@@ -60,7 +61,7 @@ const lastTap = [-1, -1];   // time of last hand-tap pulse (s), for the cooldown
 let reelBuzzT = 0;
 
 const hud = createPerfHud(document.getElementById('hud'));
-{ const b = document.getElementById('build'); if (b) b.textContent = BUILD; }
+{ const b = document.getElementById('build'); if (b) b.textContent = BUILD + (CONFIG.webModel === 'legacy' ? ' · OLD web' : ' · NEW web'); }
 const xrInput = setupXR(renderer, rigGroup, handsBySide, {
   onGripConnected: (side, grip) => { if (side === 'left') grip.add(hud.panel); },
 });
@@ -82,6 +83,7 @@ function respawn() {
   respawnRig(rig, CONFIG.spawn, hands);
   resetGorillaState(sim.gorilla);
   webs.forEach(detachWeb);
+  rig.relLeft = 0; rig.onWall = false; sim.r2.wall.on = false; sim.r2.yank = null;   // rope2 state
   rig.boostLeft = 0; rig.liftLeft = 0;   // a release boost / lift in progress does not carry over
 }
 
@@ -114,7 +116,10 @@ function updateWebs(frameDt) {
     if (h.triggerPressed && !w.active) {
       if (targets[i]) {
         const chest = v3(rig.position.x + sim.headLocal.x, rig.position.y + sim.headLocal.y - CONFIG.chestOffset, rig.position.z + sim.headLocal.z);
-        attachWeb(w, targets[i].point, chest, CONFIG, world.groundY, sim.headLocal.y - CONFIG.chestOffset, targets[i].normal, rig.velocity, rig.grounded);
+        if (CONFIG.webModel === 'rope2') {
+          const hp = v3(rig.position.x + h.gripPos.x, rig.position.y + h.gripPos.y, rig.position.z + h.gripPos.z);
+          attachRope(w, targets[i].point, targets[i].normal, h.connected ? hp : chest, CONFIG);
+        } else attachWeb(w, targets[i].point, chest, CONFIG, world.groundY, sim.headLocal.y - CONFIG.chestOffset, targets[i].normal, rig.velocity, rig.grounded);
         xrInput.pulse(h.side, 0.7, 40);
         audio.shoot(); audio.attach();
       } else {
@@ -123,7 +128,7 @@ function updateWebs(frameDt) {
         xrInput.pulse(h.side, 0.15, 15);
       }
     }
-    if (h.triggerReleased && w.active) { releaseWeb(w, rig.velocity, CONFIG, rig); xrInput.pulse(h.side, 0.2, 15); audio.release(); }
+    if (h.triggerReleased && w.active) { if (CONFIG.webModel === 'rope2') releaseRope(w, rig, CONFIG); else releaseWeb(w, rig.velocity, CONFIG, rig); xrInput.pulse(h.side, 0.2, 15); audio.release(); }
   }
   // rumble while a web pulls you (stronger pull = stronger buzz)
   reelBuzzT -= frameDt;

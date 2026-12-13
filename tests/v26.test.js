@@ -1,7 +1,7 @@
 // v26: swing ends from the bug videos + the Spider-Man reference videos (see NOTES.md v26).
 import test from 'node:test';
 import assert from 'node:assert';
-import { CONFIG } from '../src/config.js';
+import { LEGACY27 as CONFIG } from './legacyWeb.mjs';   // v28: tests of the v27 (legacy) web system
 import { v3 } from '../src/physics/vec.js';
 import { makeBox } from '../src/physics/collision.js';
 import { createRig } from '../src/rig.js';

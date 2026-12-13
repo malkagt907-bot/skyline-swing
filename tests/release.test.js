@@ -3,7 +3,7 @@
 // as a one-frame jump.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { LEGACY27 as CONFIG } from './legacyWeb.mjs';   // v28: tests of the v27 (legacy) web system
 import { v3, len } from '../src/physics/vec.js';
 import { releaseWeb } from '../src/physics/web.js';
 import { makeSim, run, web, FRAME } from './scenarios.mjs';

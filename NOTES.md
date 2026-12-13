@@ -501,3 +501,43 @@ Observation log: docs/VIDEO_ANALYSIS_swing123.md. Found: every release added web
 - FIX 1: zipWallSwingSpeed 3 — moving along that wall (faster than 3 m/s, and more along it than toward it), a pull-back at a web in the MIDDLE of the wall is the swing pull (web kept). Throws over roof edges / onto roofs, at a wall ahead, and from standing still work as before.
 - FIX 2: the bot found a throw at a far web (60 m) asking for ~40 m/s at ~10 g for 0.5 s (zipMaxDeltaV 40 was the only limit). Now a throw never asks for more than zipSpeedMax 26 (×1.25 two hands) or your speed now. Bot with arm pull-backs: top speed 42 → 32 m/s, street time 21 → 17 s.
 - Not changed: the throw's push strength (zipAccel 90 ≈ 9 g) still makes hard bumps in the bot; pre-existing design.
+
+## v28 (2026-12-13) — SpidyVR-style web rebuild ("rope2"), approved architecture; old web kept
+User approved the rebuild (5 areas) and chose **STICK** for walls. Old web = `webModel: 'legacy'`
+(also `?web=legacy` in the link; git tag `legacy-web-v27`). Do NOT delete legacy until the user approves
+rope2 on the Quest. NOT tested on a headset by Claude.
+- Files: `physics/rope.js` (hand-held rope solver, yank, reel, release fade), `physics/step2.js` (rope2 frame
+  + physics step; step.js branches on webModel), `physics/wall.js`, `physics/ground.js`. Gorilla code only got
+  `h.webHeld` (a hand holding a web doesn't touch walls) and `rig.onWall` (no gravity while stuck).
+- Rope: held by the HAND (body + controller point, within ropeArmReach of the head). Tension only; outward speed
+  of (body + hand motion + reel) removed. Taut in the air (takes in slack, SpidyVR). Soft catch on a new web
+  (rope2CatchDecel 32). Every rope slips past ropeMaxPull 38 m/s² (~3.9 g) — e.g. a rope bending round a corner
+  at 24 m/s asked 10 g. Two webs: 8 alternating passes, each hands back over-taken speed. Hand speed eased over
+  ropeHandSmooth 0.03 s; tracking jumps carry no speed.
+- Yank (SpidyVR numbers): hand moves ≥ 0.14 m toward you within 0.25 s, ≥ 1.3 m/s, measured RELATIVE TO THE HEAD
+  (room walking never yanks). Push min(speed × 4.5, 18) toward the web spot, spread over yankTime 0.4 s (≤ ~4.6 g),
+  waits for a soft catch to end, web stays on. Both hands within 0.1 s = one push to the middle, same cap.
+- Reel = GRIP on a web hand (SpidyVR's own mapping when webs are on the trigger): ropeReelSpeed 12 m/s, eased at
+  30 m/s², stops while the rope already pulls > ropeReelMaxTension 35 (arm strength). Without reel/yank/arm
+  pumping, honest physics loses height every swing (the bot sank to the street at every gravity).
+- Ground skim (replaces rope auto-shortening for rope2): only with a tight web above you, falling toward the ground:
+  holds you up + brakes ≤ skimMaxDecel 12, feet stop at groundClearance 0.5 m; the fall's speed goes on along the
+  street (never faster than the brake; no energy added).
+- Walls (STICK): enter in the air on body touch / head within 0.65 m moving at it / a Gorilla hand on it. Soft
+  arrival (≤ 30 m/s² into-speed brake over the last metre; was 21 g crashes in the bot). No gravity on the wall,
+  head held 0.6 m off. Down speed stops (wallDownBrake 15), up fades (9), sideways: run > 6 m/s fades 3 m/s², slower
+  stops; no along-brake while a web is on. Corners: slow = round it, > 3 g turn = fly past. Leave: Gorilla push
+  (> 1.2 m/s out), a tight web pulling away (> 1 m out) = into a swing, top edge = crest hop onto the roof, end of
+  wall (0.15 s), landing. 0.3 s before the same wall can catch again.
+- Gravity: the swing videos CANNOT measure gravity (first-person, no known distances; head turns during falls).
+  Bot sweep (6/8/9.8/11/13.5) was inconclusive (only g 6 matched 1.5 s flights, with a crude bot). Chosen: Earth
+  9.8 (inside the approved 8–10), Gorilla push × √(9.8/13.5) → pushMultiplier 1.49, maxPushSpeed 9.97: SAME jump
+  height (1.02 m for a 3 m/s push), air time 17 % longer (0.91 vs 0.78 s). Legacy keeps 13.5 / 1.75 / 11.7 (V27_FEEL).
+- Intended behaviour changes in rope2 (old movement tests that now differ, by the user's STICK choice): flying
+  into a wall sticks instead of sliding; letting go of Grip on a wall no longer drops you.
+- Tests: rope2.test.js (11), ground2.test.js (9), wall2.test.js (11); old tests run on LEGACY27 (legacyWeb.mjs).
+  Test "g" is now per sim (legacy 13.5 units, rope2 9.8 ≈ real g). chainSim.mjs runs either model, records
+  hold/flight/rise, `reel` option.
+- To try on the Quest: swing without anything (pure pendulum), pump by pulling the web hand down at the bottom,
+  Grip to reel, sharp pull = yank, fly into a wall slowly / fast, climb it, push off, web from the wall.
+  Tuning knobs: gravity, ropeReelSpeed, yankMaxImpulse / yankTime, ropeMaxPull, wallRunSpeed, wallArriveDecel.

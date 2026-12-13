@@ -84,7 +84,8 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
     const arm = len(_off);
     if (arm > cfg.maxArmLength) addScaled(T, _head, _off, cfg.maxArmLength / arm);
     if (h.fresh) { copy(h.anchor, T); h.contact = false; h.fresh = false; h.wasContact = false; continue; }
-    if (fast && !h.holdGrip && !h.grabbing) { copy(h.anchor, T); h.contact = false; h.wasContact = false; h.ghost = true; continue; }
+    // (v28 rope2: a hand holding a web holds the web, not the wall)
+    if ((fast || h.webHeld) && !h.holdGrip && !h.grabbing) { copy(h.anchor, T); h.contact = false; h.wasContact = false; h.ghost = true; continue; }
     h.ghost = false;
     // Glitch guard: a hand that jumps further than this in one frame is a tracking error.
     sub(_m, T, h.anchor);

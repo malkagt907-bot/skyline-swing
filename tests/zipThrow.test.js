@@ -4,7 +4,7 @@
 // Both hands → one stronger throw to the middle. Grip does nothing on webs. Holding = the normal swing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { LEGACY27 as CONFIG } from './legacyWeb.mjs';   // v28: tests of the v27 (legacy) web system
 import { v3, dist, len } from '../src/physics/vec.js';
 import { makeBox } from '../src/physics/collision.js';
 import { makeSim, run, web, chest } from './scenarios.mjs';

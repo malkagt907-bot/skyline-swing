@@ -15,10 +15,11 @@ import { v3, set, len, dist } from '../src/physics/vec.js';
 import { createRig, createHand } from '../src/rig.js';
 import { createGrid, makeBox, sphereVsWorld } from '../src/physics/collision.js';
 import { createWeb, attachWeb, releaseWeb } from '../src/physics/web.js';
+import { attachRope, releaseRope } from '../src/physics/rope.js';
 import { createSimState, runFrame } from '../src/physics/step.js';
 
 export const FRAME = 1 / 72;
-const G = -CONFIG.gravity;   // the one gravity (v20)
+const G = -CONFIG.gravity;   // the one gravity (v20); run() uses each sim's own (v28: legacy 13.5, rope2 9.8)
 
 export function makeSim(cfg = CONFIG, boxes = [], spawn = { x: 0, y: 30, z: 0 }, vel = { x: 0, y: 0, z: 0 }) {
   const rig = createRig(spawn); set(rig.velocity, vel.x, vel.y, vel.z);
@@ -34,18 +35,22 @@ export function makeSim(cfg = CONFIG, boxes = [], spawn = { x: 0, y: 30, z: 0 },
 }
 
 export const chest = (m) => v3(m.s.rig.position.x + m.s.headLocal.x, m.s.rig.position.y + m.s.headLocal.y - m.cfg.chestOffset, m.s.rig.position.z + m.s.headLocal.z);
-export const energy = (m) => 0.5 * len(m.s.rig.velocity) ** 2 + G * m.s.rig.position.y;
+export const energy = (m) => 0.5 * len(m.s.rig.velocity) ** 2 - m.cfg.gravity * m.s.rig.position.y;
 
 /** Attach web i (0 left, 1 right) at `anchor` (on a surface with `normal`), like main.js does. */
 export function web(m, i, anchor, normal = v3(0, -1, 0)) {
+  if (m.cfg.webModel === 'rope2') {   // v28: held by that hand
+    const r = m.s.rig.position, g = m.s.hands[i].gripPos;
+    return attachRope(m.s.webs[i], anchor, normal, v3(r.x + g.x, r.y + g.y, r.z + g.z), m.cfg);
+  }
   attachWeb(m.s.webs[i], anchor, chest(m), m.cfg, m.s.world.groundY, m.s.headLocal.y - m.cfg.chestOffset, normal, m.s.rig.velocity, m.s.rig.grounded);
 }
-export function release(m, i) { releaseWeb(m.s.webs[i]); }
+export function release(m, i) { if (m.cfg.webModel === 'rope2') releaseRope(m.s.webs[i], m.s.rig, m.cfg); else releaseWeb(m.s.webs[i]); }
 
 const _c = v3(), _n = v3();
 /** Run `seconds`; motion(m, t) moves the hands each frame. */
 export function run(m, seconds, motion = null) {
-  const { s, cfg } = m, rig = s.rig;
+  const { s, cfg } = m, rig = s.rig, G = -cfg.gravity;
   const n = Math.round(seconds / FRAME);
   for (let k = 0; k < n; k++) {
     if (motion) motion(m, m.t);
