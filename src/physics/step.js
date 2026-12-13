@@ -233,13 +233,18 @@ function doHandPull(s, i, back, both) {
   if (both) { hx -= s.pvel[1 - i].x; hy -= s.pvel[1 - i].y; hz -= s.pvel[1 - i].z; }
   const hl = Math.hypot(hx, hy, hz), k = hl > 1e-6 ? cfg.pullHandHandShare / hl : 0;
   let x = wx + hx * k, y = wy + hy * k, z = wz + hz * k;
+  // v34 (user: "get you more up and far"): plus pullHandUp straight up and pullHandFwd along where you look
+  // (level), so a pull carries you over and onward instead of only into the web's wall
+  const fl = Math.hypot(s.headFwd.x, s.headFwd.z);
+  y += cfg.pullHandUp || 0;
+  if (fl > 1e-6 && cfg.pullHandFwd) { x += s.headFwd.x / fl * cfg.pullHandFwd; z += s.headFwd.z / fl * cfg.pullHandFwd; }
   const l = Math.hypot(x, y, z) || 1;
   x /= l; y /= l; z /= l;
   if (rig.grounded && y < cfg.pullHandGroundUp) {     // from the ground: always up into the air
     const up = cfg.pullHandGroundUp, h = Math.hypot(x, z);
     if (h < 1e-6) { x = 0; z = 0; y = 1; } else { const k = Math.sqrt(1 - up * up) / h; x *= k; z *= k; y = up; }
   }
-  const dv = Math.min(cfg.pullHandMax, cfg.pullHandMin + Math.max(0, back - cfg.pullHandYankMin) * cfg.pullHandPerYank) * (both ? cfg.zipTwoWebScale : 1);
+  const dv = Math.min(cfg.pullHandMax, cfg.pullHandMin + Math.max(0, back - cfg.pullHandYankMin) * cfg.pullHandPerYank) * (both ? (cfg.pullHandTwoScale || cfg.zipTwoWebScale) : 1);
   // the push carries your weight while it acts (like the web you let go of did): otherwise gravity eats
   // its upward part during those 0.3 s (v30: 8 cm hop from the ground, a sag in the air)
   s.handPull = { x, y, z, dv, t: 0, T: cfg.pullHandTime, carry: true };
@@ -416,6 +421,30 @@ export function runFrame(s, frameDt) {
       if (placePivot(w, w.visualAnchor, _chest, cfg, w.normal, s.rig.velocity, s.headFwd)) { w.length = Math.max(cfg.minRopeLength, len3(w.anchor, _chest)); w.targetLength = w.length; w.taut = false; }
       // v31: a long web from the roof no longer drops you to the street before it catches
       if (clampSwingLength(w, _chest, cfg, s.world.groundY, s.headLocal.y - cfg.chestOffset)) w.taut = false;
+    }
+  }
+  // v34 swingNatural (video anotherone.mp4, 13–18 s: hung in mid-air 28 m from the building, swaying, stuck):
+  // a swing point that is not where the web sticks (travel-line pivot, rope fitted to the space below) only
+  // makes sense while the swing carries you forward. Swinging BACK (away from the web spot) or nearly
+  // stopped, the point slides to the real web spot at pivotHomeSpeed; the rope pays out as it slides (no
+  // yank), so you swing over to the building — where your hands can push off — instead of hanging in the air.
+  if (featureOn(cfg, 'swingNatural') && cfg.pivotHomeSpeed > 0) {
+    const r = s.rig, v = r.velocity, sp = len(v);
+    set(_chest, r.position.x + s.headLocal.x, r.position.y + s.headLocal.y - cfg.chestOffset, r.position.z + s.headLocal.z);
+    for (const w of s.webs) {
+      if (!w.active) { w.travel = null; continue; }
+      // the way you were going when this web took you (horizontal), kept for the web's life
+      if (!w.travel) { const hv = Math.hypot(v.x, v.z); w.travel = hv > 1 ? { x: v.x / hv, z: v.z / hv } : { x: 0, z: 0 }; }
+      if (w.zip || r.grounded) continue;
+      const va = w.visualAnchor, a = w.anchor;
+      const gx = va.x - a.x, gy = va.y - a.y, gz = va.z - a.z, gap = Math.hypot(gx, gy, gz);
+      if (gap < 0.05) continue;
+      const back = v.x * w.travel.x + v.z * w.travel.z < -0.5;   // swinging BACK the way you came (the swing died)
+      if (!back && sp > cfg.pivotHomeSlow) continue;
+      const st = Math.min(gap, cfg.pivotHomeSpeed * frameDt) / gap;
+      set(a, a.x + gx * st, a.y + gy * st, a.z + gz * st);
+      w.length = Math.max(w.length, len3(a, _chest));
+      w.targetLength = Math.max(w.targetLength, Math.min(w.length, w.targetLength + cfg.pivotHomeSpeed * frameDt));
     }
   }
   // v32 swingNatural (bug video: dragged along the street on a tight web at 12–17 m/s, couldn't get up):

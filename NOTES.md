@@ -591,3 +591,19 @@ off; Gorilla = "the version we started work on the webs" = approved 12-10, commi
   it there) and never below 12 m of rope; swingMaxLength 28 → 32. Street lift still: 0.06 s on floor, up 13–17 m.
 - Pull stronger: 7.5 + 2/(m/s) ≤ 11.5 (v31 8/2.5/13 too strong, v32 6/1.5/9.5 too weak). Probe: 8.3–11.3 m/s.
 - 167 tests pass. Tag checkpoint-before-v33. Not tested on the Quest by Claude.
+
+## v34 (2026-12-13) — "same bug still happening" (anotherone.mp4 rewatched) + final movement asks
+- REAL cause (v33 guess, 5 m reel-in, was wrong): 13–18 s you hang in MID-AIR, high, ~10–15 m from the building
+  ahead, swaying, not moving toward it. The swing point was a hidden point in the air (rope fitted by
+  clampSwingLength to the space below / max length, or the travel-line pivot). Once the swing died you hung under
+  it forever. Probe (slow toward a building, web high on its face): v33 pivot 15 m in front of the wall, still
+  28 m from the wall after 8 s. Fix (swingNatural, step.js "pivot home"): swinging BACK against the way you were
+  going when the web took you (w.travel), or slower than pivotHomeSlow 2 m/s → the pivot slides to the real web spot
+  at pivotHomeSpeed 8 m/s, rope pays out (no yank). Now: you reach the building (≤ 2.2 m). First try used "moving
+  away from the web spot" → fired in normal side-wall swings (bot 11 g, lost height) — replaced by w.travel; bot
+  then identical to before.
+- Web longer & smoother: swingMaxLength 40 (32), swingFloorClear 3 (4), street lift 4.5 m/s (6), rope catch 30 (40).
+- Momentum: webReleaseBoost 2.25 (1.5), webReleaseLift 5 (4), spread 0.3 s (0.2). Bot sweep of boost × lift ×
+  catch (ropeCatchKeep had no effect): 17.5–21.9 m/s from 15–35 m (was 15.2–17.2), height kept, 4.0–4.6 g.
+- Pull: 8.5 + 2/(m/s) ≤ 12.5, direction + 0.45 up + 0.5 along where you look (level), 0.35 s; both hands × 1.45.
+- Tests +2 (mid-air hang, pull up/two hands); 169 pass. Tag checkpoint-before-v34. Not tested on the Quest by Claude.

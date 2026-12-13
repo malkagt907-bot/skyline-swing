@@ -69,18 +69,20 @@ test('stepping off a roof on a side-wall web: you swing down the street, not int
 });
 
 // Pull: hanging on a web (anchor ahead and up), the hand is pulled back toward you.
-function pullFrom(cfg, { grounded = false, handDir = [0, 0, 1] } = {}) {
+function pullFrom(cfg, { grounded = false, handDir = [0, 0, 1], both = false } = {}) {
   const s = setup(cfg, [makeBox(-10, 0, -30, 10, 30, -20)], { x: 0, y: grounded ? 0 : 8, z: 0 });
   set(s.headFwd, 0, 0, -1);
   if (grounded) for (let k = 0; k < 10; k++) runFrame(s, FRAME);
   attachWeb(s.webs[1], { x: 0, y: 20, z: -20 }, chestOf(s), s.cfg, 0, s.headLocal.y - s.cfg.chestOffset, { x: 0, y: 0, z: 1 }, s.rig.velocity, s.rig.grounded, s.headFwd);
+  if (both) attachWeb(s.webs[0], { x: -2, y: 20, z: -20 }, chestOf(s), s.cfg, 0, s.headLocal.y - s.cfg.chestOffset, { x: 0, y: 0, z: 1 }, s.rig.velocity, s.rig.grounded, s.headFwd);
   for (let k = 0; k < 15; k++) runFrame(s, FRAME);    // settle (shooting gesture ignored)
   const v0 = { ...s.rig.velocity }, y0 = s.rig.position.y;
-  const h = s.hands[1];
+  const h = s.hands[1], h0 = s.hands[0];
   set(h.gripPos, 0.25, 0.9, -0.6);
+  if (both) set(h0.gripPos, -0.25, 0.9, -0.6);
   let dropped = false, maxY = y0;
   for (let k = 0; k < 12; k++) {                      // a quick pull-back: ~3.5 m/s for 1/6 s
-    h.gripPos.x += handDir[0] * 3.5 * FRAME; h.gripPos.y += handDir[1] * 3.5 * FRAME; h.gripPos.z += handDir[2] * 3.5 * FRAME;
+    for (const hh of both ? [h, h0] : [h]) { hh.gripPos.x += handDir[0] * 3.5 * FRAME; hh.gripPos.y += handDir[1] * 3.5 * FRAME; hh.gripPos.z += handDir[2] * 3.5 * FRAME; }
     runFrame(s, FRAME);
     if (s.dropEvent >= 0) dropped = true;
   }
@@ -209,4 +211,32 @@ test('v33: rising up past a wall web never leaves you on a short rope (v27 mode 
   const o = run({ ...CONFIG, v27Mode: true }), n = run(NEW), old = o.minL, now = n.minL;
   assert.ok(old < 7, `v27 reels in to ${old.toFixed(1)} m`);
   assert.ok(now >= Math.min(n.L0, 12) - 0.05, `new: shot at ${n.L0.toFixed(1)} m, never reeled in below that or 12 m: ${now.toFixed(1)}`);
+});
+
+// v34 video (anotherone.mp4 13–18 s): hung in mid-air under a hidden swing point, 28 m from the building
+function midAir(cfg, T = 8) {
+  const s = setup(cfg, [makeBox(-10, 0, -80, 20, 70, -40), makeBox(-30, 0, -30, -12, 14, 10)], { x: 0, y: 22, z: 0 });
+  set(s.headFwd, 0, 0, -1);
+  set(s.rig.velocity, 0, 0, -4);
+  attachWeb(s.webs[1], { x: 3, y: 55, z: -40 }, chestOf(s), s.cfg, 0, s.headLocal.y - s.cfg.chestOffset, { x: 0, y: 0, z: 1 }, s.rig.velocity, false, s.headFwd);
+  let lastGap = 0;
+  for (let k = 0; k < T * 72; k++) { runFrame(s, FRAME); if (k > (T - 2) * 72) lastGap = Math.max(lastGap, s.rig.position.z + 40); }
+  return { s, lastGap };
+}
+
+test('v34: a swing that dies never leaves you hanging in mid-air — you end at the building', () => {
+  const now = midAir(NEW);
+  const off = midAir({ ...NEW, featureValues: { ...NEW.featureValues, swingNatural: { ...NEW.featureValues.swingNatural, pivotHomeSpeed: 0 } } });
+  assert.ok(off.lastGap > 15, `without the fix (v33) you hang ${off.lastGap.toFixed(1)} m from the building`);
+  assert.ok(now.lastGap < 4, `now: within ${now.lastGap.toFixed(1)} m of the building in the last 2 s`);
+  const w = now.s.webs[1];
+  assert.ok(Math.hypot(w.anchor.x - w.visualAnchor.x, w.anchor.y - w.visualAnchor.y, w.anchor.z - w.visualAnchor.z) < 0.1, 'swing point back at the real web spot');
+});
+
+test('v34: pull goes up and forward; two hands push harder (not double)', () => {
+  const one = pullFrom(NEW), two = pullFrom(NEW, { both: true });
+  const dv1 = Math.hypot(one.s.rig.velocity.x - one.v0.x, one.s.rig.velocity.y - one.v0.y, one.s.rig.velocity.z - one.v0.z);
+  const dv2 = Math.hypot(two.s.rig.velocity.x - two.v0.x, two.s.rig.velocity.y - two.v0.y, two.s.rig.velocity.z - two.v0.z);
+  assert.ok(one.s.rig.velocity.y - one.v0.y > 2, `up: ${(one.s.rig.velocity.y - one.v0.y).toFixed(1)} m/s`);
+  assert.ok(dv2 > dv1 * 1.2 && dv2 < dv1 * 1.8, `two hands ${dv2.toFixed(1)} vs one ${dv1.toFixed(1)} m/s`);
 });
