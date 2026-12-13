@@ -62,7 +62,7 @@ export const CONFIG = {
   // ZIP THROW (v21, user's reference videos + answers): a small pull-back of the web hand throws you
   // toward the web spot and the web lets go (you fly free). Harder = faster. Grip does nothing on webs.
   zipThrow: true,          // on/off
-  zipYankMin: 1.2,         // m/s: pull the web hand back at least this fast = a throw (slower arm moves = nothing)
+  zipYankMin: 2.0,         // m/s: pull the web hand back at least this fast = a pull-back (v23: 1.2 → 2; a relaxed swinging arm reaches ~1.9)
   zipArmDelay: 0.12,       // s: after a web sticks, ignore the arm this long (the shooting gesture is not a pull-back)
   zipSpeedMin: 13,         // m/s: throw speed for the smallest pull-back. MAIN "throw power" knob
   zipSpeedPerYank: 5,      // m/s more throw per 1 m/s more pull-back speed (harder = faster)
@@ -72,8 +72,18 @@ export const CONFIG = {
   zipMinTime: 0.25,        // s: shortest flight (a very close web doesn't give an instant jolt)
   zipMaxTime: 2.2,         // s: longest planned flight. With the game's air resistance a throw reaches ~30 m; farther webs fall short
   zipMaxDeltaV: 40,        // m/s: most a single throw can change your velocity (very far webs fall short)
-  zipAccel: 150,           // m/s² (~15 g): the throw's push builds at most this fast (no one-frame kick)...
-  zipPushTime: 0.3,        // s: ...within this long after the throw starts
+  zipAccel: 90,            // m/s² (~9 g): the throw's push builds at most this fast (v23: 150 → 90, smoother; a harder pull-back up to ×2)...
+  zipRampTime: 0.15,       // s: ...growing from 0 to that over this long (soft start, no kick)...
+  zipPushTime: 0.5,        // s: ...within this long after the throw starts (v23: 0.3 → 0.5)
+  // LOOK decides what a pull-back does (v23): looking at the web = the throw above; looking away =
+  // a smooth push along your swing, web kept ("pull me straight to keep the swing").
+  zipLookAngle: 30,        // degrees: the web this close to where you look = "looking at the web"
+  swingPull: true,         // on/off (off = every pull-back is a throw)
+  swingPullMin: 5,         // m/s: speed a small pull-back adds along your swing. MAIN "swing pull" knob
+  swingPullPerYank: 2,     // m/s more per 1 m/s faster pull-back (harder = more)
+  swingPullMax: 9,         // m/s: most one hand adds (two hands: × zipTwoWebScale)
+  swingPullTime: 0.45,     // s: spread over this long (smooth sine-shaped push: 0 → peak → 0)
+  swingPullMinDirSpeed: 2, // m/s: slower than this (hanging still): the push goes the way you look instead
   zipEdgeHeight: 3,        // m: roof edge this close above the web spot = fly up and OVER onto the roof
   zipOverClear: 1.8,       // m: how far above the edge (or roof spot) the throw aims your chest
   zipWallStandoff: 0.6,    // m: middle-of-wall throw aims your chest this far off the wall...

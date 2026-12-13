@@ -26,27 +26,27 @@
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-        "./src/audio.js": "./src/audio.js?v=v22",
-        "./src/config.js": "./src/config.js?v=v22",
-        "./src/debug/desktopMode.js": "./src/debug/desktopMode.js?v=v22",
-        "./src/main.js": "./src/main.js?v=v22",
-        "./src/physics/collision.js": "./src/physics/collision.js?v=v22",
-        "./src/physics/gorilla.js": "./src/physics/gorilla.js?v=v22",
-        "./src/physics/handTracker.js": "./src/physics/handTracker.js?v=v22",
-        "./src/physics/locomotion.js": "./src/physics/locomotion.js?v=v22",
-        "./src/physics/ropeWrap.js": "./src/physics/ropeWrap.js?v=v22",
-        "./src/physics/step.js": "./src/physics/step.js?v=v22",
-        "./src/physics/vec.js": "./src/physics/vec.js?v=v22",
-        "./src/physics/web.js": "./src/physics/web.js?v=v22",
-        "./src/render/hands.js": "./src/render/hands.js?v=v22",
-        "./src/render/perfHud.js": "./src/render/perfHud.js?v=v22",
-        "./src/render/sky.js": "./src/render/sky.js?v=v22",
-        "./src/render/webs.js": "./src/render/webs.js?v=v22",
-        "./src/rig.js": "./src/rig.js?v=v22",
-        "./src/version.js": "./src/version.js?v=v22",
-        "./src/world/arena.js": "./src/world/arena.js?v=v22",
-        "./src/world/arenaLayout.js": "./src/world/arenaLayout.js?v=v22",
-        "./src/xr.js": "./src/xr.js?v=v22"
+        "./src/audio.js": "./src/audio.js?v=v23",
+        "./src/config.js": "./src/config.js?v=v23",
+        "./src/debug/desktopMode.js": "./src/debug/desktopMode.js?v=v23",
+        "./src/main.js": "./src/main.js?v=v23",
+        "./src/physics/collision.js": "./src/physics/collision.js?v=v23",
+        "./src/physics/gorilla.js": "./src/physics/gorilla.js?v=v23",
+        "./src/physics/handTracker.js": "./src/physics/handTracker.js?v=v23",
+        "./src/physics/locomotion.js": "./src/physics/locomotion.js?v=v23",
+        "./src/physics/ropeWrap.js": "./src/physics/ropeWrap.js?v=v23",
+        "./src/physics/step.js": "./src/physics/step.js?v=v23",
+        "./src/physics/vec.js": "./src/physics/vec.js?v=v23",
+        "./src/physics/web.js": "./src/physics/web.js?v=v23",
+        "./src/render/hands.js": "./src/render/hands.js?v=v23",
+        "./src/render/perfHud.js": "./src/render/perfHud.js?v=v23",
+        "./src/render/sky.js": "./src/render/sky.js?v=v23",
+        "./src/render/webs.js": "./src/render/webs.js?v=v23",
+        "./src/rig.js": "./src/rig.js?v=v23",
+        "./src/version.js": "./src/version.js?v=v23",
+        "./src/world/arena.js": "./src/world/arena.js?v=v23",
+        "./src/world/arenaLayout.js": "./src/world/arenaLayout.js?v=v23",
+        "./src/xr.js": "./src/xr.js?v=v23"
       }
     }
   </script>
@@ -54,7 +54,7 @@
 <body>
   <div id="info">
     <h1>Skyline Swing <small>· movement test · <span id="build"></span></small></h1>
-    <div><b>VR:</b> push the floor with your hands to move · <b>Trigger</b> = web · <b>Grip</b> on a wall = hold on · hold trigger = swing · <b>small pull-back of the web hand</b> = thrown to the web (it lets go; both hands = stronger) · release trigger = launch ·
+    <div><b>VR:</b> push the floor with your hands to move · <b>Trigger</b> = web · <b>Grip</b> on a wall = hold on · hold trigger = swing · <b>quick pull-back of the web hand</b>: looking AT the web = thrown to it (web lets go) · looking away = push along the swing (web stays) · release trigger = launch ·
       <kbd>A</kbd> respawn · <kbd>Y</kbd> HUD</div>
     <div><b>Desktop:</b> click to capture mouse · <kbd>LMB</kbd>/<kbd>RMB</kbd> web · <kbd>Q</kbd>/<kbd>E</kbd> grip · <kbd>Shift</kbd>+<kbd>G</kbd> pull hands back (= web throw) ·
       <kbd>J</kbd> jump stroke · <kbd>K</kbd> run stroke · <kbd>F</kbd>/<kbd>V</kbd> <kbd>T</kbd>/<kbd>G</kbd> move hands (<kbd>Shift</kbd> fast) ·
@@ -76,6 +76,6 @@
       });
     }
   </script>
-  <script type="module" src="./src/main.js?v=v22"></script>
+  <script type="module" src="./src/main.js?v=v23"></script>
 </body>
 </html>

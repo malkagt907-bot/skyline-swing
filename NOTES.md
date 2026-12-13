@@ -454,3 +454,25 @@ one stronger throw to the middle · after a throw, re-press trigger for a new we
   tests/legacyPull.mjs mode. New tests: tests/zipThrow.test.js (9). 126 tests pass. Swing-only bot identical to v20.
 - Browser (desktop mode): Shift+G pull-back → web off, thrown to a wall 29 m away, arrived at the wall, stopped.
 - Not tested on a headset.
+
+## 2026-12-13 — v23: LOOK decides the pull-back; smoother throw; swing pump
+User: "If I'm pulling and not looking at the web it needs to pull me straight to keep the swing, and if I'm
+looking at the web it pulls me to the place. Make the pull smoother. The looking is important."
+Reviewed again: BattleGlide clip (12-10), VIDEO 1 PUSH / 2 STAYING STILL / 3 SWINGS, copy movement 1–3.
+Seen: looking UP at the web on a tall building → straight up to it (SWINGS 6–10 s, BattleGlide clip 6–11 s);
+looking down the street with the web at the side → swing on past the building (SWINGS 2–5.5 s, 12–18 s).
+Online: no source describes BattleGlide's pull/look controls (store pages only).
+- sim.headFwd (main.js: camera.getWorldDirection, VR + desktop). Pull-back (≥ zipYankMin, now 2.0 m/s —
+  a relaxed swinging arm reaches ~1.9 and was triggering) → doPullBack: web within zipLookAngle 30° of the
+  look = THROW (v22); else SWING PULL: web kept, push along velocity-minus-rope-part (or the level look way
+  when nearly still), sine-bump accel over swingPullTime 0.45 s, swingPullMin 5 (+2 per m/s, max 9; two
+  hands ×1.25). Peak ~5.3 g in the bot (rope included).
+- Throw smoother: zipAccel 150 → 90 with zipRampTime 0.15 soft start, zipPushTime 0.5; a harder pull-back
+  pushes up to ×2 harder (so harder still = sooner). zipSolve simulates the same ramp.
+- Roof-spot throws aim just over the NEAR roof edge (ray at roof height) — the smoother push clipped it.
+- Bot (4 styles avg): swing only 185 m · v23 swing+look-away pulls ~231 m, 17.2 m/s, peak 5.3 g, no
+  floor/wall · old v20 hold-pull 263 m. More pull doesn't help: the speed limit (drag above maxSpeed 16)
+  eats it — asked the user.
+- Tests: 130 pass (zipThrow.test.js +4: swing pull keeps web/adds speed/no pull toward web, smooth,
+  look-at = throw, chain bot). Browser: look away → web kept 10.7 → 19.6 m/s; look at web → thrown, web off.
+- Not tested on a headset.

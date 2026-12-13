@@ -142,6 +142,7 @@ function updateWebs(frameDt) {
 
 // --- Loop ---
 const clock = new THREE.Clock();
+const _headFwd = new THREE.Vector3();
 
 renderer.setAnimationLoop(() => {
   const frameDt = Math.min(clock.getDelta(), 0.1);
@@ -165,6 +166,7 @@ renderer.setAnimationLoop(() => {
     actions = desktop.update(frameDt);
     sim.headLocal.x = 0; sim.headLocal.y = CONFIG.desktopEyeHeight; sim.headLocal.z = 0;
   }
+  camera.getWorldDirection(_headFwd); sim.headFwd.x = _headFwd.x; sim.headFwd.y = _headFwd.y; sim.headFwd.z = _headFwd.z;   // where you look (pull-back: throw vs swing pull)
   if (actions.respawn) respawn();
   if (actions.toggleHud) hud.toggle();
 
@@ -175,7 +177,7 @@ renderer.setAnimationLoop(() => {
   if (!inXR && desktop.noclip) { rig.velocity.x = rig.velocity.y = rig.velocity.z = 0; }
   else runFrame(sim, frameDt);
   if (sim.zipEvent >= 0) {   // a web throw happened (pull-back): a firm buzz on the hand(s), the release sound
-    for (let i = 0; i < 2; i++) if (sim.zipEvent === 2 || sim.zipEvent === i) xrInput.pulse(hands[i].side, 0.8, 70);
+    for (let i = 0; i < 2; i++) if (sim.zipEvent === 2 || sim.zipEvent === i) xrInput.pulse(hands[i].side, sim.zipKind === 'swing' ? 0.5 : 0.8, sim.zipKind === 'swing' ? 50 : 70);
     audio.release();
   }
   const physicsMs = performance.now() - t0;

@@ -20,7 +20,10 @@ export function createSimState(rig, hands, webs, world, cfg) {
     zip: null,         // a throw in progress: { target, tLeft, push (s left), dvLeft, accel }
     zipArrive: null,   // after a throw at the middle of a wall: { wx, wz, t } soft arrival at that wall
     zipGhostT: 0,      // s: hands slide (don't stop you) right after a throw
-    zipEvent: -1 };    // set for one frame when a throw happens: 0/1 = that hand, 2 = both (sounds/haptics)
+    zipEvent: -1,      // set for one frame when a pull-back acts: 0/1 = that hand, 2 = both (sounds/haptics)
+    zipKind: '',       // ...'throw' (looked at the web) or 'swing' (looked away: pull along the swing)
+    headFwd: v3(0, 0, -1),   // where the head looks (world, unit) — set by main.js every frame
+    swingPull: null };       // a pull along the swing in progress: { dv, t, T, webs: [i…] }    // set for one frame when a throw happens: 0/1 = that hand, 2 = both (sounds/haptics)
 }
 
 const _chest = v3(), _rel = v3();
@@ -73,8 +76,20 @@ function brakeIntoWall(rig, chest, wx, wz, vTouch, margin, brake, grid, dt) {
  * Writes the target into out; returns 'over' or 'wall'.
  */
 const _o = v3();
-export function zipTarget(web, grid, cfg, out) {
+export function zipTarget(web, grid, cfg, out, from = null) {
   const p = web.visualAnchor, nm = web.normal, nh = Math.hypot(nm.x, nm.z);
+  if (nm.y > 0.5 && from) {
+    // a roof spot: aim just over the roof's NEAR edge (the wall between you and the spot, found
+    // with a ray at just under roof height) — you clear it still rising and land on the roof
+    const hx = p.x - from.x, hz = p.z - from.z, hl = Math.hypot(hx, hz);
+    if (hl > 1e-3) {
+      set(_o, from.x, p.y - 0.3, from.z); set(_wd, hx / hl, 0, hz / hl);
+      if (raycast(grid, _o, _wd, hl, null, _wh) && _wh.t < hl - 0.5) {
+        set(out, _wh.point.x + _wd.x * 0.5, p.y + cfg.zipOverClear, _wh.point.z + _wd.z * 0.5);
+        return 'over';
+      }
+    }
+  }
   if (nm.y > 0.5 || nh < 1e-6) { set(out, p.x, p.y + cfg.zipOverClear, p.z); return nm.y > 0.5 ? 'over' : 'wall'; }
   const wx = nm.x / nh, wz = nm.z / nh;
   set(_wd, -wx, 0, -wz);
@@ -90,21 +105,75 @@ export function zipTarget(web, grid, cfg, out) {
 }
 
 const _tA = v3(), _tB = v3();
+/**
+ * A pull-back of a web hand (v23, the user: "if I'm looking at the web it pulls me to the place; if
+ * I'm not looking at it, it pulls me straight to keep the swing"; seen in BattleGlide, e.g. VIDEO 3
+ * SWINGS 6–10 s looking up at the web = up to it, 2–5 s looking down the street = swing on):
+ *  • looking at the web (within zipLookAngle) → the THROW to the web spot (zipThrow below);
+ *  • looking elsewhere → a smooth push along the swing, web kept (swing pull).
+ */
+const _lk = v3();
+function doPullBack(s, i, back, both) {
+  const { webs, cfg } = s;
+  const a = webs[i].visualAnchor, b = both ? webs[1 - i].visualAnchor : a;
+  set(_lk, (a.x + b.x) / 2 - _chest.x, (a.y + b.y) / 2 - (_chest.y + cfg.chestOffset), (a.z + b.z) / 2 - _chest.z);
+  const l = Math.hypot(_lk.x, _lk.y, _lk.z) || 1, h = s.headFwd;
+  const cosA = (_lk.x * h.x + _lk.y * h.y + _lk.z * h.z) / l;
+  if (!cfg.swingPull || cosA >= Math.cos(cfg.zipLookAngle * Math.PI / 180)) { doZip(s, i, back, both); s.zipKind = 'throw'; return; }
+  const dv = Math.min(cfg.swingPullMax * (both ? cfg.zipTwoWebScale : 1),
+    (cfg.swingPullMin + Math.max(0, back - cfg.zipYankMin) * cfg.swingPullPerYank) * (both ? cfg.zipTwoWebScale : 1));
+  s.swingPull = { dv, t: 0, T: cfg.swingPullTime, webs: both ? [0, 1] : [i] };
+  s.zipEvent = both ? 2 : i; s.zipKind = 'swing';
+}
+
+/**
+ * One physics step of a swing pull: push along the swing — your velocity with the part along the rope
+ * taken out (so it never yanks you toward the web or away from it); when you're nearly still, the way
+ * you look (level), with the rope part taken out. Smooth: acceleration follows a sine bump over T
+ * (0 → peak → 0), total dv. Stops if the web is let go.
+ */
+const _sp = v3();
+function swingPullStep(s, dt) {
+  const p = s.swingPull, { rig, webs, cfg } = s, v = rig.velocity;
+  const w = webs[p.webs[0]];
+  if (!w.active || p.t >= p.T) { s.swingPull = null; return; }
+  let rx = 0, ry = 0, rz = 0, n = 0;
+  for (const k of p.webs) if (webs[k].active) { rx += webs[k].anchor.x - _chest.x; ry += webs[k].anchor.y - _chest.y; rz += webs[k].anchor.z - _chest.z; n++; }
+  const rl = Math.hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
+  const vr = v.x * rx + v.y * ry + v.z * rz;
+  set(_sp, v.x - rx * vr, v.y - ry * vr, v.z - rz * vr);
+  if (Math.hypot(_sp.x, _sp.y, _sp.z) < cfg.swingPullMinDirSpeed) {
+    const h = s.headFwd, hl = Math.hypot(h.x, h.z) || 1;
+    set(_sp, h.x / hl, 0, h.z / hl);
+    const d = _sp.x * rx + _sp.y * ry + _sp.z * rz;
+    set(_sp, _sp.x - rx * d, _sp.y - ry * d, _sp.z - rz * d);
+  }
+  const sl = Math.hypot(_sp.x, _sp.y, _sp.z);
+  const t0 = p.t, t1 = Math.min(p.T, p.t + dt);
+  p.t = t1;
+  if (sl < 1e-6) return;
+  // ∫ sine bump over [t0, t1]: dv · (cos(πt0/T) − cos(πt1/T)) / 2
+  const k = p.dv * (Math.cos(Math.PI * t0 / p.T) - Math.cos(Math.PI * t1 / p.T)) / 2 / sl;
+  v.x += _sp.x * k; v.y += _sp.y * k; v.z += _sp.z * k;
+}
+
 /** Throw toward web i (or both webs: the middle of their two targets, zipTwoWebScale faster),
  *  then let go of the web(s). */
 function doZip(s, i, back, both) {
   const { rig, webs, world, cfg } = s;
-  const kindA = zipTarget(webs[i], world.grid, cfg, _tA);
+  const kindA = zipTarget(webs[i], world.grid, cfg, _tA, _chest);
   let kind = kindA, speed = zipThrowSpeed(back, cfg);
   if (both) {
-    const kindB = zipTarget(webs[1 - i], world.grid, cfg, _tB);
+    const kindB = zipTarget(webs[1 - i], world.grid, cfg, _tB, _chest);
     set(_tA, (_tA.x + _tB.x) / 2, (_tA.y + _tB.y) / 2, (_tA.z + _tB.z) / 2);
     kind = kindA === 'over' && kindB === 'over' ? 'over' : 'wall';
     speed = Math.min(cfg.zipSpeedMax * cfg.zipTwoWebScale, speed * cfg.zipTwoWebScale);
   }
   const wall = kind === 'wall' ? (kindA === 'wall' ? webs[i] : webs[1 - i]) : null;
   const t = zipPlanTime(_chest, _tA, speed, cfg, kind === 'over');
-  s.zip = { vReq: zipSolve(_chest, rig.velocity, _tA, t, cfg, v3()), push: cfg.zipPushTime, dvLeft: cfg.zipMaxDeltaV };
+  // a harder pull-back also pushes harder (still soft-started): accel scales with the throw speed
+  const accel = cfg.zipAccel * Math.min(2, Math.max(1, speed / cfg.zipSpeedMin));
+  s.zip = { vReq: zipSolve(_chest, rig.velocity, _tA, t, cfg, v3(), accel), push: cfg.zipPushTime, dvLeft: cfg.zipMaxDeltaV, accel };
   const nh = wall ? Math.hypot(wall.normal.x, wall.normal.z) : 0;
   s.zipArrive = wall && nh > 1e-6 && Math.abs(wall.normal.y) < 0.5 ? { wx: wall.normal.x / nh, wz: wall.normal.z / nh, t: t + cfg.zipArriveExtra } : null;
   s.zipGhostT = Math.min(t, cfg.zipHandGhostTime);
@@ -129,9 +198,12 @@ export function physicsStep(s, dt) {
   if (s.zip) {
     const z = s.zip;
     z.push -= dt;
-    if (z.push >= -1e-9 && z.dvLeft > 0) z.dvLeft -= zipPush(rig.velocity, z.vReq, Math.min(z.dvLeft, cfg.zipAccel * dt));
+    // smooth start: the push's strength ramps up over zipRampTime (no sudden kick), then holds
+    const ramp = Math.min(1, (cfg.zipPushTime - z.push) / cfg.zipRampTime);
+    if (z.push >= -1e-9 && z.dvLeft > 0) z.dvLeft -= zipPush(rig.velocity, z.vReq, Math.min(z.dvLeft, z.accel * ramp * dt));
     if (z.push <= 0) s.zip = null;
   }
+  if (s.swingPull) { set(_chest, rig.position.x + s.headLocal.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z + s.headLocal.z); swingPullStep(s, dt); }
   // soft arrival at the wall a throw was aimed at (stop at the spot; the hands can then grab it)
   if (s.zipArrive) {
     s.zipArrive.t -= dt;
@@ -182,7 +254,7 @@ export function runFrame(s, frameDt) {
       else {
         if (s.webs[o].active && backs[o] >= cfg.zipYankMin) s.zipPendingBoth = true;
         if (s.zipPendingBoth) s.zipPendingBack = Math.max(s.zipPendingBack, backs[o]);
-        if (s.zipPendingT <= 0) { doZip(s, i, s.zipPendingBack, s.zipPendingBoth && s.webs[o].active); s.zipPending = -1; }
+        if (s.zipPendingT <= 0) { doPullBack(s, i, s.zipPendingBack, s.zipPendingBoth && s.webs[o].active); s.zipPending = -1; }
       }
     } else {
       const a = backs[0] >= cfg.zipYankMin, b = backs[1] >= cfg.zipYankMin;

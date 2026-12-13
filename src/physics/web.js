@@ -217,7 +217,7 @@ export function zipPlanTime(from, target, speed, cfg, over = false) {
  * current velocity capped at zipMaxDeltaV (very far webs fall short).
  */
 const _sim = { position: v3(), velocity: v3(), grounded: false, webPull: true };
-export function zipSolve(pos, vel, target, t, cfg, out) {
+export function zipSolve(pos, vel, target, t, cfg, out, accel = cfg.zipAccel) {
   const G = -cfg.gravity, dt = 1 / cfg.physicsHz, n = Math.max(1, Math.round(t / dt));
   set(out, (target.x - pos.x) / t, (target.y - pos.y) / t + 0.5 * G * t, (target.z - pos.z) / t);
   for (let it = 0; it < 10; it++) {
@@ -226,7 +226,7 @@ export function zipSolve(pos, vel, target, t, cfg, out) {
     let dvLeft = cfg.zipMaxDeltaV;
     for (let k = 0; k < n; k++) {
       integrateBody(_sim, cfg, dt);
-      if ((k + 1) * dt <= cfg.zipPushTime && dvLeft > 0) dvLeft -= zipPush(_sim.velocity, out, Math.min(dvLeft, cfg.zipAccel * dt));
+      if ((k + 1) * dt <= cfg.zipPushTime + 1e-9 && dvLeft > 0) dvLeft -= zipPush(_sim.velocity, out, Math.min(dvLeft, accel * Math.min(1, (k + 1) * dt / cfg.zipRampTime) * dt));
     }
     const ex = target.x - _sim.position.x, ey = target.y - _sim.position.y, ez = target.z - _sim.position.z;
     if (Math.hypot(ex, ey, ez) < 0.03) break;
