@@ -551,3 +551,19 @@ off; Gorilla = "the version we started work on the webs" = approved 12-10, commi
 - Combined bot (all on): 18.2 / 17.2 m/s, height kept, ≤ 4 g (the old arm-pump bot doesn't fit pullHand: it
   lets go). Older test files run in v27 mode (tests/v27mode.mjs); new: v30.test.js (8), gorilla1210.test.js (2).
 - Not done yet (approved for later): swing jump on A/X, Grip = reel. Not tested on the Quest by Claude.
+
+## v31 (2026-12-13) — user tested v30: "swing MUCH better, smooth glide"; 2 problems
+1. "The web stretches really far so I can't start the swing and keep going." Probe (roof 15 m, step off, web
+   45–74 m away): rope 52–74 m → you fell to the street (1.1–1.4 s on the floor) before it caught; same in v27.
+   Fix (swingNatural): `clampSwingLength` (web.js) — when the web is shot / a standing web becomes a swing, the
+   pivot moves along the rope toward you so the lowest point of the arc keeps the feet swingFloorClear 4 m above
+   the street (only if there is > 2 m of room). Rope = distance at that moment (taut, no snap); web still drawn to
+   where it sticks. Probe after: lowest 4.2 m, still swinging up at 7–8.5 m after 4 s. Near webs unchanged.
+2. "Pull not good: not pulling you, and when it does it's a really weak tiny move up. Not too strong, not too weak."
+   Probe (hanging / swinging, web 15 m up ahead): v30 pushed opposite the HAND only → a pull-back mostly pushed
+   you backward/sideways, web gone → you ended 1–5 m LOWER and FARTHER from the web; down-pulls at 2.2 m/s didn't
+   fire (zipYankMin 2). Fix (pullHand): direction = toward the web + 0.6 × opposite of hand motion (hand steers);
+   pullHandYankMin 1.6; strength 8 + 2.5/(m/s) up to 13 m/s, over 0.3 s, carrying your weight meanwhile.
+   Probe after: every pull fires at 2.2 m/s, 3–5.4 m closer to the web, 1–5 m higher. 1.2 m/s arm moves: nothing.
+- Tests: v30.test.js +4 (far web from roof, pull-down closer+up, slow arm = nothing, medium strength); 163 pass.
+- Checkpoint tag checkpoint-before-v31. Not tested on the Quest by Claude.

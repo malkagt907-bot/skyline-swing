@@ -88,12 +88,40 @@ function pullFrom(cfg, { grounded = false, handDir = [0, 0, 1] } = {}) {
   return { s, v0, dropped, rise: maxY - y0 };
 }
 
-test('pull: hand pulled back → a small push the opposite way, the web lets go (and falls), speed kept', () => {
+test('pull (v31): hand pulled back → a medium push toward the web, the web lets go (and falls)', () => {
   const { s, v0, dropped } = pullFrom(NEW);
   assert.equal(s.webs[1].active, false, 'web let go');
   assert.ok(dropped, 'drop visual event');
-  const dvz = s.rig.velocity.z - v0.z;
-  assert.ok(dvz < -3 && dvz > -9, `push toward -z (away from the hand motion): ${dvz.toFixed(2)} m/s`);
+  const dv = Math.hypot(s.rig.velocity.x - v0.x, s.rig.velocity.y - v0.y, s.rig.velocity.z - v0.z);
+  assert.ok(s.rig.velocity.z - v0.z < -4, `pushed toward the web (-z): ${(s.rig.velocity.z - v0.z).toFixed(2)}`);
+  assert.ok(dv > 6 && dv < 18, `medium strength: ${dv.toFixed(1)} m/s`);
+});
+
+// v31 user: "the pull is not pulling you; when it does it's a really weak tiny move up"
+function pullDown(cfg, sp) {
+  const s = setup(cfg, [makeBox(-20, 0, -40, 20, 30, -12)], { x: 0, y: 10, z: 0 });
+  set(s.headFwd, 0, 0.3, -1);
+  const A = { x: 0, y: 25, z: -12 };
+  attachWeb(s.webs[1], A, chestOf(s), s.cfg, 0, s.headLocal.y - s.cfg.chestOffset, { x: 0, y: 0, z: 1 }, s.rig.velocity, false, s.headFwd);
+  for (let k = 0; k < 20; k++) runFrame(s, FRAME);
+  const h = s.hands[1]; set(h.gripPos, 0.25, 0.9, -0.5);
+  for (let k = 0; k < 4; k++) runFrame(s, FRAME);
+  const c0 = chestOf(s), d0 = Math.hypot(A.x - c0.x, A.y - c0.y, A.z - c0.z), y0 = s.rig.position.y;
+  let fired = false;
+  for (let k = 0; k < 58; k++) { if (k < 14) h.gripPos.y -= sp * FRAME; runFrame(s, FRAME); if (s.handPull) fired = true; }
+  const c1 = chestOf(s);
+  return { fired, closer: d0 - Math.hypot(A.x - c1.x, A.y - c1.y, A.z - c1.z), rise: s.rig.position.y - y0 };
+}
+
+test('pull (v31): a normal pull DOWN (2.2 m/s) counts and brings you closer to the web and up', () => {
+  const r = pullDown(NEW, 2.2);
+  assert.ok(r.fired, 'pull fired');
+  assert.ok(r.closer > 2, `closer by ${r.closer.toFixed(2)} m`);
+  assert.ok(r.rise > 0.5, `rose ${r.rise.toFixed(2)} m`);
+});
+
+test('pull (v31): a slow relaxed arm move (1.2 m/s) does nothing', () => {
+  assert.equal(pullDown(NEW, 1.2).fired, false);
 });
 
 test('pull: the HAND decides the direction (hand pulled to the right → pushed to the left)', () => {
@@ -104,7 +132,30 @@ test('pull: the HAND decides the direction (hand pulled to the right → pushed 
 test('pull from the ground lifts you into the air', () => {
   const { s, rise } = pullFrom(NEW, { grounded: true });
   assert.equal(s.webs[1].active, false);
-  assert.ok(rise > 0.25 && rise < 1, `rose ${rise.toFixed(2)} m (a small hop, not a launch)`);
+  assert.ok(rise > 0.5 && rise < 4, `rose ${rise.toFixed(2)} m`);
+});
+
+// v31 user: "the web is stretching really far so I can't actually start the swing and keep going"
+function farWebFromRoof(cfg) {
+  const boxes = [makeBox(-40, 0, -200, -8, 60, -10), makeBox(8, 0, -200, 40, 60, -10), makeBox(-6, 0, -2, 6, 15, 6)];
+  const s = setup(cfg, boxes, { x: 0, y: 15, z: 0 });
+  set(s.headFwd, 0, 0, -1);
+  for (let k = 0; k < 10; k++) runFrame(s, FRAME);
+  attachWeb(s.webs[0], { x: -8, y: 55, z: -62 }, chestOf(s), s.cfg, 0, s.headLocal.y - s.cfg.chestOffset, { x: 1, y: 0, z: 0 }, s.rig.velocity, s.rig.grounded, s.headFwd);
+  let minY = Infinity;
+  for (let k = 0; k < 72 * 4; k++) {
+    if (s.rig.position.z > -2.2 && s.rig.position.y >= 14.95) s.rig.velocity.z = -2.5;   // walk off the roof
+    runFrame(s, FRAME);
+    if (s.rig.position.z < -2.2) minY = Math.min(minY, s.rig.position.y);
+  }
+  return { minY, endY: s.rig.position.y };
+}
+
+test('far web (70 m) from a roof: the swing catches you above the street and carries on (v27 hit the street)', () => {
+  const v27 = farWebFromRoof({ ...CONFIG, v27Mode: true }), now = farWebFromRoof(NEW);
+  assert.ok(v27.minY < 0.3, `v27 reproduces it: lowest ${v27.minY.toFixed(1)} m`);
+  assert.ok(now.minY > 3, `new: lowest ${now.minY.toFixed(1)} m`);
+  assert.ok(now.endY > 5, `new: still swinging up, at ${now.endY.toFixed(1)} m`);
 });
 
 test('pull switched off (v27 mode) = the old v27 pull (no hand push)', () => {

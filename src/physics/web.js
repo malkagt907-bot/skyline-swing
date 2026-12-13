@@ -71,6 +71,7 @@ export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 
     return;
   }
   placePivot(web, anchor, point, cfg, surfaceNormal, vel, look);
+  clampSwingLength(web, point, cfg, groundY, ropeToFeet);   // v31 (swingNatural on; length set again just below)
   // v19: slow (hanging) on a wall web = the rope goes to where it really sticks, so gravity swings
   // you in to the wall and holds you against it (it used to hang you under a hidden point in mid-air,
   // as far from the wall as you shot it from). swingWallBrake eases that arrival into a soft touch.
@@ -112,6 +113,26 @@ export function placePivot(web, anchor, point, cfg, surfaceNormal, vel, look = n
   const along = hx * fx + hz * fz;
   addScaled(web.anchor, anchor, { x: hx - fx * along, y: 0, z: hz - fz * along }, cfg.wallPivotAssist);
   web.travelPivot = true;
+  return true;
+}
+
+/**
+ * v31 swingNatural: a swing rope is never so long that the bottom of its arc hits the street (a web
+ * shot far from a roof gave a 45–74 m rope: you dropped to the street before it caught). When the web
+ * is shot (or a standing web becomes a swing), the pivot moves along the rope toward you to the length
+ * where the lowest point keeps the feet swingFloorClear m above the street. Nothing changes while you
+ * swing (the rope is exactly as long as the distance: taut, no jump). The web is still drawn to where
+ * it sticks (visualAnchor). Only when there is room below you (> 2 m). Returns true if shortened.
+ */
+export function clampSwingLength(web, point, cfg, groundY, ropeToFeet) {
+  if (groundY == null || !(cfg.swingFloorClear > 0) || !featureOn(cfg, 'swingNatural')) return false;
+  const a = web.anchor, dx = a.x - point.x, dy = a.y - point.y, dz = a.z - point.z, D = Math.hypot(dx, dy, dz);
+  const room = point.y - (groundY + cfg.swingFloorClear + ropeToFeet);   // how far below you the arc may go
+  if (room < 2 || D < 1e-6 || D - dy <= room) return false;               // lowest point (a.y − D) already clear
+  const f = Math.max(cfg.minRopeLength / D, room / (D - dy));
+  if (f >= 1) return false;
+  set(a, point.x + dx * f, point.y + dy * f, point.z + dz * f);
+  web.length = web.targetLength = f * D;
   return true;
 }
 

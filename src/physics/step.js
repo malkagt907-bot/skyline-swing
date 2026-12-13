@@ -12,7 +12,7 @@ import { applyWeb, pullInput, yankBack, zipThrowSpeed, zipPlanTime, zipSolve, zi
 import { updateWrap } from './ropeWrap.js';
 import { raycast } from './collision.js';
 import { featureOn, effectiveConfig, gorillaConfig } from './features.js';
-import { placePivot } from './web.js';
+import { placePivot, clampSwingLength } from './web.js';
 
 export function createSimState(rig, hands, webs, world, cfg) {
   cfg = effectiveConfig(cfg);   // v30: the config + the values of every feature that is on (v27 mode: unchanged)
@@ -222,19 +222,27 @@ function swingPullStep(s, dt) {
  */
 function doHandPull(s, i, back, both) {
   const { rig, webs, cfg } = s;
-  let x = -s.pvel[i].x, y = -s.pvel[i].y, z = -s.pvel[i].z;
-  if (both) { x -= s.pvel[1 - i].x; y -= s.pvel[1 - i].y; z -= s.pvel[1 - i].z; }
-  let l = Math.hypot(x, y, z);
-  if (l < 1e-6) { const a = webs[i].visualAnchor; x = a.x - _chest.x; y = a.y - _chest.y; z = a.z - _chest.z; l = Math.hypot(x, y, z) || 1; }
+  // v31 (user: "it's not pulling you, and when it does it's a weak tiny move up"): the push goes TOWARD
+  // the web (both webs: their middle), steered by the way your hand pulls (pullHandHandShare × the
+  // opposite of the hand's motion) — v30 used the hand alone, so a pull-back often pushed you sideways
+  // or away and, with the web gone, you fell (probe: up to 4.8 m lower, farther from the web).
+  const a = webs[i].visualAnchor, b = both ? webs[1 - i].visualAnchor : a;
+  let wx = (a.x + b.x) / 2 - _chest.x, wy = (a.y + b.y) / 2 - _chest.y, wz = (a.z + b.z) / 2 - _chest.z;
+  const wl = Math.hypot(wx, wy, wz) || 1; wx /= wl; wy /= wl; wz /= wl;
+  let hx = -s.pvel[i].x, hy = -s.pvel[i].y, hz = -s.pvel[i].z;
+  if (both) { hx -= s.pvel[1 - i].x; hy -= s.pvel[1 - i].y; hz -= s.pvel[1 - i].z; }
+  const hl = Math.hypot(hx, hy, hz), k = hl > 1e-6 ? cfg.pullHandHandShare / hl : 0;
+  let x = wx + hx * k, y = wy + hy * k, z = wz + hz * k;
+  const l = Math.hypot(x, y, z) || 1;
   x /= l; y /= l; z /= l;
   if (rig.grounded && y < cfg.pullHandGroundUp) {     // from the ground: always up into the air
     const up = cfg.pullHandGroundUp, h = Math.hypot(x, z);
     if (h < 1e-6) { x = 0; z = 0; y = 1; } else { const k = Math.sqrt(1 - up * up) / h; x *= k; z *= k; y = up; }
   }
-  const dv = Math.min(cfg.pullHandMax, cfg.pullHandMin + Math.max(0, back - cfg.zipYankMin) * cfg.pullHandPerYank) * (both ? cfg.zipTwoWebScale : 1);
-  // from the ground the push also carries your weight while it acts (like the web did), else gravity
-  // eats most of its upward part during those 0.2 s and you barely leave the floor (8 cm in the test)
-  s.handPull = { x, y, z, dv, t: 0, T: cfg.pullHandTime, carry: rig.grounded };
+  const dv = Math.min(cfg.pullHandMax, cfg.pullHandMin + Math.max(0, back - cfg.pullHandYankMin) * cfg.pullHandPerYank) * (both ? cfg.zipTwoWebScale : 1);
+  // the push carries your weight while it acts (like the web you let go of did): otherwise gravity eats
+  // its upward part during those 0.3 s (v30: 8 cm hop from the ground, a sag in the air)
+  s.handPull = { x, y, z, dv, t: 0, T: cfg.pullHandTime, carry: true };
   for (const k of both ? [i, 1 - i] : [i]) { copy(s.dropped[k], webs[k].visualAnchor); detachWeb(webs[k]); }
   s.dropEvent = both ? 2 : i;
   s.zipGhostT = Math.max(s.zipGhostT, cfg.zipHandGhostTime);   // hands on the floor/walls don't stop the push
@@ -356,6 +364,8 @@ export function runFrame(s, frameDt) {
   s.zipEvent = -1; s.dropEvent = -1;
   if (cfg.zipThrow) {
     const backs = [0, 0];
+    // v31 pullHand: a lighter pull-back counts (pullHandYankMin); v27: zipYankMin
+    const yMin = featureOn(cfg, 'pullHand') ? cfg.pullHandYankMin : cfg.zipYankMin;
     for (let i = 0; i < s.webs.length; i++) {
       const w = s.webs[i], h = s.hands[i];
       if (!w.active) continue;
@@ -366,19 +376,19 @@ export function runFrame(s, frameDt) {
       // v30 pullHand: remember the hand's motion at the strongest moment of its pull-back (= the push direction)
       if (backs[i] > s.ppk[i]) { s.ppk[i] = backs[i]; copy(s.pvel[i], h.tracker.velocity); }
     }
-    if (s.zipPending < 0) { for (let k = 0; k < 2; k++) if (backs[k] < cfg.zipYankMin) s.ppk[k] = 0; }
+    if (s.zipPending < 0) { for (let k = 0; k < 2; k++) if (backs[k] < yMin) s.ppk[k] = 0; }
     if (s.zipPending >= 0) {
       const i = s.zipPending, o = 1 - i;
       s.zipPendingBack = Math.max(s.zipPendingBack, backs[i]);
       s.zipPendingT -= frameDt;
       if (!s.webs[i].active) s.zipPending = -1;                       // let go meanwhile: no throw
       else {
-        if (s.webs[o].active && backs[o] >= cfg.zipYankMin) s.zipPendingBoth = true;
+        if (s.webs[o].active && backs[o] >= yMin) s.zipPendingBoth = true;
         if (s.zipPendingBoth) s.zipPendingBack = Math.max(s.zipPendingBack, backs[o]);
         if (s.zipPendingT <= 0) { doPullBack(s, i, s.zipPendingBack, s.zipPendingBoth && s.webs[o].active); s.zipPending = -1; }
       }
     } else {
-      const a = backs[0] >= cfg.zipYankMin, b = backs[1] >= cfg.zipYankMin;
+      const a = backs[0] >= yMin, b = backs[1] >= yMin;
       // a pull-back starts: measure it for zipPairWindow (its peak speed = the throw's strength), and
       // the other hand may join in that time (two-web throw)
       if (a || b) { const i = a && b ? (backs[0] >= backs[1] ? 0 : 1) : a ? 0 : 1; s.zipPending = i; s.zipPendingT = cfg.zipPairWindow; s.zipPendingBack = backs[i];
@@ -404,6 +414,8 @@ export function runFrame(s, frameDt) {
       w.groundShot = false;
       set(_chest, s.rig.position.x + s.headLocal.x, s.rig.position.y + s.headLocal.y - cfg.chestOffset, s.rig.position.z + s.headLocal.z);
       if (placePivot(w, w.visualAnchor, _chest, cfg, w.normal, s.rig.velocity, s.headFwd)) { w.length = Math.max(cfg.minRopeLength, len3(w.anchor, _chest)); w.targetLength = w.length; w.taut = false; }
+      // v31: a long web from the roof no longer drops you to the street before it catches
+      if (clampSwingLength(w, _chest, cfg, s.world.groundY, s.headLocal.y - cfg.chestOffset)) w.taut = false;
     }
   }
   // Gorilla hands run once per rendered frame (like the original), body physics at a fixed rate.
