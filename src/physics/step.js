@@ -23,7 +23,33 @@ export function createSimState(rig, hands, webs, world, cfg) {
     zipEvent: -1,      // set for one frame when a pull-back acts: 0/1 = that hand, 2 = both (sounds/haptics)
     zipKind: '',       // ...'throw' (looked at the web) or 'swing' (looked away: pull along the swing)
     headFwd: v3(0, 0, -1),   // where the head looks (world, unit) — set by main.js every frame
-    swingPull: null };       // a pull along the swing in progress: { dv, t, T, webs: [i…] }    // set for one frame when a throw happens: 0/1 = that hand, 2 = both (sounds/haptics)
+    swingPull: null,         // a pull along the swing in progress: { dv, t, T, webs: [i…] }
+    // debug speed ledger (v29, READ-ONLY): how hard each part of the movement changed your velocity,
+    // m/s², smoothed over ~0.25 s. Shown on the wrist HUD. Only reads rig.velocity, never writes it.
+    ledger: cfg.debugLedger ? createLedger() : null };
+}
+
+const LEDGER_KEYS = ['grav', 'web', 'pull', 'rel', 'hit', 'hand'];
+function createLedger() {
+  const L = { sum: {} };
+  for (const k of LEDGER_KEYS) { L[k] = 0; L.sum[k] = 0; }
+  return L;
+}
+const _lv = v3();
+/** Ledger: remember the velocity now (copy only). */
+function mark(s) { if (s.ledger) { const v = s.rig.velocity; _lv.x = v.x; _lv.y = v.y; _lv.z = v.z; } }
+/** Ledger: book how much the velocity changed since mark() to `key` (copy only), then mark again. */
+function book(s, key) {
+  const L = s.ledger; if (!L) return;
+  const v = s.rig.velocity;
+  L.sum[key] += Math.hypot(v.x - _lv.x, v.y - _lv.y, v.z - _lv.z);
+  _lv.x = v.x; _lv.y = v.y; _lv.z = v.z;
+}
+/** Ledger: once per frame, turn this frame's velocity changes into smoothed m/s². */
+function settleLedger(L, frameDt) {
+  if (!L || !(frameDt > 0)) return;
+  const k = Math.min(1, frameDt / 0.25);
+  for (const key of LEDGER_KEYS) { L[key] += (L.sum[key] / frameDt - L[key]) * k; L.sum[key] = 0; }
 }
 
 const _chest = v3(), _rel = v3();
@@ -207,7 +233,9 @@ export function physicsStep(s, dt) {
   const { rig, hands, webs, world, cfg } = s;
   // Floor friction (and the heavier falling gravity) are off while a web holds or pulls you.
   rig.webPull = webs[0].taut || webs[1].taut || rig.webPulling;
+  mark(s);
   integrateBody(rig, cfg, dt);
+  book(s, 'grav');
   set(_chest, rig.position.x + s.headLocal.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z + s.headLocal.z);
   let swingG = true;   // the extra swing gravity is added once, by the first taut web
   for (let i = 0; i < webs.length; i++) {
@@ -216,6 +244,7 @@ export function physicsStep(s, dt) {
     wallAssist(webs[i], rig, _chest, world.grid, cfg, dt);
     if (webs[i].taut) swingG = false;
   }
+  book(s, 'web');
   // the throw's push: steer onto the projectile path to the target, spread over zipPushTime
   if (s.zip) {
     const z = s.zip;
@@ -232,6 +261,7 @@ export function physicsStep(s, dt) {
     if (s.zipArrive.t <= 0) s.zipArrive = null;
     else brakeIntoWall(rig, _chest, s.zipArrive.wx, s.zipArrive.wz, cfg.zipWallTouchSpeed, cfg.swingWallMargin, cfg.zipWallBrake, world.grid, dt);
   }
+  book(s, 'pull');
   // release boost (webReleaseBoost), spread evenly over webReleaseBoostTime along your travel
   if (rig.boostLeft > 0) {
     const v = rig.velocity, sp = Math.hypot(v.x, v.y, v.z), dv = Math.min(rig.boostLeft, cfg.webReleaseBoost / cfg.webReleaseBoostTime * dt);
@@ -242,7 +272,9 @@ export function physicsStep(s, dt) {
     const dv = Math.min(rig.liftLeft, cfg.webReleaseLift / cfg.webReleaseBoostTime * dt + 1e-9);
     rig.liftLeft -= dv; rig.velocity.y += dv;
   }
+  book(s, 'rel');
   collideBody(rig, s.headLocal, world, cfg);
+  book(s, 'hit');
 }
 
 /**
@@ -302,7 +334,9 @@ export function runFrame(s, frameDt) {
   s.rig.webPulling = pulling > 0 || s.zipGhostT > 0;
   for (const w of s.webs) w.pullShare = pulling > 1 ? 1 / pulling : 1;   // two webs share one pull strength
   // Gorilla hands run once per rendered frame (like the original), body physics at a fixed rate.
+  mark(s);
   s.planted = gorillaHands(s.rig, s.hands, s.headLocal, s.world, cfg, s.gorilla, frameDt);
+  book(s, 'hand');
   const fixed = 1 / cfg.physicsHz;
   s.accumulator += frameDt;
   let steps = 0;
@@ -314,6 +348,7 @@ export function runFrame(s, frameDt) {
     steps++;
   }
   if (steps === cfg.maxSubstepsPerFrame) s.accumulator = 0; // drop backlog, never spiral
+  settleLedger(s.ledger, frameDt);
   // Smooth drawing: 120 Hz physics in 72 Hz frames runs 1 or 2 steps per frame, so at speed the
   // body would jump 1 step, then 2, then 1… (judder). Draw it where it was `fixed - accumulator`
   // ago instead (≤ 1 step = 8 ms behind): it then moves the same distance every frame.

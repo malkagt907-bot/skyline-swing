@@ -2,6 +2,15 @@
 // Units: meters, seconds, m/s, m/s².
 
 export const CONFIG = {
+  // --- Stage switches (v29+, approved plan) ---
+  // v27 is the foundation and is never rewritten. Every NEW movement feature gets its own switch in
+  // `features` (OFF until the user approves it on the Quest). v27Mode = true — or the link ?mode=v27 —
+  // turns EVERY feature off, so the game moves exactly like v27 (permanent comparison mode).
+  // Physics code asks featureOn(cfg, 'name') (src/physics/features.js), never reads these directly.
+  v27Mode: false,
+  features: {},            // Stage 1+ adds its switches here, e.g. swingJump, gripReel
+  debugLedger: true,       // wrist HUD: which part of the movement changed your speed (read-only, changes nothing)
+
   // --- Physics driver ---
   physicsHz: 120,          // fixed physics step rate, independent of render rate
   maxSubstepsPerFrame: 6,  // safety: never run more than this many steps per rendered frame
@@ -164,3 +173,6 @@ export const CONFIG = {
   audioVolume: 0.8,        // web sounds + wind, 0 = silent
   tapCooldown: 0.12,       // s: min time between hand-tap pulses per hand (no buzzing while scraping)    // 0..1 multiplier on every pulse
 };
+
+// ?mode=v27 in the link = pure v27 movement (every new feature off). Permanent; see v27Mode above.
+if (typeof location !== 'undefined' && /[?&]mode=v27(?![\w-])/.test(location.search || '')) CONFIG.v27Mode = true;

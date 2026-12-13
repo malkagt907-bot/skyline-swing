@@ -8,11 +8,11 @@ import { CONFIG } from '../config.js';
 
 export function createPerfHud(domEl) {
   const canvas = document.createElement('canvas');
-  canvas.width = 256; canvas.height = 160;
+  canvas.width = 384; canvas.height = 272;   // v29: room for the mode line + speed ledger
   const ctx = canvas.getContext('2d');
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.075), new THREE.MeshBasicMaterial({ map: tex, fog: false }));
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.099), new THREE.MeshBasicMaterial({ map: tex, fog: false }));
   panel.position.set(0, 0.07, 0.06);   // above the left controller, tilted toward the face
   panel.rotation.x = -0.7;
 
@@ -34,12 +34,15 @@ export function createPerfHud(domEl) {
       `draws ${calls}  tris ${(tris / 1000).toFixed(1)}k`,
       `physics ${physMs.toFixed(2)} ms`,
     ];
-    if (extra) lines.push(extra);
+    // extra: a string or a function returning one ('\n' = more lines); a function is only called
+    // when the HUD redraws (no strings built every frame)
+    const ex = typeof extra === 'function' ? extra() : extra;
+    if (ex) lines.push(...String(ex).split('\n'));
     if (inXR) {
-      ctx.fillStyle = '#111820'; ctx.fillRect(0, 0, 256, 160);
+      ctx.fillStyle = '#111820'; ctx.fillRect(0, 0, 384, 272);
       ctx.fillStyle = fps < 70 ? '#ff6b5b' : '#9cf59c';
-      ctx.font = 'bold 26px monospace';
-      lines.forEach((l, i) => ctx.fillText(l, 10, 36 + i * 36));
+      ctx.font = 'bold 22px monospace';
+      lines.forEach((l, i) => ctx.fillText(l, 10, 30 + i * 34));
       tex.needsUpdate = true;
     } else {
       domEl.textContent = lines.join('\n');

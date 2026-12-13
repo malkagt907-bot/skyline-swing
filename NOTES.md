@@ -504,3 +504,23 @@ Observation log: docs/VIDEO_ANALYSIS_swing123.md. Found: every release added web
 
 ## v28 deleted (2026-12-13)
 User asked to delete v28 (SpidyVR-style rope2 rebuild) and go back to v27. Saved as git tag `saved-v28` (code, tests and its NOTES section). Next version number: v29.
+
+## v29 (2026-12-13) — Stage 0 of the approved BattleGlide plan: v27 protection (movement unchanged)
+Approved plan: v27 swinging = the foundation, never rewritten; new features are added NEXT to it, one
+stage at a time, each behind its own switch, each tested by the user on the Quest before the next stage.
+User decisions for later stages: A/X = swing jump (let go + powerful controllable launch from the swing's
+velocity/direction); Grip on a web hand = reel in toward the web spot. Approved: Stage 0 only.
+- `CONFIG.features` (empty now; each new feature adds a switch, OFF by default) + `CONFIG.v27Mode`.
+  Link `?mode=v27` = v27Mode = every feature off (permanent comparison mode). Physics asks
+  `featureOn(cfg, name)` (src/physics/features.js). Wrist HUD line 4 = mode ("v27 mode" / "v27 (no new yet)" / "new: …").
+- Speed ledger (debug, read-only): step.js measures how much each part changes the velocity (grav = gravity+air,
+  web = ropes, pull = pull-backs/throws, rel = release pushes, hit = body collisions, hand = Gorilla hands),
+  smoothed 0.25 s, shown in g on the wrist HUD (lines 6–7). It only copies numbers; `debugLedger: false` turns it off.
+- tests/v27baseline.test.js: FINGERPRINT — the swing bot must give EXACTLY v27's numbers (12 digits, recorded
+  from untouched v27, commit affecf6), default settings AND v27 mode with every feature on; ledger on/off
+  identical. A 0.001 gravity change trips it. Never "update" these numbers to make a change pass.
+  MINIMUM benchmarks (user: minimums, not targets): plain swing chain avg ≥ 16 m/s, height kept, no street.
+- Proof: src diff vs v27 = switches, HUD and read-only ledger only; fingerprint identical; 150 tests pass.
+- Bot numbers v27 vs v28 (why v28 felt worse; plain swing, no arm): v27 16.2 m/s, holds height; v28 9.3 m/s,
+  sank to the street. v28 had removed v27's helpers (swing-height shortening + rope carry, ropeCatchKeep,
+  travel-line pivot, release boost/lift, gravity 13.5) and its rope slipped at fast swing bottoms.

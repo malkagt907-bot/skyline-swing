@@ -17,6 +17,7 @@ import { createHandViews } from './render/hands.js';
 import { createWebViews } from './render/webs.js';
 import { createPerfHud } from './render/perfHud.js';
 import { BUILD } from './version.js';
+import { modeLabel } from './physics/features.js';
 import { createDesktopMode } from './debug/desktopMode.js';
 import { createAudio } from './audio.js';
 
@@ -76,6 +77,15 @@ let bodyLower = 0, standEye = 0;
 
 function bodyLowerFor(eyeY) {
   return Math.max(0, Math.min(eyeY * (1 - CONFIG.bodyHeightRatio), eyeY - CONFIG.minEyeHeight));
+}
+
+// Wrist HUD extra lines (built only when the HUD redraws): mode, speed, and the v29 speed ledger =
+// how hard each part of the movement is changing your speed right now, in g (9.8 m/s²).
+function hudExtra() {
+  let t = `${modeLabel(CONFIG)}\nspeed ${len(rig.velocity).toFixed(1)} m/s · eye ${(renderer.xr.isPresenting ? standEye - bodyLower : CONFIG.desktopEyeHeight).toFixed(2)} m`;
+  const L = sim.ledger;
+  if (L) { const g = (x) => (x / 9.8).toFixed(1); t += `\nweb ${g(L.web)} pull ${g(L.pull)} rel ${g(L.rel)}\nhand ${g(L.hand)} hit ${g(L.hit)} grav ${g(L.grav)}`; }
+  return t;
 }
 
 function respawn() {
@@ -212,7 +222,7 @@ renderer.setAnimationLoop(() => {
   handViews.update(handWorld);
   const eye = { x: rp.x + sim.headLocal.x, y: rp.y + sim.headLocal.y, z: rp.z + sim.headLocal.z };
   webViews.update(frameDt, webs, handWorld, targets, eye);
-  hud.update(frameDt, physicsMs, renderer.info, inXR, `speed ${len(rig.velocity).toFixed(1)} m/s · eye ${(inXR ? standEye - bodyLower : CONFIG.desktopEyeHeight).toFixed(2)} m`);
+  hud.update(frameDt, physicsMs, renderer.info, inXR, hudExtra);
 
   renderer.render(scene, camera);
 });

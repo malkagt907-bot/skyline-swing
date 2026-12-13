@@ -72,7 +72,7 @@ export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp 
     }
     if (oldWeb) { oldT -= FRAME; if (oldT <= 0) { releaseWeb(oldWeb, rig.velocity, cfg, rig); oldWeb = null; } }
     runFrame(s, FRAME); t += FRAME;
-    if (path) path.push({ t, y: rig.position.y, vx: rig.velocity.x, vy: rig.velocity.y, vz: rig.velocity.z, webs: s.webs.map(w => +w.active).join(""), taut: s.webs.map(w => +w.taut).join("") });
+    if (path) path.push({ t, y: rig.position.y, vx: rig.velocity.x, vy: rig.velocity.y, vz: rig.velocity.z, webs: s.webs.map(w => +w.active).join(""), taut: s.webs.map(w => +w.taut).join(""), ledger: s.ledger ? { web: s.ledger.web, pull: s.ledger.pull, rel: s.ledger.rel, hit: s.ledger.hit, grav: s.ledger.grav } : null });
     if (t <= FRAME * 1.5) hist.length = 0, hist.push({ x: prevV.x, y: prevV.y, z: prevV.z });
     if (trace && t >= trace[0] && t <= trace[1] && held >= 0) { const w = s.webs[held]; const c = v3(rig.position.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z); log.push(`   t${t.toFixed(3)} y${rig.position.y.toFixed(3)} vy${rig.velocity.y.toFixed(2)} vz${rig.velocity.z.toFixed(2)} gr${+rig.grounded} L${w.length.toFixed(2)} tgt${w.targetLength.toFixed(2)} d${Math.hypot(w.anchor.x-c.x,w.anchor.y-c.y,w.anchor.z-c.z).toFixed(2)} taut${+w.taut} pull${w.pull.toFixed(2)} zip${+w.zip} hold${+w.holding} piv(${w.anchor.x.toFixed(1)},${w.anchor.y.toFixed(1)},${w.anchor.z.toFixed(1)}) nW${w.nWraps}`); }
     const v = rig.velocity, sp = len(v);
