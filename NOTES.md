@@ -477,25 +477,5 @@ Online: no source describes BattleGlide's pull/look controls (store pages only).
   look-at = throw, chain bot). Browser: look away → web kept 10.7 → 19.6 m/s; look at web → thrown, web off.
 - Not tested on a headset.
 
-## 2026-12-13 — v24: one smooth curve (user's picture 1) + new videos
-User: "the Spider-Man movement is not bad but not good… copy the videos (PULLING MOVEMENT, SWING+PULL
-MOVEMENT)… make it move like picture 1" (a hand-drawn smooth curve: low, S-rise, rounded top, gentle down).
-Videos (4 fps sheets): PULLING = two webs at a door/window you look at → a smooth ~1 s flight that slows
-and stops at the spot. SWING+PULL = long street swings; two webs at a building's top edge → up and OVER,
-arcing high, then down onto the roof.
-Measured (tests/pathProbe.mjs): v23 throw = 11.5 g kick then heavy air-braking (30 → 15 m/s), and a
-two-web pull at a roof edge hit the top of the wall (70° corner) instead of going over.
-- Throw rebuilt as a guided quintic curve (web.js guidePlan/guideEval): starts with your current
-  position/velocity/acceleration (+ zipStartTug 20 m/s² so it answers at once), ends at the target with
-  a chosen velocity: OVER edge = zipOverSpeed 5 forward + zipOverRise 1.5 up, aimed zipOverIn 1.2 m past the
-  edge, gravity at the end (seamless into the fall onto the roof); WALL = 1.5 m/s into it (stops there);
-  farther than zipMaxReach 35 m = carried 35 m then free. Time = distance / avg speed (zipSpeedMin 9 +3 per
-  m/s, max 16), lengthened until the push ≤ zipGuideMaxAccel 45 m/s² (×1.6 for hard pulls). Body follows
-  the curve (zipGuideKv 30, zipGuideKp 4); ends if you hit something. Removed: zipSolve/zipPush/zipArrive
-  and their config. Result: throws peak 3–6 g, jerk ≤1.2 g (was 11.5 g / 4.8 g); roof-edge pull goes over.
-- Release boost (1.5 m/s) spread over webReleaseBoostTime 0.2 s (was a one-frame pop).
-- Respawn cancels a throw/pull in progress.
-- Swing itself measured smooth (≤1.8°/frame turning); chain bot: 229 m avg, peak 4.3 g, floor+wall 0.0.
-- Tests 130 pass (2 updated: the throw now builds without a kick; a mid-swing throw first carries on
-  your way, then bends to the spot). Browser: throw rose smoothly to its top speed and stopped at the spot.
-- Not tested on a headset.
+## 2026-12-13 — v24 removed (user: "delete the last version")
+Back to v23. v24 (smooth guided-curve throw, picture 1) is kept only as git tag `saved-v24`. Never reuse the number v24 (the headset may cache it); next publish = v25.

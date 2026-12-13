@@ -342,7 +342,7 @@ test('web pull: yanking the web hand back launches you toward the anchor', () =>
   const { s, anchor } = pullSetup();
   const d0 = dist(v3(0, 20.2, 0), anchor);
   yank(s, 3, 0.2);                            // a 60 cm, 3 m/s yank
-  run(s, 0.5);                                // v21: the pull-back is measured (0.1 s); v24: then the throw builds smoothly (no kick)
+  run(s, 0.25);                               // v21: the pull-back is measured (0.1 s), then the throw's push builds
   const sp = towardSpeed(s, anchor);
   assert.ok(sp > 5, `launched toward the anchor at ${sp.toFixed(1)} m/s`);
   run(s, 1);

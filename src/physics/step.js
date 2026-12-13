@@ -8,7 +8,7 @@ import { v3, set } from './vec.js';
 import { updateHandTracker } from './handTracker.js';
 import { integrateBody, collideBody } from './locomotion.js';
 import { createGorillaState, gorillaHands } from './gorilla.js';
-import { applyWeb, pullInput, yankBack, zipThrowSpeed, guidePlan, guideEval, guidePeakAccel, newGuide, detachWeb } from './web.js';
+import { applyWeb, pullInput, yankBack, zipThrowSpeed, zipPlanTime, zipSolve, zipPush, detachWeb } from './web.js';
 import { updateWrap } from './ropeWrap.js';
 import { raycast } from './collision.js';
 
@@ -18,11 +18,12 @@ export function createSimState(rig, hands, webs, world, cfg) {
     gorilla: createGorillaState(cfg.handVelocitySmoothingFrames),
     zipPending: -1, zipPendingT: 0, zipPendingBack: 0,    // a pull-back waiting a moment for the other hand (two-web throw)
     zip: null,         // a throw in progress: { target, tLeft, push (s left), dvLeft, accel }
+    zipArrive: null,   // after a throw at the middle of a wall: { wx, wz, t } soft arrival at that wall
     zipGhostT: 0,      // s: hands slide (don't stop you) right after a throw
     zipEvent: -1,      // set for one frame when a pull-back acts: 0/1 = that hand, 2 = both (sounds/haptics)
     zipKind: '',       // ...'throw' (looked at the web) or 'swing' (looked away: pull along the swing)
     headFwd: v3(0, 0, -1),   // where the head looks (world, unit) — set by main.js every frame
-    swingPull: null };       // a pull along the swing in progress: { dv, t, T, webs: [i…] }
+    swingPull: null };       // a pull along the swing in progress: { dv, t, T, webs: [i…] }    // set for one frame when a throw happens: 0/1 = that hand, 2 = both (sounds/haptics)
 }
 
 const _chest = v3(), _rel = v3();
@@ -84,7 +85,7 @@ export function zipTarget(web, grid, cfg, out, from = null) {
     if (hl > 1e-3) {
       set(_o, from.x, p.y - 0.3, from.z); set(_wd, hx / hl, 0, hz / hl);
       if (raycast(grid, _o, _wd, hl, null, _wh) && _wh.t < hl - 0.5) {
-        set(out, _wh.point.x + _wd.x * cfg.zipOverIn, p.y + cfg.zipOverClear, _wh.point.z + _wd.z * cfg.zipOverIn);
+        set(out, _wh.point.x + _wd.x * 0.5, p.y + cfg.zipOverClear, _wh.point.z + _wd.z * 0.5);
         return 'over';
       }
     }
@@ -95,7 +96,7 @@ export function zipTarget(web, grid, cfg, out, from = null) {
   for (let h = 0.5; h <= cfg.zipEdgeHeight + 1e-6; h += 0.5) {
     set(_o, p.x + wx * 0.6, p.y + h, p.z + wz * 0.6);
     if (!raycast(grid, _o, _wd, 1.2, null, _wh)) {          // the wall ends below this height: an edge
-      set(out, p.x - wx * cfg.zipOverIn, p.y + h - 0.25 + cfg.zipOverClear, p.z - wz * cfg.zipOverIn);
+      set(out, p.x + wx * 0.3, p.y + h - 0.25 + cfg.zipOverClear, p.z + wz * 0.3);
       return 'over';
     }
   }
@@ -103,7 +104,7 @@ export function zipTarget(web, grid, cfg, out, from = null) {
   return 'wall';
 }
 
-const _tA = v3(), _tB = v3(), _v1 = v3(), _a0 = v3(), _a1 = v3(), _gp = v3(), _gv = v3();
+const _tA = v3(), _tB = v3();
 /**
  * A pull-back of a web hand (v23, the user: "if I'm looking at the web it pulls me to the place; if
  * I'm not looking at it, it pulls me straight to keep the swing"; seen in BattleGlide, e.g. VIDEO 3
@@ -166,34 +167,16 @@ function doZip(s, i, back, both) {
     const kindB = zipTarget(webs[1 - i], world.grid, cfg, _tB, _chest);
     set(_tA, (_tA.x + _tB.x) / 2, (_tA.y + _tB.y) / 2, (_tA.z + _tB.z) / 2);
     kind = kindA === 'over' && kindB === 'over' ? 'over' : 'wall';
-    speed *= cfg.zipTwoWebScale;
+    speed = Math.min(cfg.zipSpeedMax * cfg.zipTwoWebScale, speed * cfg.zipTwoWebScale);
   }
   const wall = kind === 'wall' ? (kindA === 'wall' ? webs[i] : webs[1 - i]) : null;
-  // reach: a web farther than zipMaxReach — you're carried that far toward it, then fly on free
-  let dx = _tA.x - _chest.x, dy = _tA.y - _chest.y, dz = _tA.z - _chest.z, d = Math.hypot(dx, dy, dz);
-  if (d > cfg.zipMaxReach) { const k = cfg.zipMaxReach / d; dx *= k; dy *= k; dz *= k; d = cfg.zipMaxReach; set(_tA, _chest.x + dx, _chest.y + dy, _chest.z + dz); kind = 'free'; }
-  // arrival: OVER an edge → moving on over the roof, a little up, falling free (the rounded top of
-  // picture 1, then down onto the roof); at a WALL → touching it gently; far web → on at speed
-  const hl = Math.hypot(dx, dz) || 1, G = cfg.gravity;
-  if (kind === 'over') { set(_v1, dx / hl * cfg.zipOverSpeed, cfg.zipOverRise, dz / hl * cfg.zipOverSpeed); set(_a1, 0, G, 0); }
-  else if (kind === 'wall') { const nh = Math.hypot(wall.normal.x, wall.normal.z) || 1; set(_v1, -wall.normal.x / nh * cfg.zipWallTouchSpeed, 0, -wall.normal.z / nh * cfg.zipWallTouchSpeed); set(_a1, 0, 0, 0); }
-  else { set(_v1, dx / d * speed, dy / d * speed, dz / d * speed); set(_a1, 0, G, 0); }
-  // start: as you move now, plus an immediate gentle tug toward the target (zipStartTug) so the
-  // pull answers your arm at once (then it builds smoothly)
-  const tug = cfg.zipStartTug / d;
-  set(_a0, dx * tug, (rig.grounded ? 0 : G) + dy * tug, dz * tug);
-  // time: distance / average speed (harder pull-back = faster), made longer if the push would be
-  // harder than zipGuideMaxAccel (a harder pull-back allows a harder push, up to zipGuideHardScale×)
-  const plan = s.zip = newGuide();
-  const aMax = cfg.zipGuideMaxAccel * Math.min(cfg.zipGuideHardScale, Math.max(1, speed / cfg.zipSpeedMin));
-  let T = Math.max(cfg.zipMinTime, d / Math.max(1, speed));
-  for (let it = 0; it < 4; it++) {
-    guidePlan(_chest, rig.velocity, _a0, _tA, _v1, _a1, T, plan);
-    const pk = guidePeakAccel(plan, G);
-    if (pk <= aMax * 1.02) break;
-    T *= Math.sqrt(pk / aMax);
-  }
-  s.zipGhostT = T;
+  const t = zipPlanTime(_chest, _tA, speed, cfg, kind === 'over');
+  // a harder pull-back also pushes harder (still soft-started): accel scales with the throw speed
+  const accel = cfg.zipAccel * Math.min(2, Math.max(1, speed / cfg.zipSpeedMin));
+  s.zip = { vReq: zipSolve(_chest, rig.velocity, _tA, t, cfg, v3(), accel), push: cfg.zipPushTime, dvLeft: cfg.zipMaxDeltaV, accel };
+  const nh = wall ? Math.hypot(wall.normal.x, wall.normal.z) : 0;
+  s.zipArrive = wall && nh > 1e-6 && Math.abs(wall.normal.y) < 0.5 ? { wx: wall.normal.x / nh, wz: wall.normal.z / nh, t: t + cfg.zipArriveExtra } : null;
+  s.zipGhostT = Math.min(t, cfg.zipHandGhostTime);
   detachWeb(webs[i]); if (both) detachWeb(webs[1 - i]);
   s.zipEvent = both ? 2 : i;
 }
@@ -211,24 +194,21 @@ export function physicsStep(s, dt) {
     wallAssist(webs[i], rig, _chest, world.grid, cfg, dt);
     if (webs[i].taut) swingG = false;
   }
-  // the throw: steer the body along its smooth curve (velocity follows the curve's velocity, plus a
-  // small correction toward the curve's position). Ends early if you hit something.
+  // the throw's push: steer onto the projectile path to the target, spread over zipPushTime
   if (s.zip) {
     const z = s.zip;
-    z.t = Math.min(z.T, z.t + dt);
-    guideEval(z, z.t, _gp, _gv, null);
-    const kp = cfg.zipGuideKp, f = Math.min(1, cfg.zipGuideKv * dt), v = rig.velocity;
-    v.x += (_gv.x + (_gp.x - _chest.x) * kp - v.x) * f;
-    v.y += (_gv.y + (_gp.y - _chest.y) * kp - v.y) * f;
-    v.z += (_gv.z + (_gp.z - _chest.z) * kp - v.z) * f;
-    if (z.t >= z.T || rig.wallHit) s.zip = null;
+    z.push -= dt;
+    // smooth start: the push's strength ramps up over zipRampTime (no sudden kick), then holds
+    const ramp = Math.min(1, (cfg.zipPushTime - z.push) / cfg.zipRampTime);
+    if (z.push >= -1e-9 && z.dvLeft > 0) z.dvLeft -= zipPush(rig.velocity, z.vReq, Math.min(z.dvLeft, z.accel * ramp * dt));
+    if (z.push <= 0) s.zip = null;
   }
-  if (s.swingPull) swingPullStep(s, dt);
-  // release boost, spread evenly over webReleaseBoostTime along your travel (a push, not a pop)
-  if (rig.boostLeft > 0) {
-    const v = rig.velocity, sp = Math.hypot(v.x, v.y, v.z), dv = Math.min(rig.boostLeft, cfg.webReleaseBoost / cfg.webReleaseBoostTime * dt);
-    rig.boostLeft -= dv;
-    if (sp > 1e-3) { const k = (sp + dv) / sp; v.x *= k; v.y *= k; v.z *= k; }
+  if (s.swingPull) { set(_chest, rig.position.x + s.headLocal.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z + s.headLocal.z); swingPullStep(s, dt); }
+  // soft arrival at the wall a throw was aimed at (stop at the spot; the hands can then grab it)
+  if (s.zipArrive) {
+    s.zipArrive.t -= dt;
+    if (s.zipArrive.t <= 0) s.zipArrive = null;
+    else brakeIntoWall(rig, _chest, s.zipArrive.wx, s.zipArrive.wz, cfg.zipWallTouchSpeed, cfg.swingWallMargin, cfg.zipWallBrake, world.grid, dt);
   }
   collideBody(rig, s.headLocal, world, cfg);
 }
