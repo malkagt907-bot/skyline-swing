@@ -607,3 +607,14 @@ off; Gorilla = "the version we started work on the webs" = approved 12-10, commi
   catch (ropeCatchKeep had no effect): 17.5–21.9 m/s from 15–35 m (was 15.2–17.2), height kept, 4.0–4.6 g.
 - Pull: 8.5 + 2/(m/s) ≤ 12.5, direction + 0.45 up + 0.5 along where you look (level), 0.35 s; both hands × 1.45.
 - Tests +2 (mid-air hang, pull up/two hands); 169 pass. Tag checkpoint-before-v34. Not tested on the Quest by Claude.
+
+## v35 (2026-12-13) — video 21:16 (pressed into a building corner, stuck) + "pull: less delay"
+- Video: ~4–9 s pressed against a grey building's corner, web bent round it, view clipping the wall, then stuck.
+  Corner stress test (tests/cornerStress.mjs: 300 random swings beside a 20×20×60 m building): head never inside,
+  rope never through (all versions) — but ENDED STUCK AT A WALL: v27 21, v33 17, v34 74 runs. Cause = v34's pivot
+  slide on every backswing: it pulled you over to the wall and left you hanging there. Fix: pivotHomeBack false
+  (slide only when nearly stopped, < 2 m/s) → 23/300 (= v27); the mid-air hang (v34 bug) is still fixed. Also: no
+  slide while the rope is wrapped round a corner (nWraps > 0).
+- Pull delay: hand-start → pull 139 → 69 ms (pullHandPairWindow 0.04, was zipPairWindow 0.1); push front-loaded
+  (share 1 − (1 − u)², strongest at once) over 0.25 s (sine bump over 0.35 s): half the push at 142 ms (was 314).
+- Tests +2; 171 pass. Tag checkpoint-before-v35. Open: user says it "doesn't feel like Spider-Man" — asked what.

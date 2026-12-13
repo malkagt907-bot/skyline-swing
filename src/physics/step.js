@@ -247,7 +247,7 @@ function doHandPull(s, i, back, both) {
   const dv = Math.min(cfg.pullHandMax, cfg.pullHandMin + Math.max(0, back - cfg.pullHandYankMin) * cfg.pullHandPerYank) * (both ? (cfg.pullHandTwoScale || cfg.zipTwoWebScale) : 1);
   // the push carries your weight while it acts (like the web you let go of did): otherwise gravity eats
   // its upward part during those 0.3 s (v30: 8 cm hop from the ground, a sag in the air)
-  s.handPull = { x, y, z, dv, t: 0, T: cfg.pullHandTime, carry: true };
+  s.handPull = { x, y, z, dv, t: 0, T: cfg.pullHandTime, carry: true, front: !!cfg.pullHandFront };
   for (const k of both ? [i, 1 - i] : [i]) { copy(s.dropped[k], webs[k].visualAnchor); detachWeb(webs[k]); }
   s.dropEvent = both ? 2 : i;
   s.zipGhostT = Math.max(s.zipGhostT, cfg.zipHandGhostTime);   // hands on the floor/walls don't stop the push
@@ -259,7 +259,10 @@ function handPullStep(s, dt) {
   const p = s.handPull, v = s.rig.velocity;
   const t0 = p.t, t1 = Math.min(p.T, p.t + dt);
   p.t = t1;
-  const k = p.dv * (Math.cos(Math.PI * t0 / p.T) - Math.cos(Math.PI * t1 / p.T)) / 2;
+  // v35 (user: "less delay"): front-loaded — strongest at once, fading smoothly to 0 (share given by time u
+  // = 1 − (1 − u)²). v30–v34 used a sine bump: it started at 0 and only half was given after T/2.
+  const F = (u) => (p.front ? 1 - (1 - u) * (1 - u) : (1 - Math.cos(Math.PI * u)) / 2);
+  const k = p.dv * (F(t1 / p.T) - F(t0 / p.T));
   v.x += p.x * k; v.y += p.y * k; v.z += p.z * k;
   if (p.carry) v.y -= s.bodyCfg.gravity * (t1 - t0);
   if (p.t >= p.T) s.handPull = null;
@@ -396,7 +399,7 @@ export function runFrame(s, frameDt) {
       const a = backs[0] >= yMin, b = backs[1] >= yMin;
       // a pull-back starts: measure it for zipPairWindow (its peak speed = the throw's strength), and
       // the other hand may join in that time (two-web throw)
-      if (a || b) { const i = a && b ? (backs[0] >= backs[1] ? 0 : 1) : a ? 0 : 1; s.zipPending = i; s.zipPendingT = cfg.zipPairWindow; s.zipPendingBack = backs[i];
+      if (a || b) { const i = a && b ? (backs[0] >= backs[1] ? 0 : 1) : a ? 0 : 1; s.zipPending = i; s.zipPendingT = featureOn(cfg, 'pullHand') ? cfg.pullHandPairWindow : cfg.zipPairWindow; s.zipPendingBack = backs[i];
         if (a && b) s.zipPendingBoth = true; else s.zipPendingBoth = false; }
     }
   }
@@ -435,11 +438,11 @@ export function runFrame(s, frameDt) {
       if (!w.active) { w.travel = null; continue; }
       // the way you were going when this web took you (horizontal), kept for the web's life
       if (!w.travel) { const hv = Math.hypot(v.x, v.z); w.travel = hv > 1 ? { x: v.x / hv, z: v.z / hv } : { x: 0, z: 0 }; }
-      if (w.zip || r.grounded) continue;
+      if (w.zip || r.grounded || w.nWraps > 0) continue;   // v35: never while the rope bends round a corner
       const va = w.visualAnchor, a = w.anchor;
       const gx = va.x - a.x, gy = va.y - a.y, gz = va.z - a.z, gap = Math.hypot(gx, gy, gz);
       if (gap < 0.05) continue;
-      const back = v.x * w.travel.x + v.z * w.travel.z < -0.5;   // swinging BACK the way you came (the swing died)
+      const back = cfg.pivotHomeBack !== false && v.x * w.travel.x + v.z * w.travel.z < -0.5;   // swinging BACK the way you came
       if (!back && sp > cfg.pivotHomeSlow) continue;
       const st = Math.min(gap, cfg.pivotHomeSpeed * frameDt) / gap;
       set(a, a.x + gx * st, a.y + gy * st, a.z + gz * st);

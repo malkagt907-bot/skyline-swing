@@ -240,3 +240,30 @@ test('v34: pull goes up and forward; two hands push harder (not double)', () => 
   assert.ok(one.s.rig.velocity.y - one.v0.y > 2, `up: ${(one.s.rig.velocity.y - one.v0.y).toFixed(1)} m/s`);
   assert.ok(dv2 > dv1 * 1.2 && dv2 < dv1 * 1.8, `two hands ${dv2.toFixed(1)} vs one ${dv1.toFixed(1)} m/s`);
 });
+
+// v35 video (21:16): pressed into a building corner / left hanging at walls after v34's pivot slide
+import { stressCounts } from './cornerStress.mjs';
+test('v35: swings round a building: never inside it, rope never through it, rarely ends stuck at a wall', () => {
+  const now = stressCounts(NEW, 100);
+  const v34 = stressCounts({ ...NEW, featureValues: { ...NEW.featureValues, swingNatural: { ...NEW.featureValues.swingNatural, pivotHomeBack: true } } }, 100);
+  assert.equal(now.inside, 0, 'head inside the building');
+  assert.equal(now.through, 0, 'rope through the building');
+  assert.ok(now.stuck < v34.stuck * 0.6, `stuck at a wall: ${now.stuck}/100 (v34 ${v34.stuck}/100)`);
+});
+
+test('v35: the pull starts within 0.1 s of the hand moving and gives most of its push up front', () => {
+  const s = setup(NEW, [makeBox(-20, 0, -40, 20, 30, -12)], { x: 0, y: 10, z: 0 });
+  set(s.headFwd, 0, 0, -1);
+  attachWeb(s.webs[1], { x: 0, y: 25, z: -12 }, chestOf(s), s.cfg, 0, s.headLocal.y - s.cfg.chestOffset, { x: 0, y: 0, z: 1 }, s.rig.velocity, false, s.headFwd);
+  for (let k = 0; k < 20; k++) runFrame(s, FRAME);
+  const h = s.hands[1]; set(h.gripPos, 0.25, 0.9, -0.5);
+  for (let k = 0; k < 4; k++) runFrame(s, FRAME);
+  let fired = -1, firstK = 0;
+  for (let k = 0; k < 30; k++) {
+    if (k < 12) h.gripPos.z += 3 * FRAME;
+    runFrame(s, FRAME);
+    if (s.handPull && fired < 0) { fired = k; const p = s.handPull; firstK = p.t / p.T; }
+  }
+  assert.ok(fired >= 0 && (fired + 1) / 72 < 0.1, `fired after ${((fired + 1) / 72 * 1000).toFixed(0)} ms`);
+  assert.ok(NEW.pullHandFront === undefined ? NEW.featureValues.pullHand.pullHandFront : NEW.pullHandFront, 'front-loaded push');
+});

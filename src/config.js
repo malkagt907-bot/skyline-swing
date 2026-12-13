@@ -33,6 +33,8 @@ export const CONFIG = {
       autoShortenSpeed: 4.5,             // v34: 6 → 4.5 (street lift: "you see really fast you get up")
       pivotHomeSpeed: 8,                 // v34: m/s — a hidden swing point slides to the real web spot when you swing back…
       pivotHomeSlow: 2,
+      pivotHomeBack: false,              // v35: NOT on every backswing (v34) — that pulled you to the wall and left you stuck there
+                                         //   (corner stress test: stuck at a wall 74/300 runs; slow-only 23, v27 21)
       ropeCatchDecel: 30,                // v34: softer rope catch (40) — smoother
       webReleaseBoost: 2.25,             // v34: letting go of a tight web adds this along your travel (1.5) — "easier to get faster"
       webReleaseLift: 5,                 // v34: …and this up when you let go rising (4). Bot sweep (boost × lift × catch): 2.25/5/30 =
@@ -48,7 +50,9 @@ export const CONFIG = {
       pullHandTwoScale: 1.45,            // v34: both hands pulled back together = this × (strong, not double)
       pullHandUp: 0.45,                  // v34: direction gets this much extra UP…
       pullHandFwd: 0.5,                  //   …and this much along where you look (level): "more up and far"
-      pullHandTime: 0.35,                // s: the push is spread over this long (smooth, no kick); it carries your weight meanwhile
+      pullHandTime: 0.25,                // s: the push lasts this long; it carries your weight meanwhile (v34 0.35)
+      pullHandFront: true,               // v35: full push at once, fading smoothly (was a sine bump: slow start = "delay")
+      pullHandPairWindow: 0.04,          // v35: s — wait for the other hand to join (two-hand pull) (zipPairWindow 0.1)
       pullHandHandShare: 0.6,            // v31: direction = toward the web + this × the way your hand pulls (your hand steers it)
       pullHandGroundUp: 0.5,             // on the ground the push goes at least this much upward (lifts you)
       pullDropTime: 0.7 },               // s: the let-go web falls and fades over this long
