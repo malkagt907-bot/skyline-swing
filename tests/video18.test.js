@@ -1,3 +1,4 @@
+import './v27mode.mjs';   // v30: this file tests v27 movement (see v27mode.mjs)
 // v18: the bugs seen in the Quest video of v17 (2026-12-12), each rebuilt in the real per-frame physics.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,3 +1,4 @@
+import './v27mode.mjs';   // v30: this file tests v27 movement (see v27mode.mjs)
 // v26: swing ends from the bug videos + the Spider-Man reference videos (see NOTES.md v26).
 import test from 'node:test';
 import assert from 'node:assert';

@@ -1,3 +1,4 @@
+import './v27mode.mjs';   // v30: this file tests v27 movement (see v27mode.mjs)
 // v21 ZIP THROW (user's reference videos "copy movement 1-3" + answers, docs/VIDEO_ANALYSIS_copy_movement.md):
 // a small pull-back of the web hand throws you toward the web spot and the web lets go.
 // Harder = faster. Roof edge near → up and over onto the roof. Middle of a wall → arrive softly.

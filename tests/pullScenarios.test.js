@@ -1,3 +1,4 @@
+import './v27mode.mjs';   // v30: this file tests v27 movement (see v27mode.mjs)
 // Web rebuild (v16) acceptance tests: shooting/attaching, and PULLING in every situation.
 // Pull input = Grip held on the web hand, through the real per-frame physics (runFrame).
 import { test } from 'node:test';

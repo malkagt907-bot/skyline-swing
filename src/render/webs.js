@@ -12,6 +12,7 @@ const MAXP = SEG + 1 + MAX_WRAPS + 1;  // + every wrap corner + the anchor
 const W_SLACK = 0.028, W_TIGHT = 0.018; // ribbon width (m)
 const C_SLACK = new THREE.Color(0xd8d8d8), C_TIGHT = new THREE.Color(0xffffff);
 const MISS_TIME = 0.18;
+const DROP_SEG = 10;                  // v30: points on a let-go (falling) web
 
 export function createWebViews(scene) {
   const make = () => {
@@ -38,9 +39,24 @@ export function createWebViews(scene) {
     const miss = new THREE.Line(missGeo, new THREE.LineBasicMaterial({ color: 0xbbbbbb }));
     miss.frustumCulled = false; miss.visible = false;
     scene.add(miss);
-    return { line, splat, reticle, miss, missT: 0, missDir: new THREE.Vector3() };
+
+    // v30: a web let go by a pull falls away and fades (its stuck end stays, the free end drops)
+    const dropGeo = new THREE.BufferGeometry();
+    dropGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((DROP_SEG + 1) * 3), 3));
+    const drop = new THREE.Line(dropGeo, new THREE.LineBasicMaterial({ color: 0xf0f0f0, transparent: true, opacity: 1 }));
+    drop.frustumCulled = false; drop.visible = false;
+    scene.add(drop);
+    return { line, splat, reticle, miss, missT: 0, missDir: new THREE.Vector3(),
+      drop, dropT: 1, dropTime: 1, dropA: new THREE.Vector3(), dropH: new THREE.Vector3() };
   };
   const views = [make(), make()];
+
+  /** v30: the web of hand i was let go by a pull: it falls from `hand` and fades over `time` s. */
+  function showDrop(i, anchor, hand, time = 0.7) {
+    const v = views[i];
+    v.dropT = 0; v.dropTime = time;
+    v.dropA.set(anchor.x, anchor.y, anchor.z); v.dropH.set(hand.x, hand.y, hand.z);
+  }
 
   /** Start the retracting miss strand for hand i. */
   function showMiss(i, dir) {
@@ -102,6 +118,20 @@ export function createWebViews(scene) {
         p.needsUpdate = true;
         v.miss.visible = true;
       } else v.miss.visible = false;
+
+      // Dropped web (v30): free end falls under gravity, the strand sags and fades out
+      if (v.dropT < v.dropTime) {
+        v.dropT += dt;
+        const f = Math.min(1, v.dropT / v.dropTime), fall = 0.5 * 9.8 * v.dropT * v.dropT;
+        const p = v.drop.geometry.attributes.position, A = v.dropA, H = v.dropH;
+        for (let k = 0; k <= DROP_SEG; k++) {
+          const t = k / DROP_SEG;   // 0 = stuck end, 1 = free end
+          p.setXYZ(k, A.x + (H.x - A.x) * t, A.y + (H.y - A.y) * t - fall * t * t - 1.5 * f * 4 * t * (1 - t), A.z + (H.z - A.z) * t);
+        }
+        p.needsUpdate = true;
+        v.drop.material.opacity = 1 - f;
+        v.drop.visible = f < 1;
+      } else v.drop.visible = false;
     }
   }
 
@@ -124,5 +154,5 @@ export function createWebViews(scene) {
     p.needsUpdate = true;
   }
 
-  return { update, showMiss };
+  return { update, showMiss, showDrop };
 }

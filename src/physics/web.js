@@ -26,6 +26,7 @@
 import { v3, set, copy, sub, scale, addScaled, dot, len, dist, normalize } from './vec.js';
 import { createWraps, ropePivot } from './ropeWrap.js';
 import { integrateBody } from './locomotion.js';
+import { featureOn } from './features.js';
 
 export function createWeb(side) {
   return { side, active: false, anchor: v3(), visualAnchor: v3(), normal: v3(0, 1, 0),
@@ -49,8 +50,9 @@ export function createWeb(side) {
  * ground, the rope shortens (autoShortenSpeed) to targetLength. `ropeToFeet` = chest → feet.
  * `surfaceNormal` + `vel`: the wall pivot assist (pivot moved sideways over your line of travel).
  */
-export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 1.2, surfaceNormal = null, vel = null, grounded = false) {
+export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 1.2, surfaceNormal = null, vel = null, grounded = false, look = null) {
   web.active = true;
+  web.groundShot = false;
   web.pulled = false; web.zip = false; web.travelPivot = false;
   web.nWraps = 0; web.wrapLen = 0; web.prevOk = false; web.tension = 0; web.holding = false; web.pull = 0; web.yank = 0; web.yankT = 0; web.age = 0;
   if (surfaceNormal) copy(web.normal, surfaceNormal); else set(web.normal, 0, 1, 0);
@@ -65,22 +67,10 @@ export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 
     web.length = Math.max(cfg.minRopeLength, dist(point, web.anchor) + cfg.webGroundSlack);
     web.targetLength = web.length;
     web.taut = false; web.caught = 0;
+    web.groundShot = featureOn(cfg, 'swingMiddle');   // v30: becomes a swing rope when you leave the ground moving (step.js)
     return;
   }
-  if (hs > cfg.pivotTravelMinSpeed && cfg.wallPivotAssist > 0 && (!surfaceNormal || surfaceNormal.y < 0.5)) {
-    // Travel-line pivot: remove the forward part of (you − anchor), move the pivot by the sideways rest.
-    let fx = vel.x / hs, fz = vel.z / hs;
-    const nl = surfaceNormal ? Math.hypot(surfaceNormal.x, surfaceNormal.z) : 0;
-    if (nl > 0.5) {
-      const nx = surfaceNormal.x / nl, nz = surfaceNormal.z / nl, vn = nx * fx + nz * fz;
-      if (Math.abs(vn) > 0.7) { fx = nx; fz = nz; }          // web on the face in front of you
-      else { fx -= nx * vn; fz -= nz * vn; const fl = Math.hypot(fx, fz); fx /= fl; fz /= fl; } // side wall: along the street
-    }
-    const hx = point.x - anchor.x, hz = point.z - anchor.z;
-    const along = hx * fx + hz * fz;
-    addScaled(web.anchor, anchor, { x: hx - fx * along, y: 0, z: hz - fz * along }, cfg.wallPivotAssist);
-    web.travelPivot = true;
-  }
+  placePivot(web, anchor, point, cfg, surfaceNormal, vel, look);
   // v19: slow (hanging) on a wall web = the rope goes to where it really sticks, so gravity swings
   // you in to the wall and holds you against it (it used to hang you under a hidden point in mid-air,
   // as far from the wall as you shot it from). swingWallBrake eases that arrival into a soft touch.
@@ -95,6 +85,34 @@ export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 
   }
   web.taut = false;
   web.caught = 0;
+}
+
+/**
+ * Travel-line pivot (wallPivotAssist): remove the forward part of (you − anchor), move the pivot by the
+ * sideways rest, so the swing goes along your line of travel instead of into the wall. v27: only when
+ * moving faster than pivotTravelMinSpeed horizontally. v30 swingMiddle: also when moving slower
+ * sideways but faster than middleMinSpeed in any direction (falling, stepping off a roof): the line
+ * then is the way you LOOK. Hanging still: no move (rope to the real spot). Returns true if moved.
+ */
+export function placePivot(web, anchor, point, cfg, surfaceNormal, vel, look = null) {
+  if (!vel || !(cfg.wallPivotAssist > 0) || (surfaceNormal && surfaceNormal.y >= 0.5)) return false;
+  const hs = Math.hypot(vel.x, vel.z);
+  let fx, fz;
+  if (hs > cfg.pivotTravelMinSpeed) { fx = vel.x / hs; fz = vel.z / hs; }
+  else if (look && featureOn(cfg, 'swingMiddle') && len(vel) > cfg.middleMinSpeed && Math.hypot(look.x, look.z) > 0.1) {
+    const ll = Math.hypot(look.x, look.z); fx = look.x / ll; fz = look.z / ll;
+  } else return false;
+  const nl = surfaceNormal ? Math.hypot(surfaceNormal.x, surfaceNormal.z) : 0;
+  if (nl > 0.5) {
+    const nx = surfaceNormal.x / nl, nz = surfaceNormal.z / nl, vn = nx * fx + nz * fz;
+    if (Math.abs(vn) > 0.7) { fx = nx; fz = nz; }          // web on the face in front of you
+    else { fx -= nx * vn; fz -= nz * vn; const fl = Math.hypot(fx, fz); fx /= fl; fz /= fl; } // side wall: along the street
+  }
+  const hx = point.x - anchor.x, hz = point.z - anchor.z;
+  const along = hx * fx + hz * fz;
+  addScaled(web.anchor, anchor, { x: hx - fx * along, y: 0, z: hz - fz * along }, cfg.wallPivotAssist);
+  web.travelPivot = true;
+  return true;
 }
 
 export function detachWeb(web) { web.nWraps = 0; web.wrapLen = 0; web.prevOk = false; web.tension = 0; web.zip = false; web.holding = false; web.active = false; web.taut = false; web.pull = 0; web.pulled = false; web.yank = 0; web.yankT = 0; web.caught = 0; }

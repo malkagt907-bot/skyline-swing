@@ -124,7 +124,7 @@ function updateWebs(frameDt) {
     if (h.triggerPressed && !w.active) {
       if (targets[i]) {
         const chest = v3(rig.position.x + sim.headLocal.x, rig.position.y + sim.headLocal.y - CONFIG.chestOffset, rig.position.z + sim.headLocal.z);
-        attachWeb(w, targets[i].point, chest, CONFIG, world.groundY, sim.headLocal.y - CONFIG.chestOffset, targets[i].normal, rig.velocity, rig.grounded);
+        attachWeb(w, targets[i].point, chest, sim.cfg, world.groundY, sim.headLocal.y - CONFIG.chestOffset, targets[i].normal, rig.velocity, rig.grounded, sim.headFwd);
         xrInput.pulse(h.side, 0.7, 40);
         audio.shoot(); audio.attach();
       } else {
@@ -133,7 +133,7 @@ function updateWebs(frameDt) {
         xrInput.pulse(h.side, 0.15, 15);
       }
     }
-    if (h.triggerReleased && w.active) { releaseWeb(w, rig.velocity, CONFIG, rig); xrInput.pulse(h.side, 0.2, 15); audio.release(); }
+    if (h.triggerReleased && w.active) { releaseWeb(w, rig.velocity, sim.cfg, rig); xrInput.pulse(h.side, 0.2, 15); audio.release(); }
   }
   // rumble while a web pulls you (stronger pull = stronger buzz)
   reelBuzzT -= frameDt;
@@ -190,6 +190,9 @@ renderer.setAnimationLoop(() => {
   if (sim.zipEvent >= 0) {   // a web throw happened (pull-back): a firm buzz on the hand(s), the release sound
     for (let i = 0; i < 2; i++) if (sim.zipEvent === 2 || sim.zipEvent === i) xrInput.pulse(hands[i].side, sim.zipKind === 'swing' ? 0.5 : 0.8, sim.zipKind === 'swing' ? 50 : 70);
     audio.release();
+  }
+  if (sim.dropEvent >= 0) {   // v30 pullHand: the let-go web falls away and fades (from where it was stuck to your hand)
+    for (let i = 0; i < 2; i++) if (sim.dropEvent === 2 || sim.dropEvent === i) webViews.showDrop(i, sim.dropped[i], handWorld[i], sim.cfg.pullDropTime);
   }
   const physicsMs = performance.now() - t0;
   if (rig.position.y < CONFIG.fallRespawnY) respawn();

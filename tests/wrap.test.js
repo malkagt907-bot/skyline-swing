@@ -1,3 +1,4 @@
+import './v27mode.mjs';   // v30: this file tests v27 movement (see v27mode.mjs)
 // Rope wrapping around building corners (v17). Real per-frame physics (runFrame).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

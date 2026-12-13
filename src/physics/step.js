@@ -4,16 +4,26 @@
 // state = { rig, hands:[left,right], webs:[left,right], world, cfg, headLocal:{x,y,z}, accumulator }
 // Order per fixed step: gravity/drag/integrate → webs (rope + reel) → hands (push) → body collision.
 
-import { v3, set, len, scale } from './vec.js';
+import { v3, set, copy, len, scale } from './vec.js';
 import { updateHandTracker } from './handTracker.js';
 import { integrateBody, collideBody } from './locomotion.js';
 import { createGorillaState, gorillaHands } from './gorilla.js';
 import { applyWeb, pullInput, yankBack, zipThrowSpeed, zipPlanTime, zipSolve, zipPush, detachWeb } from './web.js';
 import { updateWrap } from './ropeWrap.js';
 import { raycast } from './collision.js';
+import { featureOn, effectiveConfig, gorillaConfig } from './features.js';
+import { placePivot } from './web.js';
 
 export function createSimState(rig, hands, webs, world, cfg) {
-  return { rig, hands, webs, world, cfg, headLocal: v3(0, 1.6, 0), accumulator: 0, planted: 0, pulls: [0, 0],
+  cfg = effectiveConfig(cfg);   // v30: the config + the values of every feature that is on (v27 mode: unchanged)
+  return { rig, hands, webs, world, cfg,
+    cfgG: gorillaConfig(cfg),   // v30 gorilla1210: the 12-10 Gorilla settings, used while no web is involved (null = off)
+    webMode: false,             // a web is (or was, until you land / plant a hand) carrying you: web physics
+    bodyCfg: cfg,               // settings for gravity / body / Gorilla hands this frame (cfgG or cfg)
+    handPull: null,             // v30 pullHand: a push in progress { x, y, z, dv, t, T }
+    pvel: [v3(), v3()], ppk: [0, 0],   // hand velocity at the peak of a pull-back (its direction = the push)
+    dropped: [v3(), v3()], dropEvent: -1,   // where a let-go web was stuck (visual: it falls away); event for one frame
+    headLocal: v3(0, 1.6, 0), accumulator: 0, planted: 0, pulls: [0, 0],
     renderPos: v3(rig.position.x, rig.position.y, rig.position.z),   // where to DRAW the rig this frame (see runFrame)
     gorilla: createGorillaState(cfg.handVelocitySmoothingFrames),
     zipPending: -1, zipPendingT: 0, zipPendingBack: 0,    // a pull-back waiting a moment for the other hand (two-web throw)
@@ -53,6 +63,7 @@ function settleLedger(L, frameDt) {
 }
 
 const _chest = v3(), _rel = v3();
+const len3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const _wd = v3(), _wh = { point: v3(), normal: v3(), t: 0, boxIndex: -1 };
 
 /**
@@ -158,6 +169,7 @@ function wallThrowMidSwing(s, i, both) {
 
 function doPullBack(s, i, back, both) {
   const { webs, cfg } = s;
+  if (featureOn(cfg, 'pullHand')) { doHandPull(s, i, back, both); return; }
   const a = webs[i].visualAnchor, b = both ? webs[1 - i].visualAnchor : a;
   set(_lk, (a.x + b.x) / 2 - _chest.x, (a.y + b.y) / 2 - (_chest.y + cfg.chestOffset), (a.z + b.z) / 2 - _chest.z);
   const l = Math.hypot(_lk.x, _lk.y, _lk.z) || 1, h = s.headFwd;
@@ -200,6 +212,46 @@ function swingPullStep(s, dt) {
   v.x += _sp.x * k; v.y += _sp.y * k; v.z += _sp.z * k;
 }
 
+/**
+ * v30 pullHand (user: "take your controller back like pulling something to get yourself closer; the
+ * web won't stay connected, it goes down and fades away; it works with where your hands push"; answers:
+ * fly past keeping speed, the HAND decides the direction, a small help, lifts you from the ground):
+ * a push the opposite way to the hand's pull-back motion (its velocity at the pull's peak), spread over
+ * pullHandTime as a smooth sine bump; the web(s) let go (they fall away, drawn by webs.js). Speed you
+ * have is kept: the push only adds.
+ */
+function doHandPull(s, i, back, both) {
+  const { rig, webs, cfg } = s;
+  let x = -s.pvel[i].x, y = -s.pvel[i].y, z = -s.pvel[i].z;
+  if (both) { x -= s.pvel[1 - i].x; y -= s.pvel[1 - i].y; z -= s.pvel[1 - i].z; }
+  let l = Math.hypot(x, y, z);
+  if (l < 1e-6) { const a = webs[i].visualAnchor; x = a.x - _chest.x; y = a.y - _chest.y; z = a.z - _chest.z; l = Math.hypot(x, y, z) || 1; }
+  x /= l; y /= l; z /= l;
+  if (rig.grounded && y < cfg.pullHandGroundUp) {     // from the ground: always up into the air
+    const up = cfg.pullHandGroundUp, h = Math.hypot(x, z);
+    if (h < 1e-6) { x = 0; z = 0; y = 1; } else { const k = Math.sqrt(1 - up * up) / h; x *= k; z *= k; y = up; }
+  }
+  const dv = Math.min(cfg.pullHandMax, cfg.pullHandMin + Math.max(0, back - cfg.zipYankMin) * cfg.pullHandPerYank) * (both ? cfg.zipTwoWebScale : 1);
+  // from the ground the push also carries your weight while it acts (like the web did), else gravity
+  // eats most of its upward part during those 0.2 s and you barely leave the floor (8 cm in the test)
+  s.handPull = { x, y, z, dv, t: 0, T: cfg.pullHandTime, carry: rig.grounded };
+  for (const k of both ? [i, 1 - i] : [i]) { copy(s.dropped[k], webs[k].visualAnchor); detachWeb(webs[k]); }
+  s.dropEvent = both ? 2 : i;
+  s.zipGhostT = Math.max(s.zipGhostT, cfg.zipHandGhostTime);   // hands on the floor/walls don't stop the push
+  s.zipEvent = both ? 2 : i; s.zipKind = 'throw';
+}
+
+/** One physics step of the hand pull: smooth sine bump over T, total dv, along the fixed direction. */
+function handPullStep(s, dt) {
+  const p = s.handPull, v = s.rig.velocity;
+  const t0 = p.t, t1 = Math.min(p.T, p.t + dt);
+  p.t = t1;
+  const k = p.dv * (Math.cos(Math.PI * t0 / p.T) - Math.cos(Math.PI * t1 / p.T)) / 2;
+  v.x += p.x * k; v.y += p.y * k; v.z += p.z * k;
+  if (p.carry) v.y -= s.bodyCfg.gravity * (t1 - t0);
+  if (p.t >= p.T) s.handPull = null;
+}
+
 /** Throw toward web i (or both webs: the middle of their two targets, zipTwoWebScale faster),
  *  then let go of the web(s). */
 function doZip(s, i, back, both) {
@@ -233,8 +285,9 @@ export function physicsStep(s, dt) {
   const { rig, hands, webs, world, cfg } = s;
   // Floor friction (and the heavier falling gravity) are off while a web holds or pulls you.
   rig.webPull = webs[0].taut || webs[1].taut || rig.webPulling;
+  const bc = s.bodyCfg || cfg;   // v30: 12-10 Gorilla settings when no web is involved (gorilla1210)
   mark(s);
-  integrateBody(rig, cfg, dt);
+  integrateBody(rig, bc, dt);
   book(s, 'grav');
   set(_chest, rig.position.x + s.headLocal.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z + s.headLocal.z);
   let swingG = true;   // the extra swing gravity is added once, by the first taut web
@@ -255,6 +308,7 @@ export function physicsStep(s, dt) {
     if (z.push <= 0) s.zip = null;
   }
   if (s.swingPull) { set(_chest, rig.position.x + s.headLocal.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z + s.headLocal.z); swingPullStep(s, dt); }
+  if (s.handPull) handPullStep(s, dt);
   // soft arrival at the wall a throw was aimed at (stop at the spot; the hands can then grab it)
   if (s.zipArrive) {
     s.zipArrive.t -= dt;
@@ -273,7 +327,7 @@ export function physicsStep(s, dt) {
     rig.liftLeft -= dv; rig.velocity.y += dv;
   }
   book(s, 'rel');
-  collideBody(rig, s.headLocal, world, cfg);
+  collideBody(rig, s.headLocal, world, bc);
   book(s, 'hit');
 }
 
@@ -299,7 +353,7 @@ export function runFrame(s, frameDt) {
     if (s.pulls[i] > 0) pulling++;
   }
   // Zip throw (v21): a quick pull-back of a web hand throws you toward its web and lets go of it.
-  s.zipEvent = -1;
+  s.zipEvent = -1; s.dropEvent = -1;
   if (cfg.zipThrow) {
     const backs = [0, 0];
     for (let i = 0; i < s.webs.length; i++) {
@@ -309,7 +363,10 @@ export function runFrame(s, frameDt) {
       if (!h.connected || w.age < cfg.zipArmDelay) continue;
       set(_rel, h.gripPos.x - s.headLocal.x, h.gripPos.y - (s.headLocal.y - cfg.chestOffset), h.gripPos.z - s.headLocal.z);
       backs[i] = yankBack(w, _chest, h.tracker.velocity, _rel, cfg);
+      // v30 pullHand: remember the hand's motion at the strongest moment of its pull-back (= the push direction)
+      if (backs[i] > s.ppk[i]) { s.ppk[i] = backs[i]; copy(s.pvel[i], h.tracker.velocity); }
     }
+    if (s.zipPending < 0) { for (let k = 0; k < 2; k++) if (backs[k] < cfg.zipYankMin) s.ppk[k] = 0; }
     if (s.zipPending >= 0) {
       const i = s.zipPending, o = 1 - i;
       s.zipPendingBack = Math.max(s.zipPendingBack, backs[i]);
@@ -333,9 +390,25 @@ export function runFrame(s, frameDt) {
   // touching Gorilla hand sets your speed — it used to cancel the pull every frame). Same just after a throw.
   s.rig.webPulling = pulling > 0 || s.zipGhostT > 0;
   for (const w of s.webs) w.pullShare = pulling > 1 ? 1 / pulling : 1;   // two webs share one pull strength
+  // v30 gorilla1210: is a web carrying you? (a web on, a throw/pull in progress, or flying after one
+  // until you land or plant a hand). Yes = the v27 web physics; no = the approved 12-10 Gorilla settings.
+  if (s.webs[0].active || s.webs[1].active || s.zip || s.swingPull || s.handPull) s.webMode = true;
+  else if (s.rig.grounded || s.planted > 0) s.webMode = false;
+  s.bodyCfg = s.cfgG && !s.webMode ? s.cfgG : cfg;
+  // v30 swingMiddle: a web shot while standing becomes a swing rope once you leave the ground moving
+  // (stepping/jumping off a roof): its pivot then goes over your line, like a web shot in the air.
+  if (featureOn(cfg, 'swingMiddle') && !s.rig.grounded) {
+    for (const w of s.webs) {
+      if (!w.active || !w.groundShot) continue;
+      if (len(s.rig.velocity) <= cfg.middleMinSpeed) continue;
+      w.groundShot = false;
+      set(_chest, s.rig.position.x + s.headLocal.x, s.rig.position.y + s.headLocal.y - cfg.chestOffset, s.rig.position.z + s.headLocal.z);
+      if (placePivot(w, w.visualAnchor, _chest, cfg, w.normal, s.rig.velocity, s.headFwd)) { w.length = Math.max(cfg.minRopeLength, len3(w.anchor, _chest)); w.targetLength = w.length; w.taut = false; }
+    }
+  }
   // Gorilla hands run once per rendered frame (like the original), body physics at a fixed rate.
   mark(s);
-  s.planted = gorillaHands(s.rig, s.hands, s.headLocal, s.world, cfg, s.gorilla, frameDt);
+  s.planted = gorillaHands(s.rig, s.hands, s.headLocal, s.world, s.bodyCfg, s.gorilla, frameDt);
   book(s, 'hand');
   const fixed = 1 / cfg.physicsHz;
   s.accumulator += frameDt;

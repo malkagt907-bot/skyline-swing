@@ -1,3 +1,4 @@
+import './v27mode.mjs';   // v30: this file tests v27 movement (see v27mode.mjs)
 // Movement simulations: run the real per-frame physics (72 fps frames, 120 Hz steps) with
 // scripted hand motions, the same way a player would move their arms.
 

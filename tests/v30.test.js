@@ -1,0 +1,113 @@
+// v30 features (user's answers 2026-12-13): swingNatural, swingMiddle, pullHand. Run with the game's
+// default settings (features on). v27 behaviour is checked by v27baseline.test.js (v27 mode).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { CONFIG } from '../src/config.js';
+import { set, len } from '../src/physics/vec.js';
+import { createRig, createHand } from '../src/rig.js';
+import { createGrid, makeBox } from '../src/physics/collision.js';
+import { createWeb, attachWeb } from '../src/physics/web.js';
+import { createSimState, runFrame } from '../src/physics/step.js';
+import { chain } from './chainSim.mjs';
+
+const FRAME = 1 / 72;
+const NEW = { ...CONFIG, v27Mode: false };
+
+function setup(cfg, boxes, spawn) {
+  const rig = createRig(spawn);
+  const hands = [createHand('left', cfg.handVelocitySmoothingFrames), createHand('right', cfg.handVelocitySmoothingFrames)];
+  const s = createSimState(rig, hands, [createWeb('left'), createWeb('right')], { grid: createGrid(boxes, 8), groundY: 0 }, cfg);
+  s.headLocal.y = cfg.playerEyeHeight;
+  s.hands.forEach((h, i) => { set(h.gripPos, i ? 0.25 : -0.25, 0.4, -0.2); h.connected = true; });
+  return s;
+}
+const chestOf = (s) => ({ x: s.rig.position.x + s.headLocal.x, y: s.rig.position.y + s.headLocal.y - s.cfg.chestOffset, z: s.rig.position.z + s.headLocal.z });
+
+test('all four v30 features are on in the game, each with its own switch; v27 mode turns them off', () => {
+  for (const k of ['gorilla1210', 'swingNatural', 'swingMiddle', 'pullHand']) assert.equal(CONFIG.features[k], true, k);
+  const s = setup({ ...CONFIG, v27Mode: true }, [], { x: 0, y: 0, z: 0 });
+  assert.equal(s.cfg.ropeStretch, CONFIG.ropeStretch);   // v27 mode: config untouched
+  assert.equal(s.cfgG, null);
+});
+
+for (const startY of [20, 35]) {
+  test(`swing bot, new settings (start ${startY} m): >= 16 m/s average, keeps height, never on the street, peak < 4.5 g`, () => {
+    const r = chain(NEW, { yank: 0, startY });
+    assert.ok(r.avgSp >= 16, `avg ${r.avgSp.toFixed(1)}`);
+    assert.ok(r.avgY >= startY - 6, `avg height ${r.avgY.toFixed(1)}`);
+    assert.equal(r.floorT, 0);
+    assert.ok(r.maxG < 4.5, `peak ${r.maxG.toFixed(1)} g`);
+  });
+}
+
+// The two bug videos (2026-12-13 16:34 / 16:36): web on a side wall shot while standing on a roof, then
+// stepping off slowly → v27 swung you into that wall and pinned you there.
+function stepOffRoof(cfg) {
+  const boxes = [makeBox(-30, 0, -120, -6, 40, 20),   // tall building on the left of the street
+    makeBox(4, 0, -4, 30, 15, 20)];                    // the roof you start on (right side, 15 m)
+  const s = setup(cfg, boxes, { x: 5, y: 15, z: 0 });
+  set(s.headFwd, 0, 0, -1);
+  for (let k = 0; k < 10; k++) runFrame(s, FRAME);    // stand on the roof
+  attachWeb(s.webs[0], { x: -6, y: 32, z: -14 }, chestOf(s), s.cfg, 0, s.headLocal.y - s.cfg.chestOffset, { x: 1, y: 0, z: 0 }, s.rig.velocity, s.rig.grounded, s.headFwd);
+  set(s.rig.velocity, -2, 0, -1.5);                   // walk off the roof edge, slowly
+  let minGap = Infinity, minY = Infinity, endZ = 0;
+  for (let k = 0; k < 72 * 3; k++) {
+    if (s.rig.grounded && s.rig.position.x > 4) set(s.rig.velocity, -2, s.rig.velocity.y, -1.5);   // keep walking until off
+    runFrame(s, FRAME);
+    if (s.rig.position.x < 4) minGap = Math.min(minGap, chestOf(s).x + 6);
+    minY = Math.min(minY, s.rig.position.y); endZ = s.rig.position.z;
+  }
+  return { minGap, minY, endZ };
+}
+
+test('stepping off a roof on a side-wall web: you swing down the street, not into the wall (bug videos)', () => {
+  const v27 = stepOffRoof({ ...CONFIG, v27Mode: true }), now = stepOffRoof(NEW);
+  assert.ok(v27.minGap < 1.5, `v27 reproduces the bug (swung ~10 m sideways to the wall): gap ${v27.minGap.toFixed(2)} m`);
+  assert.ok(now.minGap > v27.minGap + 5, `new stays in the street: closest to the wall ${now.minGap.toFixed(2)} m`);
+  assert.ok(now.endZ < v27.endZ, `new goes at least as far down the street (z ${now.endZ.toFixed(1)} vs ${v27.endZ.toFixed(1)})`);
+  assert.ok(now.minY > v27.minY + 1, `new keeps more height (lowest ${now.minY.toFixed(1)} m vs ${v27.minY.toFixed(1)} m)`);
+});
+
+// Pull: hanging on a web (anchor ahead and up), the hand is pulled back toward you.
+function pullFrom(cfg, { grounded = false, handDir = [0, 0, 1] } = {}) {
+  const s = setup(cfg, [makeBox(-10, 0, -30, 10, 30, -20)], { x: 0, y: grounded ? 0 : 8, z: 0 });
+  set(s.headFwd, 0, 0, -1);
+  if (grounded) for (let k = 0; k < 10; k++) runFrame(s, FRAME);
+  attachWeb(s.webs[1], { x: 0, y: 20, z: -20 }, chestOf(s), s.cfg, 0, s.headLocal.y - s.cfg.chestOffset, { x: 0, y: 0, z: 1 }, s.rig.velocity, s.rig.grounded, s.headFwd);
+  for (let k = 0; k < 15; k++) runFrame(s, FRAME);    // settle (shooting gesture ignored)
+  const v0 = { ...s.rig.velocity }, y0 = s.rig.position.y;
+  const h = s.hands[1];
+  set(h.gripPos, 0.25, 0.9, -0.6);
+  let dropped = false, maxY = y0;
+  for (let k = 0; k < 12; k++) {                      // a quick pull-back: ~3.5 m/s for 1/6 s
+    h.gripPos.x += handDir[0] * 3.5 * FRAME; h.gripPos.y += handDir[1] * 3.5 * FRAME; h.gripPos.z += handDir[2] * 3.5 * FRAME;
+    runFrame(s, FRAME);
+    if (s.dropEvent >= 0) dropped = true;
+  }
+  for (let k = 0; k < 20; k++) { runFrame(s, FRAME); maxY = Math.max(maxY, s.rig.position.y); }
+  return { s, v0, dropped, rise: maxY - y0 };
+}
+
+test('pull: hand pulled back → a small push the opposite way, the web lets go (and falls), speed kept', () => {
+  const { s, v0, dropped } = pullFrom(NEW);
+  assert.equal(s.webs[1].active, false, 'web let go');
+  assert.ok(dropped, 'drop visual event');
+  const dvz = s.rig.velocity.z - v0.z;
+  assert.ok(dvz < -3 && dvz > -9, `push toward -z (away from the hand motion): ${dvz.toFixed(2)} m/s`);
+});
+
+test('pull: the HAND decides the direction (hand pulled to the right → pushed to the left)', () => {
+  const { s, v0 } = pullFrom(NEW, { handDir: [0.7, 0, 0.7] });
+  assert.ok(s.rig.velocity.x - v0.x < -1.5, `pushed to -x: ${(s.rig.velocity.x - v0.x).toFixed(2)}`);
+});
+
+test('pull from the ground lifts you into the air', () => {
+  const { s, rise } = pullFrom(NEW, { grounded: true });
+  assert.equal(s.webs[1].active, false);
+  assert.ok(rise > 0.25 && rise < 1, `rose ${rise.toFixed(2)} m (a small hop, not a launch)`);
+});
+
+test('pull switched off (v27 mode) = the old v27 pull (no hand push)', () => {
+  const { s } = pullFrom({ ...CONFIG, v27Mode: true });
+  assert.equal(s.handPull, null);
+});

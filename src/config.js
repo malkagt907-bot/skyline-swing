@@ -8,7 +8,31 @@ export const CONFIG = {
   // turns EVERY feature off, so the game moves exactly like v27 (permanent comparison mode).
   // Physics code asks featureOn(cfg, 'name') (src/physics/features.js), never reads these directly.
   v27Mode: false,
-  features: {},            // Stage 1+ adds its switches here, e.g. swingJump, gripReel
+  // v30 (user's answers 2026-12-13): each switch is one feature; true = on in the game. The numbers each
+  // feature uses are in featureValues below (they replace the v27 value only while that feature is on).
+  features: {
+    gorilla1210: true,   // Gorilla hands EXACTLY as approved on 12-10 whenever no web is involved (gravity 9.81, push 1.5,
+                         //   max push 10, head 0.18, speed limit 32, hands always solid). Webs keep the v27 physics.
+    swingNatural: true,  // natural pendulum: stiff web (no stretch, no bouncing), no hidden rope shortening, no wall brake,
+                         //   air speed limit 30 m/s (was 20). Release push + lift kept ("go up higher" at the end).
+    swingMiddle: true,   // swing line kept toward the middle of the street at any speed (also when falling / stepping off
+                         //   a roof); gentle curves on side webs; hanging still = rope to the real spot (closer to the wall)
+    pullHand: true,      // pull-back = a SMALL push the way your hand pulls (opposite to the hand's motion), the web lets
+                         //   go and falls away, you keep your speed (fly past). Works from the ground too (lifts you).
+  },
+  featureValues: {
+    gorilla1210: { gravity: -9.81, maxSpeed: 32, overspeedDrag: 1.5, terminalVelocity: 0, airMaxSpeed: 0,
+      headRadius: 0.18, pushMultiplier: 1.5, maxPushSpeed: 10, handGhostSpeed: 0 },
+    swingNatural: { ropeStretch: 0, swingMinHeight: 0, swingWallBrake: 0, airMaxSpeed: 30 },
+    swingMiddle: { wallPivotAssist: 0.94, // the swing pivot moves 94 % of the way over your line (6 % pull to the web side = gentle curve; bot: < 0.9 loses height to the street)
+      middleMinSpeed: 1.5 },             // m/s: moving (any direction) faster than this = keep the line; slower = hanging still
+    pullHand: { pullHandMin: 4,          // m/s: push from the smallest pull-back ("small help")
+      pullHandPerYank: 1.5,              // m/s more per 1 m/s faster pull-back
+      pullHandMax: 8,                    // m/s: most from one hand (two hands × zipTwoWebScale)
+      pullHandTime: 0.2,                 // s: the push is spread over this long (smooth, no kick)
+      pullHandGroundUp: 0.5,             // on the ground the push goes at least this much upward (lifts you)
+      pullDropTime: 0.7 },               // s: the let-go web falls and fades over this long
+  },
   debugLedger: true,       // wrist HUD: which part of the movement changed your speed (read-only, changes nothing)
 
   // --- Physics driver ---

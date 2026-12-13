@@ -43,7 +43,7 @@ export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp 
           hit = null;
         }
         if (hit) {
-          attachWeb(s.webs[hand], hit.point, chest, cfg, 0, s.headLocal.y - cfg.chestOffset, hit.normal, rig.velocity);
+          attachWeb(s.webs[hand], hit.point, chest, s.cfg, 0, s.headLocal.y - cfg.chestOffset, hit.normal, rig.velocity);
           held = hand; heldT = 0; swings++; peakVy = 0; yankSp = yank;   // BattleGlide players pull the hand back on every swing
           if (verbose) log.push(`t${t.toFixed(1)} web${hand} → (${hit.point.x.toFixed(0)},${hit.point.y.toFixed(0)},${hit.point.z.toFixed(0)}) from x${rig.position.x.toFixed(1)} y${rig.position.y.toFixed(0)} z${rig.position.z.toFixed(0)} v${len(rig.velocity).toFixed(0)} pivot x${s.webs[hand].anchor.x.toFixed(1)}`);
         } else { misses++; air = 0.2; }
@@ -65,12 +65,12 @@ export function chain(cfg = CONFIG, { time = 14, startY = 20, startV = 8, aimUp 
       const launch = pastAnchorZ(rig, w) && rig.velocity.y > 0.6 * hv && hv > 4;   // upswing, ~30° up: the classic let-go
       if (heldT > 0.4 && (dA < cfg.ropeTakeUpMinLength + 1.5 || topOfSwing || pastAnchor || launch) || heldT > 3) {
         if (overlap > 0) { oldWeb = w; oldT = overlap; held = -1; air = 0; }
-        else releaseWeb(w, rig.velocity, cfg, rig);
+        else releaseWeb(w, rig.velocity, s.cfg, rig);
         if (verbose) log.push(`t${t.toFixed(1)} release at x${rig.position.x.toFixed(1)} vx${rig.velocity.x.toFixed(1)} y${rig.position.y.toFixed(0)} z${rig.position.z.toFixed(0)} v(${rig.velocity.y.toFixed(1)} up, ${(-rig.velocity.z).toFixed(1)} fwd) held ${heldT.toFixed(1)}s`);
         if (!(overlap > 0)) { held = -1; air = airTime; }
       }
     }
-    if (oldWeb) { oldT -= FRAME; if (oldT <= 0) { releaseWeb(oldWeb, rig.velocity, cfg, rig); oldWeb = null; } }
+    if (oldWeb) { oldT -= FRAME; if (oldT <= 0) { releaseWeb(oldWeb, rig.velocity, s.cfg, rig); oldWeb = null; } }
     runFrame(s, FRAME); t += FRAME;
     if (path) path.push({ t, y: rig.position.y, vx: rig.velocity.x, vy: rig.velocity.y, vz: rig.velocity.z, webs: s.webs.map(w => +w.active).join(""), taut: s.webs.map(w => +w.taut).join(""), ledger: s.ledger ? { web: s.ledger.web, pull: s.ledger.pull, rel: s.ledger.rel, hit: s.ledger.hit, grav: s.ledger.grav } : null });
     if (t <= FRAME * 1.5) hist.length = 0, hist.push({ x: prevV.x, y: prevV.y, z: prevV.z });

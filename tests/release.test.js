@@ -1,3 +1,4 @@
+import './v27mode.mjs';   // v30: this file tests v27 movement (see v27mode.mjs)
 // v25 (reference videos swing 1–3: swing → let go → fly on → new web): letting go keeps all your
 // momentum; the small release boost (webReleaseBoost) arrives spread over webReleaseBoostTime, never
 // as a one-frame jump.

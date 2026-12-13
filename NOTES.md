@@ -524,3 +524,30 @@ velocity/direction); Grip on a web hand = reel in toward the web spot. Approved:
 - Bot numbers v27 vs v28 (why v28 felt worse; plain swing, no arm): v27 16.2 m/s, holds height; v28 9.3 m/s,
   sank to the street. v28 had removed v27's helpers (swing-height shortening + rope carry, ropeCatchKeep,
   travel-line pivot, release boost/lift, gravity 13.5) and its rope slipped at fast swing bottoms.
+
+## v30 (2026-12-13) — user's bug videos (16:34, 16:36) + answers to 20 questions; 4 feature switches ON
+Videos: web on a wall shot from a roof → swung INTO that wall and pinned there (both videos). User answers:
+swing 1A natural, 2A rise higher, 3A stiff web, 4A never brake, 5B ~30 m/s; pull 6B fly past, 7B HAND decides
+direction, 8A small help, 9A lifts from ground, 10B works differently (= user's text: pull back → closer, the web
+lets go, falls and fades); position 11 C+A, 12 more A, 13 A+B, 14B gentle curves, 15B touch the wall then push
+off; Gorilla = "the version we started work on the webs" = approved 12-10, commit 739b4c1.
+- `features` (each its own switch, all ON; `?mode=v27` = all off), values in `featureValues`:
+  - gorilla1210: no web involved (none on, no throw/pull, or landed / hand planted since) → the 12-10 settings
+    (gravity 9.81, push 1.5, max push 10, head 0.18, speed limit 32 + overspeedDrag 1.5, hands never ghost).
+    Webs keep v27 physics (13.5 …). step.js `webMode` / `bodyCfg`. tests/gorillaBot.mjs + gorilla1210.test.js:
+    trajectory hash recorded from the 12-10 code; new code = IDENTICAL (502 frames, max diff 0). v27 mode climbs
+    only 1.6 m in the same bot vs 5.8 m (v27 Gorilla really had changed: gravity, ghost hands).
+  - swingNatural: ropeStretch 0 (stiff), swingMinHeight 0 (no hidden shortening), swingWallBrake 0, airMaxSpeed 30.
+    Bot alone: 18.1 m/s no arms (v27 16.2), 26.9 with arm pulls (v27 20.0), height kept, peak 3.8 g.
+  - swingMiddle: travel-line pivot also when slow sideways but moving > middleMinSpeed 1.5 (falling / stepping off
+    a roof: the line = where you look); a web shot while standing becomes a swing rope when you leave the ground
+    moving (`groundShot`, re-pivot in step.js); wallPivotAssist 0.94 (gentle curve). Bot sweep with swingNatural:
+    assist ≤ 0.85 sinks to the street (side pull wastes height), 0.94 / 0.97 / 1 keep height ≥ 16 m/s. Roof test:
+    v27 swings ~10 m sideways to the wall (gap 1.2 m), new stays ~8 m off it.
+  - pullHand: pull-back (same detection, zipYankMin 2) → push OPPOSITE to the hand's motion at the pull's peak,
+    4 + 1.5/(m/s) up to 8 m/s (×1.25 two hands), sine-spread 0.2 s; web(s) let go and fall/fade (webs.js
+    showDrop, 0.7 s); speed kept. From the ground: at least 0.5 upward and the push carries your weight while it
+    acts (else gravity ate it: 8 cm hop) → ~0.3–0.4 m hop. Replaces the v23–v27 throw/swing pull while on.
+- Combined bot (all on): 18.2 / 17.2 m/s, height kept, ≤ 4 g (the old arm-pump bot doesn't fit pullHand: it
+  lets go). Older test files run in v27 mode (tests/v27mode.mjs); new: v30.test.js (8), gorilla1210.test.js (2).
+- Not done yet (approved for later): swing jump on A/X, Grip = reel. Not tested on the Quest by Claude.

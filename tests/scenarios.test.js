@@ -1,3 +1,4 @@
+import './v27mode.mjs';   // v30: this file tests v27 movement (see v27mode.mjs)
 // The 10 movement scenarios (+ extras) from tests/scenarios.mjs, with their limits.
 // "g" = felt acceleration measured over 3 frames; impacts (walls/floor) are counted separately.
 import { test } from 'node:test';
