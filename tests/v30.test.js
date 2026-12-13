@@ -195,3 +195,18 @@ test('v32: a far web in the air swings on at most swingMaxLength of rope', () =>
   assert.ok(w.length <= NEW.featureValues.swingNatural.swingMaxLength + 0.01, `rope ${w.length.toFixed(1)} m`);
   assert.equal(w.visualAnchor.y, 60, 'web still drawn to where it sticks');
 });
+
+// v33 bug video: the rope reeled itself in to ~5 m beside a wall and you hung there, stuck
+test('v33: rising up past a wall web never leaves you on a short rope (v27 mode reels to 5 m)', () => {
+  const run = (cfg) => {
+    const s = setup(cfg, [makeBox(-40, 0, -100, -6, 60, 20)], { x: -2, y: 26, z: -6 });
+    set(s.rig.velocity, 0, 12, -3);
+    attachWeb(s.webs[0], { x: -6, y: 34, z: -10 }, chestOf(s), s.cfg, 0, s.headLocal.y - s.cfg.chestOffset, { x: 1, y: 0, z: 0 }, s.rig.velocity, false, s.headFwd);
+    const L0 = s.webs[0].length; let minL = Infinity;
+    for (let k = 0; k < 4 * 72; k++) { runFrame(s, FRAME); if (s.webs[0].active) minL = Math.min(minL, s.webs[0].length); }
+    return { minL, L0 };
+  };
+  const o = run({ ...CONFIG, v27Mode: true }), n = run(NEW), old = o.minL, now = n.minL;
+  assert.ok(old < 7, `v27 reels in to ${old.toFixed(1)} m`);
+  assert.ok(now >= Math.min(n.L0, 12) - 0.05, `new: shot at ${n.L0.toFixed(1)} m, never reeled in below that or 12 m: ${now.toFixed(1)}`);
+});

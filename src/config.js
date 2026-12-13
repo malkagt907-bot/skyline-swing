@@ -26,15 +26,18 @@ export const CONFIG = {
     swingNatural: { ropeStretch: 0, swingMinHeight: 0, swingWallBrake: 0, airMaxSpeed: 30,
       swingFloorClear: 4,                // (also: a web dragging you along the floor lifts you until the arc bottom is this high — v32)
       swingLiftMinSpeed: 1.5,
-      swingMaxLength: 28 },              // v32: m — longest swing rope (a farther web swings from a point 28 m along it; drawn to
-                                         //   where it sticks). Bot: 28 keeps ≥ 16 m/s, 25 and shorter got slower          // v32: m/s along the floor before a tight web lifts you (standing still = nothing)              // v31: m — a web too long for the space below you is shortened WHEN SHOT (or when you
+      swingMaxLength: 32,                // m — longest swing rope (a farther web swings from a point this far along it; drawn to
+                                         //   where it sticks). v32 28 → v33 32 (user: "now it's too short"); bot: ≥ 28 keeps ≥ 16 m/s
+      ropeTakeUpMinLength: 12,           // v33: m — rising toward the web the rope reels in no tighter than this (v27 5: bug video,
+                                         //   reeled to ~5 m beside a wall, hung there stuck). Bot: identical swings for 5…12
+      autoShortenSpeed: 6 },             // v33: m/s — the street lift (only user of it while swingMinHeight is 0) was 11 = "instant pull"          // v32: m/s along the floor before a tight web lifts you (standing still = nothing)              // v31: m — a web too long for the space below you is shortened WHEN SHOT (or when you
                                          //   step off the roof), so the bottom of the swing stays this high above the street (feet)
     swingMiddle: { wallPivotAssist: 0.94, // the swing pivot moves 94 % of the way over your line (6 % pull to the web side = gentle curve; bot: < 0.9 loses height to the street)
       middleMinSpeed: 1.5 },             // m/s: moving (any direction) faster than this = keep the line; slower = hanging still
     pullHand: { pullHandYankMin: 1.6,    // v31: m/s — a pull-back of the web hand at least this fast counts (was 2: down-pulls often didn't)
-      pullHandMin: 6,                    // m/s: push from the smallest pull-back (v30 4 weak, v31 8 too strong → v32 6)
-      pullHandPerYank: 1.5,              // m/s more per 1 m/s faster pull-back (v31 2.5)
-      pullHandMax: 9.5,                  // m/s: most from one hand (two hands × zipTwoWebScale) (v31 13)
+      pullHandMin: 7.5,                  // m/s: push from the smallest pull-back (v30 4 weak, v31 8 too strong, v32 6 too weak → 7.5)
+      pullHandPerYank: 2,                // m/s more per 1 m/s faster pull-back (v31 2.5, v32 1.5)
+      pullHandMax: 11.5,                 // m/s: most from one hand (two hands × zipTwoWebScale) (v31 13, v32 9.5)
       pullHandTime: 0.3,                 // s: the push is spread over this long (smooth, no kick); it carries your weight meanwhile
       pullHandHandShare: 0.6,            // v31: direction = toward the web + this × the way your hand pulls (your hand steers it)
       pullHandGroundUp: 0.5,             // on the ground the push goes at least this much upward (lifts you)

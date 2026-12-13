@@ -580,3 +580,14 @@ off; Gorilla = "the version we started work on the webs" = approved 12-10, commi
 - "Pull TOO strong": pullHand 8 + 2.5/(m/s) ≤ 13 → 6 + 1.5/(m/s) ≤ 9.5. Probe: still fires every time from
   2.2 m/s, 2–3.5 m closer to the web (v31 3–5.4).
 - Tests: v30.test.js +3 (street lift, standing = nothing, rope ≤ 28); 166 pass. Tag checkpoint-before-v32.
+
+## v33 (2026-12-13) — anotherone.mp4 + "pull stronger; web pulls too hard/instant and is too short"
+- Video ~13–18 s: hanging still high up beside a wall on a ~5 m web, couldn't swing out. First guess (v32 street
+  lift on a roof) did NOT reproduce (rope never tight walking toward the web). The 5 m = ropeTakeUpMinLength: rising
+  toward the web, the v27 rope reels itself in down to 5 m. Fix (swingNatural): ropeTakeUpMinLength 12. Bot: 5…12
+  give identical swings (bot ropes never go below 12), 15 changes them. Turning reel-in fully off: 14 m/s, lost
+  height — rejected. Test: rope shot at L never reels in below min(L, 12) (v27 mode: 5.0 m).
+- "Instant pull / too short": street lift slower (autoShortenSpeed 11 → 6 inside swingNatural; only the lift uses
+  it there) and never below 12 m of rope; swingMaxLength 28 → 32. Street lift still: 0.06 s on floor, up 13–17 m.
+- Pull stronger: 7.5 + 2/(m/s) ≤ 11.5 (v31 8/2.5/13 too strong, v32 6/1.5/9.5 too weak). Probe: 8.3–11.3 m/s.
+- 167 tests pass. Tag checkpoint-before-v33. Not tested on the Quest by Claude.

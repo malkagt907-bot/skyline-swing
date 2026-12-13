@@ -428,7 +428,7 @@ export function runFrame(s, frameDt) {
       if (!w.active || w.zip) { w.liftFloor = null; continue; }
       if (r.grounded && w.taut && hs > cfg.swingLiftMinSpeed && w.anchor.y > r.position.y + feet + cfg.swingFloorClear) w.liftFloor = r.position.y;
       if (w.liftFloor == null) continue;
-      const target = Math.max(cfg.minRopeLength, w.anchor.y - w.liftFloor - cfg.swingFloorClear - feet);
+      const target = Math.max(cfg.ropeTakeUpMinLength, w.anchor.y - w.liftFloor - cfg.swingFloorClear - feet);   // v33: never a short rope
       if (w.length <= target + 0.05) { w.liftFloor = null; continue; }
       w.targetLength = Math.min(w.targetLength, target);
     }
