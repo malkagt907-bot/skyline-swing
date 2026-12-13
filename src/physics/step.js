@@ -210,6 +210,12 @@ export function physicsStep(s, dt) {
     if (s.zipArrive.t <= 0) s.zipArrive = null;
     else brakeIntoWall(rig, _chest, s.zipArrive.wx, s.zipArrive.wz, cfg.zipWallTouchSpeed, cfg.swingWallMargin, cfg.zipWallBrake, world.grid, dt);
   }
+  // release boost (webReleaseBoost), spread evenly over webReleaseBoostTime along your travel
+  if (rig.boostLeft > 0) {
+    const v = rig.velocity, sp = Math.hypot(v.x, v.y, v.z), dv = Math.min(rig.boostLeft, cfg.webReleaseBoost / cfg.webReleaseBoostTime * dt);
+    rig.boostLeft -= dv;
+    if (sp > 1e-3) { const k = (sp + dv) / sp; v.x *= k; v.y *= k; v.z *= k; }
+  }
   collideBody(rig, s.headLocal, world, cfg);
 }
 

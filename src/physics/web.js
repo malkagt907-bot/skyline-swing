@@ -105,10 +105,12 @@ export function detachWeb(web) { web.nWraps = 0; web.wrapLen = 0; web.prevOk = f
  * default): only when letting go of a TIGHT rope while moving faster than webReleaseBoostMinSpeed,
  * added along your direction of travel (never turns you), so a well-timed release flings you on.
  */
-export function releaseWeb(web, vel = null, cfg = null) {
+export function releaseWeb(web, vel = null, cfg = null, rig = null) {
   if (vel && cfg && cfg.webReleaseBoost > 0 && web.active && web.taut) {
     const sp = len(vel);
-    if (sp > cfg.webReleaseBoostMinSpeed) scale(vel, vel, (sp + cfg.webReleaseBoost) / sp);
+    // v25: given the rig, the boost is handed to the physics step, which spreads it evenly over
+    // webReleaseBoostTime (was added in one frame: a 1.4 m/s pop felt as an ~11 g spike at every release)
+    if (sp > cfg.webReleaseBoostMinSpeed) { if (rig) rig.boostLeft = (rig.boostLeft || 0) + cfg.webReleaseBoost; else scale(vel, vel, (sp + cfg.webReleaseBoost) / sp); }
   }
   detachWeb(web);
 }

@@ -120,6 +120,7 @@ export const CONFIG = {
   ropeStretchReturn: 4,    // m/s: how fast that stretch goes away afterwards (smooth, no jump)
   ropeCatchKeep: 0.6,      // 0..1: when the rope snaps tight, this much of your fall/run speed turns into swing speed
   webReleaseBoost: 1.5,    // m/s added along your travel when you let go of a TIGHT web (the brief's "small launch boost"; 0 = pure momentum)
+  webReleaseBoostTime: 0.2,   // s: v25 — the boost is spread over this long (no one-frame pop)
   webReleaseBoostMinSpeed: 6, // m/s: no boost below this speed (letting go while hanging still does nothing)
   swingWallBrake: 12,      // m/s²: swinging at the wall your web is on, speed INTO it is eased off so you curve along it (0 = off)
   swingWallMargin: 0.4,    // m: ...the braking ends this far from that wall (chest to wall)

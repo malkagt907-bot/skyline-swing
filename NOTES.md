@@ -479,3 +479,6 @@ Online: no source describes BattleGlide's pull/look controls (store pages only).
 
 ## 2026-12-13 — v24 removed (user: "delete the last version")
 Back to v23. v24 (smooth guided-curve throw, picture 1) is kept only as git tag `saved-v24`. Never reuse the number v24 (the headset may cache it); next publish = v25.
+
+## 2026-12-13 — v25: reference videos swing 1/2/3
+Observation log: docs/VIDEO_ANALYSIS_swing123.md. Found: every release added webReleaseBoost (1.4 m/s) in ONE frame = ~11 g spike. Fix: releaseWeb(web, vel, cfg, rig) hands it to the physics step, spread over webReleaseBoostTime 0.2 s (peak after release now ~1 g, distances unchanged). Respawn clears it. tests/release.test.js (+2). 132 tests pass. Not tested on a headset.
