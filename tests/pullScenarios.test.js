@@ -2,7 +2,7 @@
 // Pull input = Grip held on the web hand, through the real per-frame physics (runFrame).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { LEGACY as CONFIG } from './legacyPull.mjs';   // old hold-to-pull mode (see legacyPull.mjs)
 import { v3, len, dist } from '../src/physics/vec.js';
 import { createGrid, makeBox, raycast } from '../src/physics/collision.js';
 import { createWeb, attachWeb, findWebTarget } from '../src/physics/web.js';

@@ -1,7 +1,7 @@
 // v18: the bugs seen in the Quest video of v17 (2026-12-12), each rebuilt in the real per-frame physics.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { LEGACY as CONFIG } from './legacyPull.mjs';   // old hold-to-pull mode (see legacyPull.mjs)
 import { v3, len, dist } from '../src/physics/vec.js';
 import { makeBox } from '../src/physics/collision.js';
 import { attachWeb } from '../src/physics/web.js';

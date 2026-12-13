@@ -4,7 +4,7 @@
 //
 // Pull input = Grip held on the web hand (hands[i].grip 0..1), exactly what xr.js writes.
 
-import { CONFIG } from '../src/config.js';
+import { LEGACY as CONFIG } from './legacyPull.mjs';   // old hold-to-pull mode (see legacyPull.mjs)
 import { v3, len, dist, dot, sub } from '../src/physics/vec.js';
 import { makeBox } from '../src/physics/collision.js';
 import { makeSim, run, web, release, chest, moveHand, FRAME } from './scenarios.mjs';

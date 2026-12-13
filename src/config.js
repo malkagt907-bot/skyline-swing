@@ -59,10 +59,33 @@ export const CONFIG = {
                            //   (one rope, one strength: the swing comes first, so a pull never stacks into a 7–8 g jolt — v20)
   webPullMaxSpeed: 18,     // m/s: REEL SPEED — a pull stops adding speed once you close on the web this fast
                            //   (the rope reels in behind you as you go; a half-squeezed Grip pulls half as hard)
-  webGripPull: true,       // hold Grip on a hand with a web = pull (analog: harder squeeze = stronger)
+  // ZIP THROW (v21, user's reference videos + answers): a small pull-back of the web hand throws you
+  // toward the web spot and the web lets go (you fly free). Harder = faster. Grip does nothing on webs.
+  zipThrow: true,          // on/off
+  zipYankMin: 1.2,         // m/s: pull the web hand back at least this fast = a throw (slower arm moves = nothing)
+  zipArmDelay: 0.12,       // s: after a web sticks, ignore the arm this long (the shooting gesture is not a pull-back)
+  zipSpeedMin: 13,         // m/s: throw speed for the smallest pull-back. MAIN "throw power" knob
+  zipSpeedPerYank: 5,      // m/s more throw per 1 m/s more pull-back speed (harder = faster)
+  zipSpeedMax: 26,         // m/s: fastest throw from one hand
+  zipTwoWebScale: 1.25,    // both hands pulled back together: one throw to the middle, this much faster
+  zipPairWindow: 0.1,      // s: a pull-back is measured this long (its peak = strength); the other hand may join (two-web throw)
+  zipMinTime: 0.25,        // s: shortest flight (a very close web doesn't give an instant jolt)
+  zipMaxTime: 2.2,         // s: longest planned flight. With the game's air resistance a throw reaches ~30 m; farther webs fall short
+  zipMaxDeltaV: 40,        // m/s: most a single throw can change your velocity (very far webs fall short)
+  zipAccel: 150,           // m/s² (~15 g): the throw's push builds at most this fast (no one-frame kick)...
+  zipPushTime: 0.3,        // s: ...within this long after the throw starts
+  zipEdgeHeight: 3,        // m: roof edge this close above the web spot = fly up and OVER onto the roof
+  zipOverClear: 1.8,       // m: how far above the edge (or roof spot) the throw aims your chest
+  zipWallStandoff: 0.6,    // m: middle-of-wall throw aims your chest this far off the wall...
+  zipWallApexShare: 0.8,   // ...arriving near the top of its arc (1 = exactly at the top, a dead stop; less = still rising)
+  zipWallBrake: 40,        // m/s²: ...and slows you into that wall at most this hard...
+  zipWallTouchSpeed: 1.5,  // m/s: ...to touch it this gently (then grab it with your hands)
+  zipArriveExtra: 0.6,     // s: the soft wall arrival stays on this long after the planned flight time
+  zipHandGhostTime: 0.3,   // s: right after a throw, hands touching the floor/walls don't stop you
+  webGripPull: false,      // hold Grip on a hand with a web = pull (analog: harder squeeze = stronger)
   webGripDeadzone: 0.15,   // grip below this does nothing
-  webYankPull: true,       // yanking the web hand back also pulls (BattleGlide style)
-  webArmPull: true,        // ...also drawing the arm back in toward your body (rope hauled in), whatever way the web lies
+  webYankPull: false,      // yanking the web hand back also pulls (BattleGlide style)
+  webArmPull: false,       // ...also drawing the arm back in toward your body (rope hauled in), whatever way the web lies
   webPullMinSpeed: 0.8,    // m/s: hand moving back slower than this is not a yank (normal arm moves don't pull)
   webYankFullSpeed: 1.0,   // m/s above webPullMinSpeed = full-strength pull
   webPullFollow: 0.3,      // s: a yank keeps pulling this long after the arm stops

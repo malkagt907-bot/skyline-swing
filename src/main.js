@@ -174,6 +174,10 @@ renderer.setAnimationLoop(() => {
   const t0 = performance.now();
   if (!inXR && desktop.noclip) { rig.velocity.x = rig.velocity.y = rig.velocity.z = 0; }
   else runFrame(sim, frameDt);
+  if (sim.zipEvent >= 0) {   // a web throw happened (pull-back): a firm buzz on the hand(s), the release sound
+    for (let i = 0; i < 2; i++) if (sim.zipEvent === 2 || sim.zipEvent === i) xrInput.pulse(hands[i].side, 0.8, 70);
+    audio.release();
+  }
   const physicsMs = performance.now() - t0;
   if (rig.position.y < CONFIG.fallRespawnY) respawn();
   // Drawn body position: smoothed between physics steps (no judder); exact when not simulating.

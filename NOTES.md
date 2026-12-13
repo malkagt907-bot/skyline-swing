@@ -435,3 +435,22 @@ changes, everything configurable (gravity, air resistance, terminal velocity).
 - NOT done (asked the user): air steering (item 5) and mid-air hand boosts (item 7) — need the user's
   idea of the gesture; nothing invented.
 - Not tested on a headset.
+
+## 2026-12-13 — v22: web THROW from the user's reference videos (v21 was deleted by the user → back to v20 first)
+Videos "copy movement 1/2/3.mp4" studied (2 fps whole clips, 6 fps at pulls): docs/VIDEO_ANALYSIS_copy_movement.md.
+User: "small pull back and then you will get forward to where the web was, you will not be connected".
+User answers: arrival depends on the spot · harder = faster · Grip does nothing on webs · both hands =
+one stronger throw to the middle · after a throw, re-press trigger for a new web · holding = swing unchanged.
+- zipThrow (config block "ZIP THROW"): pull-back ≥ zipYankMin 1.2 m/s (any hand height, v21 arm gate) →
+  measured 0.1 s (peak = strength; other hand may join) → web(s) detach → throw.
+- Throw = real projectile: zipSolve simulates the flight with the game's own integrateBody (gravity + drag)
+  and corrects the aim; the push is spread over ≤ 0.3 s at ≤ zipAccel 150 m/s² (≈11 g peak, no one-frame kick).
+- Spot rule (step.js zipTarget): roof, or roof edge ≤ 3 m above a wall spot → OVER (aim 1.8 m above edge,
+  arrive still rising → over onto the roof). Middle of wall → aim 0.6 m off, arrive near the top of the arc
+  (zipWallApexShare 0.8) + soft into-wall brake (zipWallBrake 40, touch 1.5 m/s), then hands can grab.
+- Reach ≈ 30 m: farther webs fall short because of the existing air resistance above maxSpeed 16
+  (terminal velocity 22). NOT changed — asked the user.
+- Old hold-Grip/yank pull kept in code behind webGripPull/webYankPull/webArmPull (false); its tests run in
+  tests/legacyPull.mjs mode. New tests: tests/zipThrow.test.js (9). 126 tests pass. Swing-only bot identical to v20.
+- Browser (desktop mode): Shift+G pull-back → web off, thrown to a wall 29 m away, arrived at the wall, stopped.
+- Not tested on a headset.

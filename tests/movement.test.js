@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+import { LEGACY } from './legacyPull.mjs';   // old hold-to-pull mode (v16–v20)
 import { v3, set, dist, len } from '../src/physics/vec.js';
 import { createRig, createHand } from '../src/rig.js';
 import { createGrid, makeBox, raycast } from '../src/physics/collision.js';
@@ -16,12 +17,12 @@ const ROPE = { ...CONFIG, ropeTakeUpMinLength: 1e9 };
 
 const FRAME = 1 / 72;
 
-function setup(boxes = arenaBoxes(), spawn = { x: 0, y: 0, z: 0 }) {
+function setup(boxes = arenaBoxes(), spawn = { x: 0, y: 0, z: 0 }, cfg = CONFIG) {
   const rig = createRig(spawn);
   const hands = [createHand('left', CONFIG.handVelocitySmoothingFrames), createHand('right', CONFIG.handVelocitySmoothingFrames)];
   const webs = [createWeb('left'), createWeb('right')];
   const world = { grid: createGrid(boxes, 8), groundY: 0 };
-  const s = createSimState(rig, hands, webs, world, CONFIG);
+  const s = createSimState(rig, hands, webs, world, cfg);
   s.headLocal.y = CONFIG.playerEyeHeight;   // short gorilla body, like in VR
   return s;
 }
@@ -166,13 +167,13 @@ test('slack rope applies no force', () => {
   assert.ok(Math.abs(s.rig.velocity.y - (ROPE.gravity * 0.5)) < 0.3, `free fall vy=${s.rig.velocity.y}`);
 });
 
-test('holding Grip on a web hand pulls you toward the web spot (and never grabs walls)', () => {
-  const s = setup([]);
+test('[old hold-to-pull mode] holding Grip on a web hand pulls you toward the web spot (and never grabs walls)', () => {
+  const s = setup([], undefined, LEGACY);
   set(s.rig.position, 0, 5, 0);
   handsAt(s, 1.2, -0.3, true);
   const anchor = v3(0, 30, -20);
-  attachWeb(s.webs[0], anchor, v3(0, 6.2, 0), CONFIG);
-  const c = () => v3(s.rig.position.x, s.rig.position.y + s.headLocal.y - CONFIG.chestOffset, s.rig.position.z);
+  attachWeb(s.webs[0], anchor, v3(0, 6.2, 0), LEGACY);
+  const c = () => v3(s.rig.position.x, s.rig.position.y + s.headLocal.y - LEGACY.chestOffset, s.rig.position.z);
   const d0 = dist(c(), anchor);
   s.hands[0].grip = 1; s.hands[0].gripDown = true;
   run(s, 1.2);
@@ -318,13 +319,13 @@ test('grip WITHOUT a web still grabs walls (Gorilla grip-hold unchanged)', () =>
 });
 
 // --- Web hand-pull (BattleGlide style): yank the web hand back = launch toward the anchor ---
-function pullSetup() {
-  const s = setup([]);
+function pullSetup(cfg = CONFIG) {
+  const s = setup([], undefined, cfg);
   set(s.rig.position, 0, 20, 0);
   handsAt(s, 0.3, -0.5);
   run(s, 0.05);                               // trackers settle (hands still)
   const anchor = v3(0, 30, -30);              // ahead and up
-  attachWeb(s.webs[1], anchor, v3(0, 20.2, 0), CONFIG);
+  attachWeb(s.webs[1], anchor, v3(0, 20.2, 0), cfg);
   return { s, anchor };
 }
 /** Move the right hand straight back (+z) at `speed` m/s for `time` s. */
@@ -341,6 +342,7 @@ test('web pull: yanking the web hand back launches you toward the anchor', () =>
   const { s, anchor } = pullSetup();
   const d0 = dist(v3(0, 20.2, 0), anchor);
   yank(s, 3, 0.2);                            // a 60 cm, 3 m/s yank
+  run(s, 0.25);                               // v21: the pull-back is measured (0.1 s), then the throw's push builds
   const sp = towardSpeed(s, anchor);
   assert.ok(sp > 5, `launched toward the anchor at ${sp.toFixed(1)} m/s`);
   run(s, 1);
@@ -348,14 +350,14 @@ test('web pull: yanking the web hand back launches you toward the anchor', () =>
   assert.ok(d1 < d0 - 4, `got closer: ${d0.toFixed(1)} → ${d1.toFixed(1)} m`);
 });
 
-test('web pull: a harder yank launches faster (capped)', () => {
-  const a = pullSetup(); yank(a.s, 1.2, 0.15);   // a gentle arm move: part strength (full from ~1.8 m/s, v20)
-  const b = pullSetup(); yank(b.s, 5, 0.15);
-  const c = pullSetup(); yank(c.s, 10, 0.1);
+test('[old hold-to-pull mode] web pull: a harder yank launches faster (capped)', () => {
+  const a = pullSetup(LEGACY); yank(a.s, 1.2, 0.15);   // a gentle arm move: part strength (full from ~1.8 m/s, v20)
+  const b = pullSetup(LEGACY); yank(b.s, 5, 0.15);
+  const c = pullSetup(LEGACY); yank(c.s, 10, 0.1);
   for (const x of [a, b, c]) run(x.s, 0.25);   // the pull's speed finishes arriving (smoothly)
   const sa = towardSpeed(a.s, a.anchor), sb = towardSpeed(b.s, b.anchor), sc = towardSpeed(c.s, c.anchor);
   assert.ok(sb > sa + 2, `5 m/s yank ${sb.toFixed(1)} vs 1.2 m/s yank ${sa.toFixed(1)}`);
-  assert.ok(sc <= CONFIG.webPullMaxSpeed + 1.5, `capped: ${sc.toFixed(1)}`);
+  assert.ok(sc <= LEGACY.webPullMaxSpeed + 1.5, `capped: ${sc.toFixed(1)}`);
 });
 
 test('web pull: slow arm movement while swinging does not pull', () => {
@@ -383,8 +385,8 @@ test('web pull: yanking with no web does nothing', () => {
   assert.ok(Math.abs(s.rig.velocity.z) < 0.1, `vz ${s.rig.velocity.z}`);
 });
 
-test('web pull then release: you fly past the anchor line with momentum (launch)', () => {
-  const { s, anchor } = pullSetup();
+test('[old hold-to-pull mode] web pull then release: you fly past the anchor line with momentum (launch)', () => {
+  const { s, anchor } = pullSetup(LEGACY);
   yank(s, 4, 0.2);
   s.webs[1].active = false;                   // let go of the trigger
   const v = len(s.rig.velocity);
@@ -517,8 +519,8 @@ test('swing: steady swing never gains energy by itself (no runaway)', () => {
   assert.ok(len(s.rig.velocity) < 1, `hanging still: ${len(s.rig.velocity).toFixed(2)} m/s`);
 });
 
-test('web pull mid-swing adds speed along the swing', () => {
-  const cfg = { ...CONFIG, webPullSpeedCap: 99 };   // (the cap has its own test)
+test('[old hold-to-pull mode] web pull mid-swing adds speed along the swing', () => {
+  const cfg = { ...LEGACY, webPullSpeedCap: 99 };   // (the cap has its own test)
   const a = swingFrom(-6, undefined, cfg), b = swingFrom(-6, undefined, cfg);
   run(a, 0.8); run(b, 0.8);
   run(a, 0.2, () => { a.hands[1].gripPos.y -= 2.6 * FRAME; a.hands[1].gripPos.z += 1.5 * FRAME; }); // yank down along the rope
@@ -529,8 +531,8 @@ test('web pull mid-swing adds speed along the swing', () => {
   assert.ok(-a.rig.velocity.z > -b.rig.velocity.z, 'still going forward');
 });
 
-test('a yank comes in smoothly: no one-frame kick (max ~6 g per frame), still adds its speed', () => {
-  const cfg = { ...CONFIG, webPullSpeedCap: 99 };
+test('[old hold-to-pull mode] a yank comes in smoothly: no one-frame kick (max ~6 g per frame), still adds its speed', () => {
+  const cfg = { ...LEGACY, webPullSpeedCap: 99 };
   const a = swingFrom(-6, undefined, cfg), b = swingFrom(-6, undefined, cfg);
   run(a, 0.8); run(b, 0.8);
   let worst = 0, gain = 0, prev = { ...a.rig.velocity }, prevB = { ...b.rig.velocity };
@@ -625,9 +627,9 @@ test('pull-swing: rope stays tight (never slack) while held', () => {
 
 // --- Swing chain (bot swings down the long street like a player) ---
 import { chain } from './chainSim.mjs';
-test('swing chain: 14 s of swinging down the street — forward, high, calm, no crashes', () => {
+test('[old hold-to-pull mode] swing chain: 14 s of swinging down the street — forward, high, calm, no crashes', () => {
   for (const o of [{}, { startY: 30, startV: 4 }, { aimUp: 1.3 }, { startY: 8, startV: 6 }]) {
-    const r = chain(CONFIG, o);
+    const r = chain(LEGACY, o);
     assert.ok(r.dist > 180, `went ${r.dist.toFixed(0)} m`);
     assert.ok(r.avgSp > 11 && r.avgSp < 21, `avg speed ${r.avgSp.toFixed(1)}`);
     assert.ok(r.maxG < 7, `peak ${r.maxG.toFixed(1)} g (jerk)`);
@@ -636,9 +638,9 @@ test('swing chain: 14 s of swinging down the street — forward, high, calm, no 
   }
 });
 
-test('swing chain from the STREET, aiming up the walls (BattleGlide video 1): swings up off the street, no floor drag', () => {
+test('[old hold-to-pull mode] swing chain from the STREET, aiming up the walls (BattleGlide video 1): swings up off the street, no floor drag', () => {
   for (const o of [{ startY: 0, startV: 0, aimUp: 1.0, picky: 0 }, { startY: 0, startV: 2, aimUp: 1.6, picky: 0 }, { startY: 15, startV: 10, aimUp: 0.7, picky: 0 }]) {
-    const r = chain(CONFIG, o);
+    const r = chain(LEGACY, o);
     assert.ok(r.dist > 180, `went ${r.dist.toFixed(0)} m`);
     assert.ok(r.avgY > 6, `average height ${r.avgY.toFixed(0)} m`);
     // (a frame that touched a wall is a body bump, measured by wallT; rope-only spikes are jolts)
@@ -649,11 +651,11 @@ test('swing chain from the STREET, aiming up the walls (BattleGlide video 1): sw
   }
 });
 
-test('swing chain: 40 random play styles (already swinging) — the rope never jolts you and you never slam a wall', () => {
+test('[old hold-to-pull mode] swing chain: 40 random play styles (already swinging) — the rope never jolts you and you never slam a wall', () => {
   let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 40; i++) {
     const o = { startY: r() < 0.4 ? 8 : 8 + r() * 27, startV: 6 + r() * 8, aimUp: 0.1 + r() * 1.3, aimSide: 0.2 + r() * 0.8, airTime: 0.1 + r() * 0.6, picky: r() < 0.5 ? 0 : 6, yank: 2 + r() * 3 };
-    const x = chain(CONFIG, o);
+    const x = chain(LEGACY, o);
     const jolts = x.spikes.filter(t => /rope|wall/.test(t) && !/floor|roof/.test(t));   // landings don't count
     assert.ok(jolts.length === 0, `style ${i}: ${jolts.join(', ')}`);
     assert.ok(x.wallT < 0.2 && x.dist > 120, `style ${i}: wall ${x.wallT.toFixed(1)} s, went ${x.dist.toFixed(0)} m`);
@@ -685,9 +687,9 @@ test('hands brush past a wall at swing speed (no dead stop), but still catch whe
 
 // --- Spider-Man zip (playtest 2026-12-11: "pull not working at all" when standing in the street) ---
 import { groundPull } from './groundPull.probe.mjs';
-test('zip: standing in the street, web a wall and pull back → you fly to the wall and up it', () => {
+test('[old hold-to-pull mode] zip: standing in the street, web a wall and pull back → you fly to the wall and up it', () => {
   for (const a of [v3(0, 12, -6), v3(0, 25, -6), v3(0, 4, -6)]) {
-    const r = groundPull(CONFIG, a);
+    const r = groundPull(LEGACY, a);
     assert.ok(r.z < -5, `reached the wall: z ${r.z.toFixed(1)} (web at ${a.y} m)`);
     assert.ok(r.maxY > Math.min(4, a.y - 2), `went up: max y ${r.maxY.toFixed(1)}`);
   }
@@ -698,7 +700,7 @@ test('zip: a natural pull (hand back and down) counts even when the web is high 
   assert.ok(r.maxSp > 6, `zip speed ${r.maxSp.toFixed(1)} m/s`);
 });
 
-test('zip: you arrive at the wall gently (no slam)', () => {
-  const r = groundPull(CONFIG, v3(0, 4, -6), { speed: 5, time: 0.3 });
+test('[old hold-to-pull mode] zip: you arrive at the wall gently (no slam)', () => {
+  const r = groundPull(LEGACY, v3(0, 4, -6), { speed: 5, time: 0.3 });
   assert.ok(r.maxG < 8, `hardest moment ${r.maxG.toFixed(1)} g`);
 });

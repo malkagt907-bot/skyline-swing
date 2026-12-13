@@ -10,6 +10,7 @@
 //   dE        energy gained per kg (J/kg, speed + height) without any pull — hidden pushes
 
 import { CONFIG } from '../src/config.js';
+import { LEGACY } from './legacyPull.mjs';
 import { v3, set, len, dist } from '../src/physics/vec.js';
 import { createRig, createHand } from '../src/rig.js';
 import { createGrid, makeBox, sphereVsWorld } from '../src/physics/collision.js';
@@ -119,7 +120,7 @@ export const SCENARIOS = {
     return m;
   },
   // 4 — Pulling: hang, then pull the web hand back + down hard twice.
-  pull(cfg = CONFIG) {
+  pull(cfg = LEGACY) {   // old hold-to-pull mode
     const m = makeSim(cfg, WALL(-8), { x: 0, y: 6, z: 0 });
     web(m, 1, v3(0, 22, -8), v3(0, 0, 1));
     run(m, 0.6);
@@ -184,7 +185,7 @@ export const SCENARIOS = {
     return m;
   },
   // 11 — Zip from standing in the street to a wall (Spider-Man pull from the ground).
-  zipFromStreet(cfg = CONFIG) {
+  zipFromStreet(cfg = LEGACY) {   // old hold-to-pull mode
     const m = makeSim(cfg, WALL(-7), { x: 0, y: 0, z: 0 });
     run(m, 0.2);
     web(m, 1, v3(0, 14, -7), v3(0, 0, 1));

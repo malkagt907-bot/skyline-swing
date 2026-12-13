@@ -25,6 +25,7 @@
 
 import { v3, set, copy, sub, scale, addScaled, dot, len, dist, normalize } from './vec.js';
 import { createWraps, ropePivot } from './ropeWrap.js';
+import { integrateBody } from './locomotion.js';
 
 export function createWeb(side) {
   return { side, active: false, anchor: v3(), visualAnchor: v3(), normal: v3(0, 1, 0),
@@ -51,7 +52,7 @@ export function createWeb(side) {
 export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 1.2, surfaceNormal = null, vel = null, grounded = false) {
   web.active = true;
   web.pulled = false; web.zip = false; web.travelPivot = false;
-  web.nWraps = 0; web.wrapLen = 0; web.prevOk = false; web.tension = 0; web.holding = false; web.pull = 0; web.yank = 0; web.yankT = 0;
+  web.nWraps = 0; web.wrapLen = 0; web.prevOk = false; web.tension = 0; web.holding = false; web.pull = 0; web.yank = 0; web.yankT = 0; web.age = 0;
   if (surfaceNormal) copy(web.normal, surfaceNormal); else set(web.normal, 0, 1, 0);
   copy(web.visualAnchor, anchor);
   copy(web.anchor, anchor);
@@ -155,6 +156,98 @@ export function pullInput(web, point, handVel, grip, cfg, frameDt, handRel = nul
   const g = cfg.webGripPull && grip > cfg.webGripDeadzone ? Math.min(1, (grip - cfg.webGripDeadzone) / (1 - cfg.webGripDeadzone) * 1.25) : 0;
   web.pull = Math.max(g, web.yank);
   return web.pull;
+}
+
+// ---------------------------------------------------------------------------------------------
+// ZIP THROW (v21, from the user's reference videos "copy movement 1-3", e.g. clip 3 at 13.5–14.8 s):
+// a small pull-back of the web hand THROWS you toward the web spot and the web lets go — you fly
+// free (gravity only), you are not tied to the web on the way. Harder pull-back = faster throw.
+// ---------------------------------------------------------------------------------------------
+
+/** How fast (m/s) the web hand is being pulled back: away from the web, or (hand out on the web's
+ *  side of you) drawn back in toward your body — at any hand height. 0 if not. handRel = hand
+ *  relative to the chest (play space). */
+export function yankBack(web, point, handVel, handRel, cfg) {
+  const dx = web.visualAnchor.x - point.x, dy = web.visualAnchor.y - point.y, dz = web.visualAnchor.z - point.z;
+  const d = Math.hypot(dx, dy, dz) || 1;
+  const hs = Math.hypot(handVel.x, handVel.y, handVel.z);
+  let back = -(handVel.x * dx + handVel.y * dy + handVel.z * dz) / d;
+  if (hs > 0 && back > cfg.webPullAngleCos * hs) back = Math.max(back, hs * 0.9);
+  if (handRel) {
+    // the web's side of you: into the wall it's stuck on (wall webs), or horizontally toward it (roofs)
+    const nm = web.normal, nh = Math.hypot(nm.x, nm.z);
+    let sx, sz;
+    if (Math.abs(nm.y) < 0.5 && nh > 1e-6) { sx = -nm.x / nh; sz = -nm.z / nh; }
+    else { const hl = Math.hypot(dx, dz); sx = hl > 1e-6 ? dx / hl : 0; sz = hl > 1e-6 ? dz / hl : 0; }
+    if (handRel.x * sx + handRel.z * sz > 0.05) {
+      back = Math.max(back, -(handVel.x * sx + handVel.z * sz));
+      const rl = Math.hypot(handRel.x, handRel.y, handRel.z);
+      if (rl > 0.15) back = Math.max(back, -(handVel.x * handRel.x + handVel.y * handRel.y + handVel.z * handRel.z) / rl);
+    }
+  }
+  return Math.max(0, back);
+}
+
+/** Throw speed (m/s) for a pull-back of `back` m/s (0 = not a throw yet). */
+export function zipThrowSpeed(back, cfg) {
+  if (back < cfg.zipYankMin) return 0;
+  return Math.min(cfg.zipSpeedMax, cfg.zipSpeedMin + (back - cfg.zipYankMin) * cfg.zipSpeedPerYank);
+}
+
+/**
+ * Plan a throw from `from` to `target`: the flight time. t = distance / speed (harder pull-back =
+ * faster throw = shorter t). Going OVER an edge (over = true), never longer than the time to rise to
+ * the target at the top of the arc (t_apex = √(2·rise/g)): you arrive still rising or at the top, so
+ * you clear the edge instead of dropping onto it. To the middle of a wall, never shorter than
+ * zipWallApexShare × t_apex: you arrive near the top of the arc (a gentle stop at the spot, not
+ * shooting on up the wall).
+ */
+export function zipPlanTime(from, target, speed, cfg, over = false) {
+  const dx = target.x - from.x, dy = target.y - from.y, dz = target.z - from.z;
+  let t = Math.hypot(dx, dy, dz) / Math.max(1e-3, speed);
+  if (dy > 0) { const ta = Math.sqrt(2 * dy / -cfg.gravity); t = over ? Math.min(t, ta) : Math.max(t, ta * cfg.zipWallApexShare); }
+  return Math.min(cfg.zipMaxTime, Math.max(cfg.zipMinTime, t));
+}
+
+/**
+ * Solve the throw: the velocity to push you to (vReq, written to out) so that — pushed toward it at
+ * most cfg.zipAccel for cfg.zipPushTime, then flying free with the game's own gravity AND air
+ * resistance (integrateBody, the same function the game runs) — your chest is at `target` after t
+ * seconds. Found by simulating the flight and correcting the aim (a few rounds). Change from your
+ * current velocity capped at zipMaxDeltaV (very far webs fall short).
+ */
+const _sim = { position: v3(), velocity: v3(), grounded: false, webPull: true };
+export function zipSolve(pos, vel, target, t, cfg, out) {
+  const G = -cfg.gravity, dt = 1 / cfg.physicsHz, n = Math.max(1, Math.round(t / dt));
+  set(out, (target.x - pos.x) / t, (target.y - pos.y) / t + 0.5 * G * t, (target.z - pos.z) / t);
+  for (let it = 0; it < 10; it++) {
+    capDelta(out, vel, cfg.zipMaxDeltaV);
+    copy(_sim.position, pos); copy(_sim.velocity, vel);
+    let dvLeft = cfg.zipMaxDeltaV;
+    for (let k = 0; k < n; k++) {
+      integrateBody(_sim, cfg, dt);
+      if ((k + 1) * dt <= cfg.zipPushTime && dvLeft > 0) dvLeft -= zipPush(_sim.velocity, out, Math.min(dvLeft, cfg.zipAccel * dt));
+    }
+    const ex = target.x - _sim.position.x, ey = target.y - _sim.position.y, ez = target.z - _sim.position.z;
+    if (Math.hypot(ex, ey, ez) < 0.03) break;
+    out.x += ex / t; out.y += ey / t; out.z += ez / t;
+  }
+  capDelta(out, vel, cfg.zipMaxDeltaV);
+  return out;
+}
+function capDelta(out, vel, max) {
+  const dx = out.x - vel.x, dy = out.y - vel.y, dz = out.z - vel.z, l = Math.hypot(dx, dy, dz);
+  if (l > max) { const k = max / l; set(out, vel.x + dx * k, vel.y + dy * k, vel.z + dz * k); }
+}
+
+/** One physics step of the throw's push: move your velocity toward vReq by at most maxDv (an
+ *  impulse spread over ~0.2 s, not a one-frame kick). Returns the change applied (m/s). */
+export function zipPush(vel, vReq, maxDv) {
+  let ix = vReq.x - vel.x, iy = vReq.y - vel.y, iz = vReq.z - vel.z;
+  const il = Math.hypot(ix, iy, iz);
+  if (il > maxDv) { const k = maxDv / il; ix *= k; iy *= k; iz *= k; }
+  vel.x += ix; vel.y += iy; vel.z += iz;
+  return Math.min(il, maxDv);
 }
 
 const _d = v3(), _n = v3(), _t = v3();
