@@ -218,8 +218,23 @@ export const CONFIG = {
   hudVisibleByDefault: true,
   hudUpdateHz: 4,
   hapticsStrength: 1.0,
-  audioVolume: 0.8,        // web sounds + wind, 0 = silent
   tapCooldown: 0.12,       // s: min time between hand-tap pulses per hand (no buzzing while scraping)    // 0..1 multiplier on every pulse
+
+  // --- Sound (src/audio.js). Changes nothing about movement. ---
+  audio: {
+    volume: 0.8,            // master volume for everything, 0 = silent
+    shotVolume: 0.9,        // web shot recording
+    shotStart: 0.13,        // s: the recording starts with silence; play from here
+    shotLength: 0.5,        // s: how much of it to play
+    shotPitchSpread: 0.05,  // each shot a tiny bit higher or lower, so it never sounds copy-pasted
+    windVolume: 0.8,        // wind at full speed
+    windFromSpeed: 3,       // m/s: silent below this
+    windFullSpeed: 22,      // m/s: loudest from here
+    windDullHz: 700,        // muffled and soft when slow...
+    windBrightHz: 7000,     // ...opens up when fast
+    windSmooth: 0.15,       // s: how quickly the wind follows your speed
+    windLoop: { seconds: 6, grain: 0.35, level: 0.12, minShare: 0.2 },  // how the recording becomes a steady loop
+  },
 };
 
 // ?mode=v27 in the link = pure v27 movement (every new feature off). Permanent; see v27Mode above.

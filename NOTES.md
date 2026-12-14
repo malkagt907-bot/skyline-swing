@@ -618,3 +618,16 @@ off; Gorilla = "the version we started work on the webs" = approved 12-10, commi
 - Pull delay: hand-start → pull 139 → 69 ms (pullHandPairWindow 0.04, was zipPairWindow 0.1); push front-loaded
   (share 1 − (1 − u)², strongest at once) over 0.25 s (sine bump over 0.35 s): half the push at 142 ms (was 314).
 - Tests +2; 171 pass. Tag checkpoint-before-v35. Open: user says it "doesn't feel like Spider-Man" — asked what.
+
+## Sound (branch claude/sound-f3a035, not merged)
+
+- User's own ElevenLabs recordings: `sounds/web-shot.mp3` (web shot + quieter/higher on a miss; only
+  0.13–0.63 s of the file has sound) and `sounds/wind.mp3` (speed wind).
+- The wind recording is gusty, so `src/audioLoop.js` (pure, tested) rebuilds it at load time into a
+  steady 6 s loop: only your speed changes loudness (from 3 m/s, full at 22) and brightness.
+- If a file can't load, the old synth sound is used. All tunables: `CONFIG.audio`.
+- Touched: src/audio.js, src/audioLoop.js (new), src/config.js (audio block, replaces audioVolume),
+  server.js (.mp3 type). No physics, rig, xr or main.js changes.
+- Still synth: web stick thud, release, rope hum. Not done yet: hand slap, pull whoosh, web drop,
+  city ambience, sound on/off setting.
+- Before publishing: `node tools/stamp.mjs vN` (also adds audioLoop.js to the import map).
