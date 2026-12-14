@@ -618,3 +618,14 @@ off; Gorilla = "the version we started work on the webs" = approved 12-10, commi
 - Pull delay: hand-start → pull 139 → 69 ms (pullHandPairWindow 0.04, was zipPairWindow 0.1); push front-loaded
   (share 1 − (1 − u)², strongest at once) over 0.25 s (sine bump over 0.35 s): half the push at 142 ms (was 314).
 - Tests +2; 171 pass. Tag checkpoint-before-v35. Open: user says it "doesn't feel like Spider-Man" — asked what.
+
+## v36 (2026-12-14) — 23-min BattleGlide free-play video: wall climb with pulls (switch pullClimb)
+- Video notes: docs/VIDEO_ANALYSIS_freeplay.md (webs mostly short tugs: median 0.6 s; tower climbs by tug after
+  tug; pulls near a roof edge carry you over onto the roof). Map notes sent to the map session (not started).
+- Our pull at a web high on a wall never reached the roof (0/12, tests/climbCase.mjs) — you slid to the street.
+- New feature switch pullClimb (on): wall web, you ≤ 9 m from that wall → the pull is aimed to rise to the web
+  spot +1 m, or to clear a roof edge ≤ 6 m above the web by 1.2 m, drifting into the wall so you arrive as you
+  peak; only the missing speed is added, never more than the normal pull cap; once your feet clear the edge
+  (≤ 1.6 s, ≤ 2.5 m out from that wall) you step onto the roof at ≥ 3 m/s. Result: 3 two-hand tugs → roof 12/12
+  (before 4/12), 3 one-hand tugs 7/12 (before 0/12). Pulls away from walls unchanged (pull probe identical).
+- Tests +1 = 172 pass. Tag checkpoint-before-v36.

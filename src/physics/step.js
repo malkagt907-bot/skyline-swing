@@ -21,6 +21,7 @@ export function createSimState(rig, hands, webs, world, cfg) {
     webMode: false,             // a web is (or was, until you land / plant a hand) carrying you: web physics
     bodyCfg: cfg,               // settings for gravity / body / Gorilla hands this frame (cfgG or cfg)
     handPull: null,             // v30 pullHand: a push in progress { x, y, z, dv, t, T }
+    climbOver: null,            // v36 pullClimb: { nx, nz, roofY, t } — carry over the roof edge once you clear it
     pvel: [v3(), v3()], ppk: [0, 0],   // hand velocity at the peak of a pull-back (its direction = the push)
     dropped: [v3(), v3()], dropEvent: -1,   // where a let-go web was stuck (visual: it falls away); event for one frame
     headLocal: v3(0, 1.6, 0), accumulator: 0, planted: 0, pulls: [0, 0],
@@ -63,6 +64,7 @@ function settleLedger(L, frameDt) {
 }
 
 const _chest = v3(), _rel = v3();
+const _co = v3(), _cd = v3(), _chit = { t: 0, boxIndex: -2, normal: v3(), point: v3() };
 const len3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const _wd = v3(), _wh = { point: v3(), normal: v3(), t: 0, boxIndex: -1 };
 
@@ -247,11 +249,69 @@ function doHandPull(s, i, back, both) {
   const dv = Math.min(cfg.pullHandMax, cfg.pullHandMin + Math.max(0, back - cfg.pullHandYankMin) * cfg.pullHandPerYank) * (both ? (cfg.pullHandTwoScale || cfg.zipTwoWebScale) : 1);
   // the push carries your weight while it acts (like the web you let go of did): otherwise gravity eats
   // its upward part during those 0.3 s (v30: 8 cm hop from the ground, a sag in the air)
-  s.handPull = { x, y, z, dv, t: 0, T: cfg.pullHandTime, carry: true, front: !!cfg.pullHandFront };
+  let P = { x, y, z, dv };
+  if (featureOn(cfg, 'pullClimb')) P = climbAim(s, a, b, webs[i].normal, P, both) || P;
+  s.handPull = { x: P.x, y: P.y, z: P.z, dv: P.dv, t: 0, T: cfg.pullHandTime, carry: true, front: !!cfg.pullHandFront };
   for (const k of both ? [i, 1 - i] : [i]) { copy(s.dropped[k], webs[k].visualAnchor); detachWeb(webs[k]); }
   s.dropEvent = both ? 2 : i;
   s.zipGhostT = Math.max(s.zipGhostT, cfg.zipHandGhostTime);   // hands on the floor/walls don't stop the push
   s.zipEvent = both ? 2 : i; s.zipKind = 'throw';
+}
+
+/**
+ * v36 pullClimb (BattleGlide free-play video, 520 s / 66 s / 792 s: a pull at a web high on a wall carries
+ * you UP the wall and over its roof edge; repeated tugs climb a tower). Before: a pull at a wall web never
+ * reached the roof — you hit the wall and slid to the street (tools probe, all 20 cases).
+ * Wall web (horizontal normal) and you within pullClimbReach of that wall: the push is aimed so you RISE to
+ * the web spot (+ pullClimbAbove), or clear the roof edge by pullClimbClear when the roof is within
+ * pullClimbRoofSearch above the web, and drift into the wall so you arrive as you peak. Only what is missing
+ * from your current speed is added, never more than the normal pull cap (no extra strength). Returns null
+ * when it does not apply (then the normal pull is used).
+ */
+function climbAim(s, a, b, n, P, both) {
+  const { rig, cfg } = s;
+  const nh = Math.hypot(n.x, n.z);
+  if (Math.abs(n.y) > 0.5 || nh < 1e-6) return null;
+  const nx = n.x / nh, nz = n.z / nh;                                   // out of the wall
+  const ax = (a.x + b.x) / 2, ay = (a.y + b.y) / 2, az = (a.z + b.z) / 2;
+  const d = (_chest.x - ax) * nx + (_chest.z - az) * nz;                // your distance from the wall
+  if (d < 0 || d > cfg.pullClimbReach) return null;
+  // roof edge just above the web spot? (horizontal probes into the wall, going up)
+  let roofY = null;
+  for (let h = 0.5; h <= cfg.pullClimbRoofSearch + 1e-9; h += 0.5) {
+    set(_co, ax + nx * 0.3, ay + h, az + nz * 0.3); set(_cd, -nx, 0, -nz);
+    if (!raycast(s.world.grid, _co, _cd, 0.8, null, _chit)) { roofY = ay + h; break; }
+  }
+  const feet = rig.position.y, chestUp = _chest.y - feet;
+  const H = roofY !== null ? roofY + cfg.pullClimbClear - feet : ay + cfg.pullClimbAbove - _chest.y;
+  if (H <= 0) return null;
+  const g = Math.abs(s.bodyCfg.gravity), v = rig.velocity;
+  const vy = Math.sqrt(2 * g * H), tUp = vy / g;
+  const vin = Math.max(0, d - cfg.pullClimbStandOff) / tUp;           // reach the wall as you peak
+  const curIn = -(v.x * nx + v.z * nz);
+  let dy = Math.max(0, vy - v.y), di = Math.max(0, vin - curIn);
+  // keep the along-the-wall part of the normal pull (your hand / look steer)
+  const along = P.x * -nz + P.z * nx;
+  let tx = -nx * di + -nz * along * P.dv * 0.5, tz = -nz * di + nx * along * P.dv * 0.5;
+  const tot = Math.hypot(tx, dy, tz);
+  if (tot < 1e-6) return null;
+  const cap = Math.min(cfg.pullHandMax * (both ? (cfg.pullHandTwoScale || 1) : 1), Math.max(P.dv, tot));
+  const dv = Math.min(cap, tot);
+  s.climbOver = roofY !== null ? { nx: -nx, nz: -nz, ax, az, roofY, t: cfg.pullClimbOverTime } : null;
+  return { x: tx / tot, y: dy / tot, z: tz / tot, dv };
+}
+
+/** Over the edge: once your feet clear the roof you climbed to, move onto it (at least pullClimbOverSpeed). */
+function climbOverStep(s, dt) {
+  const c = s.climbOver, r = s.rig, v = r.velocity;
+  c.t -= dt;
+  if (c.t <= 0) { s.climbOver = null; return; }
+  if (r.position.y < c.roofY + 0.05) return;
+  const out = -((r.position.x - c.ax) * c.nx + (r.position.z - c.az) * c.nz);   // how far out from that wall
+  if (out > 2.5) { s.climbOver = null; return; }                               // not at that roof edge
+  const vin = v.x * c.nx + v.z * c.nz;
+  if (vin < s.cfg.pullClimbOverSpeed) { const k = s.cfg.pullClimbOverSpeed - vin; v.x += c.nx * k; v.z += c.nz * k; }
+  s.climbOver = null;
 }
 
 /** One physics step of the hand pull: smooth sine bump over T, total dv, along the fixed direction. */
@@ -325,6 +385,7 @@ export function physicsStep(s, dt) {
   }
   if (s.swingPull) { set(_chest, rig.position.x + s.headLocal.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z + s.headLocal.z); swingPullStep(s, dt); }
   if (s.handPull) handPullStep(s, dt);
+  if (s.climbOver) climbOverStep(s, dt);
   // soft arrival at the wall a throw was aimed at (stop at the spot; the hands can then grab it)
   if (s.zipArrive) {
     s.zipArrive.t -= dt;

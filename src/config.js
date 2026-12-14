@@ -19,6 +19,8 @@ export const CONFIG = {
                          //   a roof); gentle curves on side webs; hanging still = rope to the real spot (closer to the wall)
     pullHand: true,      // pull-back = a SMALL push the way your hand pulls (opposite to the hand's motion), the web lets
                          //   go and falls away, you keep your speed (fly past). Works from the ground too (lifts you).
+    pullClimb: true,     // v36 (BattleGlide free-play video): a pull at a web high on a WALL near you carries you up the wall
+                         //   to the web spot, and over the roof edge onto the roof when it is just above (repeat = climb)
   },
   featureValues: {
     gorilla1210: { gravity: -9.81, maxSpeed: 32, overspeedDrag: 1.5, terminalVelocity: 0, airMaxSpeed: 0,
@@ -52,7 +54,14 @@ export const CONFIG = {
       pullHandFwd: 0.5,                  //   …and this much along where you look (level): "more up and far"
       pullHandTime: 0.25,                // s: the push lasts this long; it carries your weight meanwhile (v34 0.35)
       pullHandFront: true,               // v35: full push at once, fading smoothly (was a sine bump: slow start = "delay")
-      pullHandPairWindow: 0.04,          // v35: s — wait for the other hand to join (two-hand pull) (zipPairWindow 0.1)
+      pullHandPairWindow: 0.04,
+      pullClimbReach: 9,                 // v36 pullClimb: m — works when you are this close to the web's wall
+      pullClimbRoofSearch: 6,            //   m — a roof edge this far above the web spot is climbed over
+      pullClimbClear: 1.2,               //   m — clear the roof edge by this much (feet)
+      pullClimbAbove: 1,                 //   m — no roof near: rise to this much above the web spot (chest)
+      pullClimbStandOff: 0.6,            //   m — arrive this far from the wall
+      pullClimbOverTime: 1.6,            //   s — how long after the pull you may still go over the edge
+      pullClimbOverSpeed: 3,             //   m/s — onto the roof once your feet clear the edge          // v35: s — wait for the other hand to join (two-hand pull) (zipPairWindow 0.1)
       pullHandHandShare: 0.6,            // v31: direction = toward the web + this × the way your hand pulls (your hand steers it)
       pullHandGroundUp: 0.5,             // on the ground the push goes at least this much upward (lifts you)
       pullDropTime: 0.7 },               // s: the let-go web falls and fades over this long

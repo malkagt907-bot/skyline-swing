@@ -267,3 +267,17 @@ test('v35: the pull starts within 0.1 s of the hand moving and gives most of its
   assert.ok(fired >= 0 && (fired + 1) / 72 < 0.1, `fired after ${((fired + 1) / 72 * 1000).toFixed(0)} ms`);
   assert.ok(NEW.pullHandFront === undefined ? NEW.featureValues.pullHand.pullHandFront : NEW.pullHandFront, 'front-loaded push');
 });
+
+// v36 BattleGlide free-play video (520 s, 66 s): tugs at a web high on a wall carry you up and over onto the roof
+import { climbCase } from './climbCase.mjs';
+test('v36: pulls at a web high on a wall climb you onto the roof (before: never)', () => {
+  const OFF = { ...NEW, features: { ...NEW.features, pullClimb: false } };
+  let now = 0, before = 0;
+  for (const [y0, z0] of [[12, -4], [18, -4], [25, -6], [18, -10], [8, -3]]) for (const wy of [26, 29]) {
+    if (climbCase(NEW, y0, z0, wy, true, 3, 3).onRoof >= 0) now++;
+    if (climbCase(OFF, y0, z0, wy, true, 3, 3).onRoof >= 0) before++;
+  }
+  assert.equal(now, 10, `two hands, 3 tugs: on the roof ${now}/10`);
+  assert.ok(before < 5, `before: ${before}/10`);
+  assert.ok(climbCase(NEW, 25, -6, 29, true, 3, 1).onRoof >= 0, 'one two-hand tug from just below the edge');
+});
