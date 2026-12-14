@@ -629,3 +629,10 @@ off; Gorilla = "the version we started work on the webs" = approved 12-10, commi
   (≤ 1.6 s, ≤ 2.5 m out from that wall) you step onto the roof at ≥ 3 m/s. Result: 3 two-hand tugs → roof 12/12
   (before 4/12), 3 one-hand tugs 7/12 (before 0/12). Pulls away from walls unchanged (pull probe identical).
 - Tests +1 = 172 pass. Tag checkpoint-before-v36.
+
+## v37 (2026-12-14) — full watch of the free-play video: floor tugs skim (switch pullSkim)
+- Watched all 23 min at 1 frame/s (docs/VIDEO_ANALYSIS_freeplay.md, "Full watch"). Every move seen is already in
+  except: two-hand tugs at the FLOOR ahead from the air. Ours aimed flat or down (−0.11 from 8 m) → ground hit
+  (tests/floorTug.mjs). New switch pullSkim: a floor/roof web pulled in the air aims at least pullSkimUp 0.35 up
+  (ground pulls already use 0.5). Same strength. Result: 17→24, 20→27, 24→27.5 (still 2.9 m up), 28→36 m in 1.5 s.
+  Standing on a roof: unchanged. Tests +1 = 173 pass. Tag checkpoint-before-v37.

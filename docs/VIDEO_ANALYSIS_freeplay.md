@@ -20,3 +20,15 @@ Joystick "air walking" in that game is ignored (not our controls). Pink line = w
 
 ## Not done (for the user to decide)
 - Web holds in our game are long pendulums; theirs are short tugs. Not changed: the user likes our swing.
+
+## Full watch (2026-12-14, v37): all 23 min at 1 frame/s (46 sheets of 30 s)
+Approximate share of the video, by eye:
+- ~60% swing chains in street canyons: one web at a time, alternating hands, webs high on the side walls ahead;
+  swings dip LOW (near the sidewalk / cars, e.g. 5:30–6:00, 7:00, 15:30) and rise again. (ours: swing, v30–v35)
+- Up a wall and over the roof edge, hands grabbing the edge (3:30, 4:30, 8:40, 12:40, 14:00, 22:00). (ours: v36)
+- Tower climbs tug after tug, hands on the wall between tugs (8:30–9:20 spire, 12:40). (ours: v36 + Gorilla hands)
+- Two-hand tugs at the FLOOR ahead: along roofs (1:00, 12:50, 14:20, 19:20) and across the park / lake from the
+  air (16:40–17:10, 1000 s). Ours aimed flat or DOWN from the air → ground hit. → v37 pullSkim.
+- Big drops off tall towers and dives to the street, then webbing back up (0:30, 9:20, 16:00 lands on the road).
+- Webs on small things in the street: lamp posts, trees, signs (13:40, 14:10). Ours has no such props yet (map).
+- Not movement: menus / map tablet / loading / day-night switch (20:00–22:00, 22:10).

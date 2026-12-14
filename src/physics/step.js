@@ -242,8 +242,13 @@ function doHandPull(s, i, back, both) {
   if (fl > 1e-6 && cfg.pullHandFwd) { x += s.headFwd.x / fl * cfg.pullHandFwd; z += s.headFwd.z / fl * cfg.pullHandFwd; }
   const l = Math.hypot(x, y, z) || 1;
   x /= l; y /= l; z /= l;
-  if (rig.grounded && y < cfg.pullHandGroundUp) {     // from the ground: always up into the air
-    const up = cfg.pullHandGroundUp, h = Math.hypot(x, z);
+  // v37 pullSkim (free-play video 12:40 / 16:40: a two-hand tug at the FLOOR ahead, from the air, skims you
+  // forward): a floor/roof web (normal up) pulled in the air aimed you flat or DOWN into the ground (probe: 8 m
+  // up → −0.11, ground hit). Now it lifts at least pullSkimUp, like a pull from the ground does.
+  const floorWeb = webs[i].normal.y > 0.5 && (!both || webs[1 - i].normal.y > 0.5);
+  const minUp = rig.grounded ? cfg.pullHandGroundUp : (floorWeb && featureOn(cfg, 'pullSkim') ? cfg.pullSkimUp : -2);
+  if (y < minUp) {     // from the ground (or a floor web in the air): up into the air
+    const up = minUp, h = Math.hypot(x, z);
     if (h < 1e-6) { x = 0; z = 0; y = 1; } else { const k = Math.sqrt(1 - up * up) / h; x *= k; z *= k; y = up; }
   }
   const dv = Math.min(cfg.pullHandMax, cfg.pullHandMin + Math.max(0, back - cfg.pullHandYankMin) * cfg.pullHandPerYank) * (both ? (cfg.pullHandTwoScale || cfg.zipTwoWebScale) : 1);

@@ -281,3 +281,15 @@ test('v36: pulls at a web high on a wall climb you onto the roof (before: never)
   assert.ok(before < 5, `before: ${before}/10`);
   assert.ok(climbCase(NEW, 25, -6, 29, true, 3, 1).onRoof >= 0, 'one two-hand tug from just below the edge');
 });
+
+// v37 free-play video (12:40, 16:40): a two-hand tug at the floor ahead from the air skims you forward (no dive)
+import { floorTug } from './floorTug.mjs';
+test('v37: a pull at floor webs in the air never aims down and carries you farther', () => {
+  const OFF = { ...NEW, features: { ...NEW.features, pullSkim: false } };
+  for (const h0 of [2, 4, 8]) {
+    const now = floorTug(NEW, { air: true, h0 }), before = floorTug(OFF, { air: true, h0 });
+    assert.ok(+now.dir.y >= 0.3, `aim up ${now.dir.y} (from ${h0} m)`);
+    assert.ok(now.fwd > before.fwd + 2, `farther: ${now.fwd} vs ${before.fwd} m`);
+  }
+  assert.equal(floorTug(NEW).fwd, floorTug(OFF).fwd, 'standing on a roof: unchanged');
+});
