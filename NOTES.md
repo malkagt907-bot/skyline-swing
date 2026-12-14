@@ -636,3 +636,21 @@ off; Gorilla = "the version we started work on the webs" = approved 12-10, commi
   (tests/floorTug.mjs). New switch pullSkim: a floor/roof web pulled in the air aims at least pullSkimUp 0.35 up
   (ground pulls already use 0.5). Same strength. Result: 17→24, 20→27, 24→27.5 (still 2.9 m up), 28→36 m in 1.5 s.
   Standing on a roof: unchanged. Tests +1 = 173 pass. Tag checkpoint-before-v37.
+
+## v38 (2026-12-14) — street start bug, sharp turns, arm-following pull (3 switches)
+- Bug video (com.oculus.browser-20261214-211828, 19 s, arena): low by the street with a web high up a wall,
+  drifting, no swing for a long time. Probe (lowstart, tests/v38cases.mjs `low`): below 3 m/s (pivotTravelMinSpeed)
+  a held web did NOTHING — 12 of 24 street starts stayed on the floor 4 s. New switch streetStart: low (feet <
+  swingFloorClear) and moving > 0.5 m/s but < 3 m/s → the v32 street lift + swing point over where you look.
+  Now 9–15 m up at 12–19 m/s. Standing still: still nothing (v18). Faster: untouched (bot 385 m / 27.9 m/s,
+  v37 387 / 28.1 — the first try moved fast low swings too: 235 m, fixed by the < 3 m/s limit).
+- Sharp turns (docs/VIDEO_ANALYSIS_freeplay.md "Sharp turns"): switch swingTurn — looking > swingTurnLook 30°
+  (full at 45°) off your travel toward the web's side, at a REAL corner (wall facing you, or a side wall ending
+  within swingTurnCorner 8 m past the spot), the swing point stays on the real web spot → you swing round it.
+  Corner probe 0/8 → 7/8 into the cross street; mid-street looking at the wall: identical to before.
+- Pull "unnatural": switch pullFollow — the push follows the arm (pullFollowGain 26 m/s² per m/s of hand speed
+  still pulling back, ≤ 98 m/s²), ends ~40 ms after the arm stops (max 0.45 s); never less than the v37 push (the
+  rest over ≥ 0.12 s, ≤ 70 m/s²). v37: a fixed 0.25 s push at ~10 g from the first frame whatever the arm did.
+  Climb pulls (pullClimb) keep their exact planned push. Peak ≤ 12 g (v37 up to 11.8).
+- "Laggy" checked: the user's recording has no dropped frames (steady 30 fps capture). Swing length not changed
+  (user-tuned v32–v34). Tests +3 = 176. Corner stress 25/300 = v37, climb probe = v37. Tag checkpoint-before-v38.

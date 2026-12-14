@@ -21,6 +21,12 @@ export const CONFIG = {
                          //   go and falls away, you keep your speed (fly past). Works from the ground too (lifts you).
     pullSkim: true,      // v37 (free-play video): a pull at webs on the FLOOR ahead while in the air skims you forward and up a
                          //   little (it aimed flat or down into the ground before)
+    streetStart: true,   // v38 (bug video): low in the street and moving even slowly, a web held high on a wall lifts you into a
+                         //   swing along the street (before: below 3 m/s nothing happened, you stayed on the floor)
+    swingTurn: true,     // v38 (user's sharp turns, free-play video 9:19): LOOK where you want to turn and web that side = the
+                         //   swing goes round the real web spot (a sharp turn); looking ahead = the straight street swing as before
+    pullFollow: true,    // v38 (user: pull feels unnatural): the pull follows your real arm — starts as you pull, lasts while you
+                         //   pull, a longer/stronger haul carries you farther (never less than the normal pull)
     pullClimb: true,     // v36 (BattleGlide free-play video): a pull at a web high on a WALL near you carries you up the wall
                          //   to the web spot, and over the roof edge onto the roof when it is just above (repeat = climb)
   },
@@ -47,6 +53,18 @@ export const CONFIG = {
                                          //   step off the roof), so the bottom of the swing stays this high above the street (feet)
     swingMiddle: { wallPivotAssist: 0.94, // the swing pivot moves 94 % of the way over your line (6 % pull to the web side = gentle curve; bot: < 0.9 loses height to the street)
       middleMinSpeed: 1.5 },             // m/s: moving (any direction) faster than this = keep the line; slower = hanging still
+    streetStart: { streetStartMinSpeed: 0.5,   // v38: m/s — moving faster than this low in the street = a high web lifts you
+      streetStartAbove: 2 },             // v38: …when the web is at least this much higher than the swing's lowest point
+    swingTurn: { swingTurnLook: 30,    // v38: degrees — looking more than this off your travel (toward the web's side) starts a turn…
+      swingTurnRamp: 15,                 // …and by this many degrees more the swing point is fully the real web spot (45° = full turn)
+      swingTurnCorner: 8 },              // m: a side-wall web turns you only if that wall ends within this far past the spot (a corner)               // …and by this many degrees more the swing point is fully the real web spot (60° = full turn)
+    pullFollow: { pullFollowGain: 26,  // v38: m/s² of push per 1 m/s the hand still moves back (a 0.4 m haul ≈ 10 m/s)
+      pullFollowMaxAccel: 98,            // m/s²: never harder than this (10 g; two hands × pullHandTwoScale)
+      pullFollowStopSpeed: 0.6,          // m/s: the arm slower than this along the pull = stopped…
+      pullFollowStop: 0.04,              // …for this long (s) = the haul is over
+      pullFollowMaxTime: 0.45,           // s: never longer than this
+      pullFollowTail: 0.12,              // s: if the haul gave less than the normal pull, the rest comes over at least this long…
+      pullFollowTailAccel: 70 },         // …and never faster than this m/s² at its start (≈ 7 g, the old pull's level)            // s: if the haul gave less than the normal pull, the rest comes over this long
     pullHand: { pullHandYankMin: 1.6,    // v31: m/s — a pull-back of the web hand at least this fast counts (was 2: down-pulls often didn't)
       pullHandMin: 8.5,                  // m/s: push from the smallest pull-back (v30 4, v31 8 too strong, v32 6, v33 7.5 too weak)
       pullHandPerYank: 2,                // m/s more per 1 m/s faster pull-back (v31 2.5, v32 1.5)

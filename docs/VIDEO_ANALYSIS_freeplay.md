@@ -32,3 +32,11 @@ Approximate share of the video, by eye:
 - Big drops off tall towers and dives to the street, then webbing back up (0:30, 9:20, 16:00 lands on the road).
 - Webs on small things in the street: lamp posts, trees, signs (13:40, 14:10). Ours has no such props yet (map).
 - Not movement: menus / map tablet / loading / day-night switch (20:00–22:00, 22:10).
+
+## Sharp turns (2026-12-14, v38) — camera turn measured over the whole video (5 fps, horizontal image shift)
+- 30 sharpest turns (100–186° in 1.6 s) found; most are head turns in the air. Turns ON a web, e.g. 9:19 (557 s):
+  web on the corner of a tower ahead-right, the rope stays on that real spot and carries you ROUND the corner
+  (view turns ~140°), 15:36 (936 s) the same to the right. Their rope pulls toward where it really sticks.
+- Ours moved every swing point over your line of travel (wallPivotAssist 0.94) → a corner web never turned you
+  (probe: 0 of 8 into the cross street). → v38 swingTurn: look ≥ 45° toward where you want to go and web that
+  corner = the swing goes round the real spot (7 of 8). Mid-street side-wall webs: unchanged (needs a real corner).

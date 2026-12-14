@@ -254,9 +254,16 @@ function doHandPull(s, i, back, both) {
   const dv = Math.min(cfg.pullHandMax, cfg.pullHandMin + Math.max(0, back - cfg.pullHandYankMin) * cfg.pullHandPerYank) * (both ? (cfg.pullHandTwoScale || cfg.zipTwoWebScale) : 1);
   // the push carries your weight while it acts (like the web you let go of did): otherwise gravity eats
   // its upward part during those 0.3 s (v30: 8 cm hop from the ground, a sag in the air)
-  let P = { x, y, z, dv };
+  const P0 = { x, y, z, dv };
+  let P = P0;
   if (featureOn(cfg, 'pullClimb')) P = climbAim(s, a, b, webs[i].normal, P, both) || P;
   s.handPull = { x: P.x, y: P.y, z: P.z, dv: P.dv, t: 0, T: cfg.pullHandTime, carry: true, front: !!cfg.pullHandFront };
+  // v38 pullFollow: the push follows the real arm (see followRate) — P.dv is then the least it gives, the cap the most
+  if (featureOn(cfg, 'pullFollow') && P === P0) {   // (a climb is planned to the roof edge: its push stays exact)
+    const hs = both ? [i, 1 - i] : [i], dirs = hs.map((k) => { const p = s.pvel[k], l = Math.hypot(p.x, p.y, p.z) || 1; return { k, x: p.x / l, y: p.y / l, z: p.z / l }; });
+    const cap = Math.max(P.dv, cfg.pullHandMax * (both ? (cfg.pullHandTwoScale || 1) : 1));
+    Object.assign(s.handPull, { follow: true, dirs, rate: 0, given: 0, cap, quiet: 0, tail: 0, scale: both ? (cfg.pullHandTwoScale || 1) : 1 });
+  }
   for (const k of both ? [i, 1 - i] : [i]) { copy(s.dropped[k], webs[k].visualAnchor); detachWeb(webs[k]); }
   s.dropEvent = both ? 2 : i;
   s.zipGhostT = Math.max(s.zipGhostT, cfg.zipHandGhostTime);   // hands on the floor/walls don't stop the push
@@ -319,9 +326,44 @@ function climbOverStep(s, dt) {
   s.climbOver = null;
 }
 
+/**
+ * v38 pullFollow (user: "the pull feels unnatural"): the push used to be a fixed 0.25 s shape (≈ 9 g from the first
+ * frame, however you moved). Now it FOLLOWS your arm like hauling a rope: acceleration = pullFollowGain × how fast
+ * the hand(s) still move back along the pull (input rate, once per frame), so a long strong haul carries you
+ * farther and a flick less; it ends when the arm stops (pullFollowStop s quiet) or after pullFollowMaxTime. If the
+ * arm gave less than the normal pull (P.dv), the rest comes at once over pullFollowTail s (a pull is always felt).
+ */
+function followRate(s, frameDt) {
+  const p = s.handPull, cfg = s.cfg;
+  if (!p || !p.follow || p.tail) return;
+  let u = 0;
+  for (const d of p.dirs) { const hv = s.hands[d.k].tracker.velocity; u += Math.max(0, hv.x * d.x + hv.y * d.y + hv.z * d.z); }
+  u /= p.dirs.length;
+  p.rate = Math.min(cfg.pullFollowMaxAccel * p.scale, cfg.pullFollowGain * u * p.scale);
+  p.quiet = u < cfg.pullFollowStopSpeed ? p.quiet + frameDt : 0;
+  if (p.quiet >= cfg.pullFollowStop || p.t >= cfg.pullFollowMaxTime || p.given >= p.cap - 1e-6) {
+    const rest = Math.max(0, p.dv - p.given);
+    if (rest < 0.05) { s.handPull = null; return; }
+    p.tail = rest; p.tailT = 0; p.rate = 0;
+    p.tailDur = Math.max(cfg.pullFollowTail, 2 * rest / cfg.pullFollowTailAccel);   // never harsher than a normal pull
+  }
+}
+
 /** One physics step of the hand pull: smooth sine bump over T, total dv, along the fixed direction. */
 function handPullStep(s, dt) {
   const p = s.handPull, v = s.rig.velocity;
+  if (p.follow) {
+    let a = 0;
+    if (p.tail) {                                   // the rest of the normal pull, front-loaded over pullFollowTail
+      const T = p.tailDur, t0 = p.tailT, t1 = Math.min(T, t0 + dt), F = (u) => 1 - (1 - u) * (1 - u);
+      a = p.tail * (F(t1 / T) - F(t0 / T)); p.tailT = t1;
+      if (t1 >= T) s.handPull = null;
+    } else a = Math.min(p.rate * dt, p.cap - p.given);
+    p.given += a; p.t += dt;
+    v.x += p.x * a; v.y += p.y * a; v.z += p.z * a;
+    if (p.carry) v.y -= s.bodyCfg.gravity * dt;
+    return;
+  }
   const t0 = p.t, t1 = Math.min(p.T, p.t + dt);
   p.t = t1;
   // v35 (user: "less delay"): front-loaded — strongest at once, fading smoothly to 0 (share given by time u
@@ -469,6 +511,7 @@ export function runFrame(s, frameDt) {
         if (a && b) s.zipPendingBoth = true; else s.zipPendingBoth = false; }
     }
   }
+  followRate(s, frameDt);
   if (s.zipGhostT > 0) s.zipGhostT -= frameDt;
   // While a web pulls you, your hands slide over floors and walls instead of stopping you (a
   // touching Gorilla hand sets your speed — it used to cancel the pull every frame). Same just after a throw.
@@ -487,7 +530,7 @@ export function runFrame(s, frameDt) {
       if (len(s.rig.velocity) <= cfg.middleMinSpeed) continue;
       w.groundShot = false;
       set(_chest, s.rig.position.x + s.headLocal.x, s.rig.position.y + s.headLocal.y - cfg.chestOffset, s.rig.position.z + s.headLocal.z);
-      if (placePivot(w, w.visualAnchor, _chest, cfg, w.normal, s.rig.velocity, s.headFwd)) { w.length = Math.max(cfg.minRopeLength, len3(w.anchor, _chest)); w.targetLength = w.length; w.taut = false; }
+      if (placePivot(w, w.visualAnchor, _chest, cfg, w.normal, s.rig.velocity, s.headFwd, false, s.world.grid)) { w.length = Math.max(cfg.minRopeLength, len3(w.anchor, _chest)); w.targetLength = w.length; w.taut = false; }
       // v31: a long web from the roof no longer drops you to the street before it catches
       if (clampSwingLength(w, _chest, cfg, s.world.groundY, s.headLocal.y - cfg.chestOffset)) w.taut = false;
     }
@@ -504,7 +547,7 @@ export function runFrame(s, frameDt) {
       if (!w.active) { w.travel = null; continue; }
       // the way you were going when this web took you (horizontal), kept for the web's life
       if (!w.travel) { const hv = Math.hypot(v.x, v.z); w.travel = hv > 1 ? { x: v.x / hv, z: v.z / hv } : { x: 0, z: 0 }; }
-      if (w.zip || r.grounded || w.nWraps > 0) continue;   // v35: never while the rope bends round a corner
+      if (w.zip || r.grounded || w.nWraps > 0 || w.liftFloor != null) continue;   // v35: never while the rope bends round a corner; v38: nor while a street lift raises you
       const va = w.visualAnchor, a = w.anchor;
       const gx = va.x - a.x, gy = va.y - a.y, gz = va.z - a.z, gap = Math.hypot(gx, gy, gz);
       if (gap < 0.05) continue;
@@ -522,8 +565,26 @@ export function runFrame(s, frameDt) {
   // all the time (swingMinHeight); here only from the floor, and it ends once that height is reached.
   if (featureOn(cfg, 'swingNatural') && cfg.swingFloorClear > 0) {
     const r = s.rig, hs = Math.hypot(r.velocity.x, r.velocity.z), feet = s.headLocal.y - cfg.chestOffset;
+    // v38 streetStart (bug video 2026-12-14: low in the street with a web high up a wall, moving slowly, nothing
+    // happened "for a long time" — probe: 12 of 24 street starts below 3 m/s stayed on the floor 4 s): low by the
+    // street (feet < swingFloorClear up) and moving at all, a high web lifts you into a swing the same way a tight
+    // web dragging you does (v32): no need to run at 3 m/s first. Its swing point goes over the way you look
+    // (along the street, not into the wall). Standing still: still nothing (v18 decision).
+    const gY = s.world.groundY ?? 0, lowNow = r.grounded || r.position.y - gY < cfg.swingFloorClear;
+    const moving = r.grounded ? hs > cfg.streetStartMinSpeed : len(r.velocity) > cfg.streetStartMinSpeed;
+    // only the slow case (below pivotTravelMinSpeed along the street): faster, the swing already works (and a fast
+    // swing that dips low must not have its swing point moved mid-swing — swing bot: 387 → 235 m when it did)
+    const street = featureOn(cfg, 'streetStart') && lowNow && moving && hs < cfg.pivotTravelMinSpeed;
     for (const w of s.webs) {
       if (!w.active || w.zip) { w.liftFloor = null; continue; }
+      if (w.liftFloor == null && street && !w.pulled && w.anchor.y > r.position.y + feet + cfg.swingFloorClear + cfg.streetStartAbove) {
+        set(_chest, r.position.x + s.headLocal.x, r.position.y + s.headLocal.y - cfg.chestOffset, r.position.z + s.headLocal.z);
+        if (w.groundShot || !w.travelPivot) {
+          w.groundShot = false;
+          if (placePivot(w, w.visualAnchor, _chest, cfg, w.normal, r.velocity, s.headFwd, true, s.world.grid)) { w.length = Math.max(cfg.minRopeLength, len3(w.anchor, _chest)); w.targetLength = w.length; w.taut = false; }
+        }
+        w.liftFloor = r.grounded ? r.position.y : gY;
+      }
       if (r.grounded && w.taut && hs > cfg.swingLiftMinSpeed && w.anchor.y > r.position.y + feet + cfg.swingFloorClear) w.liftFloor = r.position.y;
       if (w.liftFloor == null) continue;
       const target = Math.max(cfg.ropeTakeUpMinLength, w.anchor.y - w.liftFloor - cfg.swingFloorClear - feet);   // v33: never a short rope

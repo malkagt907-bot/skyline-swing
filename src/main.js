@@ -124,7 +124,7 @@ function updateWebs(frameDt) {
     if (h.triggerPressed && !w.active) {
       if (targets[i]) {
         const chest = v3(rig.position.x + sim.headLocal.x, rig.position.y + sim.headLocal.y - CONFIG.chestOffset, rig.position.z + sim.headLocal.z);
-        attachWeb(w, targets[i].point, chest, sim.cfg, world.groundY, sim.headLocal.y - CONFIG.chestOffset, targets[i].normal, rig.velocity, rig.grounded, sim.headFwd);
+        attachWeb(w, targets[i].point, chest, sim.cfg, world.groundY, sim.headLocal.y - CONFIG.chestOffset, targets[i].normal, rig.velocity, rig.grounded, sim.headFwd, world.grid);
         xrInput.pulse(h.side, 0.7, 40);
         audio.shoot(); audio.attach();
       } else {

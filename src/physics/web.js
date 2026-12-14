@@ -27,6 +27,7 @@ import { v3, set, copy, sub, scale, addScaled, dot, len, dist, normalize } from 
 import { createWraps, ropePivot } from './ropeWrap.js';
 import { integrateBody } from './locomotion.js';
 import { featureOn } from './features.js';
+import { raycast } from './collision.js';
 
 export function createWeb(side) {
   return { side, active: false, anchor: v3(), visualAnchor: v3(), normal: v3(0, 1, 0),
@@ -50,7 +51,7 @@ export function createWeb(side) {
  * ground, the rope shortens (autoShortenSpeed) to targetLength. `ropeToFeet` = chest → feet.
  * `surfaceNormal` + `vel`: the wall pivot assist (pivot moved sideways over your line of travel).
  */
-export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 1.2, surfaceNormal = null, vel = null, grounded = false, look = null) {
+export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 1.2, surfaceNormal = null, vel = null, grounded = false, look = null, grid = null) {
   web.active = true;
   web.groundShot = false;
   web.pulled = false; web.zip = false; web.travelPivot = false;
@@ -70,7 +71,7 @@ export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 
     web.groundShot = featureOn(cfg, 'swingMiddle');   // v30: becomes a swing rope when you leave the ground moving (step.js)
     return;
   }
-  placePivot(web, anchor, point, cfg, surfaceNormal, vel, look);
+  placePivot(web, anchor, point, cfg, surfaceNormal, vel, look, false, grid);
   clampSwingLength(web, point, cfg, groundY, ropeToFeet);   // v31 (swingNatural on; length set again just below)
   // v19: slow (hanging) on a wall web = the rope goes to where it really sticks, so gravity swings
   // you in to the wall and holds you against it (it used to hang you under a hidden point in mid-air,
@@ -95,12 +96,12 @@ export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 
  * sideways but faster than middleMinSpeed in any direction (falling, stepping off a roof): the line
  * then is the way you LOOK. Hanging still: no move (rope to the real spot). Returns true if moved.
  */
-export function placePivot(web, anchor, point, cfg, surfaceNormal, vel, look = null) {
+export function placePivot(web, anchor, point, cfg, surfaceNormal, vel, look = null, forceLook = false, grid = null) {
   if (!vel || !(cfg.wallPivotAssist > 0) || (surfaceNormal && surfaceNormal.y >= 0.5)) return false;
   const hs = Math.hypot(vel.x, vel.z);
   let fx, fz;
   if (hs > cfg.pivotTravelMinSpeed) { fx = vel.x / hs; fz = vel.z / hs; }
-  else if (look && featureOn(cfg, 'swingMiddle') && len(vel) > cfg.middleMinSpeed && Math.hypot(look.x, look.z) > 0.1) {
+  else if (look && ((featureOn(cfg, 'swingMiddle') && len(vel) > cfg.middleMinSpeed) || forceLook) && Math.hypot(look.x, look.z) > 0.1) {
     const ll = Math.hypot(look.x, look.z); fx = look.x / ll; fz = look.z / ll;
   } else return false;
   const nl = surfaceNormal ? Math.hypot(surfaceNormal.x, surfaceNormal.z) : 0;
@@ -111,9 +112,47 @@ export function placePivot(web, anchor, point, cfg, surfaceNormal, vel, look = n
   }
   const hx = point.x - anchor.x, hz = point.z - anchor.z;
   const along = hx * fx + hz * fz;
-  addScaled(web.anchor, anchor, { x: hx - fx * along, y: 0, z: hz - fz * along }, cfg.wallPivotAssist);
+  const assist = cfg.wallPivotAssist * (1 - turnShare(cfg, vel, look, hx, hz, anchor, surfaceNormal, grid));
+  web.turn = assist < cfg.wallPivotAssist;
+  addScaled(web.anchor, anchor, { x: hx - fx * along, y: 0, z: hz - fz * along }, assist);
   web.travelPivot = true;
   return true;
+}
+
+/**
+ * v38 swingTurn (the user's sharp turns; BattleGlide free-play 9:19: a web on the corner of a tower ahead-right
+ * carries you round it, the view turns ~140°). The travel-line pivot above keeps every swing going straight
+ * (probe: a corner web at a crossing turned you 0 of 6 times). Looking toward where you want to go — more than
+ * swingTurnLook° off your travel — with the web on that same side: the pivot stays (part way) at the real web
+ * spot, so the rope pulls you round it. Returns 0 (straight, as before) … 1 (fully the real spot).
+ */
+const _tc = v3(), _td = v3(), _th = { point: v3(), normal: v3(), t: 0, boxIndex: -1 };
+function turnShare(cfg, vel, look, hx, hz, anchor, n, grid) {
+  if (!look || !featureOn(cfg, 'swingTurn')) return 0;
+  const hs = Math.hypot(vel.x, vel.z), ll = Math.hypot(look.x, look.z);
+  if (hs < cfg.pivotTravelMinSpeed || ll < 0.1) return 0;
+  const tx = vel.x / hs, tz = vel.z / hs, lx = look.x / ll, lz = look.z / ll;
+  const ang = Math.acos(Math.max(-1, Math.min(1, tx * lx + tz * lz))) * 180 / Math.PI;
+  const lookSide = tx * lz - tz * lx, webSide = tx * -hz - tz * -hx;      // which side of your travel (sign)
+  if (lookSide * webSide <= 0) return 0;
+  const share = Math.max(0, Math.min(1, (ang - cfg.swingTurnLook) / cfg.swingTurnRamp));
+  // Only where there IS a corner to go round: a wall facing you, or a side wall that ends within swingTurnCorner m
+  // past the web spot (the corner of the block). Looking at the side wall you web mid-street = straight swing (no
+  // pull into that wall).
+  const nh = n ? Math.hypot(n.x, n.z) : 0;
+  if (share > 0 && grid && nh > 0.5) {
+    const nx = n.x / nh, nz = n.z / nh, vn = tx * nx + tz * nz;
+    if (Math.abs(vn) <= 0.7) {
+      let ax = tx - nx * vn, az = tz - nz * vn; const al = Math.hypot(ax, az); ax /= al; az /= al;
+      let corner = false;
+      for (let k = 1; k <= cfg.swingTurnCorner && !corner; k++) {
+        set(_tc, anchor.x + ax * k + nx * 0.3, anchor.y, anchor.z + az * k + nz * 0.3); set(_td, -nx, 0, -nz);
+        if (!raycast(grid, _tc, _td, 0.8, null, _th)) corner = true;
+      }
+      if (!corner) return 0;
+    }
+  }
+  return share;
 }
 
 /**
