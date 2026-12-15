@@ -12,7 +12,7 @@ import { applyWeb, pullInput, yankBack, zipThrowSpeed, zipPlanTime, zipSolve, zi
 import { updateWrap } from './ropeWrap.js';
 import { raycast } from './collision.js';
 import { featureOn, effectiveConfig, gorillaConfig } from './features.js';
-import { placePivot, clampSwingLength } from './web.js';
+import { placePivot, clampSwingLength, releaseWeb } from './web.js';
 
 export function createSimState(rig, hands, webs, world, cfg) {
   cfg = effectiveConfig(cfg);   // v30: the config + the values of every feature that is on (v27 mode: unchanged)
@@ -251,12 +251,22 @@ function doHandPull(s, i, back, both) {
     const up = minUp, h = Math.hypot(x, z);
     if (h < 1e-6) { x = 0; z = 0; y = 1; } else { const k = Math.sqrt(1 - up * up) / h; x *= k; z *= k; y = up; }
   }
+  // v39 pullMiddle (user 2026-12-15: "swinging on the right side, I pull with my right hand: push me to the
+  // middle, forward, away from the right wall"): a pull at a web on a SIDE wall while you move along that wall
+  // (faster than zipWallSwingSpeed, in the air) pushes you forward along the street and OUT from the wall toward
+  // the middle (pullMiddleOut) and a little up — before, it aimed at the web, i.e. into that wall.
+  const middle = featureOn(cfg, 'pullMiddle') && !rig.grounded && middleDir(s, i, both);
+  if (middle) {   // the up part stays what the normal pull gives (toward the high web + pullHandUp); only the level part
+    const l0 = Math.hypot(x, y, z) || 1, up = y / l0, lv = Math.sqrt(Math.max(0, 1 - up * up));   // turns forward + out of the wall
+    const ml = Math.hypot(middle.x, middle.z) || 1;
+    x = middle.x / ml * lv; y = Math.max(up, cfg.pullMiddleUp); z = middle.z / ml * lv;
+  }
   const dv = Math.min(cfg.pullHandMax, cfg.pullHandMin + Math.max(0, back - cfg.pullHandYankMin) * cfg.pullHandPerYank) * (both ? (cfg.pullHandTwoScale || cfg.zipTwoWebScale) : 1);
   // the push carries your weight while it acts (like the web you let go of did): otherwise gravity eats
   // its upward part during those 0.3 s (v30: 8 cm hop from the ground, a sag in the air)
   const P0 = { x, y, z, dv };
   let P = P0;
-  if (featureOn(cfg, 'pullClimb')) P = climbAim(s, a, b, webs[i].normal, P, both) || P;
+  if (featureOn(cfg, 'pullClimb') && !middle) P = climbAim(s, a, b, webs[i].normal, P, both) || P;
   s.handPull = { x: P.x, y: P.y, z: P.z, dv: P.dv, t: 0, T: cfg.pullHandTime, carry: true, front: !!cfg.pullHandFront };
   // v38 pullFollow: the push follows the real arm (see followRate) — P.dv is then the least it gives, the cap the most
   if (featureOn(cfg, 'pullFollow') && P === P0) {   // (a climb is planned to the roof edge: its push stays exact)
@@ -268,6 +278,34 @@ function doHandPull(s, i, back, both) {
   s.dropEvent = both ? 2 : i;
   s.zipGhostT = Math.max(s.zipGhostT, cfg.zipHandGhostTime);   // hands on the floor/walls don't stop the push
   s.zipEvent = both ? 2 : i; s.zipKind = 'throw';
+}
+
+/** v39 pullMiddle direction (unit), or null when it does not apply: the pulled web(s) on side walls and you
+ *  moving along them. Forward = your travel along the wall; out = away from the wall(s) (two opposite walls cancel). */
+const _md = { x: 0, y: 0, z: 0 };
+function middleDir(s, i, both) {
+  const { rig, webs, cfg } = s, v = rig.velocity;
+  let nx = 0, nz = 0;
+  for (const k of both ? [i, 1 - i] : [i]) {
+    const n = webs[k].normal, h = Math.hypot(n.x, n.z), a = webs[k].visualAnchor;
+    if (Math.abs(n.y) > 0.5 || h < 1e-6) return null;              // a floor/roof/ceiling web: not this
+    // the closer you are to that wall, the more the push goes out from it (none from pullMiddleDist = mid-street)
+    const dw = ((_chest.x - a.x) * n.x + (_chest.z - a.z) * n.z) / h;
+    const w = Math.max(0, Math.min(1, (cfg.pullMiddleDist - dw) / cfg.pullMiddleDist));
+    nx += n.x / h * w; nz += n.z / h * w;
+  }
+  const nl = Math.hypot(nx, nz), ux = nl > 1e-6 ? nx / nl : 0, uz = nl > 1e-6 ? nz / nl : 0;
+  // travel along the wall (your velocity without the part into / out of it)
+  const n0 = webs[i].normal, h0 = Math.hypot(n0.x, n0.z), wx = n0.x / h0, wz = n0.z / h0;
+  const out = v.x * wx + v.z * wz;
+  let fx = v.x - out * wx, fz = v.z - out * wz;
+  const fl = Math.hypot(fx, fz);
+  if (fl < cfg.zipWallSwingSpeed) return null;                       // not moving along it: climb / normal pull
+  fx /= fl; fz /= fl;
+  const o = cfg.pullMiddleOut * Math.min(1, nl);
+  const x = fx + ux * o, z = fz + uz * o, l = Math.hypot(x, z);
+  _md.x = x / l; _md.y = 0; _md.z = z / l;
+  return _md;
 }
 
 /**
@@ -557,6 +595,25 @@ export function runFrame(s, frameDt) {
       set(a, a.x + gx * st, a.y + gy * st, a.z + gz * st);
       w.length = Math.max(w.length, len3(a, _chest));
       w.targetLength = Math.max(w.targetLength, Math.min(w.length, w.targetLength + cfg.pivotHomeSpeed * frameDt));
+    }
+  }
+  // v39 swingThrough (user 2026-12-15: "the swing doesn't go through and just gets you back"; probe: holding a web
+  // 5 s, about half the swings carried you up the far side and then dragged you BACK the way you came). A swing
+  // that has gone under its swing point and is ahead of it, and no longer carries you forward (forward speed <
+  // swingThroughSpeed), is over: the web lets go (with the normal release, so rising = the bounce up). A web shot
+  // behind you, a corner turn (you end beside the spot, not ahead), wraps, pulls and zips never let go by this.
+  if (featureOn(cfg, 'swingThrough')) {
+    const r = s.rig, v = r.velocity;
+    set(_chest, r.position.x + s.headLocal.x, r.position.y + s.headLocal.y - cfg.chestOffset, r.position.z + s.headLocal.z);
+    for (const w of s.webs) {
+      if (!w.active) { w.through = 0; continue; }
+      const tr = w.travel;
+      if (!tr || (tr.x === 0 && tr.z === 0) || w.zip || r.grounded || w.nWraps > 0 || w.liftFloor != null || s.handPull || s.swingPull) continue;
+      const along = (_chest.x - w.anchor.x) * tr.x + (_chest.z - w.anchor.z) * tr.z;
+      if (along <= 0) { w.through = 1; continue; }          // behind / under the swing point: the swing is still ahead
+      if (w.through !== 1 || along < cfg.swingThroughPast) continue;
+      if (v.x * tr.x + v.z * tr.z >= cfg.swingThroughSpeed) continue;
+      releaseWeb(w, v, cfg, r); w.autoLet = true; w.through = 0;
     }
   }
   // v32 swingNatural (bug video: dragged along the street on a tight web at 12–17 m/s, couldn't get up):

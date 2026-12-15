@@ -420,6 +420,31 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
     }
   }
 
+  // 2b. v39 swingEase (user: "make the swing smoother, the camera should move right"; probe: when the rope
+  //     takes you from the straight take-up into the swing circle, the bend went from 0 to ~4 g in ONE
+  //     frame — a kink in the camera path). Over the last swingEaseAngle° of the approach the path already
+  //     starts to curve toward the swing point, ramping to the circle's full turn as you reach it. It only
+  //     TURNS your velocity (speed kept exactly), so it adds and removes no energy.
+  if (pull === 0 && !web.zip && !wrapped && cfg.swingEaseAngle > 0 && featureOn(cfg, 'swingEase') && d >= web.length - 0.05) {
+    const sp = len(v), vIn = dot(v, _n), s0 = Math.sin(cfg.swingEaseAngle * Math.PI / 180);
+    if (sp > 1 && vIn > 0 && vIn < s0 * sp) {
+      const k = 1 - vIn / (s0 * sp);                             // 0 at the start of the ease → 1 at the circle
+      const vt2 = sp * sp - vIn * vIn;
+      // what the rope will have to give: the circle's turn minus what gravity already does (signed: a swing point
+      // below you needs less, maybe nothing — then the rope stays slack and nothing is eased)
+      const need = vt2 / Math.max(0.5, d) - cfg.gravity * _n.y;
+      const turn = need > 0 ? k * need * dt : 0;                 // m/s of sideways change this step
+      // direction: the part of "toward the swing point" across your velocity
+      const vx = v.x / sp, vy = v.y / sp, vz = v.z / sp, c = vIn / sp;
+      let px = _n.x - vx * c, py = _n.y - vy * c, pz = _n.z - vz * c;
+      const pl = Math.hypot(px, py, pz);
+      if (pl > 1e-6) {
+        v.x += px / pl * turn; v.y += py / pl * turn; v.z += pz / pl * turn;
+        const k2 = sp / len(v); v.x *= k2; v.y *= k2; v.z *= k2;  // same speed
+      }
+    }
+  }
+
   // 3. ROPE LENGTH. The rope never gets shorter than holds you on a circle at ropeTurnMaxDecel
   //    (tangential speed² / length, plus gravity along it): flying fast past the
   //    anchor never whips you round a tiny circle — the rope just stays slack for a moment.

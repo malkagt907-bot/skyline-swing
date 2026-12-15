@@ -654,3 +654,27 @@ off; Gorilla = "the version we started work on the webs" = approved 12-10, commi
   Climb pulls (pullClimb) keep their exact planned push. Peak ≤ 12 g (v37 up to 11.8).
 - "Laggy" checked: the user's recording has no dropped frames (steady 30 fps capture). Swing length not changed
   (user-tuned v32–v34). Tests +3 = 176. Corner stress 25/300 = v37, climb probe = v37. Tag checkpoint-before-v38.
+
+## v39 (2026-12-15) — swing goes through, pull to the middle, smoother swing, sharper pull (3 new switches)
+- User: "the swing doesn't go through and just gets you back". Probe (tests/v39cases.mjs `hold`: 132 swings down the
+  arena street, web held 5 s): 102 of 132 carried you up the far side then dragged you BACK > 3 m. New switch
+  swingThrough: once a swing has gone under its swing point, is ≥ swingThroughPast 1.5 m ahead of it and no longer
+  carries you forward (< swingThroughSpeed 3 m/s), the web lets go (normal release: rising = bounce up; sound + buzz).
+  Now 0 of 132. Not for webs shot behind you, corner turns, wraps, pulls, zips. (The v34 pivot-home test now runs
+  with it off — this lets go of such a web instead.)
+- User: pull on the right wall with the right hand = "push me to the middle, forward, away from the right wall".
+  Switch pullMiddle: a pull at a SIDE-wall web while moving along that wall (> zipWallSwingSpeed 3 m/s, in the air)
+  pushes along the street + out from the wall: pullMiddleOut 0.7 right at the wall, fading to none at
+  pullMiddleDist 9 m (≈ mid-street); the up part stays the normal pull's. Before: toward the web = into the wall.
+  First try (fixed 0.55 out) threw the bot across the street into the other wall (89 m) — hence the fade.
+  Probe sidePull: from 3/6/8 m off the wall → ends 2.4/3.9/5 m off the middle line, +9 m/s forward (v38 +1.7,
+  drifting into the wall). Slow at the wall: pullClimb as before.
+- Sharper pull (all pulls): pullHandTime 0.25 → 0.2, pullFollowGain 26 → 34, pullFollowStop 0.04 → 0.03.
+  Pull probe: ends 40–60 ms sooner, 12.5 m/s instead of 10.5–11.7, peak ≤ 12 g.
+- Smoother swing/camera, switch swingEase: the rope's take-up straight into the swing circle bent the path from 0 to
+  ~4 g in ONE frame (kink in the camera). Over the last swingEaseAngle 10° of the approach the velocity is turned
+  toward the swing (speed kept exactly, only the part the rope will really carry). Ramp now ~0.25 s.
+- Checks: 180 tests. Bot (30 starts): 311 m / 23.4 m/s vs 268 / 20.4 with the 3 switches off, same height.
+  Long-street bot (yanks) 406 m / 29.3 m/s (v38 385 / 27.9). Corner stress stuck 15/300 (v38 25). Climb probe = v38.
+  The "start 35 m" bot height test averaged over 5 start speeds (a single run's path swung ±3 m by chance; v38 28.9,
+  v39 28.7, bar 28.5). The v36 climb test's "before" uses the v38 pull timing. Tag checkpoint-before-v39.

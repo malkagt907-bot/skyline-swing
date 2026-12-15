@@ -27,6 +27,12 @@ export const CONFIG = {
                          //   swing goes round the real web spot (a sharp turn); looking ahead = the straight street swing as before
     pullFollow: true,    // v38 (user: pull feels unnatural): the pull follows your real arm — starts as you pull, lasts while you
                          //   pull, a longer/stronger haul carries you farther (never less than the normal pull)
+    swingThrough: true,  // v39 (user: the swing doesn't go through, it takes you back): once a swing has gone under its swing
+                         //   point and stops carrying you forward on the far side, the web lets go (it never drags you back)
+    pullMiddle: true,    // v39 (user): pulling at a web on the side wall while swinging along it pushes you FORWARD and away from that
+                         //   wall toward the middle of the street (before: toward the web = into the wall)
+    swingEase: true,     // v39 (user: smoother swing / camera): the swing's curve builds up over the last moment of the rope taking
+                         //   you in, instead of snapping from straight to a full turn in one frame (speed unchanged)
     pullClimb: true,     // v36 (BattleGlide free-play video): a pull at a web high on a WALL near you carries you up the wall
                          //   to the web spot, and over the roof edge onto the roof when it is just above (repeat = climb)
   },
@@ -53,15 +59,21 @@ export const CONFIG = {
                                          //   step off the roof), so the bottom of the swing stays this high above the street (feet)
     swingMiddle: { wallPivotAssist: 0.94, // the swing pivot moves 94 % of the way over your line (6 % pull to the web side = gentle curve; bot: < 0.9 loses height to the street)
       middleMinSpeed: 1.5 },             // m/s: moving (any direction) faster than this = keep the line; slower = hanging still
+    pullMiddle: { pullMiddleOut: 0.7,    // v39: push direction = along the street + up to this much out from the web's wall…
+      pullMiddleDist: 9,                 // m: …full right at the wall, less as you get farther, none from this far (≈ mid-street)
+      pullMiddleUp: 0.3 },               // …the up part is the normal pull's (toward the high web), at least this much
+    swingEase: { swingEaseAngle: 10 },  // v39: degrees — the last part of the approach where the swing's turn ramps in
+    swingThrough: { swingThroughSpeed: 3,   // v39: m/s — past the swing point, forward speed below this = the swing is over, the web lets go
+      swingThroughPast: 1.5 },           // m: …only once you are at least this far ahead of the swing point (went through the bottom)
     streetStart: { streetStartMinSpeed: 0.5,   // v38: m/s — moving faster than this low in the street = a high web lifts you
       streetStartAbove: 2 },             // v38: …when the web is at least this much higher than the swing's lowest point
     swingTurn: { swingTurnLook: 30,    // v38: degrees — looking more than this off your travel (toward the web's side) starts a turn…
       swingTurnRamp: 15,                 // …and by this many degrees more the swing point is fully the real web spot (45° = full turn)
       swingTurnCorner: 8 },              // m: a side-wall web turns you only if that wall ends within this far past the spot (a corner)               // …and by this many degrees more the swing point is fully the real web spot (60° = full turn)
-    pullFollow: { pullFollowGain: 26,  // v38: m/s² of push per 1 m/s the hand still moves back (a 0.4 m haul ≈ 10 m/s)
+    pullFollow: { pullFollowGain: 34,  // v39 sharper (v38 26): m/s² of push per 1 m/s the hand still moves back (a 0.4 m haul ≈ 10 m/s)
       pullFollowMaxAccel: 98,            // m/s²: never harder than this (10 g; two hands × pullHandTwoScale)
       pullFollowStopSpeed: 0.6,          // m/s: the arm slower than this along the pull = stopped…
-      pullFollowStop: 0.04,              // …for this long (s) = the haul is over
+      pullFollowStop: 0.03,              // v39 (0.04) …for this long (s) = the haul is over
       pullFollowMaxTime: 0.45,           // s: never longer than this
       pullFollowTail: 0.12,              // s: if the haul gave less than the normal pull, the rest comes over at least this long…
       pullFollowTailAccel: 70 },         // …and never faster than this m/s² at its start (≈ 7 g, the old pull's level)            // s: if the haul gave less than the normal pull, the rest comes over this long
@@ -72,7 +84,7 @@ export const CONFIG = {
       pullHandTwoScale: 1.45,            // v34: both hands pulled back together = this × (strong, not double)
       pullHandUp: 0.45,                  // v34: direction gets this much extra UP…
       pullHandFwd: 0.5,                  //   …and this much along where you look (level): "more up and far"
-      pullHandTime: 0.25,                // s: the push lasts this long; it carries your weight meanwhile (v34 0.35)
+      pullHandTime: 0.2,                 // v39 sharper (0.25) s: the push lasts this long; it carries your weight meanwhile (v34 0.35)
       pullHandFront: true,               // v35: full push at once, fading smoothly (was a sine bump: slow start = "delay")
       pullHandPairWindow: 0.04,
       pullSkimUp: 0.35,                  // v37 pullSkim: the push aims at least this much up (0.5 = 30°) — ground pulls use 0.5

@@ -133,6 +133,7 @@ function updateWebs(frameDt) {
         xrInput.pulse(h.side, 0.15, 15);
       }
     }
+    if (w.autoLet) { w.autoLet = false; xrInput.pulse(h.side, 0.2, 15); audio.release(); }   // v39 swingThrough: the swing ended by itself
     if (h.triggerReleased && w.active) { releaseWeb(w, rig.velocity, sim.cfg, rig); xrInput.pulse(h.side, 0.2, 15); audio.release(); }
   }
   // rumble while a web pulls you (stronger pull = stronger buzz)
