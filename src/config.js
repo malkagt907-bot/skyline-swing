@@ -262,7 +262,17 @@ export const CONFIG = {
   hapticsStrength: 1.0,
   audioVolume: 0.8,        // web sounds + wind, 0 = silent
   tapCooldown: 0.12,       // s: min time between hand-tap pulses per hand (no buzzing while scraping)    // 0..1 multiplier on every pulse
+
+  // --- Player model (the monkey, assets/monkey.glb; render only, never physics) ---
+  playerModel: true,       // false (or ?hands=old in the link) = the old wireframe-ball hands
+  playerModelScale: 0.8,   // size of the monkey (1 = as made, ~1.4 m incl. head; 0.8 fits the short gorilla body, eye ~0.62 m)
+  playerHeadCut: 0.62,     // m (model height): head above this is hidden in first person so it never blocks your view
+  playerBodyDrop: 0,       // m: move the body down (+) / up (-) under your eyes
+  playerBodyTurn: 10,      // how fast the body turns to where you look (higher = snappier)
+  playerArmStretch: 1.6,   // arms may stretch up to this × their length to reach your hands (gorilla arms)
+  playerHandPitch: 0,      // radians: tilt the monkey hands on the controllers if they look bent on the Quest
 };
 
 // ?mode=v27 in the link = pure v27 movement (every new feature off). Permanent; see v27Mode above.
 if (typeof location !== 'undefined' && /[?&]mode=v27(?![\w-])/.test(location.search || '')) CONFIG.v27Mode = true;
+if (typeof location !== 'undefined' && /[?&]hands=old(?![\w-])/.test(location.search || '')) CONFIG.playerModel = false;

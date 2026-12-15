@@ -14,6 +14,7 @@ import { arenaBoxes } from './world/arenaLayout.js';
 import { buildArena } from './world/arena.js';
 import { buildSky } from './render/sky.js';
 import { createHandViews } from './render/hands.js';
+import { createPlayerModel } from './render/playerModel.js';
 import { createWebViews } from './render/webs.js';
 import { createPerfHud } from './render/perfHud.js';
 import { BUILD } from './version.js';
@@ -63,9 +64,13 @@ let reelBuzzT = 0;
 const hud = createPerfHud(document.getElementById('hud'));
 { const b = document.getElementById('build'); if (b) b.textContent = BUILD; }
 const xrInput = setupXR(renderer, rigGroup, handsBySide, {
-  onGripConnected: (side, grip) => { if (side === 'left') grip.add(hud.panel); },
+  onGripConnected: (side, grip) => {
+    if (CONFIG.playerModel) { grip.children[0].visible = false; player.setGrip(side, grip); }  // [0] = controller model (xr.js); the monkey hand replaces it
+    if (side === 'left') grip.add(hud.panel);
+  },
 });
 const handViews = createHandViews(scene, rigGroup, hands);
+const player = CONFIG.playerModel ? createPlayerModel(scene, hands) : null;   // the monkey (render only)
 const webViews = createWebViews(scene);
 const desktop = createDesktopMode(renderer.domElement, camera, rig, hands);
 
@@ -225,6 +230,7 @@ renderer.setAnimationLoop(() => {
   }
   handViews.update(handWorld);
   const eye = { x: rp.x + sim.headLocal.x, y: rp.y + sim.headLocal.y, z: rp.z + sim.headLocal.z };
+  player?.update(frameDt, eye, sim.headFwd, handWorld, inXR);
   webViews.update(frameDt, webs, handWorld, targets, eye);
   hud.update(frameDt, physicsMs, renderer.info, inXR, hudExtra);
 
@@ -232,4 +238,4 @@ renderer.setAnimationLoop(() => {
 });
 
 // Debug handle for the browser console (e.g. window.game.rig.position)
-window.game = { CONFIG, rig, hands, webs, world, renderer, scene, sim, desktop };
+window.game = { CONFIG, rig, hands, webs, world, renderer, scene, sim, desktop, player, camera };

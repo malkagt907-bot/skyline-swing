@@ -1,0 +1,224 @@
+// Player model: the user's monkey (assets/monkey.glb, rigid parts: Body, UpperArm, Forearm, Gauntlet, Hand
+// per side). RENDER ONLY — never touches physics. Switch: CONFIG.playerModel (false = old wireframe hands).
+//
+// Every frame:
+//  - Body (torso) sits under your head and turns with where you look (Gorilla Tag style). The head is
+//    cut off in first person so it never blocks your view.
+//  - Each hand is placed exactly on your controller (grip pose; on desktop the aim direction), and the
+//    arm reaches it with 2-bone IK (shoulder → elbow → wrist, src/render/armIK.js). Too far = the arm
+//    stretches a little (long gorilla arms) so it always stays connected.
+//  - Fingers: the one-piece hand is skinned at load time (4 bones: wrist, fingers, index, thumb), so
+//    Grip closes the fingers + thumb and Trigger bends the index finger.
+// Cheap: 8 draw calls, ~24k triangles, one 2048 texture, no shadows, nothing allocated per frame.
+
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { CONFIG } from '../config.js';
+import { solveArm, followYaw } from './armIK.js';
+
+// --- Facts about the model file (model space: meters, faces +Z, the monkey's LEFT arm is at +X) ---
+const SHOULDER = [0.25, 0.45, 0];                 // Body 0.315 + UpperArm 0.135
+const ELBOW_OFS = [0.145, -0.285, -0.005];        // shoulder → elbow (rest, arms hanging)
+const WRIST_OFS = [0.07, -0.29, 0.055];           // elbow → wrist
+const HEAD = [0, 0.787, 0.02];                    // head centre: your eyes go here
+const BODY_Y = 0.315;                             // Body node height
+// Hand-local (left hand; x mirrored for the right): fingers point -Y, palm faces -X (body), thumb +Z.
+const PALM = [0.0, -0.075, 0.012];                // where the controller sits in the hand (palm centre)
+const KNUCKLE = [0.015, -0.12, 0.015];            // finger bend pivot (axis = Z)
+const THUMB_BASE = [-0.03, -0.05, 0.05];          // thumb bend pivot (axis = Z)
+
+const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _inv = new THREE.Matrix4();
+const _q = new THREE.Quaternion(), _qm = new THREE.Quaternion(), _qt = new THREE.Quaternion();
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _p = new THREE.Vector3();
+const _d1 = new THREE.Vector3(), _n1 = new THREE.Vector3(), _b1 = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0), _zero = new THREE.Vector3();
+const _ik = { elbow: { x: 0, y: 0, z: 0 }, stretch: 1 };
+const _S = { x: 0, y: 0, z: 0 }, _W = { x: 0, y: 0, z: 0 }, _pole = { x: 0, y: 0, z: 0 };
+// Hand rest axes (model space) → controller grip axes: fingers -Y → -Z, palm normal → toward the body
+// centre, thumb +Z → +Y (a "handshake" hand). Same matrix for both sides.
+const C_HAND = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().set(
+  -1, 0, 0, 0,
+  0, 0, 1, 0,
+  0, 1, 0, 0,
+  0, 0, 0, 1));
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+export function createPlayerModel(scene, hands) {
+  const root = new THREE.Group();          // model space; yaw + position follow your head
+  root.visible = false;                    // until the file has loaded
+  scene.add(root);
+  const grips = { left: null, right: null };
+  const arms = [];                         // [left, right]
+  let yaw = 0, ready = false;
+
+  new GLTFLoader().load('./assets/monkey.glb', (gltf) => {
+    const src = gltf.scene;
+    src.updateMatrixWorld(true);
+    let map = null;
+    src.traverse((o) => { if (o.isMesh && o.material.map) map = o.material.map; });
+    const mat = new THREE.MeshLambertMaterial({ map });     // cheaper than PBR on Quest, same baked look
+    const take = (name) => {
+      const o = src.getObjectByName(name);
+      const mesh = new THREE.Mesh(o.geometry, mat);
+      mesh.matrixAutoUpdate = false; mesh.frustumCulled = false;
+      root.add(mesh);
+      return mesh;
+    };
+    // Body without the head (first person): drop triangles above the neck.
+    const body = take('Body');
+    body.geometry = cutAbove(body.geometry, CONFIG.playerHeadCut - BODY_Y);
+    body.matrix.makeTranslation(0, BODY_Y, 0);
+
+    for (const [side, sx, tag] of [['left', 1, 'L'], ['right', -1, 'R']]) {
+      const shoulder = new THREE.Vector3(SHOULDER[0] * sx, SHOULDER[1], SHOULDER[2]);
+      const elbowOfs = new THREE.Vector3(ELBOW_OFS[0] * sx, ELBOW_OFS[1], ELBOW_OFS[2]);
+      const wristOfs = new THREE.Vector3(WRIST_OFS[0] * sx, WRIST_OFS[1], WRIST_OFS[2]);
+      const elbowRest = shoulder.clone().add(elbowOfs), wristRest = elbowRest.clone().add(wristOfs);
+      // rest bend plane normal (the arm is slightly bent in the file) → keeps the elbow hinge consistent
+      const restN = new THREE.Vector3().subVectors(wristRest, shoulder).cross(elbowOfs).normalize();
+      const hand = skinHand(src.getObjectByName('Hand_' + tag).geometry, mat, sx);
+      hand.matrixAutoUpdate = false; hand.frustumCulled = false;
+      root.add(hand);
+      arms.push({
+        side, sx, shoulder, L1: elbowOfs.length(), L2: wristOfs.length(),
+        F1: restFrame(elbowOfs, restN), F2: restFrame(wristOfs, restN),
+        d1: elbowOfs.clone().normalize(), d2: wristOfs.clone().normalize(),
+        upper: take('UpperArm_' + tag), fore: take('Forearm_' + tag), gaunt: take('Gauntlet_' + tag), hand,
+        palm: new THREE.Vector3(PALM[0] * sx, PALM[1], PALM[2]),
+        curl: { f: 0, i: 0, t: 0 },
+      });
+    }
+    ready = true;
+  }, undefined, (e) => console.warn('player model failed to load, keeping simple hands', e));
+
+  /** XR: the controller grip object (its pose = your real hand). */
+  function setGrip(side, grip) { grips[side] = grip; }
+
+  /** eye = world eye position, headFwd = world look direction, handWorld = [{x,y,z}] per hand. */
+  function update(dt, eye, headFwd, handWorld, inXR) {
+    if (!ready) return;
+    root.visible = true;
+    const s = CONFIG.playerModelScale;
+    // 1) body: yaw follows your look (fast, smooth), head centre on your eyes
+    if (Math.abs(headFwd.x) + Math.abs(headFwd.z) > 1e-4) {
+      const target = Math.atan2(-headFwd.x, -headFwd.z) + Math.PI;   // model faces +Z
+      yaw = followYaw(yaw, target, 1 - Math.exp(-dt * CONFIG.playerBodyTurn));
+    }
+    root.quaternion.setFromAxisAngle(_up, yaw);
+    root.scale.setScalar(s);
+    _v.set(HEAD[0], HEAD[1], HEAD[2]).multiplyScalar(s).applyQuaternion(root.quaternion);
+    root.position.set(eye.x - _v.x, eye.y - _v.y + CONFIG.playerBodyDrop, eye.z - _v.z);
+    root.updateMatrix();
+    _inv.copy(root.matrix).invert();
+    _qm.copy(root.quaternion).invert();
+
+    for (let i = 0; i < 2; i++) {
+      const a = arms[i], h = hands[i];
+      const vis = h.connected;
+      a.upper.visible = a.fore.visible = a.gaunt.visible = a.hand.visible = vis;
+      if (!vis) continue;
+      // 2) hand orientation (world) → model space
+      const grip = grips[a.side];
+      if (inXR && grip) _q.copy(grip.quaternion);
+      else _q.setFromRotationMatrix(_m.lookAt(_zero, _v2.set(h.aimDir.x, h.aimDir.y, h.aimDir.z), _up));
+      _qt.setFromAxisAngle(_v.set(1, 0, 0), CONFIG.playerHandPitch);
+      _q.multiply(_qt).multiply(C_HAND);
+      _q.premultiply(_qm);                                         // model-space hand rotation
+      // 3) wrist target (model space) = hand position minus the palm offset
+      _p.set(handWorld[i].x, handWorld[i].y, handWorld[i].z).applyMatrix4(_inv);
+      _v.copy(a.palm).applyQuaternion(_q);
+      _W.x = _p.x - _v.x; _W.y = _p.y - _v.y; _W.z = _p.z - _v.z;
+      _S.x = a.shoulder.x; _S.y = a.shoulder.y; _S.z = a.shoulder.z;
+      _pole.x = a.sx * 0.6; _pole.y = -1; _pole.z = -0.5;           // elbow points out, down and back
+      solveArm(_S, _W, a.L1, a.L2, _pole, CONFIG.playerArmStretch, _ik);
+      const E = _ik.elbow;
+      // bend-plane normal (fallback: pole) — same hinge for both bones, so they stay joined
+      _n1.set(_W.x - _S.x, _W.y - _S.y, _W.z - _S.z).cross(_v.set(E.x - _S.x, E.y - _S.y, E.z - _S.z));
+      if (_n1.lengthSq() < 1e-10) _n1.set(_W.x - _S.x, _W.y - _S.y, _W.z - _S.z).cross(_v.set(_pole.x, _pole.y, _pole.z));
+      _n1.normalize();
+      // 4) upper arm: shoulder → elbow, forearm + gauntlet: elbow → wrist (stretched to always meet)
+      boneMatrix(a.upper.matrix, a.shoulder, _d1.set(E.x - _S.x, E.y - _S.y, E.z - _S.z), _n1, a.F1, a.d1, a.L1);
+      _b1.set(E.x, E.y, E.z);
+      boneMatrix(a.fore.matrix, _b1, _d1.set(_W.x - E.x, _W.y - E.y, _W.z - E.z), _n1, a.F2, a.d2, a.L2);
+      a.gaunt.matrix.copy(a.fore.matrix);
+      a.hand.matrix.compose(_v.set(_W.x, _W.y, _W.z), _q, _v2.set(1, 1, 1));
+      a.upper.matrixWorldNeedsUpdate = a.fore.matrixWorldNeedsUpdate = a.gaunt.matrixWorldNeedsUpdate = a.hand.matrixWorldNeedsUpdate = true;
+      // 5) fingers: grip closes the hand, trigger bends the index (smoothed so tracking noise can't flick them)
+      const k = 1 - Math.exp(-dt * 20);
+      a.curl.f += (h.grip - a.curl.f) * k;
+      a.curl.i += (Math.max(h.trigger, h.grip * 0.8) - a.curl.i) * k;
+      a.curl.t += (h.grip - a.curl.t) * k;
+      const b = a.hand.skeleton.bones;
+      b[1].rotation.z = -a.sx * THREE.MathUtils.lerp(-0.7, 0.55, a.curl.f);
+      b[2].rotation.z = -a.sx * THREE.MathUtils.lerp(-0.7, 0.65, a.curl.i);
+      b[3].rotation.z = a.sx * THREE.MathUtils.lerp(-0.35, 0.6, a.curl.t);
+    }
+  }
+
+  return { root, setGrip, update, get ready() { return ready; } };
+}
+
+// Rest frame of a bone: columns (bone dir, hinge normal, dir × normal), as a Matrix4 (transposed later).
+function restFrame(dir, n) {
+  const d = dir.clone().normalize();
+  const nn = n.clone().addScaledVector(d, -n.dot(d)).normalize();
+  const b = new THREE.Vector3().crossVectors(d, nn);
+  return new THREE.Matrix4().makeBasis(d, nn, b).transpose();     // = inverse (orthonormal)
+}
+
+// out = T(pivot) · R · Stretch, where R turns the rest frame onto (dir, n) and Stretch lengthens the
+// mesh along its rest bone direction so it reaches |dir|.
+function boneMatrix(out, pivot, dir, n, restInv, restDir, len) {
+  const L = dir.length() || 1e-6;
+  dir.divideScalar(L);
+  _v.copy(n).addScaledVector(dir, -n.dot(dir)).normalize();
+  _v2.crossVectors(dir, _v);
+  _m.makeBasis(dir, _v, _v2).multiply(restInv);                  // rotation
+  const k = L / len - 1;                                          // stretch amount along the rest bone
+  const x = restDir.x, y = restDir.y, z = restDir.z;
+  _m2.set(
+    1 + k * x * x, k * x * y, k * x * z, 0,
+    k * y * x, 1 + k * y * y, k * y * z, 0,
+    k * z * x, k * z * y, 1 + k * z * z, 0,
+    0, 0, 0, 1);
+  out.multiplyMatrices(_m, _m2).setPosition(pivot.x, pivot.y, pivot.z);
+}
+
+// Copy of a geometry without the triangles whose centre is above y (the head, in first person).
+function cutAbove(geo, y) {
+  const pos = geo.attributes.position, idx = geo.index.array, keep = [];
+  for (let t = 0; t < idx.length; t += 3) {
+    const cy = (pos.getY(idx[t]) + pos.getY(idx[t + 1]) + pos.getY(idx[t + 2])) / 3;
+    if (cy <= y) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+  }
+  const g = geo.clone();
+  g.setIndex(keep);
+  return g;
+}
+
+// The model's hand is one rigid piece. Give it 4 bones so the fingers can move:
+// 0 wrist (palm), 1 middle/ring/little fingers, 2 index, 3 thumb. Weights blend softly → no cracks.
+function skinHand(geo, mat, sx) {
+  const pos = geo.attributes.position, n = pos.count;
+  const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+  for (let v = 0; v < n; v++) {
+    const x = pos.getX(v) * sx, y = pos.getY(v), z = pos.getZ(v);
+    const fingers = smooth(-0.1, -0.135, y);
+    const index = fingers * smooth(0.032, 0.05, z);
+    const thumb = (1 - fingers) * smooth(-0.033, -0.05, x) * smooth(-0.02, -0.04, y);
+    si.set([0, 1, 2, 3], v * 4);
+    sw.set([Math.max(0, 1 - fingers - thumb), fingers - index, index, thumb], v * 4);
+  }
+  const g = geo.clone();
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  const wrist = new THREE.Bone(), fing = new THREE.Bone(), index = new THREE.Bone(), thumb = new THREE.Bone();
+  fing.position.set(KNUCKLE[0] * sx, KNUCKLE[1], KNUCKLE[2]);
+  index.position.copy(fing.position);
+  thumb.position.set(THUMB_BASE[0] * sx, THUMB_BASE[1], THUMB_BASE[2]);
+  wrist.add(fing, index, thumb);
+  const mesh = new THREE.SkinnedMesh(g, mat);
+  mesh.add(wrist);
+  mesh.bind(new THREE.Skeleton([wrist, fing, index, thumb]));
+  return mesh;
+}

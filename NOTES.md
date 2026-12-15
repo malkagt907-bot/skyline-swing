@@ -678,3 +678,12 @@ off; Gorilla = "the version we started work on the webs" = approved 12-10, commi
   Long-street bot (yanks) 406 m / 29.3 m/s (v38 385 / 27.9). Corner stress stuck 15/300 (v38 25). Climb probe = v38.
   The "start 35 m" bot height test averaged over 5 start speeds (a single run's path swung ±3 m by chance; v38 28.9,
   v39 28.7, bar 28.5). The v36 climb test's "before" uses the v38 pull timing. Tag checkpoint-before-v39.
+
+## Player model (branch claude/player-model-e4fb05, built on v39 — NOT on main; user: connect only after movement is done)
+- assets/monkey.glb = user's monkey (monkey_vr_package.zip), texture re-encoded 2333² PNG → 2048² JPEG (3.5 → 1.5 MB). Rigid parts, no skin.
+- src/render/playerModel.js: body under the eyes, yaw follows look; head cut off in first person (playerHeadCut);
+  arms = 2-bone IK (src/render/armIK.js, tested) shoulder→elbow→wrist, hand exactly on the controller grip pose,
+  arms stretch up to playerArmStretch so they never detach; hand skinned at load (wrist/fingers/index/thumb):
+  Grip = fist, Trigger = index. Controller models hidden. Switch: CONFIG.playerModel or ?hands=old.
+- Open: shirt spider looks like the Spider-Man logo (brief forbids) — ask user; hand angle on the real Quest
+  grip pose unverified (playerHandPitch); 8 draw calls, ~24k tris.
