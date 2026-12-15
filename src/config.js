@@ -33,6 +33,10 @@ export const CONFIG = {
                          //   wall toward the middle of the street (before: toward the web = into the wall)
     pullSteer: true,     // v40 (user): in the air a pull goes FORWARD and UP along your travel, and your arm steers it — the push goes
                          //   the opposite way your hand moves (pull down = more up, pull in from the right = to the left)
+    pullToWeb: true,     // v41 (user): an air pull goes TOWARD your web (up / down / left / right = where you shot it) + a lift,
+                         //   your arm steers it (needs pullSteer on)
+    swingNoBackCatch: true, // v41 (user): a loose rope that tightens again with the web spot behind / below you pays out
+                         //   (goes loose) instead of yanking you back or down to the floor
     swingTakeUp: true,   // v40 (Quest video: rope in a straight line, gets you back, poof): a fresh web follows you in until it first
                          //   catches you — tight from the start, no slack drop and no catch behind you that pulls you back
     swingEase: true,     // v39 (user: smoother swing / camera): the swing's curve builds up over the last moment of the rope taking
@@ -70,6 +74,14 @@ export const CONFIG = {
       pullSteerSide: 1,
       pullSteerYank: 2.2,
       pullSteerIntoWall: 0.5 },          // heading into the web's wall more than this (cos, 0.5 = 60°): a climb / throw, not steered              // m/s: a yank of the web hand this fast in any direction is a pull (away from the web: pullHandYankMin 1.6 as before)                // how much the arm's motion across your travel steers it (1 = a 45° sideways/down pull turns it 45°)
+    pullToWeb: { pullWebUp: 0.55,       // lift added to the toward-the-web direction (web level ahead → ~29° up)
+      pullWebSteer: 0.6,
+      pullWebMinFwd: 0.5,               // at least this much of the push goes along your travel (never back)
+      pullWebClimbSlope: 0.4,
+      pullWebClimbDist: 10 },           // or closer to that wall than this (m): climb up and over it, don't fly into it         // a web on the wall ahead higher than this (rise/distance, ~22°) = the v36 climb
+    swingNoBackCatch: { ropeSlackCatchTime: 0.12,   // s loose before a re-catch counts
+      ropeBackCatchCos: 0.2,                        // web spot more than ~12° behind (or below) you
+      ropeAheadTakeUpCos: 0.3 },                    // web spot ahead (within ~72°): rope keeps following you in (no slack)
     swingTakeUp: { swingTakeUpRise: 1, swingTakeUpMinSpeed: 6 },   // v40: m/s — only flying level/falling faster than 6 m/s (a swing), not while rising   // v40: m/s — not while rising toward the web faster than this (v33: never a short rope beside a wall)
     swingEase: { swingEaseAngle: 10 },  // v39: degrees — the last part of the approach where the swing's turn ramps in
     swingThrough: { swingThroughSpeed: 3,   // v39: m/s — past the swing point, forward speed below this = the swing is over, the web lets go

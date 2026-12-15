@@ -251,7 +251,7 @@ test('v34: pull goes up and forward; two hands push harder (not double)', () => 
 import { stressCounts } from './cornerStress.mjs';
 test('v35: swings round a building: never inside it, rope never through it, rarely ends stuck at a wall', () => {
   const now = stressCounts(NEW, 100);
-  const v34 = stressCounts({ ...NEW, featureValues: { ...NEW.featureValues, swingNatural: { ...NEW.featureValues.swingNatural, pivotHomeBack: true } } }, 100);
+  const v34 = stressCounts({ ...NEW, features: { ...NEW.features, swingNoBackCatch: false }, featureValues: { ...NEW.featureValues, swingNatural: { ...NEW.featureValues.swingNatural, pivotHomeBack: true } } }, 100);   // (v41 switch off: v34 had none)
   assert.equal(now.inside, 0, 'head inside the building');
   assert.equal(now.through, 0, 'rope through the building');
   assert.ok(now.stuck < v34.stuck * 0.6, `stuck at a wall: ${now.stuck}/100 (v34 ${v34.stuck}/100)`);

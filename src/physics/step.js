@@ -295,7 +295,13 @@ function steerable(s, ks) {
   for (const k of ks) {
     const n = webs[k].normal, nh = Math.hypot(n.x, n.z);
     if (n.y > 0.5) return false;
-    if (nh > 1e-6 && -(v.x * n.x + v.z * n.z) / (nh * hv) > cfg.pullSteerIntoWall) return false;
+    if (nh > 1e-6 && -(v.x * n.x + v.z * n.z) / (nh * hv) > cfg.pullSteerIntoWall) {
+      // v41 pullToWeb: a web on the wall ahead is a normal pull (forward + up) — only a web HIGH on it (steeper
+      // than pullWebClimbSlope) is the v36 climb up and over
+      if (!featureOn(cfg, 'pullToWeb')) return false;
+      const a = webs[k].visualAnchor, h = Math.hypot(a.x - _chest.x, a.z - _chest.z);
+      if (a.y - _chest.y > h * cfg.pullWebClimbSlope || h < cfg.pullWebClimbDist) return false;   // high on it, or close: climb
+    }
   }
   return true;
 }
@@ -305,18 +311,32 @@ function steerDir(s, i, both) {
   const { rig, webs, cfg } = s, v = rig.velocity;
   if (!steerable(s, both ? [i, 1 - i] : [i])) return null;
   const hv = Math.hypot(v.x, v.z);
-  const fx = v.x / hv, fz = v.z / hv;
+  // the push's base direction. v40: your level travel. v41 pullToWeb (user, Quest 2026-12-15: "it only gets you
+  // forward, and when you look around it goes the wrong way — make it go up and down too"; BattleGlide 1:06 up a
+  // wall and over, 16:40 down at the park): TOWARD the web you pulled (both: their middle) — so where you shot it
+  // (up, down, left, right) is where you go — plus the same lift.
+  let fx = v.x / hv, fy = 0, fz = v.z / hv, up = cfg.pullSteerUp, side = cfg.pullSteerSide;
+  if (featureOn(cfg, 'pullToWeb')) {
+    const a = webs[i].visualAnchor, b = both ? webs[1 - i].visualAnchor : a;
+    fx = (a.x + b.x) / 2 - _chest.x; fy = (a.y + b.y) / 2 - _chest.y; fz = (a.z + b.z) / 2 - _chest.z;
+    let fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+    // never backward: a web you've already passed keeps its up/down and sideways part, not the "back" part
+    // (bot: pulls at passed webs braked you, 28.4 → 25.3 m/s, and dropped you to the street)
+    const tx = v.x / hv, tz = v.z / hv, al = fx * tx + fz * tz;
+    if (al < cfg.pullWebMinFwd) { fx += (cfg.pullWebMinFwd - al) * tx; fz += (cfg.pullWebMinFwd - al) * tz; fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl; }
+    up = cfg.pullWebUp; side = cfg.pullWebSteer;
+  }
   let hx = -s.pvel[i].x, hy = -s.pvel[i].y, hz = -s.pvel[i].z;
   if (both) { hx -= s.pvel[1 - i].x; hy -= s.pvel[1 - i].y; hz -= s.pvel[1 - i].z; }
   const hl = Math.hypot(hx, hy, hz);
   let sx = 0, sy = 0, sz = 0;
-  if (hl > 1e-6) {                                                  // the arm's steer: across your travel only
-    const along = hx * fx + hz * fz;
-    sx = (hx - fx * along) / hl * cfg.pullSteerSide; sy = hy / hl * cfg.pullSteerSide; sz = (hz - fz * along) / hl * cfg.pullSteerSide;
+  if (hl > 1e-6) {                                                  // the arm's steer: across the base direction only
+    const along = hx * fx + hy * fy + hz * fz;
+    sx = (hx - fx * along) / hl * side; sy = (hy - fy * along) / hl * side; sz = (hz - fz * along) / hl * side;
   }
   let ox = 0, oz = 0;
   if (featureOn(cfg, 'pullMiddle')) { const m = wallOut(s, i, both); ox = m.x; oz = m.z; }
-  const x = fx + sx + ox, y = cfg.pullSteerUp + sy, z = fz + sz + oz, l = Math.hypot(x, y, z) || 1;
+  const x = fx + sx + ox, y = fy + up + sy, z = fz + sz + oz, l = Math.hypot(x, y, z) || 1;
   _sd.x = x / l; _sd.y = y / l; _sd.z = z / l;
   return _sd;
 }

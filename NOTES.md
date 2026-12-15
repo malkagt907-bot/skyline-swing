@@ -700,3 +700,23 @@ off; Gorilla = "the version we started work on the webs" = approved 12-10, commi
 - Checks: 182 tests. Wall swings: pulled back 0/192, web never vanishes, rise 7.6 m (v38 4.0). Bot sweep (30 starts):
   height −12.3 vs −14.3, 24.2 m/s vs 23.4, 324 m vs 311, street 0.05 s vs 0.42. Corner stuck 15/300, climb = v39.
   Tag checkpoint-before-v40.
+
+## v41 (2026-12-15) — loose rope no longer yanks you back / down; the pull goes where your web is
+- User (Quest, v40): "the rope is not straight, then it pulls you back, then it pulled me to the floor"; "the pull
+  only gets you forward, and when you look around it goes the wrong way — make it go up and down too".
+- swingNoBackCatch (switch): (a) a web shot BEHIND you while flying on (> 6 m/s, decided on its first step) never
+  catches you before it has caught once — it pays out and goes loose (spent) instead of stopping you and swinging
+  you back; (b) a rope that was loose ≥ 0.12 s and tightens with the web spot BELOW you (you rose above it) pays
+  out instead of yanking you down. Behind-and-above re-catches are the normal back-swing (swingThrough loosens).
+  Tried and dropped: paying out every behind re-catch — wall swings then fell to the street (40 → 60 of 192).
+  Probe tests/v41cases.mjs (664 held webs, 4 s): pulled backward > 2 m 145 → 45 (all left = webs shot behind-side
+  at ≤ 6 m/s), yanked down 22 → 3. Wall swings (v40 probe) unchanged.
+- pullToWeb (switch, with pullSteer): an air pull goes TOWARD the web (both: their middle) + pullWebUp 0.55 lift,
+  arm steer across it (pullWebSteer 0.6), at least pullWebMinFwd 0.5 along your travel (never backward), plus
+  pullMiddle's push out of a near side wall. A web on the wall ahead is a normal pull unless high on it
+  (> pullWebClimbSlope 0.4) or the wall is closer than pullWebClimbDist 10 m → v36 climb as before.
+  Probe (straight pull-back, 14 m/s): ahead +10.3 fwd +2.7 up; right wall → +5.3 right; left → 5.3 left; low web
+  → 1.6 down; high web → +7.3 up (v40: all of these went the same way: forward + up).
+- Bot: swings without pulls unchanged (20.1 m/s); with a pull every swing 25.3 m/s (v40 28.4, v39 23.4) — the
+  bot's side-wall webs now pull it sideways, as asked. Corner stuck 5/300 (v40 15). Climb 12/12. 184 tests.
+  Tag checkpoint-before-v41.

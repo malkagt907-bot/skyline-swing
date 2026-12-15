@@ -3,9 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+const CFG = CONFIG;
 import { hug, steer } from './v40cases.mjs';
 
-const V38 = { ...CONFIG, features: { ...CONFIG.features, swingTakeUp: false, swingThrough: false } };
+const V38 = { ...CONFIG, features: { ...CONFIG.features, swingTakeUp: false, swingThrough: false, swingNoBackCatch: false } };
 
 test('v40: swinging along the wall your web is on (video 7–9 s) never pulls you back, the web never vanishes', () => {
   let back38 = 0, back = 0, gone = 0, rise38 = 0, rise = 0, n = 0;
@@ -20,6 +21,7 @@ test('v40: swinging along the wall your web is on (video 7–9 s) never pulls yo
 });
 
 test('v40 pullSteer: in the air a pull goes forward + up, and the arm steers it any way (opposite the hand)', () => {
+  const CONFIG = { ...CFG, features: { ...CFG.features, pullToWeb: false } };   // the v40 switch on its own (v41 pullToWeb off)
   const back = steer(CONFIG, [0, 0, 1]), down = steer(CONFIG, [0, -1, 1]), left = steer(CONFIG, [-1, 0, 1]), right = steer(CONFIG, [1, 0, 1]), up = steer(CONFIG, [0, 1, 1]);
   for (const r of [back, down, left, right, up]) assert.ok(r.fired, 'every direction fires a pull');
   assert.ok(back.fwd > 8 && back.up > 2, `straight back: forward ${back.fwd} and up ${back.up} m/s`);

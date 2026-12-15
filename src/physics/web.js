@@ -52,7 +52,7 @@ export function createWeb(side) {
  * `surfaceNormal` + `vel`: the wall pivot assist (pivot moved sideways over your line of travel).
  */
 export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 1.2, surfaceNormal = null, vel = null, grounded = false, look = null, grid = null) {
-  web.active = true; web.spent = false; web.loaded = false;
+  web.active = true; web.spent = false; web.loaded = false; web.shotBehind = undefined;
   web.groundShot = false;
   web.pulled = false; web.zip = false; web.travelPivot = false;
   web.nWraps = 0; web.wrapLen = 0; web.prevOk = false; web.tension = 0; web.holding = false; web.pull = 0; web.yank = 0; web.yankT = 0; web.age = 0;
@@ -179,7 +179,7 @@ export function clampSwingLength(web, point, cfg, groundY, ropeToFeet) {
   return true;
 }
 
-export function detachWeb(web) { web.spent = false; web.nWraps = 0; web.wrapLen = 0; web.prevOk = false; web.tension = 0; web.zip = false; web.holding = false; web.active = false; web.taut = false; web.pull = 0; web.pulled = false; web.yank = 0; web.yankT = 0; web.caught = 0; }
+export function detachWeb(web) { web.slackT = 0; web.spent = false; web.nWraps = 0; web.wrapLen = 0; web.prevOk = false; web.tension = 0; web.zip = false; web.holding = false; web.active = false; web.taut = false; web.pull = 0; web.pulled = false; web.yank = 0; web.yankT = 0; web.caught = 0; }
 
 /** Let go (trigger released): the web just disappears. Your velocity is untouched (all momentum kept). */
 /**
@@ -378,6 +378,8 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   if (web.spent) { if (d > web.length) web.length = d; web.taut = false; web.tension = 0; web.caught = 0; return; }
   scale(_n, _d, 1 / d);                                  // unit, body → pivot
   const v = rig.velocity;
+  // v41: was this web shot BEHIND you while you fly on? (decided on its first step)
+  if (web.shotBehind === undefined) { const hv = Math.hypot(v.x, v.z); web.shotBehind = hv > cfg.swingTakeUpMinSpeed && (v.x * _n.x + v.z * _n.z) / hv < -cfg.ropeBackCatchCos; }
   const wrapped = web.nWraps > 0;
   web.tension = 0;
 
@@ -469,7 +471,11 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   // floor), you dropped, and it caught you only after you passed its swing point — pulling you back. Before the
   // rope has caught you once (and not while rising toward it, the v33 case) it now follows you in: tight from
   // the start, you go straight into the swing.
-  const fresh = !web.loaded && v.y < cfg.swingTakeUpRise && Math.hypot(v.x, v.z) > cfg.swingTakeUpMinSpeed && featureOn(cfg, 'swingTakeUp');
+  const hvT = Math.hypot(v.x, v.z);
+  // v41 swingNoBackCatch: also after the first catch, while the web spot is still AHEAD of you (you fly toward
+  // it, not rising): the rope keeps following you in — a loose rope there was what later yanked you back/down
+  const aheadT = hvT > 1e-6 && (v.x * _n.x + v.z * _n.z) / hvT > cfg.ropeAheadTakeUpCos && featureOn(cfg, 'swingNoBackCatch');
+  const fresh = (!web.loaded || aheadT) && v.y < cfg.swingTakeUpRise && hvT > cfg.swingTakeUpMinSpeed && featureOn(cfg, 'swingTakeUp');
   const floor = web.pulled || fresh ? cfg.minRopeLength : cfg.ropeTakeUpMinLength;
   //     Zipping (v18): never reels in rope you are already flying back out into — passing beside
   //     the web spot at vAway you'd reach d + vAway² / (2·ropeCatchDecel) anyway; reeling in tighter
@@ -498,7 +504,19 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
 
   // 4. CONSTRAINT: only when the rope is tight (d ≥ length). A rope, not a rod: slack = no force.
   web.taut = d >= web.length - 1e-6;
-  if (!web.taut) { web.caught = 0; return; }
+  if (!web.taut) { web.caught = 0; web.slackT = (web.slackT || 0) + dt; return; }
+  // v41 swingNoBackCatch (user, Quest 2026-12-15: "the rope is not straight, then it pulls you back / down onto
+  // the floor"): a rope that was LOOSE (slack ≥ ropeSlackCatchTime) and goes tight again where the web spot is
+  // BELOW you would only yank you down. (Behind-and-above is the normal back-swing: swingThrough loosens it.) It pays out instead
+  // and the web goes loose for good (spent: still attached, never pulls). Not while pulling / zipping / wrapped.
+  const slackWas = web.slackT || 0; web.slackT = 0;
+  //  Also a web shot BEHIND you while you fly on (before it ever caught you): it would only stop you and swing you back.
+  if (!web.pulled && !web.zip && !wrapped && (slackWas >= cfg.ropeSlackCatchTime || (web.shotBehind && !web.loaded)) && featureOn(cfg, 'swingNoBackCatch')) {
+    const hv = Math.hypot(v.x, v.z), ahead = hv > 1e-6 ? (v.x * _n.x + v.z * _n.z) / hv : 0, outV = -dot(v, _n);
+    if (outV > 0.5 && ((web.shotBehind && !web.loaded && hv > cfg.swingTakeUpMinSpeed && ahead < -cfg.ropeBackCatchCos) || (slackWas >= cfg.ropeSlackCatchTime && _n.y < -cfg.ropeBackCatchCos))) {
+      web.length = d; web.spent = true; web.taut = false; web.tension = 0; web.caught = 0; return;
+    }
+  }
   // How hard the rope may act this step: what a pendulum needs to hold you on its circle
   // (holdDecel), what stops an outward fall inside the stretch that's left (progressive: stiffer as
   // it stretches, so it never runs out and never has to snap you back), and the soft catch.
