@@ -678,3 +678,25 @@ off; Gorilla = "the version we started work on the webs" = approved 12-10, commi
   Long-street bot (yanks) 406 m / 29.3 m/s (v38 385 / 27.9). Corner stress stuck 15/300 (v38 25). Climb probe = v38.
   The "start 35 m" bot height test averaged over 5 start speeds (a single run's path swung ±3 m by chance; v38 28.9,
   v39 28.7, bar 28.5). The v36 climb test's "before" uses the v38 pull timing. Tag checkpoint-before-v39.
+
+## v40 (2026-12-15) — the "rope in a straight line, gets you back, poof" bug; pull forward + up, steered by the arm
+- Quest video com.oculus.browser-20261215-211857 (19.6 s, v39): 7.7 s swinging right next to the left wall with the web on
+  that wall ahead (15.6 m/s); 8.3 s the web gone (v39 swingThrough let go by itself = "poof"); then again at 7 m/s.
+  Probe tests/v40cases.mjs `hug` (192 wall swings): the v31 length clamp moves the swing point along the rope TOWARD
+  you; flying level at it, the rope went slack at 12 m (v33 take-up floor), you dropped ~0.75 s and it caught you only
+  AFTER passing the point → pulled back (29/192 > 2 m in v38) and lost most of the speed (15 → 3 m/s).
+- swingTakeUp (switch): before a web has caught you once, flying level/falling > swingTakeUpMinSpeed 6 m/s, the rope
+  follows you in (no 12 m floor) → tight from the start, straight into the swing. Not while rising (v33 case).
+  Tried first: a swing point across your motion (swingTangent) — tight too, but carried the bot into roofs/walls
+  (67 g) and slowed it; removed.
+- swingThrough now makes the finished swing's web go LOOSE (web.spent: stays attached and drawn, pays out, never pulls)
+  instead of letting go — no more poof. Let go of the trigger as usual. Release lift/boost still given at that moment.
+- pullSteer (switch, user: "push right, left, up, down; going straight a pull should take you forward AND up"):
+  in the air moving > 3 m/s level at a non-floor web (not heading into its wall = climb/throw as before), the push =
+  travel direction + pullSteerUp 0.7 up + the opposite of the hand's motion across your travel (pullSteerSide 1) +
+  pullMiddle's push out from a near side wall. A yank of the web hand ≥ pullSteerYank 2.2 m/s in ANY direction now
+  fires it (before: only away from the web, so up / toward the web side did nothing). Probe steer: straight back
+  +9.7 fwd +3.7 up; hand down +6.6 up; hand up −1.9; hand left → +6.1 right; hand right → 5.6 left.
+- Checks: 182 tests. Wall swings: pulled back 0/192, web never vanishes, rise 7.6 m (v38 4.0). Bot sweep (30 starts):
+  height −12.3 vs −14.3, 24.2 m/s vs 23.4, 324 m vs 311, street 0.05 s vs 0.42. Corner stuck 15/300, climb = v39.
+  Tag checkpoint-before-v40.

@@ -31,6 +31,10 @@ export const CONFIG = {
                          //   point and stops carrying you forward on the far side, the web lets go (it never drags you back)
     pullMiddle: true,    // v39 (user): pulling at a web on the side wall while swinging along it pushes you FORWARD and away from that
                          //   wall toward the middle of the street (before: toward the web = into the wall)
+    pullSteer: true,     // v40 (user): in the air a pull goes FORWARD and UP along your travel, and your arm steers it — the push goes
+                         //   the opposite way your hand moves (pull down = more up, pull in from the right = to the left)
+    swingTakeUp: true,   // v40 (Quest video: rope in a straight line, gets you back, poof): a fresh web follows you in until it first
+                         //   catches you — tight from the start, no slack drop and no catch behind you that pulls you back
     swingEase: true,     // v39 (user: smoother swing / camera): the swing's curve builds up over the last moment of the rope taking
                          //   you in, instead of snapping from straight to a full turn in one frame (speed unchanged)
     pullClimb: true,     // v36 (BattleGlide free-play video): a pull at a web high on a WALL near you carries you up the wall
@@ -62,6 +66,11 @@ export const CONFIG = {
     pullMiddle: { pullMiddleOut: 0.7,    // v39: push direction = along the street + up to this much out from the web's wall…
       pullMiddleDist: 9,                 // m: …full right at the wall, less as you get farther, none from this far (≈ mid-street)
       pullMiddleUp: 0.3 },               // …the up part is the normal pull's (toward the high web), at least this much
+    pullSteer: { pullSteerUp: 0.7,     // v40: up part of a straight pull (forward 1 : up 0.7 ≈ 35° up)
+      pullSteerSide: 1,
+      pullSteerYank: 2.2,
+      pullSteerIntoWall: 0.5 },          // heading into the web's wall more than this (cos, 0.5 = 60°): a climb / throw, not steered              // m/s: a yank of the web hand this fast in any direction is a pull (away from the web: pullHandYankMin 1.6 as before)                // how much the arm's motion across your travel steers it (1 = a 45° sideways/down pull turns it 45°)
+    swingTakeUp: { swingTakeUpRise: 1, swingTakeUpMinSpeed: 6 },   // v40: m/s — only flying level/falling faster than 6 m/s (a swing), not while rising   // v40: m/s — not while rising toward the web faster than this (v33: never a short rope beside a wall)
     swingEase: { swingEaseAngle: 10 },  // v39: degrees — the last part of the approach where the swing's turn ramps in
     swingThrough: { swingThroughSpeed: 3,   // v39: m/s — past the swing point, forward speed below this = the swing is over, the web lets go
       swingThroughPast: 1.5 },           // m: …only once you are at least this far ahead of the swing point (went through the bottom)

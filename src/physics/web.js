@@ -52,7 +52,7 @@ export function createWeb(side) {
  * `surfaceNormal` + `vel`: the wall pivot assist (pivot moved sideways over your line of travel).
  */
 export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 1.2, surfaceNormal = null, vel = null, grounded = false, look = null, grid = null) {
-  web.active = true;
+  web.active = true; web.spent = false; web.loaded = false;
   web.groundShot = false;
   web.pulled = false; web.zip = false; web.travelPivot = false;
   web.nWraps = 0; web.wrapLen = 0; web.prevOk = false; web.tension = 0; web.holding = false; web.pull = 0; web.yank = 0; web.yankT = 0; web.age = 0;
@@ -179,7 +179,7 @@ export function clampSwingLength(web, point, cfg, groundY, ropeToFeet) {
   return true;
 }
 
-export function detachWeb(web) { web.nWraps = 0; web.wrapLen = 0; web.prevOk = false; web.tension = 0; web.zip = false; web.holding = false; web.active = false; web.taut = false; web.pull = 0; web.pulled = false; web.yank = 0; web.yankT = 0; web.caught = 0; }
+export function detachWeb(web) { web.spent = false; web.nWraps = 0; web.wrapLen = 0; web.prevOk = false; web.tension = 0; web.zip = false; web.holding = false; web.active = false; web.taut = false; web.pull = 0; web.pulled = false; web.yank = 0; web.yankT = 0; web.caught = 0; }
 
 /** Let go (trigger released): the web just disappears. Your velocity is untouched (all momentum kept). */
 /**
@@ -187,8 +187,18 @@ export function detachWeb(web) { web.nWraps = 0; web.wrapLen = 0; web.prevOk = f
  * default): only when letting go of a TIGHT rope while moving faster than webReleaseBoostMinSpeed,
  * added along your direction of travel (never turns you), so a well-timed release flings you on.
  */
+/** v40 swingThrough: the swing is over — the web goes loose (stays on until you let go of the trigger) with the
+ *  same lift/boost a let-go at that moment gives. */
+export function slackWeb(web, vel, cfg, rig) {
+  releaseKick(web, vel, cfg, rig);
+  web.spent = true; web.taut = false; web.tension = 0;
+}
 export function releaseWeb(web, vel = null, cfg = null, rig = null) {
-  if (vel && cfg && web.active && web.taut) {
+  releaseKick(web, vel, cfg, rig);
+  detachWeb(web);
+}
+function releaseKick(web, vel, cfg, rig) {
+  if (vel && cfg && web.active && web.taut && !web.spent) {
     const sp = len(vel);
     // v26: letting go of a tight web while RISING (the end of a swing) adds webReleaseLift up — the
     // bounce up at the end of each swing in the Spider-Man videos. Spread like the boost.
@@ -197,7 +207,6 @@ export function releaseWeb(web, vel = null, cfg = null, rig = null) {
     // webReleaseBoostTime (was added in one frame: a 1.4 m/s pop felt as an ~11 g spike at every release)
     if (cfg.webReleaseBoost > 0 && sp > cfg.webReleaseBoostMinSpeed) { if (rig) rig.boostLeft = (rig.boostLeft || 0) + cfg.webReleaseBoost; else scale(vel, vel, (sp + cfg.webReleaseBoost) / sp); }
   }
-  detachWeb(web);
 }
 
 /** Fastest you may close on the web spot at distance d while pulling: v² = 2·a·s braking to
@@ -365,6 +374,8 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   sub(_d, piv, point);
   const d = len(_d);
   if (d < 1e-6) return;
+  // v40 swingThrough: a swing that is over stays attached but loose — it pays out, never pulls (no snap back, no poof)
+  if (web.spent) { if (d > web.length) web.length = d; web.taut = false; web.tension = 0; web.caught = 0; return; }
   scale(_n, _d, 1 / d);                                  // unit, body → pivot
   const v = rig.velocity;
   const wrapped = web.nWraps > 0;
@@ -453,7 +464,13 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   let shortened = 0;   // metres the swing-height assist took in this step (carries you, below)
   //  a) reel-in: moving toward the anchor, the rope follows you in (keeps what you gained; never
   //     pushes you). Pulling: all the way. Just swinging: not tighter than ropeTakeUpMinLength.
-  const floor = web.pulled ? cfg.minRopeLength : cfg.ropeTakeUpMinLength;
+  // v40 swingTakeUp (Quest video 2026-12-15 21:18, 7–9 s: "the rope goes in a straight line, gets you back, then
+  // poof"): a fresh web shot ahead of you while you fly level or falling toward it went SLACK at 12 m (the v33
+  // floor), you dropped, and it caught you only after you passed its swing point — pulling you back. Before the
+  // rope has caught you once (and not while rising toward it, the v33 case) it now follows you in: tight from
+  // the start, you go straight into the swing.
+  const fresh = !web.loaded && v.y < cfg.swingTakeUpRise && Math.hypot(v.x, v.z) > cfg.swingTakeUpMinSpeed && featureOn(cfg, 'swingTakeUp');
+  const floor = web.pulled || fresh ? cfg.minRopeLength : cfg.ropeTakeUpMinLength;
   //     Zipping (v18): never reels in rope you are already flying back out into — passing beside
   //     the web spot at vAway you'd reach d + vAway² / (2·ropeCatchDecel) anyway; reeling in tighter
   //     than that only turned the pass into a hard rope catch (7–9 g) or a whirl round the spot.
@@ -509,6 +526,7 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   const vOut = -dot(v, _n);
   if (vOut > 0) {
     const removed = Math.min(vOut, budget);
+    if (removed > 0.05) web.loaded = true;   // v40: the rope has caught you (see swingTakeUp)
     addScaled(v, v, _n, removed);
     web.tension += removed / dt;
     // ...and when the rope snaps tight, turn part of that speed into swing speed instead of losing

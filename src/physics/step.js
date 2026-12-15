@@ -12,7 +12,7 @@ import { applyWeb, pullInput, yankBack, zipThrowSpeed, zipPlanTime, zipSolve, zi
 import { updateWrap } from './ropeWrap.js';
 import { raycast } from './collision.js';
 import { featureOn, effectiveConfig, gorillaConfig } from './features.js';
-import { placePivot, clampSwingLength, releaseWeb } from './web.js';
+import { placePivot, clampSwingLength, slackWeb } from './web.js';
 
 export function createSimState(rig, hands, webs, world, cfg) {
   cfg = effectiveConfig(cfg);   // v30: the config + the values of every feature that is on (v27 mode: unchanged)
@@ -255,7 +255,14 @@ function doHandPull(s, i, back, both) {
   // middle, forward, away from the right wall"): a pull at a web on a SIDE wall while you move along that wall
   // (faster than zipWallSwingSpeed, in the air) pushes you forward along the street and OUT from the wall toward
   // the middle (pullMiddleOut) and a little up — before, it aimed at the web, i.e. into that wall.
-  const middle = featureOn(cfg, 'pullMiddle') && !rig.grounded && middleDir(s, i, both);
+  // v40 pullSteer (user 2026-12-15: "you can push right, left, up and down — going straight, a pull should take you
+  // forward AND up, now it's only forward"): in the air, moving, at a web that is not on the floor: the push goes
+  // along your travel, pullSteerUp up, plus the way your arm steers it — the OPPOSITE of the hand's motion across
+  // your travel (pull the hand down → more up; pull it in from the right → to the left), plus pullMiddle's push out
+  // from a side wall you are close to.
+  const steer = featureOn(cfg, 'pullSteer') && !rig.grounded && steerDir(s, i, both);
+  if (steer) { x = steer.x; y = steer.y; z = steer.z; }
+  const middle = !steer && featureOn(cfg, 'pullMiddle') && !rig.grounded && middleDir(s, i, both);
   if (middle) {   // the up part stays what the normal pull gives (toward the high web + pullHandUp); only the level part
     const l0 = Math.hypot(x, y, z) || 1, up = y / l0, lv = Math.sqrt(Math.max(0, 1 - up * up));   // turns forward + out of the wall
     const ml = Math.hypot(middle.x, middle.z) || 1;
@@ -266,7 +273,7 @@ function doHandPull(s, i, back, both) {
   // its upward part during those 0.3 s (v30: 8 cm hop from the ground, a sag in the air)
   const P0 = { x, y, z, dv };
   let P = P0;
-  if (featureOn(cfg, 'pullClimb') && !middle) P = climbAim(s, a, b, webs[i].normal, P, both) || P;
+  if (featureOn(cfg, 'pullClimb') && !middle && !steer) P = climbAim(s, a, b, webs[i].normal, P, both) || P;
   s.handPull = { x: P.x, y: P.y, z: P.z, dv: P.dv, t: 0, T: cfg.pullHandTime, carry: true, front: !!cfg.pullHandFront };
   // v38 pullFollow: the push follows the real arm (see followRate) — P.dv is then the least it gives, the cap the most
   if (featureOn(cfg, 'pullFollow') && P === P0) {   // (a climb is planned to the roof edge: its push stays exact)
@@ -278,6 +285,56 @@ function doHandPull(s, i, back, both) {
   s.dropEvent = both ? 2 : i;
   s.zipGhostT = Math.max(s.zipGhostT, cfg.zipHandGhostTime);   // hands on the floor/walls don't stop the push
   s.zipEvent = both ? 2 : i; s.zipKind = 'throw';
+}
+
+/** v40 pullSteer applies: in the air, moving level faster than zipWallSwingSpeed, the web(s) not on the floor and
+ *  you not heading INTO the web's wall (that is a climb / a throw to the wall: the v36 pull as before). */
+function steerable(s, ks) {
+  const { rig, webs, cfg } = s, v = rig.velocity, hv = Math.hypot(v.x, v.z);
+  if (rig.grounded || hv < cfg.zipWallSwingSpeed) return false;
+  for (const k of ks) {
+    const n = webs[k].normal, nh = Math.hypot(n.x, n.z);
+    if (n.y > 0.5) return false;
+    if (nh > 1e-6 && -(v.x * n.x + v.z * n.z) / (nh * hv) > cfg.pullSteerIntoWall) return false;
+  }
+  return true;
+}
+/** v40 pullSteer direction (unit) or null: not a floor web, in the air, moving > zipWallSwingSpeed level. */
+const _sd = { x: 0, y: 0, z: 0 };
+function steerDir(s, i, both) {
+  const { rig, webs, cfg } = s, v = rig.velocity;
+  if (!steerable(s, both ? [i, 1 - i] : [i])) return null;
+  const hv = Math.hypot(v.x, v.z);
+  const fx = v.x / hv, fz = v.z / hv;
+  let hx = -s.pvel[i].x, hy = -s.pvel[i].y, hz = -s.pvel[i].z;
+  if (both) { hx -= s.pvel[1 - i].x; hy -= s.pvel[1 - i].y; hz -= s.pvel[1 - i].z; }
+  const hl = Math.hypot(hx, hy, hz);
+  let sx = 0, sy = 0, sz = 0;
+  if (hl > 1e-6) {                                                  // the arm's steer: across your travel only
+    const along = hx * fx + hz * fz;
+    sx = (hx - fx * along) / hl * cfg.pullSteerSide; sy = hy / hl * cfg.pullSteerSide; sz = (hz - fz * along) / hl * cfg.pullSteerSide;
+  }
+  let ox = 0, oz = 0;
+  if (featureOn(cfg, 'pullMiddle')) { const m = wallOut(s, i, both); ox = m.x; oz = m.z; }
+  const x = fx + sx + ox, y = cfg.pullSteerUp + sy, z = fz + sz + oz, l = Math.hypot(x, y, z) || 1;
+  _sd.x = x / l; _sd.y = y / l; _sd.z = z / l;
+  return _sd;
+}
+/** v40: pullMiddle's push out from the side wall(s) you pulled at — pullMiddleOut right at the wall, none from pullMiddleDist. */
+const _wo = { x: 0, z: 0 };
+function wallOut(s, i, both) {
+  const { webs, cfg } = s;
+  _wo.x = 0; _wo.z = 0;
+  for (const k of both ? [i, 1 - i] : [i]) {
+    const n = webs[k].normal, h = Math.hypot(n.x, n.z), a = webs[k].visualAnchor;
+    if (Math.abs(n.y) > 0.5 || h < 1e-6) continue;
+    const dw = ((_chest.x - a.x) * n.x + (_chest.z - a.z) * n.z) / h;
+    const w = Math.max(0, Math.min(1, (cfg.pullMiddleDist - dw) / cfg.pullMiddleDist));
+    _wo.x += n.x / h * w * cfg.pullMiddleOut; _wo.z += n.z / h * w * cfg.pullMiddleOut;
+  }
+  const l = Math.hypot(_wo.x, _wo.z);
+  if (l > cfg.pullMiddleOut) { _wo.x *= cfg.pullMiddleOut / l; _wo.z *= cfg.pullMiddleOut / l; }
+  return _wo;
 }
 
 /** v39 pullMiddle direction (unit), or null when it does not apply: the pulled web(s) on side walls and you
@@ -527,6 +584,12 @@ export function runFrame(s, frameDt) {
       if (!h.connected || w.age < cfg.zipArmDelay) continue;
       set(_rel, h.gripPos.x - s.headLocal.x, h.gripPos.y - (s.headLocal.y - cfg.chestOffset), h.gripPos.z - s.headLocal.z);
       backs[i] = yankBack(w, _chest, h.tracker.velocity, _rel, cfg);
+      // v40 pullSteer: in the air and moving, a quick yank of the web hand in ANY direction is a pull (it steers
+      // the push) — before, only a pull AWAY from the web counted, so pulling up or toward the web's side did nothing
+      if (featureOn(cfg, 'pullSteer') && steerable(s, [i])) {
+        const hv = h.tracker.velocity, hs = Math.hypot(hv.x, hv.y, hv.z);
+        if (hs >= cfg.pullSteerYank) backs[i] = Math.max(backs[i], hs);
+      }
       // v30 pullHand: remember the hand's motion at the strongest moment of its pull-back (= the push direction)
       if (backs[i] > s.ppk[i]) { s.ppk[i] = backs[i]; copy(s.pvel[i], h.tracker.velocity); }
     }
@@ -606,14 +669,14 @@ export function runFrame(s, frameDt) {
     const r = s.rig, v = r.velocity;
     set(_chest, r.position.x + s.headLocal.x, r.position.y + s.headLocal.y - cfg.chestOffset, r.position.z + s.headLocal.z);
     for (const w of s.webs) {
-      if (!w.active) { w.through = 0; continue; }
+      if (!w.active || w.spent) { if (!w.active) w.through = 0; continue; }
       const tr = w.travel;
       if (!tr || (tr.x === 0 && tr.z === 0) || w.zip || r.grounded || w.nWraps > 0 || w.liftFloor != null || s.handPull || s.swingPull) continue;
       const along = (_chest.x - w.anchor.x) * tr.x + (_chest.z - w.anchor.z) * tr.z;
       if (along <= 0) { w.through = 1; continue; }          // behind / under the swing point: the swing is still ahead
       if (w.through !== 1 || along < cfg.swingThroughPast) continue;
       if (v.x * tr.x + v.z * tr.z >= cfg.swingThroughSpeed) continue;
-      releaseWeb(w, v, cfg, r); w.autoLet = true; w.through = 0;
+      slackWeb(w, v, cfg, r); w.through = 0;   // v40: loose, not gone (user: "poof disappear")
     }
   }
   // v32 swingNatural (bug video: dragged along the street on a tight web at 12–17 m/s, couldn't get up):
