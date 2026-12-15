@@ -3,6 +3,7 @@ import { resetGorillaState } from './physics/gorilla.js';
 
 import * as THREE from 'three';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { addVrFallback } from './debug/vrFallback.js';
 import { CONFIG } from './config.js';
 import { createRig, createHand, respawnRig } from './rig.js';
 import { setupXR } from './xr.js';
@@ -32,6 +33,7 @@ renderer.xr.setFramebufferScaleFactor(CONFIG.framebufferScale);
 renderer.xr.setFoveation(CONFIG.foveation);
 document.body.appendChild(renderer.domElement);
 document.body.appendChild(VRButton.createButton(renderer));
+addVrFallback(renderer);   // backup Enter VR + why-not message (test link)
 
 // --- Scene ---
 const scene = new THREE.Scene();
