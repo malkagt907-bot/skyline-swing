@@ -687,3 +687,10 @@ off; Gorilla = "the version we started work on the webs" = approved 12-10, commi
   Grip = fist, Trigger = index. Controller models hidden. Switch: CONFIG.playerModel or ?hands=old.
 - Open: shirt spider looks like the Spider-Man logo (brief forbids) — ask user; hand angle on the real Quest
   grip pose unverified (playerHandPitch); 8 draw calls, ~24k tris.
+
+### Player model status 2026-12-16 (test link v39-monkey11, user happy)
+- Approved on the Quest: head follows your head on a skinned fur neck (playerNeck 0.03), blinking (playerBlinkEvery 4), mirror at the spawn (CONFIG.mirror, ?mirror=off), hands on the WebXR grip axes (thumb on top).
+- Size: playerModelScale 0.9, body as made (playerBellySquash 1; the short belly was rejected). Arms 1.1× long, full thickness, thicker when stretched (playerArmBulk 0.6). Paws 0.85.
+- Shoulders: body skin has L/R shoulder bones that turn playerShoulderFollow 0.65 of the arm rotation; the upper-arm top follows them. First-person body (layer 7) shares the full body's skeleton; head + full body are mirror-only (layer 5).
+- The size note for the map is in the shared notes (player-size-for-map.md): SAVED, NOT SENT. Send it only when the user says.
+- Test repo: malkagt907-bot/skyline-swing-monkey-test (stamp v39, then sed ?v=v39 → ?v=v39mN).
