@@ -37,6 +37,8 @@ export const CONFIG = {
                          //   your arm steers it (needs pullSteer on)
     swingNoBackCatch: true, // v41 (user): a loose rope that tightens again with the web spot behind / below you pays out
                          //   (goes loose) instead of yanking you back or down to the floor
+    swingSwitch: true,   // v42 (user: can't switch back mid-swing): LOOK back and web where you look = the rope catches you and
+                         //   swings you back that way (before: it went loose and you kept going / fell to the street)
     swingTakeUp: true,   // v40 (Quest video: rope in a straight line, gets you back, poof): a fresh web follows you in until it first
                          //   catches you — tight from the start, no slack drop and no catch behind you that pulls you back
     swingEase: true,     // v39 (user: smoother swing / camera): the swing's curve builds up over the last moment of the rope taking
@@ -81,7 +83,10 @@ export const CONFIG = {
       pullWebClimbDist: 10 },           // or closer to that wall than this (m): climb up and over it, don't fly into it         // a web on the wall ahead higher than this (rise/distance, ~22°) = the v36 climb
     swingNoBackCatch: { ropeSlackCatchTime: 0.12,   // s loose before a re-catch counts
       ropeBackCatchCos: 0.2,                        // web spot more than ~12° behind (or below) you
-      ropeAheadTakeUpCos: 0.3 },                    // web spot ahead (within ~72°): rope keeps following you in (no slack)
+      ropeAheadTakeUpCos: 0.3,                      // web spot ahead (within ~72°): rope keeps following you in (no slack)
+      ropeBackCatchMinSpeed: 5 },                  // v42 (was swingTakeUpMinSpeed 6): a stray web behind you pays out from 5 m/s up
+    swingSwitch: { swingSwitchLook: 100,   // v42: degrees — looking more than this off your travel = you want to go back…
+      swingSwitchAim: 0.5 },             // …and the web stuck where you look (within 60° of it, behind you)
     swingTakeUp: { swingTakeUpRise: 1, swingTakeUpMinSpeed: 6 },   // v40: m/s — only flying level/falling faster than 6 m/s (a swing), not while rising   // v40: m/s — not while rising toward the web faster than this (v33: never a short rope beside a wall)
     swingEase: { swingEaseAngle: 10 },  // v39: degrees — the last part of the approach where the swing's turn ramps in
     swingThrough: { swingThroughSpeed: 3,   // v39: m/s — past the swing point, forward speed below this = the swing is over, the web lets go

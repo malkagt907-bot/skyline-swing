@@ -674,6 +674,7 @@ export function runFrame(s, frameDt) {
       if (gap < 0.05) continue;
       const back = cfg.pivotHomeBack !== false && v.x * w.travel.x + v.z * w.travel.z < -0.5;   // swinging BACK the way you came
       if (!back && sp > cfg.pivotHomeSlow) continue;
+      if (w.switchBack && sp > cfg.pivotHomeSlow) continue;   // v42: turning back on purpose — the point stays on your line
       const st = Math.min(gap, cfg.pivotHomeSpeed * frameDt) / gap;
       set(a, a.x + gx * st, a.y + gy * st, a.z + gz * st);
       w.length = Math.max(w.length, len3(a, _chest));

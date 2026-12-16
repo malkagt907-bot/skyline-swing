@@ -720,3 +720,18 @@ off; Gorilla = "the version we started work on the webs" = approved 12-10, commi
 - Bot: swings without pulls unchanged (20.1 m/s); with a pull every swing 25.3 m/s (v40 28.4, v39 23.4) — the
   bot's side-wall webs now pull it sideways, as asked. Corner stuck 5/300 (v40 15). Climb 12/12. 184 tests.
   Tag checkpoint-before-v41.
+
+## v42 (2026-12-16) — switch direction mid-swing (swingSwitch), fewer stray-web back yanks
+User (new day, v41 on Quest): swing good, tiny rope glitch left (later). "Swinging forward and you want to switch back — it's not
+gonna work, you keep going forward or go to the ground." Pull still not right (next: after this).
+- Cause (probe tests/v42cases.mjs, 147 back-turns: look 120–150° back, web where you look, 10–20 m/s): the travel-line pivot
+  put the swing point straight behind you, then v41's stray-web rule (shotBehind) paid it out at once = loose rope, you kept
+  flying and fell. 0/147 turned, 87 hit the street.
+- swingSwitch (new switch, on): look ≥ swingSwitchLook 100° off your travel AND the web sticks behind you within 60° of your
+  look (swingSwitchAim 0.5) = on purpose: no pay-out, the rope catches (~2 g) and the pendulum swings you back the way you
+  look; the point stays on your line (no wall crash); w.travel = look way; pivot home only once nearly stopped.
+  Result: 87/87 back-turns (all that hit a wall), street 0, back speed 11–13 m/s, takes ~1.1 s to stop and come back.
+  Needs the HEAD turned back (look), not only the hand pointed back.
+- swingNoBackCatch: ropeBackCatchMinSpeed 5 (was swingTakeUpMinSpeed 6): stray webs behind you while looking ahead
+  pulled you back 45/664 → 9/664; down 3; street 0.
+- Unchanged: bot 327 m / 23.8 m/s, corner stuck 5/300, 186 tests. Not tried on a headset.

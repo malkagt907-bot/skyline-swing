@@ -52,7 +52,7 @@ export function createWeb(side) {
  * `surfaceNormal` + `vel`: the wall pivot assist (pivot moved sideways over your line of travel).
  */
 export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 1.2, surfaceNormal = null, vel = null, grounded = false, look = null, grid = null) {
-  web.active = true; web.spent = false; web.loaded = false; web.shotBehind = undefined;
+  web.active = true; web.spent = false; web.loaded = false; web.shotBehind = undefined; web.switchBack = false;
   web.groundShot = false;
   web.pulled = false; web.zip = false; web.travelPivot = false;
   web.nWraps = 0; web.wrapLen = 0; web.prevOk = false; web.tension = 0; web.holding = false; web.pull = 0; web.yank = 0; web.yankT = 0; web.age = 0;
@@ -71,6 +71,8 @@ export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 
     web.groundShot = featureOn(cfg, 'swingMiddle');   // v30: becomes a swing rope when you leave the ground moving (step.js)
     return;
   }
+  web.switchBack = switchBack(cfg, vel, look, point, anchor);
+  if (web.switchBack) web.travel = { x: web.switchBack.x, z: web.switchBack.z };   // the new way: swingThrough / pivot home judge by it
   placePivot(web, anchor, point, cfg, surfaceNormal, vel, look, false, grid);
   clampSwingLength(web, point, cfg, groundY, ropeToFeet);   // v31 (swingNatural on; length set again just below)
   // v19: slow (hanging) on a wall web = the rope goes to where it really sticks, so gravity swings
@@ -117,6 +119,27 @@ export function placePivot(web, anchor, point, cfg, surfaceNormal, vel, look = n
   addScaled(web.anchor, anchor, { x: hx - fx * along, y: 0, z: hz - fz * along }, assist);
   web.travelPivot = true;
   return true;
+}
+
+/**
+ * v42 swingSwitch (user 2026-12-16: "swinging forward and you want to switch back — it won't work, you keep going
+ * forward or go to the ground"; probe tests/v42cases.mjs: 0 of 147 back-turns turned, 87 dropped you to the street).
+ * You LOOK back (≥ swingSwitchLook° off your travel) and the web sticks where you look (behind you, within
+ * acos(swingSwitchAim) of your look): that web is on purpose. It is NOT paid out like a stray web behind you
+ * (swingNoBackCatch): the rope catches you and the pendulum swings you back the way you look. The swing point stays
+ * on your line (travel-line pivot), so you swing back down the street, not into the side wall.
+ * Returns the look way {x, z} (unit) or false.
+ */
+function switchBack(cfg, vel, look, point, anchor) {
+  if (!vel || !look || !featureOn(cfg, 'swingSwitch')) return false;
+  const hs = Math.hypot(vel.x, vel.z), ll = Math.hypot(look.x, look.z);
+  const hx = anchor.x - point.x, hz = anchor.z - point.z, hl = Math.hypot(hx, hz);
+  if (hs < cfg.pivotTravelMinSpeed || ll < 0.1 || hl < 0.5) return false;
+  const tx = vel.x / hs, tz = vel.z / hs, lx = look.x / ll, lz = look.z / ll;
+  if (tx * lx + tz * lz > Math.cos(cfg.swingSwitchLook * Math.PI / 180)) return false;   // not looking back
+  if ((hx * tx + hz * tz) / hl >= 0) return false;                                       // web not behind you
+  if ((hx * lx + hz * lz) / hl < cfg.swingSwitchAim) return false;                        // not where you look
+  return { x: lx, z: lz };
 }
 
 /**
@@ -379,7 +402,8 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   scale(_n, _d, 1 / d);                                  // unit, body → pivot
   const v = rig.velocity;
   // v41: was this web shot BEHIND you while you fly on? (decided on its first step)
-  if (web.shotBehind === undefined) { const hv = Math.hypot(v.x, v.z); web.shotBehind = hv > cfg.swingTakeUpMinSpeed && (v.x * _n.x + v.z * _n.z) / hv < -cfg.ropeBackCatchCos; }
+  if (web.shotBehind === undefined && web.switchBack) web.shotBehind = false;   // v42: on purpose (swingSwitch)
+  if (web.shotBehind === undefined) { const hv = Math.hypot(v.x, v.z); web.shotBehind = hv > (cfg.ropeBackCatchMinSpeed ?? cfg.swingTakeUpMinSpeed) && (v.x * _n.x + v.z * _n.z) / hv < -cfg.ropeBackCatchCos; }
   const wrapped = web.nWraps > 0;
   web.tension = 0;
 
@@ -513,7 +537,7 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   //  Also a web shot BEHIND you while you fly on (before it ever caught you): it would only stop you and swing you back.
   if (!web.pulled && !web.zip && !wrapped && (slackWas >= cfg.ropeSlackCatchTime || (web.shotBehind && !web.loaded)) && featureOn(cfg, 'swingNoBackCatch')) {
     const hv = Math.hypot(v.x, v.z), ahead = hv > 1e-6 ? (v.x * _n.x + v.z * _n.z) / hv : 0, outV = -dot(v, _n);
-    if (outV > 0.5 && ((web.shotBehind && !web.loaded && hv > cfg.swingTakeUpMinSpeed && ahead < -cfg.ropeBackCatchCos) || (slackWas >= cfg.ropeSlackCatchTime && _n.y < -cfg.ropeBackCatchCos))) {
+    if (outV > 0.5 && ((web.shotBehind && !web.loaded && hv > (cfg.ropeBackCatchMinSpeed ?? cfg.swingTakeUpMinSpeed) && ahead < -cfg.ropeBackCatchCos) || (slackWas >= cfg.ropeSlackCatchTime && _n.y < -cfg.ropeBackCatchCos))) {
       web.length = d; web.spent = true; web.taut = false; web.tension = 0; web.caught = 0; return;
     }
   }
