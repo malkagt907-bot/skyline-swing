@@ -270,7 +270,9 @@ export const CONFIG = {
   playerArmLength: 1.1,    // arms this × longer than in the file (Gorilla Tag: long, but not too long)
   playerArmThickness: 1.0, // arms + wrist cuffs this × as thick as made (0.8 looked too thin on the Quest)
   playerArmBulk: 0.6,      // 0..1: how much thicker an arm gets when it is stretched longer (0 = stays thin, 1 = same shape)
-  playerShoulderBlend: [0.0, 0.13], // m down the upper arm: from here (stays on the body) to here (all arm) the shoulder bends softly
+  playerShoulderFollow: 0.65,          // 0..1: how much the shoulder (muscle + top of the arm) turns with the arm
+  playerShoulderZone: [0.17, 0.27],    // m from the body centre: from here the body's shoulder muscle starts to follow the arm
+  playerShoulderBlend: [0.0, 0.08], // m down the upper arm: from here (stays on the body) to here (all arm) the shoulder bends softly
   playerHandSize: 0.85,    // monkey paws × this (1 = as made, too big in VR; 0.75 was a bit small)
   playerNeck: 0.03,        // m (model size): small neck between head and body; 0 = head right on the shoulders
   playerBlinkEvery: 4,     // s: the monkey blinks about this often (random, sometimes twice)

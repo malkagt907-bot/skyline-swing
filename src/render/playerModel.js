@@ -34,6 +34,7 @@ const _q = new THREE.Quaternion(), _qm = new THREE.Quaternion(), _qt = new THREE
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _p = new THREE.Vector3();
 const _d1 = new THREE.Vector3(), _n1 = new THREE.Vector3(), _b1 = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0), _zero = new THREE.Vector3();
+const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qid = new THREE.Quaternion(), _mr = new THREE.Matrix4();
 const _ik = { elbow: { x: 0, y: 0, z: 0 }, stretch: 1 };
 const _S = { x: 0, y: 0, z: 0 }, _W = { x: 0, y: 0, z: 0 }, _pole = { x: 0, y: 0, z: 0 };
 // Hand rest axes (model space) → WebXR grip axes. The spec: grip -Z runs along a held rod toward the
@@ -58,7 +59,7 @@ export function createPlayerModel(scene, hands) {
   const grips = { left: null, right: null };
   const arms = [];                         // [left, right]
   let yaw = 0, ready = false;
-  let headBone = null;                     // turns with your real head; the neck bends smoothly to follow
+  let headBone = null, shoulderBones = null;                    // turns with your real head; the neck bends smoothly to follow
   const eyes = [];                         // { mesh, pos } for blinking
   let blinkT = 0, nextBlink = 2, blinkDouble = false;
 
@@ -77,18 +78,21 @@ export function createPlayerModel(scene, hands) {
     };
     // First person: the body without the head (layer FP_LAYER = only your own eyes see it).
     const bodyGeo = shortBody(src.getObjectByName('Body').geometry);   // shorter belly: stands above the floor
-    const body = take('Body');
-    body.geometry = bodyGeo;
-    body.geometry = cutAbove(bodyGeo, CONFIG.playerHeadCut - BODY_Y);
-    body.matrix.makeTranslation(0, BODY_Y, 0);
-    body.layers.set(FP_LAYER);
     // Mirror: the WHOLE body in one skinned piece (layer MIRROR_LAYER = only the mirror sees it).
-    // Two bones: body + head. Around the neck the weights blend softly, so when the head turns the
-    // neck bends and stretches with it (same texture, no gap, no seam).
+    // Bones: body, head, left shoulder, right shoulder. Around the neck and the shoulders the weights
+    // blend softly, so the neck bends with your head and the shoulder muscles move with your arms
+    // (same texture, no gap, no seam).
     const full = skinNeck(bodyGeo, mat);
     full.layers.set(MIRROR_LAYER);
     root.add(full);
     headBone = full.skeleton.bones[1];
+    shoulderBones = [full.skeleton.bones[2], full.skeleton.bones[3]];
+    // First person: the same skinned body without the head (layer FP_LAYER = only your own eyes see it).
+    const body = new THREE.SkinnedMesh(cutAbove(full.geometry, CONFIG.playerHeadCut), mat);
+    body.frustumCulled = false;
+    body.layers.set(FP_LAYER);
+    root.add(body);
+    body.bind(full.skeleton, full.bindMatrix);
     for (const e of ['Eye_L', 'Eye_R']) {
       const o = src.getObjectByName(e);
       if (!o) continue;
@@ -186,7 +190,22 @@ export function createPlayerModel(scene, hands) {
       if (_n1.lengthSq() < 1e-8) _n1.set(_W.x - _S.x, _W.y - _S.y, _W.z - _S.z).cross(_v.set(E.x - _S.x, E.y - _S.y, E.z - _S.z));
       _n1.normalize();
       // 4) upper arm: shoulder → elbow, forearm + gauntlet: elbow → wrist (stretched to always meet)
-      // upper arm = bone 1 of the shoulder skin (its top stays on the body: bone 0, so no hard edge)
+      // shoulder: the shoulder muscles (body) + the top of the arm turn part of the way with the arm,
+      // around the shoulder joint, so the whole shoulder moves up/down/forward/back with your arm.
+      _d1.set(E.x - _S.x, E.y - _S.y, E.z - _S.z).normalize();
+      _v.copy(_n1).addScaledVector(_d1, -_n1.dot(_d1)).normalize();
+      _v2.crossVectors(_d1, _v);
+      _mr.makeBasis(_d1, _v, _v2).multiply(a.F1);                    // arm rotation from its rest pose
+      _qa.setFromRotationMatrix(_mr);
+      _qb.slerpQuaternions(_qid, _qa, CONFIG.playerShoulderFollow);
+      const sb = shoulderBones[i];
+      sb.matrix.makeTranslation(_S.x, _S.y, _S.z).multiply(_mr.makeRotationFromQuaternion(_qb))
+        .multiply(_m.makeTranslation(-_S.x, -_S.y, -_S.z));
+      sb.matrixWorldNeedsUpdate = true;
+      const ub0 = a.upper.skeleton.bones[0];
+      ub0.matrix.copy(sb.matrix);
+      ub0.matrixWorldNeedsUpdate = true;
+      // upper arm = bone 1 of the shoulder skin (its top follows the shoulder bone, so no hard edge)
       const ub = a.upper.skeleton.bones[1];
       boneMatrix(ub.matrix, a.shoulder, _d1.set(E.x - _S.x, E.y - _S.y, E.z - _S.z), _n1, a.F1, a.d1, a.L1);
       ub.matrix.multiply(_m.makeTranslation(-a.shoulder.x, -a.shoulder.y, -a.shoulder.z));
@@ -287,21 +306,25 @@ function skinNeck(geo, mat) {
   g.translate(0, BODY_Y, 0);
   const pos = g.attributes.position, n = pos.count;
   const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+  const [sx0, sx1] = CONFIG.playerShoulderZone;
   for (let v = 0; v < n; v++) {
-    const x = Math.abs(pos.getX(v)), y = pos.getY(v), z = pos.getZ(v);
+    const xs = pos.getX(v), x = Math.abs(xs), y = pos.getY(v), z = pos.getZ(v);
     const shoulders = Math.max(1 - smooth(0.17, 0.23, x), smooth(0.64, 0.68, y));
-    const w = Math.max(smooth(0.57, 0.65, y) * shoulders, smooth(0.56, 0.6, y) * smooth(0.17, 0.22, z));
-    si.set([0, 1, 0, 0], v * 4);
-    sw.set([1 - w, w, 0, 0], v * 4);
+    // shoulder muscle: outer sides of the upper chest/back → follows that arm's shoulder bone
+    const ws = smooth(sx0, sx1, x) * smooth(0.28, 0.42, y) * (1 - smooth(0.6, 0.68, y));
+    const wh = Math.min(1 - ws, Math.max(smooth(0.57, 0.65, y) * shoulders, smooth(0.56, 0.6, y) * smooth(0.17, 0.22, z)));
+    si.set([0, 1, xs > 0 ? 2 : 3, 0], v * 4);
+    sw.set([1 - wh - ws, wh, ws, 0], v * 4);
   }
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
   g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
-  const bodyB = new THREE.Bone(), headB = new THREE.Bone();
+  const bodyB = new THREE.Bone(), headB = new THREE.Bone(), shL = new THREE.Bone(), shR = new THREE.Bone();
   headB.position.set(NECK[0], NECK[1], NECK[2]);
+  shL.matrixAutoUpdate = shR.matrixAutoUpdate = false;           // set every frame (identity = rest)
   const mesh = new THREE.SkinnedMesh(g, mat);
   mesh.frustumCulled = false;
-  mesh.add(bodyB, headB);
-  mesh.bind(new THREE.Skeleton([bodyB, headB]));
+  mesh.add(bodyB, headB, shL, shR);
+  mesh.bind(new THREE.Skeleton([bodyB, headB, shL, shR]));
   return mesh;
 }
 
