@@ -223,8 +223,9 @@ function boneMatrix(out, pivot, dir, n, restInv, restDir, len) {
   _v.copy(n).addScaledVector(dir, -n.dot(dir)).normalize();
   _v2.crossVectors(dir, _v);
   _m.makeBasis(dir, _v, _v2).multiply(restInv);                  // rotation
-  // scale = thickness t across the bone, L/len along it (stretch to reach)
-  const t = CONFIG.playerArmThickness, k = L / len - t;
+  // scale = thickness t across the bone, L/len along it (stretch to reach). A longer (stretched) arm
+  // also gets thicker, so it keeps its shape instead of turning into a thin stick.
+  const t = CONFIG.playerArmThickness * Math.pow(L / len, CONFIG.playerArmBulk), k = L / len - t;
   const x = restDir.x, y = restDir.y, z = restDir.z;
   _m2.set(
     t + k * x * x, k * x * y, k * x * z, 0,

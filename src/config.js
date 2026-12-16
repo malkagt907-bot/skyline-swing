@@ -268,8 +268,9 @@ export const CONFIG = {
   playerModelScale: 0.9,   // size of the monkey (1 = as made, ~1 m incl. head; above ~0.8 the belly dips a little into the floor)
   playerBellySquash: 1,    // 1 = body as made (the user liked it best); below 1 presses the belly shorter
   playerArmLength: 1.1,    // arms this × longer than in the file (Gorilla Tag: long, but not too long)
-  playerArmThickness: 0.8, // arms + wrist cuffs this × as thick as made (thinner = less in your view)
-  playerHandSize: 0.75,    // monkey paws × this (0.75 ≈ a human hand; 1 = as made, too big in VR)
+  playerArmThickness: 1.0, // arms + wrist cuffs this × as thick as made (0.8 looked too thin on the Quest)
+  playerArmBulk: 0.6,      // 0..1: how much thicker an arm gets when it is stretched longer (0 = stays thin, 1 = same shape)
+  playerHandSize: 0.85,    // monkey paws × this (1 = as made, too big in VR; 0.75 was a bit small)
   playerNeck: 0.03,        // m (model size): small neck between head and body; 0 = head right on the shoulders
   playerBlinkEvery: 4,     // s: the monkey blinks about this often (random, sometimes twice)
   playerHeadCut: 0.62,     // m (model height): head above this is hidden in first person so it never blocks your view
