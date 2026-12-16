@@ -48,6 +48,8 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 
 /** Layer of the parts only the mirror sees (the head). The VR eyes use layers 0-2. */
 export const MIRROR_LAYER = 5;
+/** Layer of the parts only YOUR eyes see (the body without the head). main.js enables it on the camera. */
+export const FP_LAYER = 7;
 
 export function createPlayerModel(scene, hands) {
   const root = new THREE.Group();          // model space; yaw + position follow your head
@@ -56,9 +58,7 @@ export function createPlayerModel(scene, hands) {
   const grips = { left: null, right: null };
   const arms = [];                         // [left, right]
   let yaw = 0, ready = false;
-  const headG = new THREE.Group();         // head + eyes, turns around the neck with your real head
-  headG.matrixAutoUpdate = false;
-  root.add(headG);
+  let headBone = null;                     // turns with your real head; the neck bends smoothly to follow
   const eyes = [];                         // { mesh, pos } for blinking
   let blinkT = 0, nextBlink = 2, blinkDouble = false;
 
@@ -75,26 +75,27 @@ export function createPlayerModel(scene, hands) {
       root.add(mesh);
       return mesh;
     };
-    // Body without the head (first person): drop triangles above the neck.
+    // First person: the body without the head (layer FP_LAYER = only your own eyes see it).
     const body = take('Body');
     body.geometry = cutAbove(body.geometry, CONFIG.playerHeadCut - BODY_Y);
     body.matrix.makeTranslation(0, BODY_Y, 0);
-    // The head + eyes exist only for the mirror (layer MIRROR_LAYER): you never see them, the mirror does.
-    // They hang on headG (neck pivot), so the head looks where you look.
-    const head = take('Body');
-    headG.add(head);
-    head.geometry = cutAbove(head.geometry, CONFIG.playerHeadCut - BODY_Y, true);
-    head.matrix.makeTranslation(-NECK[0], BODY_Y - NECK[1], -NECK[2]);
-    head.layers.set(MIRROR_LAYER);
+    body.layers.set(FP_LAYER);
+    // Mirror: the WHOLE body in one skinned piece (layer MIRROR_LAYER = only the mirror sees it).
+    // Two bones: body + head. Around the neck the weights blend softly, so when the head turns the
+    // neck bends and stretches with it (same texture, no gap, no seam).
+    const full = skinNeck(src.getObjectByName('Body').geometry, mat);
+    full.layers.set(MIRROR_LAYER);
+    root.add(full);
+    headBone = full.skeleton.bones[1];
     for (const e of ['Eye_L', 'Eye_R']) {
       const o = src.getObjectByName(e);
       if (!o) continue;
-      const m = take(e);
-      headG.add(m);
-      const pos = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).sub(_v.set(NECK[0], NECK[1], NECK[2]));
-      m.matrix.makeTranslation(pos.x, pos.y, pos.z);
+      const m = new THREE.Mesh(o.geometry, mat);
+      m.frustumCulled = false;
+      m.position.setFromMatrixPosition(o.matrixWorld).sub(_v.set(NECK[0], NECK[1], NECK[2]));
       m.layers.set(MIRROR_LAYER);
-      eyes.push({ mesh: m, pos });
+      headBone.add(m);
+      eyes.push({ mesh: m });
     }
 
     for (const [side, sx, tag] of [['left', 1, 'L'], ['right', -1, 'R']]) {
@@ -140,22 +141,20 @@ export function createPlayerModel(scene, hands) {
     _qt.copy(headQuat).multiply(Y_PI);                               // head rotation (world, model axes)
     _v.set(HEAD[0] - NECK[0], HEAD[1] - NECK[1], HEAD[2] - NECK[2]).multiplyScalar(s).applyQuaternion(_qt);
     _p.set(eye.x - _v.x, eye.y - _v.y + CONFIG.playerBodyDrop, eye.z - _v.z);   // neck (world)
-    _v.set(NECK[0], NECK[1], NECK[2]).multiplyScalar(s).applyQuaternion(root.quaternion);
+    const lift = CONFIG.playerNeck;                                  // the neck: head sits this much higher
+    _v.set(NECK[0], NECK[1] + lift, NECK[2]).multiplyScalar(s).applyQuaternion(root.quaternion);
     root.position.copy(_p).sub(_v);
     root.updateMatrix();
     _inv.copy(root.matrix).invert();
     _qm.copy(root.quaternion).invert();
     _qt.premultiply(_qm);                                            // head rotation relative to the body
-    headG.matrix.compose(_v.set(NECK[0], NECK[1], NECK[2]), _qt, _v2.set(1, 1, 1));
-    headG.matrixWorldNeedsUpdate = true;
+    headBone.position.set(NECK[0], NECK[1] + lift, NECK[2]);
+    headBone.quaternion.copy(_qt);
     // blink: every few seconds (random), sometimes twice; the eyes squash shut for ~0.15 s
     blinkT += dt;
     if (blinkT > nextBlink) { blinkT = 0; nextBlink = blinkDouble ? 0.25 : CONFIG.playerBlinkEvery * (0.5 + Math.random()); blinkDouble = !blinkDouble && Math.random() < 0.2; }
     const shut = blinkT < 0.15 ? Math.sin(blinkT / 0.15 * Math.PI) : 0;
-    for (const e of eyes) {
-      e.mesh.matrix.makeScale(1, 1 - 0.96 * shut, 1).setPosition(e.pos);
-      e.mesh.matrixWorldNeedsUpdate = true;
-    }
+    for (const e of eyes) e.mesh.scale.y = 1 - 0.96 * shut;
 
     for (let i = 0; i < 2; i++) {
       const a = arms[i], h = hands[i];
@@ -266,5 +265,31 @@ function skinHand(geo, mat, sx) {
   const mesh = new THREE.SkinnedMesh(g, mat);
   mesh.add(wrist);
   mesh.bind(new THREE.Skeleton([wrist, fing, index, thumb]));
+  return mesh;
+}
+
+// The whole Body (torso + head) as a skinned mesh in model space with 2 bones: 0 body, 1 head (pivot
+// NECK). Head weight blends in over the neck (y 0.57 → 0.65), the chin (front, low) is all head, and
+// the shoulders stay all body. Bound at rest, so moving/turning bone 1 bends a smooth neck.
+function skinNeck(geo, mat) {
+  const g = geo.clone();
+  g.translate(0, BODY_Y, 0);
+  const pos = g.attributes.position, n = pos.count;
+  const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+  for (let v = 0; v < n; v++) {
+    const x = Math.abs(pos.getX(v)), y = pos.getY(v), z = pos.getZ(v);
+    const shoulders = Math.max(1 - smooth(0.17, 0.23, x), smooth(0.64, 0.68, y));
+    const w = Math.max(smooth(0.57, 0.65, y) * shoulders, smooth(0.56, 0.6, y) * smooth(0.17, 0.22, z));
+    si.set([0, 1, 0, 0], v * 4);
+    sw.set([1 - w, w, 0, 0], v * 4);
+  }
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  const bodyB = new THREE.Bone(), headB = new THREE.Bone();
+  headB.position.set(NECK[0], NECK[1], NECK[2]);
+  const mesh = new THREE.SkinnedMesh(g, mat);
+  mesh.frustumCulled = false;
+  mesh.add(bodyB, headB);
+  mesh.bind(new THREE.Skeleton([bodyB, headB]));
   return mesh;
 }

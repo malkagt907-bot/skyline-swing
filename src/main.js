@@ -15,7 +15,7 @@ import { arenaBoxes } from './world/arenaLayout.js';
 import { buildArena } from './world/arena.js';
 import { buildSky } from './render/sky.js';
 import { createHandViews } from './render/hands.js';
-import { createPlayerModel } from './render/playerModel.js';
+import { createPlayerModel, FP_LAYER } from './render/playerModel.js';
 import { buildMirror } from './render/mirror.js';
 import { createWebViews } from './render/webs.js';
 import { createPerfHud } from './render/perfHud.js';
@@ -60,6 +60,7 @@ const sim = createSimState(rig, hands, webs, world, CONFIG);
 const targets = [null, null];
 const targetHits = [{}, {}];
 const handWorld = [v3(), v3()];
+camera.layers.enable(FP_LAYER);           // you see your own (headless) body; the mirror sees the full one
 const headQuat = new THREE.Quaternion();   // your head's world rotation (for the monkey's head)
 const wasContact = [false, false];
 const lastTap = [-1, -1];   // time of last hand-tap pulse (s), for the cooldown
