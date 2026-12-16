@@ -76,14 +76,16 @@ export function createPlayerModel(scene, hands) {
       return mesh;
     };
     // First person: the body without the head (layer FP_LAYER = only your own eyes see it).
+    const bodyGeo = shortBody(src.getObjectByName('Body').geometry);   // shorter belly: stands above the floor
     const body = take('Body');
-    body.geometry = cutAbove(body.geometry, CONFIG.playerHeadCut - BODY_Y);
+    body.geometry = bodyGeo;
+    body.geometry = cutAbove(bodyGeo, CONFIG.playerHeadCut - BODY_Y);
     body.matrix.makeTranslation(0, BODY_Y, 0);
     body.layers.set(FP_LAYER);
     // Mirror: the WHOLE body in one skinned piece (layer MIRROR_LAYER = only the mirror sees it).
     // Two bones: body + head. Around the neck the weights blend softly, so when the head turns the
     // neck bends and stretches with it (same texture, no gap, no seam).
-    const full = skinNeck(src.getObjectByName('Body').geometry, mat);
+    const full = skinNeck(bodyGeo, mat);
     full.layers.set(MIRROR_LAYER);
     root.add(full);
     headBone = full.skeleton.bones[1];
@@ -174,11 +176,13 @@ export function createPlayerModel(scene, hands) {
       _W.x = _p.x - _v.x; _W.y = _p.y - _v.y; _W.z = _p.z - _v.z;
       _S.x = a.shoulder.x; _S.y = a.shoulder.y; _S.z = a.shoulder.z;
       _pole.x = a.sx * 0.6; _pole.y = -1; _pole.z = -0.5;           // elbow points out, down and back
-      solveArm(_S, _W, a.L1, a.L2, _pole, CONFIG.playerArmStretch, _ik);
+      const armK = CONFIG.playerArmLength;                            // longer arms than the file (gorilla)
+      solveArm(_S, _W, a.L1 * armK, a.L2 * armK, _pole, CONFIG.playerArmStretch, _ik);
       const E = _ik.elbow;
-      // bend-plane normal (fallback: pole) — same hinge for both bones, so they stay joined
-      _n1.set(_W.x - _S.x, _W.y - _S.y, _W.z - _S.z).cross(_v.set(E.x - _S.x, E.y - _S.y, E.z - _S.z));
-      if (_n1.lengthSq() < 1e-10) _n1.set(_W.x - _S.x, _W.y - _S.y, _W.z - _S.z).cross(_v.set(_pole.x, _pole.y, _pole.z));
+      // bend-plane normal from the pole (not from the elbow): stays steady when the arm is straight
+      // (arms up), so the arm never flips or twists. Same hinge for both bones, so they stay joined.
+      _n1.set(_W.x - _S.x, _W.y - _S.y, _W.z - _S.z).cross(_v.set(_pole.x, _pole.y, _pole.z));
+      if (_n1.lengthSq() < 1e-8) _n1.set(_W.x - _S.x, _W.y - _S.y, _W.z - _S.z).cross(_v.set(E.x - _S.x, E.y - _S.y, E.z - _S.z));
       _n1.normalize();
       // 4) upper arm: shoulder → elbow, forearm + gauntlet: elbow → wrist (stretched to always meet)
       boneMatrix(a.upper.matrix, a.shoulder, _d1.set(E.x - _S.x, E.y - _S.y, E.z - _S.z), _n1, a.F1, a.d1, a.L1);
@@ -292,4 +296,18 @@ function skinNeck(geo, mat) {
   mesh.add(bodyB, headB);
   mesh.bind(new THREE.Skeleton([bodyB, headB]));
   return mesh;
+}
+
+// Shorter torso (Gorilla Tag style): everything below the chest (model y < BELLY_TOP) is pressed up by
+// CONFIG.playerBellySquash, so the bottom of the monkey ends above the floor instead of in it.
+// Shoulders, arms, neck and head are untouched. Body-node space (model y - BODY_Y).
+const BELLY_TOP = 0.42;
+function shortBody(geo) {
+  const g = geo.clone(), pos = g.attributes.position, top = BELLY_TOP - BODY_Y, k = CONFIG.playerBellySquash;
+  for (let v = 0; v < pos.count; v++) {
+    const y = pos.getY(v);
+    if (y < top) pos.setY(v, top - (top - y) * k);
+  }
+  pos.needsUpdate = true;
+  return g;
 }

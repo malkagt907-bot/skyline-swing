@@ -265,13 +265,15 @@ export const CONFIG = {
 
   // --- Player model (the monkey, assets/monkey.glb; render only, never physics) ---
   playerModel: true,       // false (or ?hands=old in the link) = the old wireframe-ball hands
-  playerModelScale: 0.9,   // size of the monkey (1 = as made, ~1 m incl. head; above ~0.8 the belly dips into the floor when standing)
+  playerModelScale: 1.0,   // size of the monkey (1 = as made; with the short belly ~0.82 m tall, eyes 0.62 m)
+  playerBellySquash: 0.5,  // 0..1: belly below the chest pressed to this × its height (shorter body, stands above the floor)
+  playerArmLength: 1.25,   // arms this × longer than in the file (reach your real hands without stretching)
   playerNeck: 0.03,        // m (model size): small neck between head and body; 0 = head right on the shoulders
   playerBlinkEvery: 4,     // s: the monkey blinks about this often (random, sometimes twice)
   playerHeadCut: 0.62,     // m (model height): head above this is hidden in first person so it never blocks your view
   playerBodyDrop: 0,       // m: move the body down (+) / up (-) under your eyes
   playerBodyTurn: 10,      // how fast the body turns to where you look (higher = snappier)
-  playerArmStretch: 1.6,   // arms may stretch up to this × their length to reach your hands (gorilla arms)
+  playerArmStretch: 1.15,  // past full reach the arm may stretch only this much more (bigger = rubbery arms)
   playerHandPitch: 0,      // radians: tilt the monkey hands on the controllers if they look bent on the Quest
   // Test mirror in front of the spawn (?mirror=off in the link hides it). Picture only, you can pass through it.
   mirror: { on: true, x: 0, z: 1.7, width: 1.3, height: 1.7, size: 1024 },
