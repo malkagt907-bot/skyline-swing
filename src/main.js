@@ -60,6 +60,7 @@ const sim = createSimState(rig, hands, webs, world, CONFIG);
 const targets = [null, null];
 const targetHits = [{}, {}];
 const handWorld = [v3(), v3()];
+const headQuat = new THREE.Quaternion();   // your head's world rotation (for the monkey's head)
 const wasContact = [false, false];
 const lastTap = [-1, -1];   // time of last hand-tap pulse (s), for the cooldown
 let reelBuzzT = 0;
@@ -234,7 +235,7 @@ renderer.setAnimationLoop(() => {
   }
   handViews.update(handWorld);
   const eye = { x: rp.x + sim.headLocal.x, y: rp.y + sim.headLocal.y, z: rp.z + sim.headLocal.z };
-  player?.update(frameDt, eye, sim.headFwd, handWorld, inXR);
+  if (player) { camera.getWorldQuaternion(headQuat); player.update(frameDt, eye, sim.headFwd, headQuat, handWorld, inXR); }
   webViews.update(frameDt, webs, handWorld, targets, eye);
   hud.update(frameDt, physicsMs, renderer.info, inXR, hudExtra);
 

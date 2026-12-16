@@ -22,6 +22,8 @@ const ELBOW_OFS = [0.145, -0.285, -0.005];        // shoulder → elbow (rest, a
 const WRIST_OFS = [0.07, -0.29, 0.055];           // elbow → wrist
 const HEAD = [0, 0.787, 0.15];                    // the monkey's eyes (front of the head): your eyes go here
 const BODY_Y = 0.315;                             // Body node height
+const NECK = [0, 0.64, 0.02];                     // the head turns around this point
+const Y_PI = new THREE.Quaternion(0, 1, 0, 0);    // camera looks -Z, the model faces +Z
 // Hand-local (left hand; x mirrored for the right): fingers point -Y, palm faces -X (body), thumb +Z.
 const PALM = [0.0, -0.075, 0.012];                // where the controller sits in the hand (palm centre)
 const KNUCKLE = [0.015, -0.12, 0.015];            // finger bend pivot (axis = Z)
@@ -54,6 +56,11 @@ export function createPlayerModel(scene, hands) {
   const grips = { left: null, right: null };
   const arms = [];                         // [left, right]
   let yaw = 0, ready = false;
+  const headG = new THREE.Group();         // head + eyes, turns around the neck with your real head
+  headG.matrixAutoUpdate = false;
+  root.add(headG);
+  const eyes = [];                         // { mesh, pos } for blinking
+  let blinkT = 0, nextBlink = 2, blinkDouble = false;
 
   new GLTFLoader().load('./assets/monkey.glb', (gltf) => {
     const src = gltf.scene;
@@ -73,16 +80,21 @@ export function createPlayerModel(scene, hands) {
     body.geometry = cutAbove(body.geometry, CONFIG.playerHeadCut - BODY_Y);
     body.matrix.makeTranslation(0, BODY_Y, 0);
     // The head + eyes exist only for the mirror (layer MIRROR_LAYER): you never see them, the mirror does.
+    // They hang on headG (neck pivot), so the head looks where you look.
     const head = take('Body');
+    headG.add(head);
     head.geometry = cutAbove(head.geometry, CONFIG.playerHeadCut - BODY_Y, true);
-    head.matrix.makeTranslation(0, BODY_Y, 0);
+    head.matrix.makeTranslation(-NECK[0], BODY_Y - NECK[1], -NECK[2]);
     head.layers.set(MIRROR_LAYER);
     for (const e of ['Eye_L', 'Eye_R']) {
       const o = src.getObjectByName(e);
       if (!o) continue;
       const m = take(e);
-      m.matrix.copy(o.matrixWorld);
+      headG.add(m);
+      const pos = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).sub(_v.set(NECK[0], NECK[1], NECK[2]));
+      m.matrix.makeTranslation(pos.x, pos.y, pos.z);
       m.layers.set(MIRROR_LAYER);
+      eyes.push({ mesh: m, pos });
     }
 
     for (const [side, sx, tag] of [['left', 1, 'L'], ['right', -1, 'R']]) {
@@ -110,8 +122,9 @@ export function createPlayerModel(scene, hands) {
   /** XR: the controller grip object (its pose = your real hand). */
   function setGrip(side, grip) { grips[side] = grip; }
 
-  /** eye = world eye position, headFwd = world look direction, handWorld = [{x,y,z}] per hand. */
-  function update(dt, eye, headFwd, handWorld, inXR) {
+  /** eye = world eye position, headFwd = world look direction, headQuat = world head (camera) rotation,
+   *  handWorld = [{x,y,z}] per hand. */
+  function update(dt, eye, headFwd, headQuat, handWorld, inXR) {
     if (!ready) return;
     root.visible = true;
     const s = CONFIG.playerModelScale;
@@ -122,11 +135,27 @@ export function createPlayerModel(scene, hands) {
     }
     root.quaternion.setFromAxisAngle(_up, yaw);
     root.scale.setScalar(s);
-    _v.set(HEAD[0], HEAD[1], HEAD[2]).multiplyScalar(s).applyQuaternion(root.quaternion);
-    root.position.set(eye.x - _v.x, eye.y - _v.y + CONFIG.playerBodyDrop, eye.z - _v.z);
+    // head: turns with your real head (look around, up, down, tilt) around the neck. The body hangs
+    // from the neck, so your eyes stay exactly at the monkey's eyes whatever way you look.
+    _qt.copy(headQuat).multiply(Y_PI);                               // head rotation (world, model axes)
+    _v.set(HEAD[0] - NECK[0], HEAD[1] - NECK[1], HEAD[2] - NECK[2]).multiplyScalar(s).applyQuaternion(_qt);
+    _p.set(eye.x - _v.x, eye.y - _v.y + CONFIG.playerBodyDrop, eye.z - _v.z);   // neck (world)
+    _v.set(NECK[0], NECK[1], NECK[2]).multiplyScalar(s).applyQuaternion(root.quaternion);
+    root.position.copy(_p).sub(_v);
     root.updateMatrix();
     _inv.copy(root.matrix).invert();
     _qm.copy(root.quaternion).invert();
+    _qt.premultiply(_qm);                                            // head rotation relative to the body
+    headG.matrix.compose(_v.set(NECK[0], NECK[1], NECK[2]), _qt, _v2.set(1, 1, 1));
+    headG.matrixWorldNeedsUpdate = true;
+    // blink: every few seconds (random), sometimes twice; the eyes squash shut for ~0.15 s
+    blinkT += dt;
+    if (blinkT > nextBlink) { blinkT = 0; nextBlink = blinkDouble ? 0.25 : CONFIG.playerBlinkEvery * (0.5 + Math.random()); blinkDouble = !blinkDouble && Math.random() < 0.2; }
+    const shut = blinkT < 0.15 ? Math.sin(blinkT / 0.15 * Math.PI) : 0;
+    for (const e of eyes) {
+      e.mesh.matrix.makeScale(1, 1 - 0.96 * shut, 1).setPosition(e.pos);
+      e.mesh.matrixWorldNeedsUpdate = true;
+    }
 
     for (let i = 0; i < 2; i++) {
       const a = arms[i], h = hands[i];

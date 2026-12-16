@@ -265,7 +265,8 @@ export const CONFIG = {
 
   // --- Player model (the monkey, assets/monkey.glb; render only, never physics) ---
   playerModel: true,       // false (or ?hands=old in the link) = the old wireframe-ball hands
-  playerModelScale: 0.8,   // size of the monkey (1 = as made, ~1.4 m incl. head; 0.8 fits the short gorilla body, eye ~0.62 m)
+  playerModelScale: 0.9,   // size of the monkey (1 = as made, ~1 m incl. head; above ~0.8 the belly dips into the floor when standing)
+  playerBlinkEvery: 4,     // s: the monkey blinks about this often (random, sometimes twice)
   playerHeadCut: 0.62,     // m (model height): head above this is hidden in first person so it never blocks your view
   playerBodyDrop: 0,       // m: move the body down (+) / up (-) under your eyes
   playerBodyTurn: 10,      // how fast the body turns to where you look (higher = snappier)
