@@ -114,7 +114,7 @@ export function createPlayerModel(scene, hands) {
         side, sx, shoulder, L1: elbowOfs.length(), L2: wristOfs.length(),
         F1: restFrame(elbowOfs, restN), F2: restFrame(wristOfs, restN),
         d1: elbowOfs.clone().normalize(), d2: wristOfs.clone().normalize(),
-        upper: take('UpperArm_' + tag), fore: take('Forearm_' + tag), gaunt: take('Gauntlet_' + tag), hand,
+        upper: skinShoulder(src.getObjectByName('UpperArm_' + tag).geometry, mat, shoulder, elbowOfs, root), fore: take('Forearm_' + tag), gaunt: take('Gauntlet_' + tag), hand,
         palm: new THREE.Vector3(PALM[0] * sx, PALM[1], PALM[2]),
         curl: { f: 0, i: 0, t: 0 },
       });
@@ -186,12 +186,16 @@ export function createPlayerModel(scene, hands) {
       if (_n1.lengthSq() < 1e-8) _n1.set(_W.x - _S.x, _W.y - _S.y, _W.z - _S.z).cross(_v.set(E.x - _S.x, E.y - _S.y, E.z - _S.z));
       _n1.normalize();
       // 4) upper arm: shoulder → elbow, forearm + gauntlet: elbow → wrist (stretched to always meet)
-      boneMatrix(a.upper.matrix, a.shoulder, _d1.set(E.x - _S.x, E.y - _S.y, E.z - _S.z), _n1, a.F1, a.d1, a.L1);
+      // upper arm = bone 1 of the shoulder skin (its top stays on the body: bone 0, so no hard edge)
+      const ub = a.upper.skeleton.bones[1];
+      boneMatrix(ub.matrix, a.shoulder, _d1.set(E.x - _S.x, E.y - _S.y, E.z - _S.z), _n1, a.F1, a.d1, a.L1);
+      ub.matrix.multiply(_m.makeTranslation(-a.shoulder.x, -a.shoulder.y, -a.shoulder.z));
+      ub.matrixWorldNeedsUpdate = true;
       _b1.set(E.x, E.y, E.z);
       boneMatrix(a.fore.matrix, _b1, _d1.set(_W.x - E.x, _W.y - E.y, _W.z - E.z), _n1, a.F2, a.d2, a.L2);
       a.gaunt.matrix.copy(a.fore.matrix);
       a.hand.matrix.compose(_v.set(_W.x, _W.y, _W.z), _q, _v2.set(hs, hs, hs));
-      a.upper.matrixWorldNeedsUpdate = a.fore.matrixWorldNeedsUpdate = a.gaunt.matrixWorldNeedsUpdate = a.hand.matrixWorldNeedsUpdate = true;
+      a.fore.matrixWorldNeedsUpdate = a.gaunt.matrixWorldNeedsUpdate = a.hand.matrixWorldNeedsUpdate = true;
       // 5) fingers: grip closes the hand, trigger bends the index (smoothed so tracking noise can't flick them)
       const k = 1 - Math.exp(-dt * 20);
       a.curl.f += (h.grip - a.curl.f) * k;
@@ -313,4 +317,32 @@ function shortBody(geo) {
   }
   pos.needsUpdate = true;
   return g;
+}
+
+// Upper arm as a skinned mesh in model space with 2 bones: 0 = the body (never moves), 1 = the arm.
+// The top of the arm (the shoulder cap, first ~12 cm down from the shoulder joint) blends from body to
+// arm, so when you raise or spread your arms the shoulder bends and stretches with them, like the neck,
+// instead of a rigid arm piece sticking out of the body with a hard edge.
+function skinShoulder(geo, mat, shoulder, elbowOfs, root) {
+  const g = geo.clone();
+  const dir = elbowOfs.clone().normalize();
+  const pos = g.attributes.position, n = pos.count;
+  const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+  for (let v = 0; v < n; v++) {
+    const d = pos.getX(v) * dir.x + pos.getY(v) * dir.y + pos.getZ(v) * dir.z;   // distance down the arm
+    const w = smooth(CONFIG.playerShoulderBlend[0], CONFIG.playerShoulderBlend[1], d);
+    si.set([0, 1, 0, 0], v * 4);
+    sw.set([1 - w, w, 0, 0], v * 4);
+  }
+  g.translate(shoulder.x, shoulder.y, shoulder.z);
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  const b0 = new THREE.Bone(), b1 = new THREE.Bone();
+  b0.matrixAutoUpdate = b1.matrixAutoUpdate = false;
+  const mesh = new THREE.SkinnedMesh(g, mat);
+  mesh.frustumCulled = false;
+  mesh.add(b0, b1);
+  root.add(mesh);
+  mesh.bind(new THREE.Skeleton([b0, b1]));
+  return mesh;
 }
