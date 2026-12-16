@@ -20,7 +20,7 @@ import { solveArm, followYaw } from './armIK.js';
 const SHOULDER = [0.25, 0.45, 0];                 // Body 0.315 + UpperArm 0.135
 const ELBOW_OFS = [0.145, -0.285, -0.005];        // shoulder → elbow (rest, arms hanging)
 const WRIST_OFS = [0.07, -0.29, 0.055];           // elbow → wrist
-const HEAD = [0, 0.787, 0.02];                    // head centre: your eyes go here
+const HEAD = [0, 0.787, 0.15];                    // the monkey's eyes (front of the head): your eyes go here
 const BODY_Y = 0.315;                             // Body node height
 // Hand-local (left hand; x mirrored for the right): fingers point -Y, palm faces -X (body), thumb +Z.
 const PALM = [0.0, -0.075, 0.012];                // where the controller sits in the hand (palm centre)
@@ -34,12 +34,13 @@ const _d1 = new THREE.Vector3(), _n1 = new THREE.Vector3(), _b1 = new THREE.Vect
 const _up = new THREE.Vector3(0, 1, 0), _zero = new THREE.Vector3();
 const _ik = { elbow: { x: 0, y: 0, z: 0 }, stretch: 1 };
 const _S = { x: 0, y: 0, z: 0 }, _W = { x: 0, y: 0, z: 0 }, _pole = { x: 0, y: 0, z: 0 };
-// Hand rest axes (model space) → controller grip axes: fingers -Y → -Z, palm normal → toward the body
-// centre, thumb +Z → +Y (a "handshake" hand). Same matrix for both sides.
+// Hand rest axes (model space) → WebXR grip axes. The spec: grip -Z runs along a held rod toward the
+// thumb, +X out of the back of the right hand (-X for the left), +Y roughly toward the arm. So the
+// extended fingers point -Y, the thumb -Z, the palm faces the body side: a 180° turn about Y, both sides.
 const C_HAND = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().set(
   -1, 0, 0, 0,
-  0, 0, 1, 0,
   0, 1, 0, 0,
+  0, 0, -1, 0,
   0, 0, 0, 1));
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
