@@ -265,9 +265,11 @@ export const CONFIG = {
 
   // --- Player model (the monkey, assets/monkey.glb; render only, never physics) ---
   playerModel: true,       // false (or ?hands=old in the link) = the old wireframe-ball hands
-  playerModelScale: 1.0,   // size of the monkey (1 = as made; with the short belly ~0.82 m tall, eyes 0.62 m)
-  playerBellySquash: 0.5,  // 0..1: belly below the chest pressed to this × its height (shorter body, stands above the floor)
-  playerArmLength: 1.25,   // arms this × longer than in the file (reach your real hands without stretching)
+  playerModelScale: 0.9,   // size of the monkey (1 = as made, ~1 m incl. head; above ~0.8 the belly dips a little into the floor)
+  playerBellySquash: 1,    // 1 = body as made (the user liked it best); below 1 presses the belly shorter
+  playerArmLength: 1.1,    // arms this × longer than in the file (Gorilla Tag: long, but not too long)
+  playerArmThickness: 0.8, // arms + wrist cuffs this × as thick as made (thinner = less in your view)
+  playerHandSize: 0.75,    // monkey paws × this (0.75 ≈ a human hand; 1 = as made, too big in VR)
   playerNeck: 0.03,        // m (model size): small neck between head and body; 0 = head right on the shoulders
   playerBlinkEvery: 4,     // s: the monkey blinks about this often (random, sometimes twice)
   playerHeadCut: 0.62,     // m (model height): head above this is hidden in first person so it never blocks your view

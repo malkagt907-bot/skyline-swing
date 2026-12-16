@@ -172,7 +172,8 @@ export function createPlayerModel(scene, hands) {
       _q.premultiply(_qm);                                         // model-space hand rotation
       // 3) wrist target (model space) = hand position minus the palm offset
       _p.set(handWorld[i].x, handWorld[i].y, handWorld[i].z).applyMatrix4(_inv);
-      _v.copy(a.palm).applyQuaternion(_q);
+      const hs = CONFIG.playerHandSize;
+      _v.copy(a.palm).multiplyScalar(hs).applyQuaternion(_q);
       _W.x = _p.x - _v.x; _W.y = _p.y - _v.y; _W.z = _p.z - _v.z;
       _S.x = a.shoulder.x; _S.y = a.shoulder.y; _S.z = a.shoulder.z;
       _pole.x = a.sx * 0.6; _pole.y = -1; _pole.z = -0.5;           // elbow points out, down and back
@@ -189,7 +190,7 @@ export function createPlayerModel(scene, hands) {
       _b1.set(E.x, E.y, E.z);
       boneMatrix(a.fore.matrix, _b1, _d1.set(_W.x - E.x, _W.y - E.y, _W.z - E.z), _n1, a.F2, a.d2, a.L2);
       a.gaunt.matrix.copy(a.fore.matrix);
-      a.hand.matrix.compose(_v.set(_W.x, _W.y, _W.z), _q, _v2.set(1, 1, 1));
+      a.hand.matrix.compose(_v.set(_W.x, _W.y, _W.z), _q, _v2.set(hs, hs, hs));
       a.upper.matrixWorldNeedsUpdate = a.fore.matrixWorldNeedsUpdate = a.gaunt.matrixWorldNeedsUpdate = a.hand.matrixWorldNeedsUpdate = true;
       // 5) fingers: grip closes the hand, trigger bends the index (smoothed so tracking noise can't flick them)
       const k = 1 - Math.exp(-dt * 20);
@@ -222,12 +223,13 @@ function boneMatrix(out, pivot, dir, n, restInv, restDir, len) {
   _v.copy(n).addScaledVector(dir, -n.dot(dir)).normalize();
   _v2.crossVectors(dir, _v);
   _m.makeBasis(dir, _v, _v2).multiply(restInv);                  // rotation
-  const k = L / len - 1;                                          // stretch amount along the rest bone
+  // scale = thickness t across the bone, L/len along it (stretch to reach)
+  const t = CONFIG.playerArmThickness, k = L / len - t;
   const x = restDir.x, y = restDir.y, z = restDir.z;
   _m2.set(
-    1 + k * x * x, k * x * y, k * x * z, 0,
-    k * y * x, 1 + k * y * y, k * y * z, 0,
-    k * z * x, k * z * y, 1 + k * z * z, 0,
+    t + k * x * x, k * x * y, k * x * z, 0,
+    k * y * x, t + k * y * y, k * y * z, 0,
+    k * z * x, k * z * y, t + k * z * z, 0,
     0, 0, 0, 1);
   out.multiplyMatrices(_m, _m2).setPosition(pivot.x, pivot.y, pivot.z);
 }
