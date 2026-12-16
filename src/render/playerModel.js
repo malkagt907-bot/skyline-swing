@@ -43,6 +43,9 @@ const C_HAND = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().
   0, 0, 0, 1));
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+/** Layer of the parts only the mirror sees (the head). The VR eyes use layers 0-2. */
+export const MIRROR_LAYER = 5;
+
 export function createPlayerModel(scene, hands) {
   const root = new THREE.Group();          // model space; yaw + position follow your head
   root.visible = false;                    // until the file has loaded
@@ -68,6 +71,18 @@ export function createPlayerModel(scene, hands) {
     const body = take('Body');
     body.geometry = cutAbove(body.geometry, CONFIG.playerHeadCut - BODY_Y);
     body.matrix.makeTranslation(0, BODY_Y, 0);
+    // The head + eyes exist only for the mirror (layer MIRROR_LAYER): you never see them, the mirror does.
+    const head = take('Body');
+    head.geometry = cutAbove(head.geometry, CONFIG.playerHeadCut - BODY_Y, true);
+    head.matrix.makeTranslation(0, BODY_Y, 0);
+    head.layers.set(MIRROR_LAYER);
+    for (const e of ['Eye_L', 'Eye_R']) {
+      const o = src.getObjectByName(e);
+      if (!o) continue;
+      const m = take(e);
+      m.matrix.copy(o.matrixWorld);
+      m.layers.set(MIRROR_LAYER);
+    }
 
     for (const [side, sx, tag] of [['left', 1, 'L'], ['right', -1, 'R']]) {
       const shoulder = new THREE.Vector3(SHOULDER[0] * sx, SHOULDER[1], SHOULDER[2]);
@@ -185,11 +200,12 @@ function boneMatrix(out, pivot, dir, n, restInv, restDir, len) {
 }
 
 // Copy of a geometry without the triangles whose centre is above y (the head, in first person).
-function cutAbove(geo, y) {
+// above = true keeps only those triangles instead (the head, for the mirror).
+function cutAbove(geo, y, above = false) {
   const pos = geo.attributes.position, idx = geo.index.array, keep = [];
   for (let t = 0; t < idx.length; t += 3) {
     const cy = (pos.getY(idx[t]) + pos.getY(idx[t + 1]) + pos.getY(idx[t + 2])) / 3;
-    if (cy <= y) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+    if ((cy <= y) !== above) keep.push(idx[t], idx[t + 1], idx[t + 2]);
   }
   const g = geo.clone();
   g.setIndex(keep);

@@ -16,6 +16,7 @@ import { buildArena } from './world/arena.js';
 import { buildSky } from './render/sky.js';
 import { createHandViews } from './render/hands.js';
 import { createPlayerModel } from './render/playerModel.js';
+import { buildMirror } from './render/mirror.js';
 import { createWebViews } from './render/webs.js';
 import { createPerfHud } from './render/perfHud.js';
 import { BUILD } from './version.js';
@@ -73,6 +74,7 @@ const xrInput = setupXR(renderer, rigGroup, handsBySide, {
 });
 const handViews = createHandViews(scene, rigGroup, hands);
 const player = CONFIG.playerModel ? createPlayerModel(scene, hands) : null;   // the monkey (render only)
+if (CONFIG.playerModel && CONFIG.mirror.on) buildMirror(scene);              // test mirror: see yourself
 const webViews = createWebViews(scene);
 const desktop = createDesktopMode(renderer.domElement, camera, rig, hands);
 

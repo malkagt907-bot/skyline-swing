@@ -271,8 +271,11 @@ export const CONFIG = {
   playerBodyTurn: 10,      // how fast the body turns to where you look (higher = snappier)
   playerArmStretch: 1.6,   // arms may stretch up to this × their length to reach your hands (gorilla arms)
   playerHandPitch: 0,      // radians: tilt the monkey hands on the controllers if they look bent on the Quest
+  // Test mirror in front of the spawn (?mirror=off in the link hides it). Picture only, you can pass through it.
+  mirror: { on: true, x: 0, z: 0.8, width: 1.4, height: 2.0, size: 1024 },
 };
 
 // ?mode=v27 in the link = pure v27 movement (every new feature off). Permanent; see v27Mode above.
 if (typeof location !== 'undefined' && /[?&]mode=v27(?![\w-])/.test(location.search || '')) CONFIG.v27Mode = true;
 if (typeof location !== 'undefined' && /[?&]hands=old(?![\w-])/.test(location.search || '')) CONFIG.playerModel = false;
+if (typeof location !== 'undefined' && /[?&]mirror=off(?![\w-])/.test(location.search || '')) CONFIG.mirror.on = false;
