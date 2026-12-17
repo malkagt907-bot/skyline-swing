@@ -273,6 +273,8 @@ export const CONFIG = {
   playerShoulderFollow: 0.65,          // 0..1: how much the shoulder (muscle + top of the arm) turns with the arm
   playerShoulderZone: [0.17, 0.27],    // m from the body centre: from here the body's shoulder muscle starts to follow the arm
   playerShoulderBlend: [0.0, 0.08], // m down the upper arm: from here (stays on the body) to here (all arm) the shoulder bends softly
+  playerWristStraight: 0.75, // 0..1: how much the elbow follows the controller's angle so the paw sits straight on the arm
+  playerForearmTwist: 0.85,  // 0..1: how much the forearm + cuff twist with the paw when you turn the controller
   playerHandSize: 0.85,    // monkey paws × this (1 = as made, too big in VR; 0.75 was a bit small)
   playerNeck: 0.03,        // m (model size): small neck between head and body; 0 = head right on the shoulders
   playerBlinkEvery: 4,     // s: the monkey blinks about this often (random, sometimes twice)
@@ -280,7 +282,7 @@ export const CONFIG = {
   playerBodyDrop: 0,       // m: move the body down (+) / up (-) under your eyes
   playerBodyTurn: 10,      // how fast the body turns to where you look (higher = snappier)
   playerArmStretch: 1.15,  // past full reach the arm may stretch only this much more (bigger = rubbery arms)
-  playerHandPitch: 0,      // radians: tilt the monkey hands on the controllers if they look bent on the Quest
+  playerHandPitch: 0.6,    // radians: Quest handles sit ~35° off your forearm; this tilts the paw so it lines up with your real forearm
   // Test mirror in front of the spawn (?mirror=off in the link hides it). Picture only, you can pass through it.
   mirror: { on: true, x: 0, z: 1.7, width: 1.3, height: 1.7, size: 1024 },
 };

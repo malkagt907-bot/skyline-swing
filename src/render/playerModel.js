@@ -35,6 +35,8 @@ const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _p = new THREE.Vector
 const _d1 = new THREE.Vector3(), _n1 = new THREE.Vector3(), _b1 = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0), _zero = new THREE.Vector3();
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qid = new THREE.Quaternion(), _mr = new THREE.Matrix4();
+const _np = new THREE.Vector3(), _nb = new THREE.Vector3(), _a2 = new THREE.Vector3(), _qh = new THREE.Quaternion();
+const _qk = new THREE.Quaternion(), _mf = new THREE.Matrix4();
 const _ik = { elbow: { x: 0, y: 0, z: 0 }, stretch: 1 };
 const _S = { x: 0, y: 0, z: 0 }, _W = { x: 0, y: 0, z: 0 }, _pole = { x: 0, y: 0, z: 0 };
 // Hand rest axes (model space) → WebXR grip axes. The spec: grip -Z runs along a held rod toward the
@@ -184,10 +186,24 @@ export function createPlayerModel(scene, hands) {
       const armK = CONFIG.playerArmLength;                            // longer arms than the file (gorilla)
       solveArm(_S, _W, a.L1 * armK, a.L2 * armK, _pole, CONFIG.playerArmStretch, _ik);
       const E = _ik.elbow;
-      // bend-plane normal from the pole (not from the elbow): stays steady when the arm is straight
-      // (arms up), so the arm never flips or twists. Same hinge for both bones, so they stay joined.
-      _n1.set(_W.x - _S.x, _W.y - _S.y, _W.z - _S.z).cross(_v.set(_pole.x, _pole.y, _pole.z));
-      if (_n1.lengthSq() < 1e-8) _n1.set(_W.x - _S.x, _W.y - _S.y, _W.z - _S.z).cross(_v.set(E.x - _S.x, E.y - _S.y, E.z - _S.z));
+      // Straight wrist: your controller's angle shows where your real forearm is, so pull the elbow
+      // toward the spot straight behind the paw (wrist − paw's forearm axis × forearm length). Then the
+      // paw sits straight on the arm whichever way you turn the controller.
+      _a2.copy(a.d2).applyQuaternion(_q);                            // forearm direction if rigid with the paw
+      const fs = CONFIG.playerWristStraight, fl = a.L2 * armK;
+      E.x += (_W.x - _a2.x * fl - E.x) * fs;
+      E.y += (_W.y - _a2.y * fl - E.y) * fs;
+      E.z += (_W.z - _a2.z * fl - E.z) * fs;
+      // Hinge (elbow bend axis): the real bend when the elbow is clearly bent, the pole when the arm is
+      // nearly straight (no flips), always on the pole's side so the arm never rolls over.
+      _np.set(_W.x - _S.x, _W.y - _S.y, _W.z - _S.z).cross(_v.set(_pole.x, _pole.y, _pole.z)).normalize();
+      _v.set(E.x - _S.x, E.y - _S.y, E.z - _S.z).normalize();
+      _nb.set(_W.x - E.x, _W.y - E.y, _W.z - E.z).normalize();
+      _nb.crossVectors(_v, _nb);                                    // length = sin(bend angle)
+      const bend = smooth(0.05, 0.3, _nb.length());
+      if (_nb.dot(_np) < 0) _nb.negate();
+      _n1.copy(_np).multiplyScalar(1 - bend).addScaledVector(_nb.normalize(), bend);
+      if (_n1.lengthSq() < 1e-8) _n1.copy(_np);
       _n1.normalize();
       // 4) upper arm: shoulder → elbow, forearm + gauntlet: elbow → wrist (stretched to always meet)
       // shoulder: the shoulder muscles (body) + the top of the arm turn part of the way with the arm,
@@ -211,7 +227,14 @@ export function createPlayerModel(scene, hands) {
       ub.matrix.multiply(_m.makeTranslation(-a.shoulder.x, -a.shoulder.y, -a.shoulder.z));
       ub.matrixWorldNeedsUpdate = true;
       _b1.set(E.x, E.y, E.z);
+      // forearm + cuff: point elbow → wrist, and TWIST with the paw (turn the controller = the forearm
+      // and cuff turn with it, like a real wrist). Hinge-roll and paw-roll are blended by playerForearmTwist.
       boneMatrix(a.fore.matrix, _b1, _d1.set(_W.x - E.x, _W.y - E.y, _W.z - E.z), _n1, a.F2, a.d2, a.L2);
+      _qk.setFromRotationMatrix(_mf.extractRotation(_m));            // hinge rotation (left in _m by boneMatrix)
+      _qh.setFromUnitVectors(_a2, _d1).multiply(_q);                 // paw rotation, swung to point at the wrist
+      _qk.slerp(_qh, CONFIG.playerForearmTwist);
+      _mf.makeRotationFromQuaternion(_qk).multiply(_m2);             // rotation · (stretch + thickness)
+      a.fore.matrix.copy(_mf).setPosition(E.x, E.y, E.z);
       a.gaunt.matrix.copy(a.fore.matrix);
       a.hand.matrix.compose(_v.set(_W.x, _W.y, _W.z), _q, _v2.set(hs, hs, hs));
       a.fore.matrixWorldNeedsUpdate = a.gaunt.matrixWorldNeedsUpdate = a.hand.matrixWorldNeedsUpdate = true;
