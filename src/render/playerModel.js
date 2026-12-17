@@ -66,7 +66,7 @@ export function createPlayerModel(scene, hands) {
   const eyes = [];                         // { mesh, pos } for blinking
   let blinkT = 0, nextBlink = 2, blinkDouble = false;
 
-  new GLTFLoader().load('./assets/monkey.glb', (gltf) => {
+  new GLTFLoader().load('./assets/monkey.glb?m=dec17', (gltf) => {
     const src = gltf.scene;
     src.updateMatrixWorld(true);
     let map = null;
