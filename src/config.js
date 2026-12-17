@@ -278,6 +278,7 @@ export const CONFIG = {
   playerWristStraight: 0,    // 0..1: how much the elbow follows the controller's angle (0 = only the paw bends at the wrist, like a real wrist / Gorilla Tag)
   playerForearmTwist: 0.6,   // 0..1: how much the forearm + cuff roll with the paw when you turn your wrist (bending never moves the arm)
   playerHandSize: 0.85,
+  pawFileScale: 1.4,         // the paw in assets/monkey.glb is the code paw × this (0 = build the paw in code instead)
   pawNew: true,              // new code-built paw (3 fingers + thumb with joints); false = the old fist from the model file
   pawFur: 0x6e3d22,          // back of the paw
   pawSkin: 0xd99a74,         // palm + fingers

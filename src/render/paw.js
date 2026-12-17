@@ -66,6 +66,117 @@ function part(g, bone, color, kind) {
   return g;
 }
 
+function chainsFor(sx) {
+  return [
+    { name: 'index', base: [-0.006 * sx, -0.118, 0.043], dir: [0, -1, 0.1], len: [0.046, 0.04], r: [0.0165, 0.015] },
+    { name: 'middle', base: [-0.006 * sx, -0.122, 0.012], dir: [0, -1, 0], len: [0.05, 0.043], r: [0.017, 0.0155] },
+    { name: 'pinky', base: [-0.006 * sx, -0.116, -0.02], dir: [0, -1, -0.12], len: [0.042, 0.036], r: [0.0155, 0.014] },
+    { name: 'thumb', base: [-0.01 * sx, -0.035, 0.05], dir: [-0.35 * sx, -0.6, 0.72], len: [0.038, 0.034], r: [0.018, 0.016],
+      toward: [-0.7 * sx, -0.1, -0.7] },
+  ];
+}
+
+// bones for the 4 finger chains (scaled k about the wrist) + the open/close pose function
+function makeRig(sx, k) {
+  const palmN = new THREE.Vector3(-sx, 0, 0);
+  const bones = [new THREE.Bone()], fingers = {}, chains = chainsFor(sx);
+  for (const ch of chains) {
+    const d = new THREE.Vector3(...ch.dir).normalize();
+    const q0 = new THREE.Quaternion().setFromUnitVectors(UP, d);
+    const axis = new THREE.Vector3().crossVectors(d, ch.toward ? new THREE.Vector3(...ch.toward).normalize() : palmN).normalize();
+    const b1 = new THREE.Bone(), b2 = new THREE.Bone();
+    b1.position.set(...ch.base).multiplyScalar(k); b1.quaternion.copy(q0);
+    b2.position.set(0, -ch.len[0] * k, 0);
+    bones[0].add(b1); b1.add(b2);
+    const i1 = bones.push(b1) - 1, i2 = bones.push(b2) - 1;
+    fingers[ch.name] = { b1, b2, q0, axis, local: axis.clone().applyQuaternion(q0.clone().invert()), i1, i2, ch };
+  }
+  const set = (f, a, b) => {
+    f.b1.quaternion.copy(_qa.setFromAxisAngle(f.axis, a)).multiply(f.q0);
+    f.b2.quaternion.setFromAxisAngle(f.local, b);
+  };
+  const pose = (index, rest, thumb) => {
+    const [o1, o2] = CONFIG.pawOpen, [c1, c2] = CONFIG.pawClosed, [t1, t2] = CONFIG.pawThumb;
+    set(fingers.index, o1 + (c1 - o1) * index, o2 + (c2 - o2) * index);
+    set(fingers.middle, o1 + (c1 - o1) * rest, o2 + (c2 - o2) * rest);
+    set(fingers.pinky, o1 + (c1 - o1) * rest, o2 + (c2 - o2) * rest);
+    set(fingers.thumb, 0.1 + t1 * thumb, 0.1 + t2 * thumb);
+  };
+  return { bones, fingers, pose };
+}
+
+/** The paw from the model FILE (made from this code paw, open pose, scaled k about the wrist). Each
+ *  separate piece (palm, finger segments) is tied to the bone it belongs to (nearest bone shape, by
+ *  majority over the piece), bound in the open pose, so Grip/Trigger bend the file's own fingers. */
+export function rigPaw(geo, mat, sx, k) {
+  const rig = makeRig(sx, k);
+  const root = new THREE.Object3D(); root.add(rig.bones[0]);
+  rig.pose(0, 0, 0); root.updateMatrixWorld(true);
+  // bone shapes in the open pose: palm box + one capsule per finger segment
+  const segs = [];
+  for (const f of Object.values(rig.fingers)) {
+    for (let s = 0; s < 2; s++) {
+      const b = s ? f.b2 : f.b1, a = new THREE.Vector3().setFromMatrixPosition(b.matrixWorld);
+      const e = new THREE.Vector3(0, -f.ch.len[s] * k, 0).applyMatrix4(b.matrixWorld);
+      segs.push({ bone: s ? f.i2 : f.i1, a, e, r: f.ch.r[s] * k, f });
+    }
+  }
+  const half = new THREE.Vector3(0.027, 0.0675, 0.049).multiplyScalar(k), ctr = new THREE.Vector3(0, -0.06, 0.012).multiplyScalar(k);
+  const p = geo.attributes.position, n = p.count, v = new THREE.Vector3(), t = new THREE.Vector3(), ab = new THREE.Vector3();
+  const best = new Int32Array(n), segOf = new Map(segs.map(sg => [sg.bone, sg]));
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(p, i);
+    t.copy(v).sub(ctr); t.set(Math.max(Math.abs(t.x) - half.x, 0), Math.max(Math.abs(t.y) - half.y, 0), Math.max(Math.abs(t.z) - half.z, 0));
+    let bd = t.length() - 0.01 * k, bb = 0;
+    for (const sg of segs) {
+      ab.subVectors(sg.e, sg.a);
+      const h = THREE.MathUtils.clamp(t.subVectors(v, sg.a).dot(ab) / ab.lengthSq(), 0, 1);
+      const d = t.subVectors(v, sg.a).addScaledVector(ab, -h).length() - sg.r;
+      if (d < bd) { bd = d; bb = sg.bone; }
+    }
+    best[i] = bb;
+  }
+  // pieces: vertices joined by triangles (and by same position, across texture seams)
+  const parent = new Int32Array(n).map((_, i) => i);
+  const find = (x) => { while (parent[x] !== x) x = parent[x] = parent[parent[x]]; return x; };
+  const join = (x, y) => { x = find(x); y = find(y); if (x !== y) parent[x] = y; };
+  const keyOf = new Map();
+  for (let i = 0; i < n; i++) {
+    const key = Math.round(p.getX(i) * 1e5) + ',' + Math.round(p.getY(i) * 1e5) + ',' + Math.round(p.getZ(i) * 1e5);
+    if (keyOf.has(key)) join(i, keyOf.get(key)); else keyOf.set(key, i);
+  }
+  const idx = geo.index ? geo.index.array : null;
+  if (idx) for (let j = 0; j < idx.length; j += 3) { join(idx[j], idx[j + 1]); join(idx[j], idx[j + 2]); }
+  const votes = new Map();
+  for (let i = 0; i < n; i++) { const c = find(i); let m = votes.get(c); if (!m) votes.set(c, m = new Map()); m.set(best[i], (m.get(best[i]) || 0) + 1); }
+  const win = new Map();
+  for (const [c, m] of votes) { let bv = -1, bb = 0; for (const [b, cnt] of m) if (cnt > bv) { bv = cnt; bb = b; } win.set(c, bb); }
+  // a piece that belongs to a finger: each vertex shares the finger's 2 bones by where it lies along
+  // the finger (soft over the middle joint), so a finger made as one piece still bends at both joints
+  const segDist = (sg, v) => { ab.subVectors(sg.e, sg.a); const h = THREE.MathUtils.clamp(t.subVectors(v, sg.a).dot(ab) / ab.lengthSq(), 0, 1); return t.subVectors(v, sg.a).addScaledVector(ab, -h).length(); };
+  const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    const b = win.get(find(i)), sg = segOf.get(b);
+    if (!sg) { si[i * 4] = b; sw[i * 4] = 1; continue; }
+    const f = sg.f, s1 = segOf.get(f.i1), s2 = segOf.get(f.i2);
+    v.fromBufferAttribute(p, i);
+    const w2 = THREE.MathUtils.smoothstep(segDist(s1, v) - segDist(s2, v), -0.4 * s1.r, 0.4 * s1.r);
+    si[i * 4] = f.i1; si[i * 4 + 1] = f.i2; sw[i * 4] = 1 - w2; sw[i * 4 + 1] = w2;
+  }
+  const g = geo.clone();
+  if (!g.attributes.normal) g.computeVertexNormals();      // the file's paw came without shading normals (= black)
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  const mesh = new THREE.SkinnedMesh(g, mat);
+  mesh.add(rig.bones[0]);
+  mesh.updateMatrixWorld(true);
+  mesh.bind(new THREE.Skeleton(rig.bones));          // bound in the open pose = how the file was made
+  mesh.frustumCulled = false;
+  mesh.pose = rig.pose;
+  mesh.pose(0, 0, 0);
+  return mesh;
+}
+
 /** sx = 1 left, -1 right. Returns the paw mesh with .pose(index, fingers, thumb) (0 = open, 1 = closed). */
 export function buildPaw(sx, srcGeo = null, srcMat = null) {
   pools = srcGeo && srcGeo.attributes.uv ? uvPools(srcGeo, sx) : null;
@@ -81,13 +192,7 @@ export function buildPaw(sx, srcGeo = null, srcMat = null) {
 
   // finger chains: base (hand space), rest direction, segment lengths, radii
   const S = CONFIG.pawFingerSize;
-  const chains = [
-    { name: 'index', base: [-0.006 * sx, -0.118, 0.043], dir: [0, -1, 0.1], len: [0.046, 0.04], r: [0.0165, 0.015] },
-    { name: 'middle', base: [-0.006 * sx, -0.122, 0.012], dir: [0, -1, 0], len: [0.05, 0.043], r: [0.017, 0.0155] },
-    { name: 'pinky', base: [-0.006 * sx, -0.116, -0.02], dir: [0, -1, -0.12], len: [0.042, 0.036], r: [0.0155, 0.014] },
-    { name: 'thumb', base: [-0.01 * sx, -0.035, 0.05], dir: [-0.35 * sx, -0.6, 0.72], len: [0.038, 0.034], r: [0.018, 0.016],
-      toward: [-0.7 * sx, -0.1, -0.7] },
-  ];
+  const chains = chainsFor(sx);
   const fingers = {};
   for (const ch of chains) {
     const d = new THREE.Vector3(...ch.dir).normalize();

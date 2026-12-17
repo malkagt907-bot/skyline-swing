@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CONFIG } from '../config.js';
 import { solveArm, followYaw } from './armIK.js';
-import { buildPaw } from './paw.js';
+import { buildPaw, rigPaw } from './paw.js';
 
 // --- Facts about the model file (model space: meters, faces +Z, the monkey's LEFT arm is at +X) ---
 const SHOULDER = [0.25, 0.45, 0];                 // Body 0.315 + UpperArm 0.135
@@ -70,7 +70,9 @@ export function createPlayerModel(scene, hands) {
     const src = gltf.scene;
     src.updateMatrixWorld(true);
     let map = null;
-    src.traverse((o) => { if (o.isMesh && o.material.map) map = o.material.map; });
+    const bodyObj = src.getObjectByName('Body');
+    if (bodyObj && bodyObj.material.map) map = bodyObj.material.map;
+    else src.traverse((o) => { if (o.isMesh && o.material.map) map = o.material.map; });
     const mat = new THREE.MeshLambertMaterial({ map });     // cheaper than PBR on Quest, same baked look
     const take = (name) => {
       const o = src.getObjectByName(name);
@@ -114,7 +116,10 @@ export function createPlayerModel(scene, hands) {
       const elbowRest = shoulder.clone().add(elbowOfs), wristRest = elbowRest.clone().add(wristOfs);
       // rest bend plane normal (the arm is slightly bent in the file) → keeps the elbow hinge consistent
       const restN = new THREE.Vector3().subVectors(wristRest, shoulder).cross(elbowOfs).normalize();
-      const hand = CONFIG.pawNew ? buildPaw(sx, src.getObjectByName('Hand_' + tag).geometry, mat) : skinHand(src.getObjectByName('Hand_' + tag).geometry, mat, sx);
+      const hObj = src.getObjectByName('Hand_' + tag);
+      const fileK = CONFIG.pawFileScale;   // the paw in the file = the code paw × this (your Blender version)
+      const hand = fileK ? rigPaw(hObj.geometry, new THREE.MeshLambertMaterial({ map: hObj.material.map }), sx, fileK)
+        : CONFIG.pawNew ? buildPaw(sx, hObj.geometry, mat) : skinHand(hObj.geometry, mat, sx);
       hand.matrixAutoUpdate = false; hand.frustumCulled = false;
       root.add(hand);
       arms.push({
@@ -122,7 +127,7 @@ export function createPlayerModel(scene, hands) {
         F1: restFrame(elbowOfs, restN), F2: restFrame(wristOfs, restN),
         d1: elbowOfs.clone().normalize(), d2: wristOfs.clone().normalize(),
         upper: skinShoulder(src.getObjectByName('UpperArm_' + tag).geometry, mat, shoulder, elbowOfs, root), fore: skinElbow(src.getObjectByName('Forearm_' + tag).geometry, mat, elbowRest, wristOfs, root), gaunt: take('Gauntlet_' + tag), hand,
-        palm: new THREE.Vector3(PALM[0] * sx, PALM[1], PALM[2]),
+        palm: new THREE.Vector3(PALM[0] * sx, PALM[1], PALM[2]).multiplyScalar(CONFIG.pawFileScale || 1),
         curl: { f: 0, i: 0, t: 0 },
         elbowRest, shOfs: new THREE.Vector3(), foreM: new THREE.Matrix4(),
       });
