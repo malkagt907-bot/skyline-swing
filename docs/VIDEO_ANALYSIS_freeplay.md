@@ -40,3 +40,16 @@ Approximate share of the video, by eye:
 - Ours moved every swing point over your line of travel (wallPivotAssist 0.94) → a corner web never turned you
   (probe: 0 of 8 into the cross street). → v38 swingTurn: look ≥ 45° toward where you want to go and web that
   corner = the swing goes round the real spot (7 of 8). Mid-street side-wall webs: unchanged (needs a real corner).
+
+## 360° swings: turns made ON a web (2026-12-17, v47)
+User: "we only practised forward and back — look where I swing 360 round the builds: left, right, half swings,
+drift (fast, close to a building, web to the right side → round right, a half circle, not too sharp)".
+- Turns found with a web visible (camera turn ≥ 50° in 2.5 s): 32 in the video — 20 right, 12 left.
+- Watched 14 of them (8 s each, 3 frames/s): 1:07, 1:27, 2:05, 5:05, 8:26, 9:19, 9:27, 12:18, 14:01, 14:10, 15:35,
+  18:45, 21:08, 21:16.
+- What happens: the web goes on the wall BESIDE you (right or left), often near where the block ends; the rope pulls
+  toward where it really sticks, so you curve round that side in a big arc — round the building's corner into the
+  cross street (14:10 hotel corner, 9:19 tower corner, 14:01 right-side webs down the street), or a half circle round
+  a tower. Looking ahead while doing it is normal; the turn comes from the web, not the head.
+- Ours (v46): a side web near a corner, looking ahead or 30° → never turned (0 of 24, both sides); only looking 60°
+  (v38 swingTurn) turned you. → v47 swingCorner.

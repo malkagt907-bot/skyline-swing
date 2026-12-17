@@ -23,6 +23,7 @@ export const CONFIG = {
                          //   little (it aimed flat or down into the ground before)
     streetStart: true,   // v38 (bug video): low in the street and moving even slowly, a web held high on a wall lifts you into a
                          //   swing along the street (before: below 3 m/s nothing happened, you stayed on the floor)
+    swingCorner: true,   // v47 (user: drift round a building — BattleGlide free play): web the wall beside you near its corner = swing round it
     swingTurn: true,     // v38 (user's sharp turns, free-play video 9:19): LOOK where you want to turn and web that side = the
                          //   swing goes round the real web spot (a sharp turn); looking ahead = the straight street swing as before
     pullFollow: true,    // v38 (user: pull feels unnatural): the pull follows your real arm — starts as you pull, lasts while you
@@ -118,9 +119,12 @@ export const CONFIG = {
       swingThroughPast: 1.5 },           // m: …only once you are at least this far ahead of the swing point (went through the bottom)
     streetStart: { streetStartMinSpeed: 0.5,   // v38: m/s — moving faster than this low in the street = a high web lifts you
       streetStartAbove: 2 },             // v38: …when the web is at least this much higher than the swing's lowest point
+    swingCorner: { swingCornerMinSpeed: 10,   // v47: m/s level — a drift needs speed (slower: the normal straight swing)
+      swingCornerReach: 8,   // v47: m — you within this of the wall you web (close = a drift)…
+      swingCornerShare: 0.8 },           // …the swing point goes this much (0…1) to the real web spot (1: round 36/36 but stuck at corners 11/300; 0.8: 32/36, stuck 5 = v46)
     swingTurn: { swingTurnLook: 30,    // v38: degrees — looking more than this off your travel (toward the web's side) starts a turn…
       swingTurnRamp: 15,                 // …and by this many degrees more the swing point is fully the real web spot (45° = full turn)
-      swingTurnCorner: 8 },              // m: a side-wall web turns you only if that wall ends within this far past the spot (a corner)               // …and by this many degrees more the swing point is fully the real web spot (60° = full turn)
+      swingTurnCorner: 8 },              // m: a side-wall web turns you only if that wall ends within this far past the spot (a corner)
     pullFollow: { pullFollowGain: 34,  // v39 sharper (v38 26): m/s² of push per 1 m/s the hand still moves back (a 0.4 m haul ≈ 10 m/s)
       pullFollowMaxAccel: 98,            // m/s²: never harder than this (10 g; two hands × pullHandTwoScale)
       pullFollowStopSpeed: 0.6,          // m/s: the arm slower than this along the pull = stopped…

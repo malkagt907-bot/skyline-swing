@@ -783,3 +783,16 @@ catching you at once when you drift) is coming — wait for it.
 User: delete the last movement update, keep the new map; from now on work one step at a time, user checks each step.
 v45 reverted in full (code = v44: v44 pull + test playground). v45 saved as tag saved-v45 (its 360° probe and the 3
 swing-glitch findings are in that tag's NOTES.md). Never reuse v45. Next: one small step at a time, user approves each.
+
+## v47 (2026-12-17) — drift round a corner, left and right (swingCorner) — one step
+User: swing was only checked forward/back; check left/right/half swings/drift (fast, close to a building, web the side
+→ round that way, a half circle). Video notes: docs/VIDEO_ANALYSIS_freeplay.md "360° swings".
+- Probe tests/v47cases.mjs: down the arena street, 2/4/7 m from the right or left wall, 12/18 m/s, looking 0/30/60°,
+  web on that wall 3 m or 9 m before the block's corner.
+- v46: web 3 m before the corner, looking 0 or 30° → round 0 of 24 (both sides); looking 60° → 12/12.
+- swingCorner (switch, on): moving ≥ swingCornerMinSpeed 10 m/s, within swingCornerReach 8 m of the wall you web, the
+  wall ends within swingTurnCorner 8 m past the spot (a real corner) → the swing point goes swingCornerShare 0.8 of the
+  way to the real web spot, whatever way you look. Now 36/36 round (both sides the same).
+  Share 1 also gave 36/36 but more stuck at corners (11/300); 0.8 = 5/300 = v46.
+- Unchanged: side webs 9 m before a corner swing straight; swing bot 242 m / 18.6, pulling bot 302 / 24.3, back-turns
+  87/87. 197 tests. Not tried on a headset.

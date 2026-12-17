@@ -151,19 +151,39 @@ function switchBack(cfg, vel, look, point, anchor) {
  */
 const _tc = v3(), _td = v3(), _th = { point: v3(), normal: v3(), t: 0, boxIndex: -1 };
 function turnShare(cfg, vel, look, hx, hz, anchor, n, grid) {
-  if (!look || !featureOn(cfg, 'swingTurn')) return 0;
-  const hs = Math.hypot(vel.x, vel.z), ll = Math.hypot(look.x, look.z);
-  if (hs < cfg.pivotTravelMinSpeed || ll < 0.1) return 0;
-  const tx = vel.x / hs, tz = vel.z / hs, lx = look.x / ll, lz = look.z / ll;
-  const ang = Math.acos(Math.max(-1, Math.min(1, tx * lx + tz * lz))) * 180 / Math.PI;
-  const lookSide = tx * lz - tz * lx, webSide = tx * -hz - tz * -hx;      // which side of your travel (sign)
-  if (lookSide * webSide <= 0) return 0;
-  const share = Math.max(0, Math.min(1, (ang - cfg.swingTurnLook) / cfg.swingTurnRamp));
+  const lookOn = !!look && featureOn(cfg, 'swingTurn'), cornerOn = featureOn(cfg, 'swingCorner');
+  if (!lookOn && !cornerOn) return 0;
+  const hs = Math.hypot(vel.x, vel.z);
+  if (hs < cfg.pivotTravelMinSpeed) return 0;
+  const tx = vel.x / hs, tz = vel.z / hs, webSide = tx * -hz - tz * -hx;      // which side of your travel (sign)
+  let share = 0;
+  if (lookOn) {
+    const ll = Math.hypot(look.x, look.z);
+    if (ll >= 0.1) {
+      const lx = look.x / ll, lz = look.z / ll;
+      const ang = Math.acos(Math.max(-1, Math.min(1, tx * lx + tz * lz))) * 180 / Math.PI;
+      const lookSide = tx * lz - tz * lx;
+      if (lookSide * webSide > 0) share = Math.max(0, Math.min(1, (ang - cfg.swingTurnLook) / cfg.swingTurnRamp));
+    }
+  }
+  // v47 swingCorner (user: "drift — fast, close to a building, a web to the right side → take me round right, a half
+  // circle"; BattleGlide free play 9:19, 14:01, 14:10, 15:35: a web on the wall BESIDE you near the block's corner
+  // carries you round it). Probe tests/v47cases.mjs: looking ahead that never turned you (0 of 24, left and right).
+  // Now: a side-wall web within swingCornerReach m of you (horizontally) whose wall ends within swingTurnCorner m
+  // past the spot = the swing goes round the real spot by swingCornerShare, whatever way you look.
+  let cornerShare = 0;
+  const nh0 = n ? Math.hypot(n.x, n.z) : 0;
+  if (cornerOn && nh0 > 0.5 && Math.abs((tx * n.x + tz * n.z) / nh0) <= 0.7) {
+    const toWall = Math.abs((hx * n.x + hz * n.z) / nh0);   // you ↔ the wall, straight out from it
+    // only with speed ("I'm taking speed"): slow, a rope to the real spot near a corner just hangs you on the wall
+    if (toWall <= cfg.swingCornerReach && hs >= cfg.swingCornerMinSpeed && Math.abs(webSide) > 1e-6) cornerShare = cfg.swingCornerShare;
+  }
+  if (share <= 0 && cornerShare <= 0) return 0;
   // Only where there IS a corner to go round: a wall facing you, or a side wall that ends within swingTurnCorner m
   // past the web spot (the corner of the block). Looking at the side wall you web mid-street = straight swing (no
   // pull into that wall).
   const nh = n ? Math.hypot(n.x, n.z) : 0;
-  if (share > 0 && grid && nh > 0.5) {
+  if (grid && nh > 0.5) {
     const nx = n.x / nh, nz = n.z / nh, vn = tx * nx + tz * nz;
     if (Math.abs(vn) <= 0.7) {
       let ax = tx - nx * vn, az = tz - nz * vn; const al = Math.hypot(ax, az); ax /= al; az /= al;
@@ -173,9 +193,9 @@ function turnShare(cfg, vel, look, hx, hz, anchor, n, grid) {
         if (!raycast(grid, _tc, _td, 0.8, null, _th)) corner = true;
       }
       if (!corner) return 0;
-    }
+    } else cornerShare = 0;                         // a wall facing you: only the look turn (v38)
   }
-  return share;
+  return Math.max(share, cornerShare);
 }
 
 /**
