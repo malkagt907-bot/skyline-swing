@@ -115,8 +115,17 @@ export function placePivot(web, anchor, point, cfg, surfaceNormal, vel, look = n
   const hx = point.x - anchor.x, hz = point.z - anchor.z;
   const along = hx * fx + hz * fz;
   const assist = cfg.wallPivotAssist * (1 - turnShare(cfg, vel, look, hx, hz, anchor, surfaceNormal, grid));
+  // v45 swingPivotRope (360° probe tests/v45cases.mjs: a web shot sideways at a wall LEVEL with you while moving fast put
+  // the pivot ~1.5 m beside you at your own height → whipped round a tiny circle at 8–15 g): the moved pivot keeps the
+  // rope at least pivotMinRope long (the same 12 m floor as v33's reel-in) — it moves less when the web isn't high above.
+  let use = assist;
+  if (featureOn(cfg, 'swingPivotRope')) {
+    const sx = hx - fx * along, sz = hz - fz * along, side = Math.hypot(sx, sz), dy = anchor.y - point.y;
+    const need = cfg.pivotMinRope * cfg.pivotMinRope - dy * dy - along * along;   // what the sideways part must still give
+    if (side > 1e-6 && need > 0) use = Math.min(use, Math.max(0, 1 - Math.sqrt(need) / side));
+  }
   web.turn = assist < cfg.wallPivotAssist;
-  addScaled(web.anchor, anchor, { x: hx - fx * along, y: 0, z: hz - fz * along }, assist);
+  addScaled(web.anchor, anchor, { x: hx - fx * along, y: 0, z: hz - fz * along }, use);
   web.travelPivot = true;
   return true;
 }
@@ -500,7 +509,10 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   // it, not rising): the rope keeps following you in — a loose rope there was what later yanked you back/down
   const aheadT = hvT > 1e-6 && (v.x * _n.x + v.z * _n.z) / hvT > cfg.ropeAheadTakeUpCos && featureOn(cfg, 'swingNoBackCatch');
   const fresh = (!web.loaded || aheadT) && v.y < cfg.swingTakeUpRise && hvT > cfg.swingTakeUpMinSpeed && featureOn(cfg, 'swingTakeUp');
-  const floor = web.pulled || fresh ? cfg.minRopeLength : cfg.ropeTakeUpMinLength;
+  let floor = web.pulled || fresh ? cfg.minRopeLength : cfg.ropeTakeUpMinLength;
+  // v45 swingPivotRope: flying IN toward a web spot the following-in rope stops at pivotMinRope (it went down to 7.5 m,
+  // then whipped you through a tight U under the spot at 6–7 g); pulling / zipping still reels all the way
+  if (fresh && !web.pulled && !web.zip && featureOn(cfg, 'swingPivotRope')) floor = Math.max(floor, Math.min(cfg.pivotMinRope, web.length));
   //     Zipping (v18): never reels in rope you are already flying back out into — passing beside
   //     the web spot at vAway you'd reach d + vAway² / (2·ropeCatchDecel) anyway; reeling in tighter
   //     than that only turned the pass into a hard rope catch (7–9 g) or a whirl round the spot.
@@ -544,17 +556,30 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   // How hard the rope may act this step: what a pendulum needs to hold you on its circle
   // (holdDecel), what stops an outward fall inside the stretch that's left (progressive: stiffer as
   // it stretches, so it never runs out and never has to snap you back), and the soft catch.
-  const vToward = dot(v, _n), stretch = d - web.length;
-  const vOut0 = -vToward, giveLeft = Math.max(0.05, cfg.ropeStretch - Math.max(0, stretch));
-  const needDecel = vOut0 > 0 && cfg.ropeStretch > 0 ? vOut0 * vOut0 / (2 * giveLeft) : 0;
+  // v45 ropeSoftCatch (360° probe: with the stiff v30 rope, ropeStretch 0, a catch PINNED your position at once while the
+  // speed only bled off at ropeCatchDecel — you stopped dead in one frame (an invisible hard yank, then a slow "drift"
+  // of a speed that went nowhere). Now the rope gives during a catch exactly as far as that soft stop needs (at most
+  // ropeCatchGive), so where you are and how fast you go agree; the give goes back smoothly after.
+  // Never so much give that it lowers you onto the street (the street is y 0): only the room the feet have above
+  // swingFloorClear (v41 loose-rope probe: 6 street touches with the full give).
+  const stretch = d - web.length;
+  const S = featureOn(cfg, 'ropeSoftCatch')
+    ? Math.max(cfg.ropeStretch, Math.min(cfg.ropeCatchGive, Math.max(0, stretch) + Math.max(0, rig.position.y - (cfg.swingFloorClear || 0))))
+    : cfg.ropeStretch;
+  const vToward = dot(v, _n);
+  const vOut0 = -vToward, giveLeft = Math.max(0.05, S - Math.max(0, stretch));
+  const needDecel = vOut0 > 0 && S > 0 ? vOut0 * vOut0 / (2 * giveLeft) : 0;
   addScaled(_t, v, _n, -vToward);
   const holdDecel = dot(_t, _t) / Math.max(0.5, web.length) + gAlong;
-  let budget = cfg.ropeCatchDecel > 0 ? Math.max(cfg.ropeCatchDecel * (pull > 0 ? 0.5 : 1), needDecel, holdDecel) * dt : Infinity;
+  // v45 ropeSoftCatch: stopping the fall out AND holding you on the circle both come out of this budget — counted
+  // together, so the give never runs out mid-catch (it did: a 3 m give used up, then a 10–15 g stop at the bottom)
+  const outNeed = featureOn(cfg, 'ropeSoftCatch') ? needDecel + (needDecel > 0 ? holdDecel : 0) : needDecel;
+  let budget = cfg.ropeCatchDecel > 0 ? Math.max(cfg.ropeCatchDecel * (pull > 0 ? 0.5 : 1), outNeed, holdDecel) * dt : Infinity;
   if (slips && cfg.ropeTurnMaxDecel > 0) budget = Math.min(budget, Math.max(cfg.ropeCatchDecel, cfg.ropeTurnMaxDecel) * dt);
   // Position: back onto the rope sphere, keeping up to ropeStretch of give during a catch; the
   // stretch goes away smoothly afterwards (ropeStretchReturn m/s), never in a jump.
   const catching = vToward < -budget;
-  const give = Math.min(cfg.ropeStretch, Math.max(0, stretch - (catching ? 0 : cfg.ropeStretchReturn * dt)));
+  const give = Math.min(S, Math.max(0, stretch - (catching ? 0 : cfg.ropeStretchReturn * dt)));
   const moved = Math.max(0, stretch - give);
   if (moved > 0) addScaled(rig.position, rig.position, _n, moved);
   // A rope that moves you moves you WITH velocity (else you'd keep "falling" while held up, then
@@ -580,7 +605,10 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
     const ts = len(_t), k = cfg.ropeCatchKeep;
     web.caught = vOut > 0.5 ? web.caught + removed : 0;
     const add2 = vOut > 0.5 && !(pull > 0) ? k * k * removed * (2 * vOut - removed) : 0;
-    if (ts > 0.3 && add2 > 0) addScaled(v, v, _t, (Math.sqrt(ts * ts + add2) - ts) / ts);
+    // v45 ropeSoftCatch: only into a REAL swing direction (≥ ropeKeepMinSwing m/s along the circle) that is not down — a
+    // catch from straight behind had ~0.4 m/s of fall as its "swing", and the kept speed flung you down at ~8 g
+    const keepOk = !featureOn(cfg, 'ropeSoftCatch') || (ts >= cfg.ropeKeepMinSwing && _t.y > -0.5 * ts);
+    if (ts > 0.3 && add2 > 0 && keepOk) addScaled(v, v, _t, (Math.sqrt(ts * ts + add2) - ts) / ts);
   } else web.caught = 0;
 }
 

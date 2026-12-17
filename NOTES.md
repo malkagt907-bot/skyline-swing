@@ -778,3 +778,32 @@ catching you at once when you drift) is coming — wait for it.
   (45–70 m) round an 18 m square, an 85 m lone tower, low blocks (7 m, 14 m, a 3 m wall). Street boxes unchanged.
 - Old tests isolated (pullWhere off): v37 skim from 8 m (now goes down there, on purpose). 194 tests; bot / corners /
   back-turns = v43. Not tried on a headset.
+
+## v45 (2026-12-17) — pull and swing checked 360° (still, moving, falling); 3 swing glitches fixed
+User (after v44): the pull is better, but "make sure it works on momentum too, and the web can pull you back — I stuck
+to the webs, pulled, went forward and it did not take me back. Pull and swing 360, still and moving. And the swing
+glitch is still there."
+- Probe tests/v45cases.mjs: closed plaza (4 walls 60 m, 25 m out); you standing, hanging, moving 14 m/s forward / back
+  / sideways, falling fast; a web every 45° at −40/0/25/55°: 134 shots, pull and 3 s swing each.
+- PULL: every pull fired and went toward the web except one kind — a web BEHIND you while moving (119° off: v41's
+  "never backward" + the v43 turn only turned your speed sideways). Switch pullBack (on): no "never backward"; a pull
+  at a web behind you brakes your speed away from it (share pullAimTurn, not flipped) and the push takes you back to
+  it (now 5° off it). All other pulls keep the exact v43/v44 turn (pulling bot = v44: 302 m / 24.3 m/s).
+  One kept on purpose: falling past a side-wall web while moving along it = pullMiddle (forward + away from the wall).
+- SWING glitches found (and fixed, each its own switch):
+  1. swingPivotRope: a web shot sideways at a wall LEVEL with you while moving fast — the travel-line pivot moved the
+     swing point ~1.5 m beside you at your height → whipped round a tiny circle at 8–15 g. The moved pivot now keeps
+     the rope ≥ pivotMinRope 9 m; the rope following you in (swingTakeUp) also stops at 9 m (it went to 7.5 m, then
+     a tight U at 6–7 g).
+  2. ropeSoftCatch: with the stiff v30 rope (ropeStretch 0) a catch PINNED your position at once while the speed only
+     bled off at 30 m/s² — you stopped dead in one frame. Now the rope gives during a catch as far as the soft stop
+     needs (≤ ropeCatchGive 4.5 m, never lower than swingFloorClear above the street), stopping + holding on the
+     circle counted together; the give springs back at ropeStretchReturn as before. (5 m gave the bot a 5.2 g catch.)
+  3. (same switch) the catch's kept speed (ropeCatchKeep) went into whatever "swing" direction there was — from straight
+     behind that was ~0.4 m/s of fall, so it flung you DOWN at ~8 g. Now only into a real swing ≥ ropeKeepMinSwing
+     2 m/s that is not downward.
+  360° probe: worst 14.5 → 10.7 g, shots over 6 g 24 → 18 of 134 (wall landings not counted).
+- Unchanged: no-pull bot 242 m / 18.6, back-turns 87/87, corners 7/300 stuck (v44 5, v27 23), loose-rope probe down 0
+  street 0; slow side webs a little behind now swing you back a bit more (9 → 15 of 664: the pendulum, as asked).
+- Old tests isolated: v41 baseline (soft catch + pivot rope off), v43 loose-rope count (soft catch off). 198 tests.
+  Not tried on a headset.
