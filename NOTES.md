@@ -735,3 +735,24 @@ gonna work, you keep going forward or go to the ground." Pull still not right (n
 - swingNoBackCatch: ropeBackCatchMinSpeed 5 (was swingTakeUpMinSpeed 6): stray webs behind you while looking ahead
   pulled you back 45/664 → 9/664; down 3; street 0.
 - Unchanged: bot 327 m / 23.8 m/s, corner stuck 5/300, 186 tests. Not tried on a headset.
+
+## v43 (2026-12-17) — pull goes where you pull, rope down-yanks gone, swing jump (A/X), Grip reel
+User: "everything to upgrade and fix, do it now" (pull: "up a little then you just swing forward — sharp, but not that
+sharp"; the tiny rope glitch; the approved A/X swing jump and Grip reel). Four switches, all on:
+- pullAim: an air pull (pullSteer path) also TURNS pullAimTurn 0.7 of the off-pull part of your velocity onto the pull,
+  front-loaded over pullAimTime 0.15 s; speed kept (none made or lost), then the push adds as before. pullToWeb lift
+  pullWebUp 0.55 → 0.2 (low webs really go down), pullWebMinFwd 0.5 → 0.3. Flight direction after a pull at 14–20 m/s:
+  side web 6° → 13° side + 15° up, low web → 11–12° down, high web 8–15° → 30° up. A first try that BRAKED the off part
+  (no turn) cost the bot 327 → 199 m. The pull-every-swing bot now flies high (maxY 53, 302 m, 24.3 m/s); no-pull swings
+  are exactly v42 (242 m, 18.6 m/s).
+- ropeSlackBelowCos 0.1 (swingNoBackCatch, was 0.2): the 3 remaining down-yanks of the v41 probe (rising past a low
+  web, rope catching with the spot just below you) → 0. The 9 "back" cases left are webs shot straight to your side
+  (you circle the spot: normal rope).
+- swingJump: A / X in the air with a web on = let go (normal release lift/boost) + launch: direction = travel + 0.6 ×
+  look (level) + 1.2 up; 0.8 of the off part turned onto it (speed kept) + 6 m/s, over 0.15 s. 3–6 m higher than a plain
+  let-go, look right = ~6 m to the right. On the ground A is still respawn/height reset. Desktop: X.
+- gripReel: featureValues { webGripPull: true } = the v16 Grip pull (webPullAccel 39, webPullMaxSpeed 18, arrival
+  hold). Fix: the swingMiddle ground-shot pivot move no longer runs during a reel (it pulled you to a hidden mid-air
+  point 10 m from the web and you circled it). Ground reel 27 → 5 m in 2.5 s (half squeeze 27 → 15); ~7.8 g at the
+  arrival (old arrival brake; watch for it on the Quest).
+- Checks: 190 tests, corners 5/300 stuck (same), back-turns 87/87 (same), v27 mode unchanged. Not tried on a headset.

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { CONFIG } from './config.js';
 import { createRig, createHand, respawnRig } from './rig.js';
+import { featureOn } from './physics/features.js';
 import { setupXR } from './xr.js';
 import { createGrid, raycast } from './physics/collision.js';
 import { createWeb, attachWeb, detachWeb, releaseWeb, findWebTarget } from './physics/web.js';
@@ -162,7 +163,9 @@ renderer.setAnimationLoop(() => {
   // 1) Input → shared hand state
   let actions = { respawn: false, toggleHud: false };
   if (inXR) {
-    if (rightHand.primaryPressed) standEye = 0;       // A also re-measures your height (stand straight)
+    // v43 swingJump: A / X in the air with a web on is the swing jump (physics), not respawn / height reset
+    const jumpA = featureOn(sim.cfg, 'swingJump') && !rig.grounded && (webs[0].active || webs[1].active);
+    if (rightHand.primaryPressed && !jumpA) standEye = 0;       // A also re-measures your height (stand straight)
     xrInput.update(bodyLower);
     if (camera.position.y > standEye && camera.position.y > 0.5) {
       standEye = camera.position.y;
@@ -170,7 +173,7 @@ renderer.setAnimationLoop(() => {
       bodyLower = CONFIG.autoBodyHeight ? bodyLowerFor(standEye) : 0;
       for (const h of hands) h.gripPos.y -= bodyLower - old;
     }
-    actions.respawn = rightHand.primaryPressed;     // A
+    actions.respawn = rightHand.primaryPressed && !jumpA;     // A (in the air on a web: swing jump)
     actions.toggleHud = leftHand.secondaryPressed;  // Y (wrist menu arrives in Milestone 5)
     sim.headLocal.x = camera.position.x; sim.headLocal.y = camera.position.y - bodyLower; sim.headLocal.z = camera.position.z;
   } else {

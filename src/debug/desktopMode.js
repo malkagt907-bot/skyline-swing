@@ -4,7 +4,7 @@
 //   F / V = hands down / up, T / G = hands forward / back (hold Shift = fast, like a hard push).
 //   J = scripted JUMP stroke (both hands push the floor), K = scripted RUN stroke (hold to repeat).
 //   WASD = walk like you would in your real room. N = noclip fly (Space / C up/down).
-//   R = respawn, H = toggle perf HUD.
+//   X = swing jump (A/X on the controllers, in the air with a web on). R = respawn, H = toggle perf HUD.
 
 import { CONFIG } from '../config.js';
 import { setHandButtons } from '../rig.js';
@@ -111,8 +111,8 @@ export function createDesktopMode(canvas, camera, rig, hands) {
       h.aimDir.x = ax; h.aimDir.y = ay; h.aimDir.z = az;
       h.connected = true;
     }
-    setHandButtons(hands[0], mouseL || forced.trigger[0] ? 1 : 0, keys.has('KeyQ') || forced.grip[0] ? 1 : 0, false, false);
-    setHandButtons(hands[1], mouseR || forced.trigger[1] ? 1 : 0, keys.has('KeyE') || forced.grip[1] ? 1 : 0, false, false);
+    setHandButtons(hands[0], mouseL || forced.trigger[0] ? 1 : 0, keys.has('KeyQ') || forced.grip[0] ? 1 : 0, keys.has('KeyX'), false);
+    setHandButtons(hands[1], mouseR || forced.trigger[1] ? 1 : 0, keys.has('KeyE') || forced.grip[1] ? 1 : 0, keys.has('KeyX'), false);
 
     const actions = { respawn: pressed.has('KeyR'), toggleHud: pressed.has('KeyH') };
     pressed.clear();

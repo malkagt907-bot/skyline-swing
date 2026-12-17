@@ -12,7 +12,7 @@ import { applyWeb, pullInput, yankBack, zipThrowSpeed, zipPlanTime, zipSolve, zi
 import { updateWrap } from './ropeWrap.js';
 import { raycast } from './collision.js';
 import { featureOn, effectiveConfig, gorillaConfig } from './features.js';
-import { placePivot, clampSwingLength, slackWeb } from './web.js';
+import { placePivot, clampSwingLength, slackWeb, releaseWeb } from './web.js';
 
 export function createSimState(rig, hands, webs, world, cfg) {
   cfg = effectiveConfig(cfg);   // v30: the config + the values of every feature that is on (v27 mode: unchanged)
@@ -215,6 +215,23 @@ function swingPullStep(s, dt) {
 }
 
 /**
+ * v43 swingJump: let go of the web(s) (the normal release: lift when rising, boost) and launch. Direction = the way you
+ * fly + swingJumpSteer × where you look (level) + swingJumpUp; swingJumpTurn of the off-direction part of your speed is
+ * TURNED onto it (speed kept, like pullAim), then swingJumpBoost m/s is added, all front-loaded over swingJumpTime.
+ */
+function swingJump(s) {
+  const { rig, webs, cfg } = s, v = rig.velocity, sp = Math.hypot(v.x, v.y, v.z) || 1, h = s.headFwd, hl = Math.hypot(h.x, h.z) || 1;
+  let x = v.x / sp + h.x / hl * cfg.swingJumpSteer, y = Math.max(0, v.y / sp) + cfg.swingJumpUp, z = v.z / sp + h.z / hl * cfg.swingJumpSteer;
+  const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
+  for (const w of webs) if (w.active) releaseWeb(w, v, cfg, rig);
+  const al = v.x * x + v.y * y + v.z * z;
+  s.handPull = { x, y, z, dv: cfg.swingJumpBoost, t: 0, T: cfg.swingJumpTime, carry: false, front: true,
+    aim: { x: v.x - x * al, y: v.y - y * al, z: v.z - z * al, k: cfg.swingJumpTurn, t: 0, T: cfg.swingJumpTime } };
+  s.swingPull = null; s.zip = null;
+  s.zipEvent = 2; s.zipKind = 'swing'; s.jumpEvent = true;
+}
+
+/**
  * v30 pullHand (user: "take your controller back like pulling something to get yourself closer; the
  * web won't stay connected, it goes down and fades away; it works with where your hands push"; answers:
  * fly past keeping speed, the HAND decides the direction, a small help, lifts you from the ground):
@@ -280,6 +297,15 @@ function doHandPull(s, i, back, both) {
     const hs = both ? [i, 1 - i] : [i], dirs = hs.map((k) => { const p = s.pvel[k], l = Math.hypot(p.x, p.y, p.z) || 1; return { k, x: p.x / l, y: p.y / l, z: p.z / l }; });
     const cap = Math.max(P.dv, cfg.pullHandMax * (both ? (cfg.pullHandTwoScale || 1) : 1));
     Object.assign(s.handPull, { follow: true, dirs, rate: 0, given: 0, cap, quiet: 0, tail: 0, scale: both ? (cfg.pullHandTwoScale || 1) : 1 });
+  }
+  // v43 pullAim (user 2026-12-16: "you pull straight / down / up and you go up a little bit and then you just swing
+  // forward — it needs to be a sharp move, but not that sharp"): the push only ADDED to your speed, so at swing speed
+  // (20 m/s) a 10 m/s pull up still left you going mostly forward. Now the pull also takes away pullAimTurn of the part
+  // of your velocity that is NOT along the pull, front-loaded over pullAimTime — you head where you pulled. No speed
+  // is made or lost: the sideways part is TURNED onto the pull (your speed stays), then the push adds as before.
+  if (steer && featureOn(cfg, 'pullAim')) {
+    const v = rig.velocity, al = v.x * s.handPull.x + v.y * s.handPull.y + v.z * s.handPull.z;
+    s.handPull.aim = { x: v.x - s.handPull.x * al, y: v.y - s.handPull.y * al, z: v.z - s.handPull.z * al, k: cfg.pullAimTurn, t: 0, T: cfg.pullAimTime };
   }
   for (const k of both ? [i, 1 - i] : [i]) { copy(s.dropped[k], webs[k].visualAnchor); detachWeb(webs[k]); }
   s.dropEvent = both ? 2 : i;
@@ -467,6 +493,14 @@ function followRate(s, frameDt) {
 /** One physics step of the hand pull: smooth sine bump over T, total dv, along the fixed direction. */
 function handPullStep(s, dt) {
   const p = s.handPull, v = s.rig.velocity;
+  if (p.aim && p.aim.t < p.aim.T) {                 // v43 pullAim: turn off the sideways part, front-loaded
+    const q = p.aim, t1 = Math.min(q.T, q.t + dt), F = (u) => 1 - (1 - u) * (1 - u), f = q.k * (F(t1 / q.T) - F(q.t / q.T));
+    const s0 = Math.hypot(v.x, v.y, v.z);
+    q.t = t1; v.x -= q.x * f; v.y -= q.y * f; v.z -= q.z * f;
+    // TURNED, not braked: the speed taken off the sideways part goes along the pull (speed kept, none made)
+    const al = v.x * p.x + v.y * p.y + v.z * p.z, s1sq = v.x * v.x + v.y * v.y + v.z * v.z, add = Math.sqrt(Math.max(0, s0 * s0 - s1sq + al * al)) - al;
+    if (add > 0) { v.x += p.x * add; v.y += p.y * add; v.z += p.z * add; }
+  }
   if (p.follow) {
     let a = 0;
     if (p.tail) {                                   // the rest of the normal pull, front-loaded over pullFollowTail
@@ -592,8 +626,12 @@ export function runFrame(s, frameDt) {
     if (s.pulls[i] > 0) pulling++;
   }
   // Zip throw (v21): a quick pull-back of a web hand throws you toward its web and lets go of it.
-  s.zipEvent = -1; s.dropEvent = -1;
-  if (cfg.zipThrow) {
+  s.zipEvent = -1; s.dropEvent = -1; s.jumpEvent = false;
+  // v43 swingJump (user decision 2026-12-13: "A/X = swing jump: let go + a powerful controllable launch from the swing's
+  // velocity/direction"): A or X in the air with a web on = let go of every web and launch the way you fly, steered by
+  // where you look, with a lift.
+  if (featureOn(cfg, 'swingJump') && !s.rig.grounded && (s.hands[0].primaryPressed || s.hands[1].primaryPressed) && (s.webs[0].active || s.webs[1].active)) { swingJump(s); s.zipPending = -1; }
+  if (cfg.zipThrow && !s.jumpEvent) {
     const backs = [0, 0];
     // v31 pullHand: a lighter pull-back counts (pullHandYankMin); v27: zipYankMin
     const yMin = featureOn(cfg, 'pullHand') ? cfg.pullHandYankMin : cfg.zipYankMin;
@@ -647,7 +685,7 @@ export function runFrame(s, frameDt) {
   // (stepping/jumping off a roof): its pivot then goes over your line, like a web shot in the air.
   if (featureOn(cfg, 'swingMiddle') && !s.rig.grounded) {
     for (const w of s.webs) {
-      if (!w.active || !w.groundShot) continue;
+      if (!w.active || !w.groundShot || w.zip) continue;   // v43: never while a Grip reel pulls you to the real spot
       if (len(s.rig.velocity) <= cfg.middleMinSpeed) continue;
       w.groundShot = false;
       set(_chest, s.rig.position.x + s.headLocal.x, s.rig.position.y + s.headLocal.y - cfg.chestOffset, s.rig.position.z + s.headLocal.z);

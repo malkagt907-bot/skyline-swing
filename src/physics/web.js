@@ -537,7 +537,7 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   //  Also a web shot BEHIND you while you fly on (before it ever caught you): it would only stop you and swing you back.
   if (!web.pulled && !web.zip && !wrapped && (slackWas >= cfg.ropeSlackCatchTime || (web.shotBehind && !web.loaded)) && featureOn(cfg, 'swingNoBackCatch')) {
     const hv = Math.hypot(v.x, v.z), ahead = hv > 1e-6 ? (v.x * _n.x + v.z * _n.z) / hv : 0, outV = -dot(v, _n);
-    if (outV > 0.5 && ((web.shotBehind && !web.loaded && hv > (cfg.ropeBackCatchMinSpeed ?? cfg.swingTakeUpMinSpeed) && ahead < -cfg.ropeBackCatchCos) || (slackWas >= cfg.ropeSlackCatchTime && _n.y < -cfg.ropeBackCatchCos))) {
+    if (outV > 0.5 && ((web.shotBehind && !web.loaded && hv > (cfg.ropeBackCatchMinSpeed ?? cfg.swingTakeUpMinSpeed) && ahead < -cfg.ropeBackCatchCos) || (slackWas >= cfg.ropeSlackCatchTime && _n.y < -(cfg.ropeSlackBelowCos ?? cfg.ropeBackCatchCos)))) {   // v43 ropeSlackBelowCos 0.1 (was 0.2): the last 3 down-yanks of the v41 probe
       web.length = d; web.spent = true; web.taut = false; web.tension = 0; web.caught = 0; return;
     }
   }

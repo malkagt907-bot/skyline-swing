@@ -21,7 +21,7 @@ test('v40: swinging along the wall your web is on (video 7–9 s) never pulls yo
 });
 
 test('v40 pullSteer: in the air a pull goes forward + up, and the arm steers it any way (opposite the hand)', () => {
-  const CONFIG = { ...CFG, features: { ...CFG.features, pullToWeb: false } };   // the v40 switch on its own (v41 pullToWeb off)
+  const CONFIG = { ...CFG, features: { ...CFG.features, pullToWeb: false, pullAim: false } };   // the v40 switch on its own (v41 pullToWeb, v43 pullAim off)
   const back = steer(CONFIG, [0, 0, 1]), down = steer(CONFIG, [0, -1, 1]), left = steer(CONFIG, [-1, 0, 1]), right = steer(CONFIG, [1, 0, 1]), up = steer(CONFIG, [0, 1, 1]);
   for (const r of [back, down, left, right, up]) assert.ok(r.fired, 'every direction fires a pull');
   assert.ok(back.fwd > 8 && back.up > 2, `straight back: forward ${back.fwd} and up ${back.up} m/s`);
