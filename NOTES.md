@@ -778,3 +778,8 @@ catching you at once when you drift) is coming — wait for it.
   (45–70 m) round an 18 m square, an 85 m lone tower, low blocks (7 m, 14 m, a 3 m wall). Street boxes unchanged.
 - Old tests isolated (pullWhere off): v37 skim from 8 m (now goes down there, on purpose). 194 tests; bot / corners /
   back-turns = v43. Not tried on a headset.
+
+## v46 (2026-12-17) — v45 undone (user: "the movement became absolutely trash")
+User: delete the last movement update, keep the new map; from now on work one step at a time, user checks each step.
+v45 reverted in full (code = v44: v44 pull + test playground). v45 saved as tag saved-v45 (its 360° probe and the 3
+swing-glitch findings are in that tag's NOTES.md). Never reuse v45. Next: one small step at a time, user approves each.
