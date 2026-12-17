@@ -277,7 +277,15 @@ export const CONFIG = {
   playerShoulderBlend: [0.0, 0.08], // m down the upper arm: from here (stays on the body) to here (all arm) the shoulder bends softly
   playerWristStraight: 0,    // 0..1: how much the elbow follows the controller's angle (0 = only the paw bends at the wrist, like a real wrist / Gorilla Tag)
   playerForearmTwist: 0.6,   // 0..1: how much the forearm + cuff roll with the paw when you turn your wrist (bending never moves the arm)
-  playerHandSize: 0.85,    // monkey paws × this (1 = as made, too big in VR; 0.75 was a bit small)
+  playerHandSize: 0.85,
+  pawNew: true,              // new code-built paw (3 fingers + thumb with joints); false = the old fist from the model file
+  pawFur: 0x6e3d22,          // back of the paw
+  pawSkin: 0xd99a74,         // palm + fingers
+  pawFingerSize: 1.0,        // finger length ×
+  pawOpen: [0.18, 0.22],     // rad: finger bend at the 2 joints when the hand is open (relaxed)
+  pawClosed: [1.45, 1.35],   // rad: finger bend when fully closed (Grip / Trigger)
+  pawThumb: [0.7, 0.6],      // rad: extra thumb bend when closed
+  pawSpeed: 40,              // how fast fingers follow the buttons (bigger = snappier, 20 felt laggy)    // monkey paws × this (1 = as made, too big in VR; 0.75 was a bit small)
   playerNeck: 0.03,        // m (model size): small neck between head and body; 0 = head right on the shoulders
   playerBlinkEvery: 4,     // s: the monkey blinks about this often (random, sometimes twice)
   playerHeadCut: 0.62,     // m (model height): head above this is hidden in first person so it never blocks your view

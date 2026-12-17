@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CONFIG } from '../config.js';
 import { solveArm, followYaw } from './armIK.js';
+import { buildPaw } from './paw.js';
 
 // --- Facts about the model file (model space: meters, faces +Z, the monkey's LEFT arm is at +X) ---
 const SHOULDER = [0.25, 0.45, 0];                 // Body 0.315 + UpperArm 0.135
@@ -113,7 +114,7 @@ export function createPlayerModel(scene, hands) {
       const elbowRest = shoulder.clone().add(elbowOfs), wristRest = elbowRest.clone().add(wristOfs);
       // rest bend plane normal (the arm is slightly bent in the file) → keeps the elbow hinge consistent
       const restN = new THREE.Vector3().subVectors(wristRest, shoulder).cross(elbowOfs).normalize();
-      const hand = skinHand(src.getObjectByName('Hand_' + tag).geometry, mat, sx);
+      const hand = CONFIG.pawNew ? buildPaw(sx) : skinHand(src.getObjectByName('Hand_' + tag).geometry, mat, sx);
       hand.matrixAutoUpdate = false; hand.frustumCulled = false;
       root.add(hand);
       arms.push({
@@ -252,10 +253,11 @@ export function createPlayerModel(scene, hands) {
       a.hand.matrix.compose(_v.set(_W.x, _W.y, _W.z), _q, _v2.set(hs, hs, hs));
       a.gaunt.matrixWorldNeedsUpdate = a.hand.matrixWorldNeedsUpdate = true;
       // 5) fingers: grip closes the hand, trigger bends the index (smoothed so tracking noise can't flick them)
-      const k = 1 - Math.exp(-dt * 20);
+      const k = 1 - Math.exp(-dt * CONFIG.pawSpeed);
       a.curl.f += (h.grip - a.curl.f) * k;
       a.curl.i += (Math.max(h.trigger, h.grip * 0.8) - a.curl.i) * k;
       a.curl.t += (h.grip - a.curl.t) * k;
+      if (a.hand.pose) { a.hand.pose(a.curl.i, a.curl.f, a.curl.t); continue; }
       const b = a.hand.skeleton.bones;
       b[1].rotation.z = -a.sx * THREE.MathUtils.lerp(-0.7, 0.55, a.curl.f);
       b[2].rotation.z = -a.sx * THREE.MathUtils.lerp(-0.7, 0.65, a.curl.i);

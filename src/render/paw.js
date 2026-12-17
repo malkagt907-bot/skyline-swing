@@ -1,0 +1,108 @@
+// Monkey paw built in code: a rounded palm, 3 fingers + a thumb, each with 2 joints. ONE skinned mesh
+// (one draw call) with rigid parts, so the fingers can open and close cleanly (the paw in the model file
+// is a closed fist, which looked lumpy when it was bent open).
+// Hand space = the model file's hand space: wrist at the origin, fingers point -Y, the thumb is on +Z,
+// the palm faces -X on the left hand (sx = 1) and +X on the right (sx = -1).
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { CONFIG } from '../config.js';
+
+const UP = new THREE.Vector3(0, -1, 0);
+const _qa = new THREE.Quaternion();
+
+function roundedBox(w, h, d, r) {
+  const g = new THREE.BoxGeometry(w, h, d, 6, 6, 6);
+  const p = g.attributes.position, v = new THREE.Vector3(), c = new THREE.Vector3();
+  const ix = w / 2 - r, iy = h / 2 - r, iz = d / 2 - r;
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    c.set(THREE.MathUtils.clamp(v.x, -ix, ix), THREE.MathUtils.clamp(v.y, -iy, iy), THREE.MathUtils.clamp(v.z, -iz, iz));
+    v.sub(c).normalize().multiplyScalar(r).add(c);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+// tag a part: rigid to one bone, one colour (or a colour function of the rest position)
+function part(g, bone, color) {
+  const n = g.attributes.position.count, col = new Float32Array(n * 3);
+  const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), v = new THREE.Vector3(), c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(g.attributes.position, i);
+    (typeof color === 'function' ? color(v, c) : c.copy(color)).toArray(col, i * 3);
+    si[i * 4] = bone; sw[i * 4] = 1;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  if (g.index) g = g.toNonIndexed();
+  return g;
+}
+
+/** sx = 1 left, -1 right. Returns the paw mesh with .pose(index, fingers, thumb) (0 = open, 1 = closed). */
+export function buildPaw(sx) {
+  const fur = new THREE.Color(CONFIG.pawFur), skin = new THREE.Color(CONFIG.pawSkin);
+  const palmN = new THREE.Vector3(-sx, 0, 0);                    // palm faces this way
+  const bones = [new THREE.Bone()];                               // 0 = palm (the wrist)
+  const parts = [];
+  // palm: back of the hand fur, palm side skin (soft blend over the edge)
+  const palm = roundedBox(0.054, 0.135, 0.098, 0.026);
+  palm.translate(0, -0.06, 0.012);
+  parts.push(part(palm, 0, (v, c) => c.copy(fur).lerp(skin, THREE.MathUtils.smoothstep(-v.x * sx, -0.005, 0.02))));
+
+  // finger chains: base (hand space), rest direction, segment lengths, radii
+  const S = CONFIG.pawFingerSize;
+  const chains = [
+    { name: 'index', base: [-0.006 * sx, -0.118, 0.043], dir: [0, -1, 0.1], len: [0.046, 0.04], r: [0.0165, 0.015] },
+    { name: 'middle', base: [-0.006 * sx, -0.122, 0.012], dir: [0, -1, 0], len: [0.05, 0.043], r: [0.017, 0.0155] },
+    { name: 'pinky', base: [-0.006 * sx, -0.116, -0.02], dir: [0, -1, -0.12], len: [0.042, 0.036], r: [0.0155, 0.014] },
+    { name: 'thumb', base: [-0.01 * sx, -0.035, 0.05], dir: [-0.35 * sx, -0.6, 0.72], len: [0.038, 0.034], r: [0.018, 0.016],
+      toward: [-0.7 * sx, -0.1, -0.7] },
+  ];
+  const fingers = {};
+  for (const ch of chains) {
+    const d = new THREE.Vector3(...ch.dir).normalize();
+    const q0 = new THREE.Quaternion().setFromUnitVectors(UP, d);
+    // bend axis: tips curl toward the palm (thumb: across, toward the fingers)
+    const axis = new THREE.Vector3().crossVectors(d, ch.toward ? new THREE.Vector3(...ch.toward).normalize() : palmN).normalize();
+    const b1 = new THREE.Bone(), b2 = new THREE.Bone();
+    b1.position.set(...ch.base); b1.quaternion.copy(q0);
+    b2.position.set(0, -ch.len[0] * S, 0);
+    bones[0].add(b1); b1.add(b2);
+    const i1 = bones.push(b1) - 1, i2 = bones.push(b2) - 1;
+    const local = axis.clone().applyQuaternion(q0.clone().invert());   // the same axis inside the finger
+    fingers[ch.name] = { b1, b2, q0, axis, local };
+    // geometry at rest: capsules from joint to joint (round ends sit on the joints, so bends stay closed)
+    const restM = new THREE.Matrix4().compose(new THREE.Vector3(...ch.base), q0, new THREE.Vector3(1, 1, 1));
+    for (let s = 0; s < 2; s++) {
+      const L = ch.len[s] * S, g = new THREE.CapsuleGeometry(ch.r[s] * S, L, 4, 10);
+      g.translate(0, -L / 2, 0);
+      if (s === 1) g.translate(0, -ch.len[0] * S, 0);
+      g.applyMatrix4(restM);
+      parts.push(part(g, s ? i2 : i1, skin));
+    }
+  }
+  const geo = mergeGeometries(parts);
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const mesh = new THREE.SkinnedMesh(geo, mat);
+  mesh.add(bones[0]);
+  mesh.updateMatrixWorld(true);
+  mesh.bind(new THREE.Skeleton(bones));
+  mesh.frustumCulled = false;
+
+  const set = (f, a, b) => {
+    f.b1.quaternion.copy(_qa.setFromAxisAngle(f.axis, a)).multiply(f.q0);
+    f.b2.quaternion.setFromAxisAngle(f.local, b);
+  };
+  /** 0 = open (relaxed), 1 = closed round the controller. */
+  mesh.pose = (index, rest, thumb) => {
+    const [o1, o2] = CONFIG.pawOpen, [c1, c2] = CONFIG.pawClosed, [t1, t2] = CONFIG.pawThumb;
+    set(fingers.index, o1 + (c1 - o1) * index, o2 + (c2 - o2) * index);
+    set(fingers.middle, o1 + (c1 - o1) * rest, o2 + (c2 - o2) * rest);
+    set(fingers.pinky, o1 + (c1 - o1) * rest, o2 + (c2 - o2) * rest);
+    set(fingers.thumb, 0.1 + t1 * thumb, 0.1 + t2 * thumb);
+  };
+  mesh.pose(0, 0, 0);
+  return mesh;
+}
