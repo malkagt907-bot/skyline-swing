@@ -37,6 +37,8 @@ export const CONFIG = {
                          //   your arm steers it (needs pullSteer on)
     swingNoBackCatch: true, // v41 (user): a loose rope that tightens again with the web spot behind / below you pays out
                          //   (goes loose) instead of yanking you back or down to the floor
+    pullWhere: true,     // v44 (PULL BUG video: on a roof, pulling at a lower roof / the street threw you forward + up): everywhere
+                         //   on the map a pull goes TOWARD your web (down too); only swinging fast at a floor/roof web still skims
     swingJump: true,     // v43 (approved 2026-12-13): A / X in the air with a web on = let go + launch the way you fly, steered by
                          //   where you look, with a lift (on the ground A is still respawn)
     gripReel: true,      // v43 (approved 2026-12-13): hold Grip on a hand with a web = reel in to the web spot (analog), held there
@@ -92,6 +94,14 @@ export const CONFIG = {
       ropeAheadTakeUpCos: 0.3,                      // web spot ahead (within ~72°): rope keeps following you in (no slack)
       ropeBackCatchMinSpeed: 5,                     // v42 (was swingTakeUpMinSpeed 6): a stray web behind you pays out from 5 m/s up
       ropeSlackBelowCos: 0.1 },                    // v43 (was ropeBackCatchCos 0.2): a loose rope going tight with the spot even a little below you pays out
+    pullWhere: { pullWhereSwingSpeed: 8,   // v44: m/s level — in the air faster than this, a floor/roof web pull still skims (v37)
+      pullWhereUp: 0.1,                  // small lift added when the web spot is not below you
+      pullWhereBelow: 0.15,              // the spot counts as BELOW you when its direction points down more than this (~9°)
+      pullWhereGroundLift: 0.2,          // from the ground at a spot level/above: at least this much up (~12°), to leave the floor
+      pullWhereHop: 0.35,                // standing on a roof, spot below: hop off this much up first, then aimed down at the spot
+      pullWhereRoofAim: 1.5,             // m: a roof/floor web is aimed this far above the spot, so you land on top
+      pullWhereAirTime: 0.06,            // s in the air before the hop's push turns down at the spot (not on a one-frame bounce)
+      pullWhereSkimHeight: 4 },          // m: closer than this above a floor/roof web you pull at = the v37 skim (forward), not down
     swingJump: { swingJumpBoost: 6,     // v43: m/s added along the launch…
       swingJumpUp: 1.2,                  // …direction = the way you fly + this much up (~50° up: 3–6 m higher)…
       swingJumpSteer: 0.6,               // …+ this × where you look (level): you steer it with your head

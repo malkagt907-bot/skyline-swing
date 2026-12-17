@@ -263,8 +263,34 @@ function doHandPull(s, i, back, both) {
   // forward): a floor/roof web (normal up) pulled in the air aimed you flat or DOWN into the ground (probe: 8 m
   // up → −0.11, ground hit). Now it lifts at least pullSkimUp, like a pull from the ground does.
   const floorWeb = webs[i].normal.y > 0.5 && (!both || webs[1 - i].normal.y > 0.5);
+  // v44 pullWhere (user, PULL BUG video 2026-12-17: on a high roof, webs on a lower roof / the street below → pulled
+  // forward and UP instead of down onto it; "fix the pull in every place in the map"; forward + up is good only while
+  // swinging). Probe tests/v44cases.mjs: every pull at a spot below you went up (66–84° off the web), pulls at a wall
+  // from a roof ~45° too high — the ground lift (pullHandGroundUp), pullHandUp/Fwd and pullSkim pushed you up. Now,
+  // except while swinging fast at a floor/roof web (the v37 skim stays) and the swing pulls (pullSteer path, below),
+  // the push goes TOWARD the web (both: their middle) + pullHandHandShare × your arm, a small lift only when the spot
+  // is not below you, and from the ground only enough lift to leave it when the spot is level or above.
+  const hvNow = Math.hypot(rig.velocity.x, rig.velocity.z);
+  const lowOverWeb = floorWeb && _chest.y - (a.y + b.y) / 2 < cfg.pullWhereSkimHeight;   // just above the floor you pull at
+  // a web clearly ABOVE you keeps the v34 pull (toward it + pullHandUp + along your look: climbs, high walls — v36 climb tests)
+  const where = featureOn(cfg, 'pullWhere') && wy < cfg.pullWhereBelow && !(floorWeb && !rig.grounded && (hvNow >= cfg.pullWhereSwingSpeed || lowOverWeb));
+  let reaim = null;
+  if (where) {
+    // a roof / floor web: aim pullWhereRoofAim m above the spot, so you land ON it (not into its edge)
+    if (floorWeb) { const ax = wx * wl, ay = wy * wl + cfg.pullWhereRoofAim, az = wz * wl, al = Math.hypot(ax, ay, az) || 1; wx = ax / al; wy = ay / al; wz = az / al; }
+    x = wx + hx * k; y = wy + hy * k; z = wz + hz * k;
+    const below = wy < -cfg.pullWhereBelow;
+    // standing on a roof, the spot below you: a hop off first (a flat push stopped at the edge), aimed down once airborne
+    if (below && rig.grounded) { reaim = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + (floorWeb ? cfg.pullWhereRoofAim : 0), z: (a.z + b.z) / 2, k }; y = Math.max(y, cfg.pullWhereHop); }
+    if (!below) y += cfg.pullWhereUp;
+    const l2 = Math.hypot(x, y, z) || 1; x /= l2; y /= l2; z /= l2;
+    if (rig.grounded && !below && y < cfg.pullWhereGroundLift) {
+      const h = Math.hypot(x, z), up = cfg.pullWhereGroundLift;
+      if (h < 1e-6) { x = 0; z = 0; y = 1; } else { const q = Math.sqrt(1 - up * up) / h; x *= q; z *= q; y = up; }
+    }
+  }
   const minUp = rig.grounded ? cfg.pullHandGroundUp : (floorWeb && featureOn(cfg, 'pullSkim') ? cfg.pullSkimUp : -2);
-  if (y < minUp) {     // from the ground (or a floor web in the air): up into the air
+  if (y < minUp && !where) {     // from the ground (or a floor web in the air): up into the air
     const up = minUp, h = Math.hypot(x, z);
     if (h < 1e-6) { x = 0; z = 0; y = 1; } else { const k = Math.sqrt(1 - up * up) / h; x *= k; z *= k; y = up; }
   }
@@ -292,6 +318,7 @@ function doHandPull(s, i, back, both) {
   let P = P0;
   if (featureOn(cfg, 'pullClimb') && !middle && !steer) P = climbAim(s, a, b, webs[i].normal, P, both) || P;
   s.handPull = { x: P.x, y: P.y, z: P.z, dv: P.dv, t: 0, T: cfg.pullHandTime, carry: true, front: !!cfg.pullHandFront };
+  if (reaim && P === P0) s.handPull.reaim = reaim;   // v44 pullWhere: re-aimed at the spot below once you leave the roof
   // v38 pullFollow: the push follows the real arm (see followRate) — P.dv is then the least it gives, the cap the most
   if (featureOn(cfg, 'pullFollow') && P === P0) {   // (a climb is planned to the roof edge: its push stays exact)
     const hs = both ? [i, 1 - i] : [i], dirs = hs.map((k) => { const p = s.pvel[k], l = Math.hypot(p.x, p.y, p.z) || 1; return { k, x: p.x / l, y: p.y / l, z: p.z / l }; });
@@ -303,7 +330,7 @@ function doHandPull(s, i, back, both) {
   // (20 m/s) a 10 m/s pull up still left you going mostly forward. Now the pull also takes away pullAimTurn of the part
   // of your velocity that is NOT along the pull, front-loaded over pullAimTime — you head where you pulled. No speed
   // is made or lost: the sideways part is TURNED onto the pull (your speed stays), then the push adds as before.
-  if (steer && featureOn(cfg, 'pullAim')) {
+  if ((steer || (where && !rig.grounded && !middle)) && featureOn(cfg, 'pullAim')) {   // v44: also every air pull of pullWhere
     const v = rig.velocity, al = v.x * s.handPull.x + v.y * s.handPull.y + v.z * s.handPull.z;
     s.handPull.aim = { x: v.x - s.handPull.x * al, y: v.y - s.handPull.y * al, z: v.z - s.handPull.z * al, k: cfg.pullAimTurn, t: 0, T: cfg.pullAimTime };
   }
@@ -493,6 +520,13 @@ function followRate(s, frameDt) {
 /** One physics step of the hand pull: smooth sine bump over T, total dv, along the fixed direction. */
 function handPullStep(s, dt) {
   const p = s.handPull, v = s.rig.velocity;
+  if (p.reaim) p.airT = s.rig.grounded ? 0 : (p.airT || 0) + dt;
+  if (p.reaim && p.airT >= s.cfg.pullWhereAirTime) {   // v44 pullWhere: really off the roof — the rest of the push goes at the spot
+    const q = p.reaim, r = s.rig.position, cx = r.x + s.headLocal.x, cy = r.y + s.headLocal.y - s.cfg.chestOffset, cz = r.z + s.headLocal.z;
+    let x = q.x - cx, y = q.y - cy, z = q.z - cz; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
+    if (p.dirs) for (const d of p.dirs) { d.x = -x; d.y = -y; d.z = -z; }
+    p.x = x; p.y = y; p.z = z; p.reaim = null;
+  }
   if (p.aim && p.aim.t < p.aim.T) {                 // v43 pullAim: turn off the sideways part, front-loaded
     const q = p.aim, t1 = Math.min(q.T, q.t + dt), F = (u) => 1 - (1 - u) * (1 - u), f = q.k * (F(t1 / q.T) - F(q.t / q.T));
     const s0 = Math.hypot(v.x, v.y, v.z);

@@ -756,3 +756,25 @@ sharp"; the tiny rope glitch; the approved A/X swing jump and Grip reel). Four s
   point 10 m from the web and you circled it). Ground reel 27 → 5 m in 2.5 s (half squeeze 27 → 15); ~7.8 g at the
   arrival (old arrival brake; watch for it on the Quest).
 - Checks: 190 tests, corners 5/300 stuck (same), back-turns 87/87 (same), v27 mode unchanged. Not tried on a headset.
+
+## v44 (2026-12-17) — the pull works everywhere (pullWhere) + test playground behind the spawn
+User (PULL BUG video, 17 s): on a high roof, both webs on a lower roof / the street below, pull → thrown forward and UP
+instead of down onto it; "forward + up is good only when you swing — fix the pull in every place in the map". Also: "add
+more builds" to the test map. User also: v43 movement "so cool"; a video about hard direction switches (the rope
+catching you at once when you drift) is coming — wait for it.
+- Probe tests/v44cases.mjs (own world: roof A 40 m, lower roof B 20 m, side wall C, street): 12 places × one/two hands.
+  v43: every pull at a spot below you went 66–84° off the web, UP (ground lift pullHandGroundUp 0.5, pullHandUp/Fwd,
+  pullSkim); pulls at a level wall from a roof ~45° too high.
+- pullWhere (switch, on): for a web spot LEVEL with or BELOW you (direction y < pullWhereBelow 0.15): push toward the
+  web (both: middle) + the arm share; +0.1 up only when not below; from the ground at a level spot ≥ 0.2 up to leave it;
+  a roof/floor web is aimed 1.5 m above its spot (land on top); standing on a roof with the spot below: a hop (0.35 up),
+  then once 0.06 s in the air the rest of the push turns down at the spot; in the air also the pullAim turn (speed
+  kept). Unchanged: webs clearly ABOVE you (v34 pull + v36 climb), swinging fast (≥ 8 m/s level) or low (< 4 m) over a
+  floor web = the v37 skim, the pullSteer swing pulls, pullMiddle.
+  Result: roof → lower roof peak 0.1–0.2 m (v43 2–4 m up) and you land on it (two hands by the web; v43 two hands flew
+  over it to the street); stepping off / falling / slow air pulls at a spot below 14–36° off it (v43 66–84°).
+- Test playground (src/world/arenaLayout.js playgroundBoxes, appended after the street, all at z > 10 = turn round at
+  the spawn): roof steps 44/32/20/9 m, a 6 m alley between two 56 m towers + a skybridge at 30 m, a plaza of 4 towers
+  (45–70 m) round an 18 m square, an 85 m lone tower, low blocks (7 m, 14 m, a 3 m wall). Street boxes unchanged.
+- Old tests isolated (pullWhere off): v37 skim from 8 m (now goes down there, on purpose). 194 tests; bot / corners /
+  back-turns = v43. Not tried on a headset.
