@@ -796,3 +796,12 @@ User: swing was only checked forward/back; check left/right/half swings/drift (f
   Share 1 also gave 36/36 but more stuck at corners (11/300); 0.8 = 5/300 = v46.
 - Unchanged: side webs 9 m before a corner swing straight; swing bot 242 m / 18.6, pulling bot 302 / 24.3, back-turns
   87/87. 197 tests. Not tried on a headset.
+
+## 2026-12-17 (no new version) — 360° swing check in a city grid (tests/v48cases.mjs)
+User: "make the swing read where you look / body / hands, work 360, webs not too long or short — it's really bad".
+Probe: city grid (16 m blocks, 14 m streets), 4 travel directions × look −90…+90° × 12/18 m/s × 4 or 12 m before a
+crossing; web shot where you look (45° up), hand on that side. v47 result: looking 60° to a side near a crossing
+turns you into that street 32/32 (left = right, all 4 directions); 0 street, 0 jolts > 6 g. Ropes p10 7.4 / median
+11.4 / p90 18 m (shortest: webbing the wall 7 m beside you mid-block — nothing to turn into there).
+Tried swingCornerSnap (swing point to the block corner when you look aside): no change in this probe → removed, not
+shipped. Nothing in the game changed. Waiting for the user's video to see what feels wrong (likely rope length).
