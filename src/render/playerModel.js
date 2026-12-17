@@ -109,6 +109,7 @@ export function createPlayerModel(scene, hands) {
       eyes.push({ mesh: m });
     }
 
+    let pawMat = null;
     for (const [side, sx, tag] of [['left', 1, 'L'], ['right', -1, 'R']]) {
       const shoulder = new THREE.Vector3(SHOULDER[0] * sx, SHOULDER[1], SHOULDER[2]);
       const elbowOfs = new THREE.Vector3(ELBOW_OFS[0] * sx, ELBOW_OFS[1], ELBOW_OFS[2]);
@@ -119,7 +120,7 @@ export function createPlayerModel(scene, hands) {
       const hObj = src.getObjectByName('Hand_' + tag);
       const fileK = CONFIG.pawFileScale;   // the paw in the file = the code paw × this (your Blender version)
       const hand = CONFIG.pawFromFile && fileK ? rigPaw(hObj.geometry, new THREE.MeshLambertMaterial({ map: hObj.material.map }), sx, fileK)
-        : CONFIG.pawNew && fileK ? buildPaw(sx, hObj.geometry, new THREE.MeshLambertMaterial({ map: hObj.material.map }), fileK)
+        : CONFIG.pawNew && fileK ? buildPaw(sx, hObj.geometry, pawMat || (pawMat = matchedPawMat(hObj.material.map, map, src.getObjectByName('UpperArm_' + tag).geometry)), fileK)
         : CONFIG.pawNew ? buildPaw(sx, hObj.geometry, mat) : skinHand(hObj.geometry, mat, sx);
       hand.matrixAutoUpdate = false; hand.frustumCulled = false;
       root.add(hand);
@@ -272,6 +273,29 @@ export function createPlayerModel(scene, hands) {
   }
 
   return { root, setGrip, update, get ready() { return ready; } };
+}
+
+// Paw material: your paw texture, tinted so its fur has the same colour as the arm fur in the body
+// texture (measured once at load: average arm texel vs average of the paw's fur patch).
+function matchedPawMat(pawMap, bodyMap, armGeo) {
+  const mat = new THREE.MeshLambertMaterial({ map: pawMap });
+  try {
+    const avg = (img, pick) => {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, img.width, img.height).data, s = [0, 0, 0]; let n = 0;
+      pick((u, v) => { const i = ((Math.min(img.height - 1, v * img.height | 0)) * img.width + Math.min(img.width - 1, u * img.width | 0)) * 4; s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; n++; });
+      return s.map((q) => q / Math.max(1, n));
+    };
+    const uv = armGeo.attributes.uv;
+    const arm = avg(bodyMap.image, (f) => { for (let i = 0; i < uv.count; i++) f(uv.getX(i), uv.getY(i)); });
+    const R = CONFIG.pawFurUV;
+    const fur = avg(pawMap.image, (f) => { for (let a = 0; a < 20; a++) for (let b = 0; b < 20; b++) f(R[0] + (R[2] - R[0]) * a / 20, R[1] + (R[3] - R[1]) * b / 20); });
+    // colours in the texture are sRGB; the material colour multiplies in linear light
+    const lin = (q) => Math.pow(q / 255, 2.2);
+    mat.color.setRGB(...arm.map((q, i) => THREE.MathUtils.clamp(lin(q) / Math.max(1e-3, lin(fur[i])), 0.4, 3)));
+  } catch (e) { console.warn('paw colour match skipped', e); }
+  return mat;
 }
 
 // Rest frame of a bone: columns (bone dir, hinge normal, dir × normal), as a Matrix4 (transposed later).

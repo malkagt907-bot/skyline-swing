@@ -177,29 +177,27 @@ export function rigPaw(geo, mat, sx, k) {
   return mesh;
 }
 
-// Wear the file paw's texture, cleanly: take one spot of its skin (the most palm-facing part) and one
-// of its fur (the most back-facing part), and give every triangle of this paw one of the two: palm side
-// + insides of the fingers = skin, back + outsides = fur. Whole triangles, so no stripes or patches.
-function spotUV(mesh, src, sx) {
-  const g0 = src.clone(); if (!g0.attributes.normal) g0.computeVertexNormals();
-  const n = g0.attributes.normal, u = g0.attributes.uv, palmN = new THREE.Vector3(-sx, 0, 0), v = new THREE.Vector3();
-  const ranked = [];
-  for (let i = 0; i < n.count; i++) ranked.push([v.fromBufferAttribute(n, i).dot(palmN), u.getX(i), u.getY(i)]);
-  ranked.sort((x, y) => y[0] - x[0]);
-  const pick = (list) => {                               // of the best 40, the one nearest their middle
-    const top = list.slice(0, 40), mu = top.reduce((s, x) => s + x[1], 0) / top.length, mv = top.reduce((s, x) => s + x[2], 0) / top.length;
-    let best = top[0], bd = 1e9;
-    for (const x of top) { const d = (x[1] - mu) ** 2 + (x[2] - mv) ** 2; if (d < bd) { bd = d; best = x; } }
-    return [best[1], best[2]];
-  };
-  const skin = pick(ranked), fur = pick(ranked.slice().reverse());
+// Wear the paw texture you sent (monkey_vr_hands_texture): its big clean FUR patch goes on the back
+// and outsides, its big clean SKIN patch on the palm side and the insides of the fingers. Each
+// triangle is laid flat onto its patch (seen along its main direction), so the fur pattern shows and a
+// triangle never reaches outside its patch (no stripes from other parts of the texture).
+function patchUV(mesh, sx) {
+  const palmN = new THREE.Vector3(-sx, 0, 0), size = 0.26;          // the whole paw fits ~26 cm of a patch
   const g = mesh.geometry, p = g.attributes.position, uv = g.attributes.uv;
-  const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3();
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3(), v = new THREE.Vector3();
+  const lim = (x) => THREE.MathUtils.clamp(x, 0, 1);
   for (let t = 0; t < p.count; t += 3) {
     A.fromBufferAttribute(p, t); B.fromBufferAttribute(p, t + 1); C.fromBufferAttribute(p, t + 2);
     N.subVectors(C, B).cross(v.subVectors(A, B)).normalize();
-    const s = N.dot(palmN) > CONFIG.pawSkinSide ? skin : fur;
-    for (let j = 0; j < 3; j++) uv.setXY(t + j, s[0], s[1]);
+    const R = N.dot(palmN) > CONFIG.pawSkinSide ? CONFIG.pawSkinUV : CONFIG.pawFurUV;
+    const ax = Math.abs(N.x), ay = Math.abs(N.y), az = Math.abs(N.z);
+    for (let j = 0; j < 3; j++) {
+      v.fromBufferAttribute(p, t + j);
+      // flat view along the triangle's main direction; hand space: x ±0.04, y +0.03..-0.23, z -0.04..+0.1
+      const s1 = ax >= ay && ax >= az ? v.z + 0.06 : v.x + 0.13;
+      const s2 = ay >= ax && ay >= az ? v.z + 0.06 : 0.03 - v.y;
+      uv.setXY(t + j, R[0] + (R[2] - R[0]) * lim(s1 / size), R[1] + (R[3] - R[1]) * lim(s2 / size));
+    }
   }
   uv.needsUpdate = true;
 }
@@ -265,6 +263,6 @@ export function buildPaw(sx, srcGeo = null, srcMat = null, fileK = 0) {
     set(fingers.thumb, 0.1 + t1 * thumb, 0.1 + t2 * thumb);
   };
   mesh.pose(0, 0, 0);
-  if (fileK && srcGeo && srcGeo.attributes.uv) spotUV(mesh, srcGeo, sx);
+  if (fileK && srcMat && srcMat.map) patchUV(mesh, sx);
   return mesh;
 }
