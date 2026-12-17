@@ -114,7 +114,7 @@ export function createPlayerModel(scene, hands) {
       const elbowRest = shoulder.clone().add(elbowOfs), wristRest = elbowRest.clone().add(wristOfs);
       // rest bend plane normal (the arm is slightly bent in the file) → keeps the elbow hinge consistent
       const restN = new THREE.Vector3().subVectors(wristRest, shoulder).cross(elbowOfs).normalize();
-      const hand = CONFIG.pawNew ? buildPaw(sx) : skinHand(src.getObjectByName('Hand_' + tag).geometry, mat, sx);
+      const hand = CONFIG.pawNew ? buildPaw(sx, src.getObjectByName('Hand_' + tag).geometry, mat) : skinHand(src.getObjectByName('Hand_' + tag).geometry, mat, sx);
       hand.matrixAutoUpdate = false; hand.frustumCulled = false;
       root.add(hand);
       arms.push({

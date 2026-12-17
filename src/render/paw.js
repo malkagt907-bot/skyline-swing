@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../config.js';
 
 const UP = new THREE.Vector3(0, -1, 0);
-const _qa = new THREE.Quaternion();
+const _qa = new THREE.Quaternion(), _uv = [0, 0];
 
 function roundedBox(w, h, d, r) {
   const g = new THREE.BoxGeometry(w, h, d, 6, 6, 6);
@@ -25,13 +25,39 @@ function roundedBox(w, h, d, r) {
 }
 
 // tag a part: rigid to one bone, one colour (or a colour function of the rest position)
-function part(g, bone, color) {
+// Texture: every paw vertex takes the texture spot (UV) of the nearest point of the same kind on the
+// model file's own paw (finger skin / palm skin / back-of-hand fur), so it wears the same painted look.
+let pools = null;
+function uvPools(src, sx) {
+  const p = src.attributes.position, uv = src.attributes.uv, out = [[], [], []];   // 0 fingers, 1 palm side, 2 back
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), X = x * sx;
+    const k = y < -0.125 ? 0 : X < -0.015 ? 1 : X > 0.0 ? 2 : -1;
+    if (k >= 0) out[k].push(x, y, z, uv.getX(i), uv.getY(i));
+  }
+  return out.map(centreUV);
+}
+// one clean texture spot per kind: the vertex closest to the middle (median) of that kind's UVs, so it
+// sits inside the painted area, away from the edges where other parts of the texture start
+function centreUV(a) {
+  const us = [], vs = [];
+  for (let j = 0; j < a.length; j += 5) { us.push(a[j + 3]); vs.push(a[j + 4]); }
+  us.sort((x, y) => x - y); vs.sort((x, y) => x - y);
+  const mu = us[us.length >> 1], mv = vs[vs.length >> 1];
+  let best = 1e9, bi = 0;
+  for (let j = 0; j < a.length; j += 5) { const d = (a[j + 3] - mu) ** 2 + (a[j + 4] - mv) ** 2; if (d < best) { best = d; bi = j; } }
+  return [a[bi + 3], a[bi + 4]];
+}
+function nearestUV(k, v, out) { out[0] = pools[k][0]; out[1] = pools[k][1]; }
+
+function part(g, bone, color, kind) {
   const n = g.attributes.position.count, col = new Float32Array(n * 3);
   const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), v = new THREE.Vector3(), c = new THREE.Color();
   for (let i = 0; i < n; i++) {
     v.fromBufferAttribute(g.attributes.position, i);
     (typeof color === 'function' ? color(v, c) : c.copy(color)).toArray(col, i * 3);
     si[i * 4] = bone; sw[i * 4] = 1;
+    if (pools && g.attributes.uv) { const k = kind(v); nearestUV(k, v, _uv); g.attributes.uv.setXY(i, _uv[0], _uv[1]); }
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
@@ -41,7 +67,8 @@ function part(g, bone, color) {
 }
 
 /** sx = 1 left, -1 right. Returns the paw mesh with .pose(index, fingers, thumb) (0 = open, 1 = closed). */
-export function buildPaw(sx) {
+export function buildPaw(sx, srcGeo = null, srcMat = null) {
+  pools = srcGeo && srcGeo.attributes.uv ? uvPools(srcGeo, sx) : null;
   const fur = new THREE.Color(CONFIG.pawFur), skin = new THREE.Color(CONFIG.pawSkin);
   const palmN = new THREE.Vector3(-sx, 0, 0);                    // palm faces this way
   const bones = [new THREE.Bone()];                               // 0 = palm (the wrist)
@@ -49,7 +76,8 @@ export function buildPaw(sx) {
   // palm: back of the hand fur, palm side skin (soft blend over the edge)
   const palm = roundedBox(0.054, 0.135, 0.098, 0.026);
   palm.translate(0, -0.06, 0.012);
-  parts.push(part(palm, 0, (v, c) => c.copy(fur).lerp(skin, THREE.MathUtils.smoothstep(-v.x * sx, -0.005, 0.02))));
+  parts.push(part(palm, 0, (v, c) => c.copy(fur).lerp(skin, THREE.MathUtils.smoothstep(-v.x * sx, -0.005, 0.02)),
+    (v) => (-v.x * sx > 0.006 ? 1 : 2)));
 
   // finger chains: base (hand space), rest direction, segment lengths, radii
   const S = CONFIG.pawFingerSize;
@@ -80,11 +108,12 @@ export function buildPaw(sx) {
       g.translate(0, -L / 2, 0);
       if (s === 1) g.translate(0, -ch.len[0] * S, 0);
       g.applyMatrix4(restM);
-      parts.push(part(g, s ? i2 : i1, skin));
+      parts.push(part(g, s ? i2 : i1, skin, () => 0));
     }
   }
   const geo = mergeGeometries(parts);
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  pools = null;
+  const mat = srcMat || new THREE.MeshLambertMaterial({ vertexColors: true });
   const mesh = new THREE.SkinnedMesh(geo, mat);
   mesh.add(bones[0]);
   mesh.updateMatrixWorld(true);
