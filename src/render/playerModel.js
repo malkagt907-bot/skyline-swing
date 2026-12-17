@@ -120,9 +120,10 @@ export function createPlayerModel(scene, hands) {
         side, sx, shoulder, L1: elbowOfs.length(), L2: wristOfs.length(),
         F1: restFrame(elbowOfs, restN), F2: restFrame(wristOfs, restN),
         d1: elbowOfs.clone().normalize(), d2: wristOfs.clone().normalize(),
-        upper: skinShoulder(src.getObjectByName('UpperArm_' + tag).geometry, mat, shoulder, elbowOfs, root), fore: take('Forearm_' + tag), gaunt: take('Gauntlet_' + tag), hand,
+        upper: skinShoulder(src.getObjectByName('UpperArm_' + tag).geometry, mat, shoulder, elbowOfs, root), fore: skinElbow(src.getObjectByName('Forearm_' + tag).geometry, mat, elbowRest, wristOfs, root), gaunt: take('Gauntlet_' + tag), hand,
         palm: new THREE.Vector3(PALM[0] * sx, PALM[1], PALM[2]),
         curl: { f: 0, i: 0, t: 0 },
+        elbowRest, shOfs: new THREE.Vector3(), foreM: new THREE.Matrix4(),
       });
     }
     ready = true;
@@ -181,7 +182,13 @@ export function createPlayerModel(scene, hands) {
       const hs = CONFIG.playerHandSize;
       _v.copy(a.palm).multiplyScalar(hs).applyQuaternion(_q);
       _W.x = _p.x - _v.x; _W.y = _p.y - _v.y; _W.z = _p.z - _v.z;
-      _S.x = a.shoulder.x; _S.y = a.shoulder.y; _S.z = a.shoulder.z;
+      // shoulder joint moves with the arm like a real one: lifts (shrug) when the arm goes up, comes forward
+      // when you reach forward, goes back when you pull back. Smoothed so it never jitters.
+      _v.set(_W.x - a.shoulder.x, _W.y - a.shoulder.y, _W.z - a.shoulder.z).normalize();
+      const [shUp, shFwd, shBack] = CONFIG.playerShoulderMove;
+      _v2.set(0, shUp * Math.max(0, _v.y + 0.2) / 1.2, _v.z > 0 ? shFwd * _v.z : shBack * _v.z);
+      a.shOfs.lerp(_v2, 1 - Math.exp(-dt * 18));
+      _S.x = a.shoulder.x + a.shOfs.x; _S.y = a.shoulder.y + a.shOfs.y; _S.z = a.shoulder.z + a.shOfs.z;
       _pole.x = a.sx * 0.6; _pole.y = -1; _pole.z = -0.5;           // elbow points out, down and back
       const armK = CONFIG.playerArmLength;                            // longer arms than the file (gorilla)
       solveArm(_S, _W, a.L1 * armK, a.L2 * armK, _pole, CONFIG.playerArmStretch, _ik);
@@ -216,28 +223,34 @@ export function createPlayerModel(scene, hands) {
       _qb.slerpQuaternions(_qid, _qa, CONFIG.playerShoulderFollow);
       const sb = shoulderBones[i];
       sb.matrix.makeTranslation(_S.x, _S.y, _S.z).multiply(_mr.makeRotationFromQuaternion(_qb))
-        .multiply(_m.makeTranslation(-_S.x, -_S.y, -_S.z));
+        .multiply(_m.makeTranslation(-a.shoulder.x, -a.shoulder.y, -a.shoulder.z));
       sb.matrixWorldNeedsUpdate = true;
       const ub0 = a.upper.skeleton.bones[0];
       ub0.matrix.copy(sb.matrix);
       ub0.matrixWorldNeedsUpdate = true;
       // upper arm = bone 1 of the shoulder skin (its top follows the shoulder bone, so no hard edge)
       const ub = a.upper.skeleton.bones[1];
-      boneMatrix(ub.matrix, a.shoulder, _d1.set(E.x - _S.x, E.y - _S.y, E.z - _S.z), _n1, a.F1, a.d1, a.L1);
+      boneMatrix(ub.matrix, _S, _d1.set(E.x - _S.x, E.y - _S.y, E.z - _S.z), _n1, a.F1, a.d1, a.L1);
       ub.matrix.multiply(_m.makeTranslation(-a.shoulder.x, -a.shoulder.y, -a.shoulder.z));
       ub.matrixWorldNeedsUpdate = true;
       _b1.set(E.x, E.y, E.z);
       // forearm + cuff: point elbow → wrist, and TWIST with the paw (turn the controller = the forearm
       // and cuff turn with it, like a real wrist). Hinge-roll and paw-roll are blended by playerForearmTwist.
-      boneMatrix(a.fore.matrix, _b1, _d1.set(_W.x - E.x, _W.y - E.y, _W.z - E.z), _n1, a.F2, a.d2, a.L2);
+      boneMatrix(a.foreM, _b1, _d1.set(_W.x - E.x, _W.y - E.y, _W.z - E.z), _n1, a.F2, a.d2, a.L2);
       _qk.setFromRotationMatrix(_mf.extractRotation(_m));            // hinge rotation (left in _m by boneMatrix)
       _qh.setFromUnitVectors(_a2, _d1).multiply(_q);                 // paw rotation, swung to point at the wrist
-      _qk.slerp(_qh, CONFIG.playerForearmTwist);
+      // a wrist bent far over gives no clear twist, so the forearm stops following it (no sudden flips)
+      _qk.slerp(_qh, CONFIG.playerForearmTwist * smooth(-0.2, 0.5, _a2.dot(_d1)));
       _mf.makeRotationFromQuaternion(_qk).multiply(_m2);             // rotation · (stretch + thickness)
-      a.fore.matrix.copy(_mf).setPosition(E.x, E.y, E.z);
-      a.gaunt.matrix.copy(a.fore.matrix);
+      a.foreM.copy(_mf).setPosition(E.x, E.y, E.z);
+      a.gaunt.matrix.copy(a.foreM);
+      // soft elbow: forearm skin = bone 0 (the upper arm, near the elbow) + bone 1 (the forearm)
+      const fb = a.fore.skeleton.bones;
+      fb[0].matrix.copy(ub.matrix); fb[1].matrix.copy(a.foreM).multiply(_m.makeTranslation(-a.elbowRest.x, -a.elbowRest.y, -a.elbowRest.z));
+      fb[0].matrixWorldNeedsUpdate = fb[1].matrixWorldNeedsUpdate = true;
+      a.upper.skeleton.bones[2].matrix.copy(fb[1].matrix); a.upper.skeleton.bones[2].matrixWorldNeedsUpdate = true;
       a.hand.matrix.compose(_v.set(_W.x, _W.y, _W.z), _q, _v2.set(hs, hs, hs));
-      a.fore.matrixWorldNeedsUpdate = a.gaunt.matrixWorldNeedsUpdate = a.hand.matrixWorldNeedsUpdate = true;
+      a.gaunt.matrixWorldNeedsUpdate = a.hand.matrixWorldNeedsUpdate = true;
       // 5) fingers: grip closes the hand, trigger bends the index (smoothed so tracking noise can't flick them)
       const k = 1 - Math.exp(-dt * 20);
       a.curl.f += (h.grip - a.curl.f) * k;
@@ -371,16 +384,44 @@ function shortBody(geo) {
 // instead of a rigid arm piece sticking out of the body with a hard edge.
 function skinShoulder(geo, mat, shoulder, elbowOfs, root) {
   const g = geo.clone();
-  const dir = elbowOfs.clone().normalize();
+  const dir = elbowOfs.clone().normalize(), L = elbowOfs.length();
   const pos = g.attributes.position, n = pos.count;
   const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
   for (let v = 0; v < n; v++) {
     const d = pos.getX(v) * dir.x + pos.getY(v) * dir.y + pos.getZ(v) * dir.z;   // distance down the arm
     const w = smooth(CONFIG.playerShoulderBlend[0], CONFIG.playerShoulderBlend[1], d);
-    si.set([0, 1, 0, 0], v * 4);
-    sw.set([1 - w, w, 0, 0], v * 4);
+    const wf = 0.5 * smooth(L - CONFIG.playerElbowBlend, L + 0.035, d);           // elbow end shares the forearm
+    si.set([0, 1, 2, 0], v * 4);
+    sw.set([1 - w, w - wf, wf, 0], v * 4);
   }
   g.translate(shoulder.x, shoulder.y, shoulder.z);
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  const b0 = new THREE.Bone(), b1 = new THREE.Bone(), b2 = new THREE.Bone();
+  b0.matrixAutoUpdate = b1.matrixAutoUpdate = b2.matrixAutoUpdate = false;
+  const mesh = new THREE.SkinnedMesh(g, mat);
+  mesh.frustumCulled = false;
+  mesh.add(b0, b1, b2);
+  root.add(mesh);
+  mesh.bind(new THREE.Skeleton([b0, b1, b2]));
+  return mesh;
+}
+
+// Forearm as a skinned mesh in model space: bone 0 = the upper arm, bone 1 = the forearm. Its elbow end
+// (first few cm) shares the upper arm's bone, so the elbow bends as one soft joint: the two arm pieces
+// never poke through each other.
+function skinElbow(geo, mat, elbowRest, wristOfs, root) {
+  const g = geo.clone();
+  const dir = wristOfs.clone().normalize();
+  const pos = g.attributes.position, n = pos.count;
+  const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+  for (let v = 0; v < n; v++) {
+    const d = pos.getX(v) * dir.x + pos.getY(v) * dir.y + pos.getZ(v) * dir.z;   // distance from the elbow
+    const wu = 0.5 * (1 - smooth(-0.025, CONFIG.playerElbowBlend, d));
+    si.set([0, 1, 0, 0], v * 4);
+    sw.set([wu, 1 - wu, 0, 0], v * 4);
+  }
+  g.translate(elbowRest.x, elbowRest.y, elbowRest.z);
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
   g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
   const b0 = new THREE.Bone(), b1 = new THREE.Bone();

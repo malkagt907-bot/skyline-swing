@@ -270,7 +270,9 @@ export const CONFIG = {
   playerArmLength: 1.1,    // arms this × longer than in the file (Gorilla Tag: long, but not too long)
   playerArmThickness: 1.0, // arms + wrist cuffs this × as thick as made (0.8 looked too thin on the Quest)
   playerArmBulk: 0.6,      // 0..1: how much thicker an arm gets when it is stretched longer (0 = stays thin, 1 = same shape)
-  playerShoulderFollow: 0.65,          // 0..1: how much the shoulder (muscle + top of the arm) turns with the arm
+  playerShoulderMove: [0.06, 0.04, 0.03], // m: shoulder lifts (arm up) / comes forward (reach) / goes back (pull back)
+  playerElbowBlend: 0.06,              // m: around the elbow the upper arm and forearm bend as one soft joint
+  playerShoulderFollow: 0.75,          // 0..1: how much the shoulder (muscle + top of the arm) turns with the arm
   playerShoulderZone: [0.17, 0.27],    // m from the body centre: from here the body's shoulder muscle starts to follow the arm
   playerShoulderBlend: [0.0, 0.08], // m down the upper arm: from here (stays on the body) to here (all arm) the shoulder bends softly
   playerWristStraight: 0,    // 0..1: how much the elbow follows the controller's angle (0 = only the paw bends at the wrist, like a real wrist / Gorilla Tag)
