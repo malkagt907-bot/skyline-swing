@@ -25,8 +25,7 @@ test('pullAim: a pull turns you where you pulled (side / up / down), speed kept'
 
 test('rope: a loose rope never yanks you down (v41 probe: 3 → 0), back pulls stay ≤ 9 (side webs circling)', () => {
   let back = 0, down = 0, street = 0;
-  const C = { ...CONFIG, features: { ...CONFIG.features, ropeSoftCatch: false } };   // (v45 soft catch: tests/v45.test.js)
-  for (const c of cases()) { const r = run(C, c); if (!r) continue; back += r.yankBack; down += r.yankDown; street += r.street; }
+  for (const c of cases()) { const r = run(CONFIG, c); if (!r) continue; back += r.yankBack; down += r.yankDown; street += r.street; }
   assert.ok(down === 0 && back <= 9 && street === 0, `back ${back} down ${down} street ${street}`);
 });
 

@@ -215,20 +215,6 @@ function swingPullStep(s, dt) {
 }
 
 /**
- * v45 pullBack (only for a web BEHIND you; every other pull keeps the v43 turn in handPullStep): share k of the part
- * of your velocity not along d is turned onto d. User:
- * "the web can pull you back, 360"): when you are moving AWAY from the pull (web behind you), the same share k of that
- * away-speed is also taken off — braked, NOT turned round — so a web behind you stops you and the push then takes you
- * back toward it (no 180° flip at full speed). Given front-loaded over T by handPullStep.
- */
-function aimTurn(v, dx, dy, dz, k, T, back) {
-  const al = v.x * dx + v.y * dy + v.z * dz, px = v.x - dx * al, py = v.y - dy * al, pz = v.z - dz * al, P = Math.hypot(px, py, pz);
-  const alNew = al * (1 - k) + P * Math.sqrt(1 - (1 - k) * (1 - k));   // away part braked (not flipped) + sideways part turned
-  const nx = dx * alNew + px * (1 - k), ny = dy * alNew + py * (1 - k), nz = dz * alNew + pz * (1 - k);
-  return { dx: nx - v.x, dy: ny - v.y, dz: nz - v.z, k, t: 0, T };
-}
-
-/**
  * v43 swingJump: let go of the web(s) (the normal release: lift when rising, boost) and launch. Direction = the way you
  * fly + swingJumpSteer × where you look (level) + swingJumpUp; swingJumpTurn of the off-direction part of your speed is
  * TURNED onto it (speed kept, like pullAim), then swingJumpBoost m/s is added, all front-loaded over swingJumpTime.
@@ -346,9 +332,7 @@ function doHandPull(s, i, back, both) {
   // is made or lost: the sideways part is TURNED onto the pull (your speed stays), then the push adds as before.
   if ((steer || (where && !rig.grounded && !middle)) && featureOn(cfg, 'pullAim')) {   // v44: also every air pull of pullWhere
     const v = rig.velocity, al = v.x * s.handPull.x + v.y * s.handPull.y + v.z * s.handPull.z;
-    s.handPull.aim = al < 0 && featureOn(cfg, 'pullBack')
-      ? aimTurn(v, s.handPull.x, s.handPull.y, s.handPull.z, cfg.pullAimTurn, cfg.pullAimTime, true)   // v45: web behind you
-      : { x: v.x - s.handPull.x * al, y: v.y - s.handPull.y * al, z: v.z - s.handPull.z * al, k: cfg.pullAimTurn, t: 0, T: cfg.pullAimTime };
+    s.handPull.aim = { x: v.x - s.handPull.x * al, y: v.y - s.handPull.y * al, z: v.z - s.handPull.z * al, k: cfg.pullAimTurn, t: 0, T: cfg.pullAimTime };
   }
   for (const k of both ? [i, 1 - i] : [i]) { copy(s.dropped[k], webs[k].visualAnchor); detachWeb(webs[k]); }
   s.dropEvent = both ? 2 : i;
@@ -392,8 +376,7 @@ function steerDir(s, i, both) {
     // never backward: a web you've already passed keeps its up/down and sideways part, not the "back" part
     // (bot: pulls at passed webs braked you, 28.4 → 25.3 m/s, and dropped you to the street)
     const tx = v.x / hv, tz = v.z / hv, al = fx * tx + fz * tz;
-    // v45 pullBack (user: "make sure the web can pull you back too — 360"): no "never backward" — a web behind you pulls you back
-    if (al < cfg.pullWebMinFwd && !featureOn(cfg, 'pullBack')) { fx += (cfg.pullWebMinFwd - al) * tx; fz += (cfg.pullWebMinFwd - al) * tz; fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl; }
+    if (al < cfg.pullWebMinFwd) { fx += (cfg.pullWebMinFwd - al) * tx; fz += (cfg.pullWebMinFwd - al) * tz; fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl; }
     up = cfg.pullWebUp; side = cfg.pullWebSteer;
   }
   let hx = -s.pvel[i].x, hy = -s.pvel[i].y, hz = -s.pvel[i].z;
@@ -546,15 +529,11 @@ function handPullStep(s, dt) {
   }
   if (p.aim && p.aim.t < p.aim.T) {                 // v43 pullAim: turn off the sideways part, front-loaded
     const q = p.aim, t1 = Math.min(q.T, q.t + dt), F = (u) => 1 - (1 - u) * (1 - u), f = q.k * (F(t1 / q.T) - F(q.t / q.T));
-    if (q.dx !== undefined) {                       // v45 pullBack (web behind you): the planned change, front-loaded
-      const g = f / q.k; q.t = t1; v.x += q.dx * g; v.y += q.dy * g; v.z += q.dz * g;
-    } else {
-      const s0 = Math.hypot(v.x, v.y, v.z);
-      q.t = t1; v.x -= q.x * f; v.y -= q.y * f; v.z -= q.z * f;
-      // TURNED, not braked: the speed taken off the sideways part goes along the pull (speed kept, none made)
-      const al = v.x * p.x + v.y * p.y + v.z * p.z, s1sq = v.x * v.x + v.y * v.y + v.z * v.z, add = Math.sqrt(Math.max(0, s0 * s0 - s1sq + al * al)) - al;
-      if (add > 0) { v.x += p.x * add; v.y += p.y * add; v.z += p.z * add; }
-    }
+    const s0 = Math.hypot(v.x, v.y, v.z);
+    q.t = t1; v.x -= q.x * f; v.y -= q.y * f; v.z -= q.z * f;
+    // TURNED, not braked: the speed taken off the sideways part goes along the pull (speed kept, none made)
+    const al = v.x * p.x + v.y * p.y + v.z * p.z, s1sq = v.x * v.x + v.y * v.y + v.z * v.z, add = Math.sqrt(Math.max(0, s0 * s0 - s1sq + al * al)) - al;
+    if (add > 0) { v.x += p.x * add; v.y += p.y * add; v.z += p.z * add; }
   }
   if (p.follow) {
     let a = 0;

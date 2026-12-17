@@ -37,10 +37,6 @@ export const CONFIG = {
                          //   your arm steers it (needs pullSteer on)
     swingNoBackCatch: true, // v41 (user): a loose rope that tightens again with the web spot behind / below you pays out
                          //   (goes loose) instead of yanking you back or down to the floor
-    swingPivotRope: true, // v45 (360° probe): a fast side web level with you no longer whips you round a pivot ~1.5 m away (8–15 g)
-    ropeSoftCatch: true, // v45 (360° probe): a rope catch no longer pins you dead in one frame — it gives as far as the soft stop needs
-    pullBack: true,      // v45 (user: "the web can pull you back too, 360, still and moving"): a pull at a web BEHIND you takes you
-                         //   back to it (v41's "never backward" off); your speed away from it is braked (not flipped), then the push
     pullWhere: true,     // v44 (PULL BUG video: on a roof, pulling at a lower roof / the street threw you forward + up): everywhere
                          //   on the map a pull goes TOWARD your web (down too); only swinging fast at a floor/roof web still skims
     swingJump: true,     // v43 (approved 2026-12-13): A / X in the air with a web on = let go + launch the way you fly, steered by
@@ -98,9 +94,6 @@ export const CONFIG = {
       ropeAheadTakeUpCos: 0.3,                      // web spot ahead (within ~72°): rope keeps following you in (no slack)
       ropeBackCatchMinSpeed: 5,                     // v42 (was swingTakeUpMinSpeed 6): a stray web behind you pays out from 5 m/s up
       ropeSlackBelowCos: 0.1 },                    // v43 (was ropeBackCatchCos 0.2): a loose rope going tight with the spot even a little below you pays out
-    ropeSoftCatch: { ropeCatchGive: 4.5, // v45: m — most a rope may give while it catches you (5 gave the swing bot a 5.2 g catch)
-      ropeKeepMinSwing: 2 },             // m/s: the catch keeps speed (ropeCatchKeep) only into a real swing this fast, not downward
-    swingPivotRope: { pivotMinRope: 9 },    // v45: m — a moved swing pivot / a rope following you in stays at least this long (probe: 9 best)
     pullWhere: { pullWhereSwingSpeed: 8,   // v44: m/s level — in the air faster than this, a floor/roof web pull still skims (v37)
       pullWhereUp: 0.1,                  // small lift added when the web spot is not below you
       pullWhereBelow: 0.15,              // the spot counts as BELOW you when its direction points down more than this (~9°)

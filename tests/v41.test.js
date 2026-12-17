@@ -8,10 +8,9 @@ import { steer } from './v40cases.mjs';
 const F = (o) => ({ ...CONFIG, features: { ...CONFIG.features, ...o } });
 
 test('v41 swingNoBackCatch: holding a web, a loose rope no longer yanks you backward or down', () => {
-  // (v45 ropeSoftCatch off on both sides: the soft catch on its own also ends the down-yanks — tests/v45.test.js)
-  const OFF = F({ swingNoBackCatch: false, ropeSoftCatch: false, swingPivotRope: false }), ON = F({ ropeSoftCatch: false });
+  const OFF = F({ swingNoBackCatch: false });
   const n = { back: [0, 0], down: [0, 0] };
-  for (const c of cases()) { const a = run(OFF, c), b = run(ON, c); if (!a) continue;
+  for (const c of cases()) { const a = run(OFF, c), b = run(CONFIG, c); if (!a) continue;
     if (a.yankBack) n.back[0]++; if (b.yankBack) n.back[1]++; if (a.yankDown) n.down[0]++; if (b.yankDown) n.down[1]++; }
   assert.ok(n.back[0] > 100 && n.back[1] < n.back[0] * 0.4, `pulled backward > 2 m: ${n.back[1]} (v40 ${n.back[0]})`);
   assert.ok(n.down[0] > 10 && n.down[1] <= 4, `yanked down: ${n.down[1]} (v40 ${n.down[0]})`);
