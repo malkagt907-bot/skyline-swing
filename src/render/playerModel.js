@@ -118,7 +118,8 @@ export function createPlayerModel(scene, hands) {
       const restN = new THREE.Vector3().subVectors(wristRest, shoulder).cross(elbowOfs).normalize();
       const hObj = src.getObjectByName('Hand_' + tag);
       const fileK = CONFIG.pawFileScale;   // the paw in the file = the code paw × this (your Blender version)
-      const hand = fileK ? rigPaw(hObj.geometry, new THREE.MeshLambertMaterial({ map: hObj.material.map }), sx, fileK)
+      const hand = CONFIG.pawFromFile && fileK ? rigPaw(hObj.geometry, new THREE.MeshLambertMaterial({ map: hObj.material.map }), sx, fileK)
+        : CONFIG.pawNew && fileK ? buildPaw(sx, hObj.geometry, new THREE.MeshLambertMaterial({ map: hObj.material.map }), fileK)
         : CONFIG.pawNew ? buildPaw(sx, hObj.geometry, mat) : skinHand(hObj.geometry, mat, sx);
       hand.matrixAutoUpdate = false; hand.frustumCulled = false;
       root.add(hand);
@@ -127,7 +128,7 @@ export function createPlayerModel(scene, hands) {
         F1: restFrame(elbowOfs, restN), F2: restFrame(wristOfs, restN),
         d1: elbowOfs.clone().normalize(), d2: wristOfs.clone().normalize(),
         upper: skinShoulder(src.getObjectByName('UpperArm_' + tag).geometry, mat, shoulder, elbowOfs, root), fore: skinElbow(src.getObjectByName('Forearm_' + tag).geometry, mat, elbowRest, wristOfs, root), gaunt: take('Gauntlet_' + tag), hand,
-        palm: new THREE.Vector3(PALM[0] * sx, PALM[1], PALM[2]).multiplyScalar(CONFIG.pawFileScale || 1),
+        palm: new THREE.Vector3(PALM[0] * sx, PALM[1], PALM[2]).multiplyScalar(CONFIG.pawFromFile ? CONFIG.pawFileScale : 1),
         curl: { f: 0, i: 0, t: 0 },
         elbowRest, shOfs: new THREE.Vector3(), foreM: new THREE.Matrix4(),
       });

@@ -177,9 +177,36 @@ export function rigPaw(geo, mat, sx, k) {
   return mesh;
 }
 
+// Wear the file paw's texture, cleanly: take one spot of its skin (the most palm-facing part) and one
+// of its fur (the most back-facing part), and give every triangle of this paw one of the two: palm side
+// + insides of the fingers = skin, back + outsides = fur. Whole triangles, so no stripes or patches.
+function spotUV(mesh, src, sx) {
+  const g0 = src.clone(); if (!g0.attributes.normal) g0.computeVertexNormals();
+  const n = g0.attributes.normal, u = g0.attributes.uv, palmN = new THREE.Vector3(-sx, 0, 0), v = new THREE.Vector3();
+  const ranked = [];
+  for (let i = 0; i < n.count; i++) ranked.push([v.fromBufferAttribute(n, i).dot(palmN), u.getX(i), u.getY(i)]);
+  ranked.sort((x, y) => y[0] - x[0]);
+  const pick = (list) => {                               // of the best 40, the one nearest their middle
+    const top = list.slice(0, 40), mu = top.reduce((s, x) => s + x[1], 0) / top.length, mv = top.reduce((s, x) => s + x[2], 0) / top.length;
+    let best = top[0], bd = 1e9;
+    for (const x of top) { const d = (x[1] - mu) ** 2 + (x[2] - mv) ** 2; if (d < bd) { bd = d; best = x; } }
+    return [best[1], best[2]];
+  };
+  const skin = pick(ranked), fur = pick(ranked.slice().reverse());
+  const g = mesh.geometry, p = g.attributes.position, uv = g.attributes.uv;
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3();
+  for (let t = 0; t < p.count; t += 3) {
+    A.fromBufferAttribute(p, t); B.fromBufferAttribute(p, t + 1); C.fromBufferAttribute(p, t + 2);
+    N.subVectors(C, B).cross(v.subVectors(A, B)).normalize();
+    const s = N.dot(palmN) > CONFIG.pawSkinSide ? skin : fur;
+    for (let j = 0; j < 3; j++) uv.setXY(t + j, s[0], s[1]);
+  }
+  uv.needsUpdate = true;
+}
+
 /** sx = 1 left, -1 right. Returns the paw mesh with .pose(index, fingers, thumb) (0 = open, 1 = closed). */
-export function buildPaw(sx, srcGeo = null, srcMat = null) {
-  pools = srcGeo && srcGeo.attributes.uv ? uvPools(srcGeo, sx) : null;
+export function buildPaw(sx, srcGeo = null, srcMat = null, fileK = 0) {
+  pools = srcGeo && srcGeo.attributes.uv && !fileK ? uvPools(srcGeo, sx) : null;
   const fur = new THREE.Color(CONFIG.pawFur), skin = new THREE.Color(CONFIG.pawSkin);
   const palmN = new THREE.Vector3(-sx, 0, 0);                    // palm faces this way
   const bones = [new THREE.Bone()];                               // 0 = palm (the wrist)
@@ -238,5 +265,6 @@ export function buildPaw(sx, srcGeo = null, srcMat = null) {
     set(fingers.thumb, 0.1 + t1 * thumb, 0.1 + t2 * thumb);
   };
   mesh.pose(0, 0, 0);
+  if (fileK && srcGeo && srcGeo.attributes.uv) spotUV(mesh, srcGeo, sx);
   return mesh;
 }
