@@ -266,3 +266,96 @@ export function buildPaw(sx, srcGeo = null, srcMat = null, fileK = 0) {
   if (fileK && srcMat && srcMat.map) patchUV(mesh, sx);
   return mesh;
 }
+
+// ---------------------------------------------------------------------------------------------------
+// SMOOTH PAW (v39-monkey20): same 4 fingers (index, middle, little + thumb, 2 joints each) and the same
+// bones/pose as above, but a rounder, tapered palm and smooth many-sided fingers, coloured per vertex
+// (fur on the back, skin on the palm and fingers, soft blend between them) times a small tiling fur
+// noise texture. No texture atlas, so no stripes or blocks, and the colours come from the arm itself.
+let _noise = null;
+function furNoise() {
+  if (_noise) return _noise;
+  const N = 128, c = document.createElement('canvas'); c.width = c.height = N;
+  const x = c.getContext('2d'), img = x.createImageData(N, N);
+  const grid = (G, seed) => { const a = []; let s = seed; for (let i = 0; i < G * G; i++) { s = (s * 16807) % 2147483647; a.push(s / 2147483647); } return a; };
+  const g1 = grid(16, 7), g2 = grid(32, 11);
+  const val = (g, G, u, v) => {                          // smooth, wraps at the edges (tiles seamlessly)
+    const fx = u * G, fy = v * G, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+    const at = (i, j) => g[((j % G + G) % G) * G + ((i % G + G) % G)];
+    const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+    return (at(x0, y0) * (1 - sx) + at(x0 + 1, y0) * sx) * (1 - sy) + (at(x0, y0 + 1) * (1 - sx) + at(x0 + 1, y0 + 1) * sx) * sy;
+  };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const n = 0.65 * val(g1, 16, i / N, j / N) + 0.35 * val(g2, 32, i / N, j / N);
+    const l = Math.round(255 * (0.84 + 0.16 * n));
+    const k = (j * N + i) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = l; img.data[k + 3] = 255;
+  }
+  x.putImageData(img, 0, 0);
+  _noise = new THREE.CanvasTexture(c);
+  _noise.wrapS = _noise.wrapT = THREE.RepeatWrapping;
+  _noise.colorSpace = THREE.SRGBColorSpace;
+  return _noise;
+}
+
+function smoothPart(g, bone, colorAt) {
+  g = g.index ? g.toNonIndexed() : g;
+  const p = g.attributes.position, nrm = g.attributes.normal, n = p.count;
+  const col = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+  const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), v = new THREE.Vector3(), nn = new THREE.Vector3(), c = new THREE.Color();
+  const T = CONFIG.pawFurTile;
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(p, i); nn.fromBufferAttribute(nrm, i);
+    colorAt(v, nn, c).toArray(col, i * 3);
+    uv[i * 2] = (v.z + 0.6 * v.x) * T; uv[i * 2 + 1] = v.y * T;   // continuous → no seams inside a piece
+    si[i * 4] = bone; sw[i * 4] = 1;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  return g;
+}
+
+/** colors = { fur, skin } (THREE.Color, linear). Returns the paw mesh with .pose(index, fingers, thumb). */
+export function buildSmoothPaw(sx, colors) {
+  const fur = colors.fur, skin = colors.skin, mix = new THREE.Color();
+  const palmN = new THREE.Vector3(-sx, 0, 0), ss = THREE.MathUtils.smoothstep;
+  const rig = makeRig(sx, 1);
+  const parts = [];
+  // palm: rounded, a bit narrower and thicker at the wrist, wider and flatter at the knuckles
+  const palm = roundedBox(0.056, 0.14, 0.1, 0.027);
+  { const p = palm.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const t = ss(-p.getY(i), -0.07, 0.07);               // 0 at the wrist end → 1 at the knuckles
+      p.setX(i, p.getX(i) * THREE.MathUtils.lerp(1.06, 0.9, t));
+      p.setZ(i, p.getZ(i) * THREE.MathUtils.lerp(0.86, 1.04, t));
+    }
+    palm.computeVertexNormals(); }
+  palm.translate(0, -0.062, 0.012);
+  parts.push(smoothPart(palm, 0, (v, n, c) => c.copy(fur).lerp(skin, ss(n.dot(palmN), -0.05, 0.55))));
+  // fingers: smooth tapered capsules; the back of the first segment keeps a little fur
+  for (const f of Object.values(rig.fingers)) {
+    const ch = f.ch, restM = new THREE.Matrix4().compose(new THREE.Vector3(...ch.base), f.q0, new THREE.Vector3(1, 1, 1));
+    for (let s = 0; s < 2; s++) {
+      const L = ch.len[s], r = ch.r[s] * CONFIG.pawFingerThick;
+      const g = new THREE.CapsuleGeometry(r, L, 5, 12);
+      g.translate(0, -L / 2, 0);
+      if (s === 1) g.translate(0, -ch.len[0], 0);
+      g.applyMatrix4(restM);
+      const back = s ? 0.25 : 0.6;
+      parts.push(smoothPart(g, s ? f.i2 : f.i1, (v, n, c) => c.copy(skin).lerp(fur, back * (1 - ss(n.dot(palmN), -0.35, 0.25)))));
+    }
+  }
+  const geo = mergeGeometries(parts);
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: furNoise() });
+  const mesh = new THREE.SkinnedMesh(geo, mat);
+  mesh.add(rig.bones[0]);
+  rig.pose(0, 0, 0);                                    // bind at rest (straight), like the old paw
+  for (const f of Object.values(rig.fingers)) { f.b1.quaternion.copy(f.q0); f.b2.quaternion.identity(); }
+  mesh.updateMatrixWorld(true);
+  mesh.bind(new THREE.Skeleton(rig.bones));
+  mesh.frustumCulled = false;
+  mesh.pose = rig.pose;
+  mesh.pose(0, 0, 0);
+  return mesh;
+}

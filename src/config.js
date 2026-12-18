@@ -277,7 +277,10 @@ export const CONFIG = {
   playerShoulderBlend: [0.0, 0.08], // m down the upper arm: from here (stays on the body) to here (all arm) the shoulder bends softly
   playerWristStraight: 0,    // 0..1: how much the elbow follows the controller's angle (0 = only the paw bends at the wrist, like a real wrist / Gorilla Tag)
   playerForearmTwist: 0.6,   // 0..1: how much the forearm + cuff roll with the paw when you turn your wrist (bending never moves the arm)
-  playerHandSize: 0.85,
+  playerHandSize: 0.95,     // paw size × (0.85 looked a bit small next to the arm, the file's 1.19 too big)
+  pawSmooth: true,           // the smooth rebuilt paw (v39-monkey20); false = the earlier paws
+  pawFingerThick: 1.1,       // finger thickness ×
+  pawFurTile: 7,             // fur pattern repeats per metre (bigger = finer fur)
   pawSkinSide: 0.25,
   pawFurUV: [0.01, 0.25, 0.2, 0.38],   // where the clean fur patch is in the paw texture (u0, v0, u1, v1)
   pawSkinUV: [0.25, 0.26, 0.37, 0.42], // where the clean skin patch is         // how much a part must face the palm side to be skin (else fur)

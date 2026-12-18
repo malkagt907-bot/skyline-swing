@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CONFIG } from '../config.js';
 import { solveArm, followYaw } from './armIK.js';
-import { buildPaw, rigPaw } from './paw.js';
+import { buildPaw, rigPaw, buildSmoothPaw } from './paw.js';
 
 // --- Facts about the model file (model space: meters, faces +Z, the monkey's LEFT arm is at +X) ---
 const SHOULDER = [0.25, 0.45, 0];                 // Body 0.315 + UpperArm 0.135
@@ -109,7 +109,7 @@ export function createPlayerModel(scene, hands) {
       eyes.push({ mesh: m });
     }
 
-    let pawMat = null;
+    let pawMat = null, pawCol = null;
     for (const [side, sx, tag] of [['left', 1, 'L'], ['right', -1, 'R']]) {
       const shoulder = new THREE.Vector3(SHOULDER[0] * sx, SHOULDER[1], SHOULDER[2]);
       const elbowOfs = new THREE.Vector3(ELBOW_OFS[0] * sx, ELBOW_OFS[1], ELBOW_OFS[2]);
@@ -119,7 +119,8 @@ export function createPlayerModel(scene, hands) {
       const restN = new THREE.Vector3().subVectors(wristRest, shoulder).cross(elbowOfs).normalize();
       const hObj = src.getObjectByName('Hand_' + tag);
       const fileK = CONFIG.pawFileScale;   // the paw in the file = the code paw × this (your Blender version)
-      const hand = CONFIG.pawFromFile && fileK ? rigPaw(hObj.geometry, new THREE.MeshLambertMaterial({ map: hObj.material.map }), sx, fileK)
+      const hand = CONFIG.pawSmooth ? buildSmoothPaw(sx, pawCol || (pawCol = pawColors(hObj.material.map, map, src.getObjectByName('UpperArm_' + tag).geometry)))
+        : CONFIG.pawFromFile && fileK ? rigPaw(hObj.geometry, new THREE.MeshLambertMaterial({ map: hObj.material.map }), sx, fileK)
         : CONFIG.pawNew && fileK ? buildPaw(sx, hObj.geometry, pawMat || (pawMat = matchedPawMat(hObj.material.map, map, src.getObjectByName('UpperArm_' + tag).geometry)), fileK)
         : CONFIG.pawNew ? buildPaw(sx, hObj.geometry, mat) : skinHand(hObj.geometry, mat, sx);
       hand.matrixAutoUpdate = false; hand.frustumCulled = false;
@@ -273,6 +274,33 @@ export function createPlayerModel(scene, hands) {
   }
 
   return { root, setGrip, update, get ready() { return ready; } };
+}
+
+// Paw colours for the smooth paw: fur = the average arm fur in the body texture, skin = the skin
+// patch of your paw texture, brightened the same way (so both sit right next to the arm).
+function pawColors(pawMap, bodyMap, armGeo) {
+  const out = { fur: new THREE.Color(CONFIG.pawFur), skin: new THREE.Color(CONFIG.pawSkin) };
+  try {
+    const avg = (img, pick) => {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, img.width, img.height).data, s = [0, 0, 0]; let n = 0;
+      pick((u, v) => { const i = ((Math.min(img.height - 1, v * img.height | 0)) * img.width + Math.min(img.width - 1, u * img.width | 0)) * 4; s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; n++; });
+      return s.map((q) => q / Math.max(1, n) / 255);
+    };
+    const patch = (img, R) => avg(img, (f) => { for (let a = 0; a < 20; a++) for (let b = 0; b < 20; b++) f(R[0] + (R[2] - R[0]) * a / 20, R[1] + (R[3] - R[1]) * b / 20); });
+    const uv = armGeo.attributes.uv;
+    const arm = avg(bodyMap.image, (f) => { for (let i = 0; i < uv.count; i++) f(uv.getX(i), uv.getY(i)); });
+    out.fur.setRGB(arm[0], arm[1], arm[2], THREE.SRGBColorSpace);
+    if (pawMap && pawMap.image) {
+      const fur = patch(pawMap.image, CONFIG.pawFurUV), skin = patch(pawMap.image, CONFIG.pawSkinUV);
+      const k = (arm[0] + arm[1] + arm[2]) / Math.max(1e-3, fur[0] + fur[1] + fur[2]);
+      out.skin.setRGB(...skin.map((q) => Math.min(1, q * k)), THREE.SRGBColorSpace);
+    }
+  } catch (e) { console.warn('paw colours: using defaults', e); }
+  const lift = 1 / 0.92;                                  // the fur noise darkens by ~8% on average
+  out.fur.multiplyScalar(lift); out.skin.multiplyScalar(lift);
+  return out;
 }
 
 // Paw material: your paw texture, tinted so its fur has the same colour as the arm fur in the body
