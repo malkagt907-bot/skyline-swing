@@ -820,3 +820,17 @@ Why my earlier 360 test missed it: it measured only the end heading, never wheth
   76 of 228 cuts still fail.
 - Tried and dropped: swing direction following the turn (stuck 14/300), raised swing point (back-pulls 3 → 24+, 4.6 g).
 - tests/v41 and v42: their "before" configs now also turn swingAim off (they compare old behaviour). Not tested in a headset.
+
+## v49 (2026-12-20) — bug hunt: 5 movement bugs (switch swingClose + plain fixes)
+User (Quest, v48): "really improved / really good, still some tiny bugs: relook at the code and the movement, search and fix". New probe: `node tests/playFuzz.mjs`
+(random play: both hands, old web still held, every direction, pulls, jumps; city grid + test map). Its "stuck" ignores a planted hand.
+1. Pull against the way you fly flipped your speed round in ONE step (17 up → 17 down, 86 g): sign error in the v43 pullAim speed-keeping (− al → − |al|).
+2. Web on a wall a few metres away = hidden 1.5–4 m rope: dead at once, whip (up to 33 g at 27 m/s). swingClose: at least swingMinLength 10 m
+   (cut/drift 6 m, or v²/45 at speed), lengthened the way you aimed, not into the street; only above 5 m/s; not a wall straight ahead.
+3. Web behind you stopped your body in one frame while the speed still ran: the rope now gives up to swingBackGive 6 m while it brakes.
+4. Grip did nothing on a loose web, and above 6 m/s reeled to the hidden swing point. Now always to the real web spot (after 2.5 s: 48 / 19.6 m away → 3.6 m).
+5. Respawn did not cancel a pull / jump in progress (resetMotion).
+- Measured with swingClose off → on (1200 random runs, ~16 000 webs): dead at once 1002 → ~600, one-frame body stops 457 → ~80, jolts > 10 g 63 → 35,
+  loose falls 209 → 136. Unchanged: straight swing bot, corner stress 5/300, look-back turns 87/147. Cuts 152 → 156 of 228.
+- Not better: street touches 263 → ~285, stuck 44 → ~53 (1200 runs), webs behind you while falling sink ~0.6 m more. 72 of 228 cuts still fail.
+- v41 / v48 tests: their "before" configs also turn swingClose off. Not tested in a headset.

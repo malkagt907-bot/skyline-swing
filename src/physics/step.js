@@ -532,7 +532,7 @@ function handPullStep(s, dt) {
     const s0 = Math.hypot(v.x, v.y, v.z);
     q.t = t1; v.x -= q.x * f; v.y -= q.y * f; v.z -= q.z * f;
     // TURNED, not braked: the speed taken off the sideways part goes along the pull (speed kept, none made)
-    const al = v.x * p.x + v.y * p.y + v.z * p.z, s1sq = v.x * v.x + v.y * v.y + v.z * v.z, add = Math.sqrt(Math.max(0, s0 * s0 - s1sq + al * al)) - al;
+    const al = v.x * p.x + v.y * p.y + v.z * p.z, s1sq = v.x * v.x + v.y * v.y + v.z * v.z, add = Math.sqrt(Math.max(0, s0 * s0 - s1sq + al * al)) - Math.abs(al);   // v49: |al| — flying AWAY from the pull, −al added 2 × your speed: you were flipped round in one step (86 g)
     if (add > 0) { v.x += p.x * add; v.y += p.y * add; v.z += p.z * add; }
   }
   if (p.follow) {
@@ -585,6 +585,13 @@ function doZip(s, i, back, both) {
   s.zipGhostT = Math.min(t, cfg.zipHandGhostTime);
   detachWeb(webs[i]); if (both) detachWeb(webs[1 - i]);
   s.zipEvent = both ? 2 : i;
+}
+
+/** v49: forget every push in progress (respawn): a pull, throw, jump or climb no longer carries on at the spawn. */
+export function resetMotion(s) {
+  s.zip = s.swingPull = s.handPull = s.climbOver = s.zipArrive = null;
+  s.zipPending = -1; s.zipGhostT = 0; s.webMode = false; s.ppk[0] = s.ppk[1] = 0;
+  s.rig.boostLeft = 0; s.rig.liftLeft = 0; s.rig.webPulling = false;
 }
 
 export function physicsStep(s, dt) {

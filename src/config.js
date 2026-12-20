@@ -23,6 +23,8 @@ export const CONFIG = {
                          //   little (it aimed flat or down into the ground before)
     streetStart: true,   // v38 (bug video): low in the street and moving even slowly, a web held high on a wall lifts you into a
                          //   swing along the street (before: below 3 m/s nothing happened, you stayed on the floor)
+    swingClose: true,    // v49 (bug hunt): a web on a wall only a few metres away no longer gives a hidden 1.5-4 m rope (jerk, dead
+                         //   rope, stuck): the swing point sits farther out the same way you aimed
     swingAim: true,      // v48 (user: 360 — rope there but dead, pulled me down; cut rope too long): look + hand decide the turn,
                          //   a turning swing never goes dead, the rope length fits (not tiny beside a wall, short in a cut)
     swingCorner: true,   // v47 (user: drift round a building — BattleGlide free play): web the wall beside you near its corner = swing round it
@@ -121,6 +123,11 @@ export const CONFIG = {
       swingThroughPast: 1.5 },           // m: …only once you are at least this far ahead of the swing point (went through the bottom)
     streetStart: { streetStartMinSpeed: 0.5,   // v38: m/s — moving faster than this low in the street = a high web lifts you
       streetStartAbove: 2 },             // v38: …when the web is at least this much higher than the swing's lowest point
+    swingClose: { swingMinLength: 10,    // v49: m — a swing rope shot while moving is at least this long…
+      swingMinLengthTurn: 6,             // m: …in a cut / drift (shorter = sharper)…
+      swingMinLengthDecel: 45,           // m/s²: …and long enough for your speed that the swing presses you less than this (~4.5 g)
+      swingBackGive: 6,                  // m: a web behind you gives while it stops you (no one-frame stop)
+      swingMinLengthSpeed: 5 },          // m/s: …when you move faster than this (slower: the rope goes to the real spot)
     swingAim: { swingAimMinLook: 10,     // v48: degrees — looking at least this much to the web's side, your hand's aim counts in the turn too
       swingAimLook: 30,        // v48: degrees — looking at least this much toward a web beside/behind you = on purpose
       swingAimCorner: 2,                 // m: a cut needs the corner within (your distance to that wall + this) past the web spot

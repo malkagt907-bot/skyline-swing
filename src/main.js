@@ -9,7 +9,7 @@ import { featureOn } from './physics/features.js';
 import { setupXR } from './xr.js';
 import { createGrid, raycast } from './physics/collision.js';
 import { createWeb, attachWeb, detachWeb, releaseWeb, findWebTarget } from './physics/web.js';
-import { createSimState, runFrame } from './physics/step.js';
+import { createSimState, resetMotion, runFrame } from './physics/step.js';
 import { v3, len } from './physics/vec.js';
 import { arenaBoxes } from './world/arenaLayout.js';
 import { buildArena } from './world/arena.js';
@@ -93,7 +93,7 @@ function respawn() {
   respawnRig(rig, CONFIG.spawn, hands);
   resetGorillaState(sim.gorilla);
   webs.forEach(detachWeb);
-  rig.boostLeft = 0; rig.liftLeft = 0;   // a release boost / lift in progress does not carry over
+  resetMotion(sim);   // a pull, jump, release boost / lift in progress does not carry over
 }
 
 // --- Sound (browsers only allow it after a press) ---

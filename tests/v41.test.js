@@ -8,7 +8,7 @@ import { steer } from './v40cases.mjs';
 const F = (o) => ({ ...CONFIG, features: { ...CONFIG.features, ...o } });
 
 test('v41 swingNoBackCatch: holding a web, a loose rope no longer yanks you backward or down', () => {
-  const OFF = F({ swingNoBackCatch: false, swingAim: false });
+  const OFF = F({ swingNoBackCatch: false, swingAim: false, swingClose: false });
   const n = { back: [0, 0], down: [0, 0] };
   for (const c of cases()) { const a = run(OFF, c), b = run(CONFIG, c); if (!a) continue;
     if (a.yankBack) n.back[0]++; if (b.yankBack) n.back[1]++; if (a.yankDown) n.down[0]++; if (b.yankDown) n.down[1]++; }
