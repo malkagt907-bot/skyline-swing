@@ -37,8 +37,8 @@ export function handD(x, y, z) {
   let d = Math.hypot(qx, qy, qz) - 0.0185;
   // wrist + forearm end: as thick as the arm, slightly flattened at the wrist
   const n = step(0.045, -0.005, y), ty = Math.max(y + 0.012, 0) - Math.max(y - 0.07, 0);
-  const ex = x / (1 - 0.36 * n), ez = (z - 0.004 * n) / (1 - 0.2 * n);
-  d = smin(d, (Math.hypot(ex, y + 0.012 - ty, ez) - 0.047) * 0.75, 0.03);
+  const ex = x / (1 - 0.2 * n), ez = (z - 0.004 * n) / (1 - 0.07 * n);
+  d = smin(d, (Math.hypot(ex, y + 0.012 - ty, ez) - 0.047) * 0.85, 0.035);
   d = smin(d, ball(x, y, z, -0.0135, -0.042, 0.0345, 0.0155, 0.033, 0.0165), 0.015);    // thumb muscle
   d = smin(d, ball(x, y, z, -0.0125, -0.046, -0.021, 0.0125, 0.036, 0.0125), 0.013);    // outer palm pad
   d = smin(d, ball(x, y, z, -0.0115, -0.094, 0.009, 0.0105, 0.0105, 0.038), 0.01);    // pad under the fingers
