@@ -277,9 +277,10 @@ export const CONFIG = {
   playerShoulderBlend: [0.0, 0.08], // m down the upper arm: from here (stays on the body) to here (all arm) the shoulder bends softly
   playerWristStraight: 0,    // 0..1: how much the elbow follows the controller's angle (0 = only the paw bends at the wrist, like a real wrist / Gorilla Tag)
   playerForearmTwist: 0.6,   // 0..1: how much the forearm + cuff roll with the paw when you turn your wrist (bending never moves the arm)
-  playerHandSize: 0.95,     // paw size × (0.85 looked a bit small next to the arm, the file's 1.19 too big)
+  playerHandSize: 1.0,      // hand size × (1 = as wide as the hand in the original model)
   handSculpt: true,          // the one-piece sculpted hand (v39-monkey22); false = the smooth paw made of parts
-  handOpen: { index: [0.1, 0.2, 0.15], middle: [0.17, 0.26, 0.18], pinky: [0.24, 0.3, 0.2], thumb: [0.05, 0.12, 0.12] },  // rad per joint, relaxed
+  handSkin: 0xb27f69,        // hand skin = the skin colour of the original hand and face
+  handOpen: { index: [0.14, 0.28, 0.2], middle: [0.2, 0.34, 0.24], pinky: [0.26, 0.38, 0.26], thumb: [0.05, 0.15, 0.15] },  // rad per joint, relaxed
   handClosed: { index: [1.25, 1.5, 0.85], middle: [1.3, 1.5, 0.85], pinky: [1.35, 1.5, 0.85], thumb: [0.95, 0.7, 0.75] },   // rad per joint, fist
   pawSmooth: true,           // the smooth rebuilt paw (v39-monkey20); false = the earlier paws
   pawWristBend: [-0.035, 0.016], // m: the wrist skin bends softly between here (all paw) and here (all forearm)

@@ -5,10 +5,10 @@
 
 // base, direction, 3 bone lengths, radius at base → tip
 export const FINGERS = {
-  index:  { base: [0.002, -0.1, 0.045], dir: [0, -1, 0.13], len: [0.042, 0.03, 0.022], r: [0.0192, 0.0162] },
-  middle: { base: [0.005, -0.106, 0.0085], dir: [0, -1, 0.0], len: [0.046, 0.033, 0.024], r: [0.0198, 0.0167] },
-  pinky:  { base: [0.002, -0.097, -0.0275], dir: [0, -1, -0.15], len: [0.037, 0.026, 0.02], r: [0.018, 0.0152] },
-  thumb:  { base: [-0.014, -0.042, 0.04], dir: [-0.38, -0.66, 0.65], len: [0.034, 0.028, 0.02], r: [0.0215, 0.0175] },
+  index:  { base: [0.004, -0.1, 0.05], dir: [0, -1, 0.1], len: [0.041, 0.03, 0.022], r: [0.0215, 0.0178] },
+  middle: { base: [0.007, -0.106, 0.0095], dir: [0, -1, 0.0], len: [0.045, 0.033, 0.024], r: [0.022, 0.0182] },
+  pinky:  { base: [0.004, -0.097, -0.031], dir: [0, -1, -0.12], len: [0.037, 0.027, 0.02], r: [0.0202, 0.0168] },
+  thumb:  { base: [-0.014, -0.04, 0.044], dir: [-0.4, -0.7, 0.59], len: [0.034, 0.028, 0.02], r: [0.0232, 0.0188] },
 };
 const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]); return [a[0] / l, a[1] / l, a[2] / l]; };
 for (const f of Object.values(FINGERS)) { f.dir = unit(f.dir); f.total = f.len[0] + f.len[1] + f.len[2]; }
@@ -32,16 +32,16 @@ function fingerD(f, x, y, z) {
 /** Signed distance to the hand (negative = inside). */
 export function handD(x, y, z) {
   // palm: a rounded slab, a little wider at the knuckles
-  const w = 0.034 + 0.011 * step(-0.03, -0.095, y);
-  const qx = Math.max(Math.abs(x - 0.002) - 0.008, 0), qy = Math.max(Math.abs(y + 0.058) - 0.036, 0), qz = Math.max(Math.abs(z - 0.01) - (w - 0.016), 0);
+  const w = 0.04 + 0.013 * step(-0.03, -0.095, y);
+  const qx = Math.max(Math.abs(x - 0.002) - 0.011, 0), qy = Math.max(Math.abs(y + 0.058) - 0.036, 0), qz = Math.max(Math.abs(z - 0.01) - (w - 0.016), 0);
   let d = Math.hypot(qx, qy, qz) - 0.0195;
   // wrist + forearm end: as thick as the arm, slightly flattened at the wrist
   const n = step(0.045, -0.005, y), ty = Math.max(y + 0.012, 0) - Math.max(y - 0.07, 0);
   const ex = x / (1 - 0.2 * n), ez = (z - 0.004 * n) / (1 - 0.07 * n);
-  d = smin(d, (Math.hypot(ex, y + 0.012 - ty, ez) - 0.0435) * 0.85, 0.035);
-  d = smin(d, ball(x, y, z, -0.015, -0.042, 0.036, 0.017, 0.032, 0.019), 0.022);    // thumb muscle
-  d = smin(d, ball(x, y, z, -0.014, -0.048, -0.018, 0.013, 0.034, 0.014), 0.02);    // outer palm pad
-  d = smin(d, ball(x, y, z, -0.014, -0.092, 0.012, 0.011, 0.012, 0.036), 0.016);    // pad under the fingers
+  d = smin(d, (Math.hypot(ex, y + 0.012 - ty, ez) - 0.047) * 0.85, 0.035);
+  d = smin(d, ball(x, y, z, -0.018, -0.042, 0.04, 0.018, 0.034, 0.021), 0.022);    // thumb muscle
+  d = smin(d, ball(x, y, z, -0.017, -0.048, -0.024, 0.014, 0.036, 0.016), 0.02);    // outer palm pad
+  d = smin(d, ball(x, y, z, -0.017, -0.094, 0.011, 0.012, 0.013, 0.043), 0.016);    // pad under the fingers
   let fing = 1;
   for (const k in FINGERS) {
     const f = FINGERS[k], fd = fingerD(f, x, y, z);
@@ -69,7 +69,7 @@ export function weights(x, y, z, bend) {
 
 /** Mesh of the hand up to y = top (the rest is hidden in the cuff), made with surface nets: { pos, nrm, idx, ao } — shared points, smooth normals, soft shading in gaps. */
 export function sculptHand(h = 0.006, top = 0.04) {
-  const lo = [-0.084, -0.24, -0.07], n = [Math.ceil(0.146 / h), Math.ceil(0.31 / h), Math.ceil(0.194 / h)];   // box round the hand
+  const lo = [-0.09, -0.246, -0.078], n = [Math.ceil(0.156 / h), Math.ceil(0.316 / h), Math.ceil(0.206 / h)];   // box round the hand
   const [nx, ny, nz] = n, at = (i, j, k) => i + nx * (j + ny * k);
   const D = new Float32Array(nx * ny * nz);
   for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) D[at(i, j, k)] = handD(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);

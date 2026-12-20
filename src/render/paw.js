@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../config.js';
-import { FINGERS, sculptHand, weights } from './handSculpt.js';
+import { FINGERS, handD, sculptHand, weights } from './handSculpt.js';
 
 const UP = new THREE.Vector3(0, -1, 0);
 const _qa = new THREE.Quaternion(), _uv = [0, 0];
@@ -401,35 +401,119 @@ export function buildSmoothPaw(sx, colors) {
 // ---------------------------------------------------------------------------------------------------
 // SCULPTED HAND (v39-monkey22): one continuous hand (handSculpt.js) with 3 joints per finger. Fur on the
 // back and wrist, skin on the palm and fingers, soft shading in the gaps. Same 4 fingers.
-let _sculpt = null;                                       // made once, mirrored for the right hand
+let _sculpt = null, _skinTex = null;                      // made once, mirrored / shared for the right hand
+const TEX_TOP = 0.045, TEX_LEN = 0.15;                    // the painted texture covers y = +4.5 cm … -10.5 cm (below: plain skin)
+// where the wrist fur ends: short on the palm side, longer on the back of the hand (A = angle round the hand, 0 = back)
+const furEdge = (A) => -0.016 - 0.034 * Math.max(0, Math.cos(A)) ** 1.5;
+function handTexture(fur, skin) {
+  if (_skinTex) return _skinTex;
+  const N = 512, c = document.createElement('canvas'); c.width = c.height = N;
+  const x = c.getContext('2d'); let seed = 5;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const css = (col, k) => { const q = col.clone().convertLinearToSRGB(); return 'rgb(' + [q.r, q.g, q.b].map((v) => Math.round(Math.min(1, v * k) * 255)).join(',') + ')'; };
+  x.fillStyle = css(skin, 1); x.fillRect(0, 0, N, N);
+  for (let i = 0; i < 260; i++) {                         // very soft blotches, like the face skin
+    const px = rnd() * N, py = rnd() * N * 0.86, r = 14 + rnd() * 34;
+    for (const ox of [-N, 0, N]) {
+      const gr = x.createRadialGradient(px + ox, py, 0, px + ox, py, r), k = rnd() < 0.5 ? '255,214,190' : '90,45,30';
+      gr.addColorStop(0, 'rgba(' + k + ',0.05)'); gr.addColorStop(1, 'rgba(' + k + ',0)');
+      x.fillStyle = gr; x.fillRect(px + ox - r, py - r, r * 2, r * 2);
+    }
+  }
+  // fur: overlapping strokes pointing to the fingers, from its ragged edge up to the cuff
+  const yPx = (y) => (TEX_TOP - y) / TEX_LEN * N, rows = 46, per = 120;
+  for (let r = 0; r < rows; r++) for (let i = 0; i < per; i++) {
+    const u = (i + rnd()) / per, A = u * Math.PI * 2, e = furEdge(A), t = r / (rows - 1);
+    const tipY = e + (TEX_TOP - e) * t + (rnd() - 0.5) * (t < 0.08 ? 0.014 : 0.006), len = 0.012 + rnd() * 0.01;
+    const px = u * N, lean = (rnd() - 0.5) * 9, w = 1.8 + rnd() * 2.2, y1 = yPx(tipY), y0 = yPx(tipY + len);
+    x.fillStyle = css(fur, 0.9 + rnd() * 0.2);
+    for (const ox of [-N, 0, N]) {
+      x.beginPath(); x.moveTo(px + ox - w, y0); x.quadraticCurveTo(px + ox - w * 0.7, (y0 + y1) / 2, px + ox + lean, y1);
+      x.quadraticCurveTo(px + ox + w * 0.9, (y0 + y1) / 2, px + ox + w, y0); x.fill();
+    }
+  }
+  _skinTex = new THREE.CanvasTexture(c);
+  _skinTex.flipY = false; _skinTex.wrapS = THREE.RepeatWrapping; _skinTex.colorSpace = THREE.SRGBColorSpace; _skinTex.anisotropy = 4;
+  return _skinTex;
+}
 /** colors = { fur, skin }. Returns the hand mesh with .pose(index, fingers, thumb) and .setForearm(dir, stretch). */
 export function buildSculptHand(sx, colors) {
   const S = _sculpt || (_sculpt = sculptHand()), n = S.pos.length / 3, ss = THREE.MathUtils.smoothstep;
-  const pos = [], nrm = [], col = [], uv = [], si = [], sw = [], idx = S.idx.slice(), c = new THREE.Color(), T = CONFIG.pawFurTile;
-  for (let v = 0; v < n; v++) {
-    const x = S.pos[v * 3], y = S.pos[v * 3 + 1], z = S.pos[v * 3 + 2], nx = S.nrm[v * 3];
-    const w = weights(x, y, z, CONFIG.pawWristBend), used = [];
-    for (let b = 0; b < 14; b++) if (w[b] > 0) used.push([b, w[b]]);
+  const pos = [], nrm = [], col = [], uv = [], si = [], sw = [], idx = [];
+  const add = (x, y, z, nx, ny, nz, u, v, shade, w) => {  // left-hand values; mirrored here for the right hand
+    pos.push(x * sx, y, z); nrm.push(nx * sx, ny, nz); uv.push(u, v);
+    if (Array.isArray(shade)) col.push(...shade); else col.push(shade, shade, shade);
+    const used = []; for (let b = 0; b < 14; b++) if (w[b] > 0) used.push([b, w[b]]);
     for (let j = 0; j < 4; j++) { si.push(used[j] ? used[j][0] : 0); sw.push(used[j] ? used[j][1] : 0); }
-    // fur: the wrist all round, the back of the hand, fading out along the fingers
-    const back = ss(nx, -0.45, 0.35), wrist = ss(y, -0.03, 0.004);
-    const tip = w[2] + w[5] + w[8] + w[11], end = w[3] + w[6] + w[9] + w[12];
-    const fur = Math.max(wrist, back * (1 - 0.45 * tip - 0.75 * end));
-    c.copy(colors.skin).lerp(colors.fur, fur).multiplyScalar(0.55 + 0.45 * Math.min(1, S.ao[v] * 1.15));
-    c.multiplyScalar(1 - 0.35 * ss(y, 0.004, 0.022));     // in the shade of the cuff
-    col.push(c.r, c.g, c.b);
-    pos.push(x * sx, y, z); nrm.push(nx * sx, S.nrm[v * 3 + 1], S.nrm[v * 3 + 2]);
-    uv.push((z + 0.6 * x) * T, y * T);
+    return pos.length / 3 - 1;
+  };
+  const tri = (a, b, c) => (sx < 0 ? idx.push(a, c, b) : idx.push(a, b, c));
+  const triOut = (a, b, c) => {                           // always facing the same way as its normals (correct light)
+    const P = (i, j) => pos[i * 3 + j], N = (j) => nrm[a * 3 + j] + nrm[b * 3 + j] + nrm[c * 3 + j];
+    const u = [0, 1, 2].map((j) => P(b, j) - P(a, j)), v = [0, 1, 2].map((j) => P(c, j) - P(a, j));
+    const d = (u[1] * v[2] - u[2] * v[1]) * N(0) + (u[2] * v[0] - u[0] * v[2]) * N(1) + (u[0] * v[1] - u[1] * v[0]) * N(2);
+    if (d < 0) idx.push(a, c, b); else idx.push(a, b, c);
+  };
+  const vOf = (y) => Math.min(0.985, Math.max(0, (TEX_TOP - y) / TEX_LEN));
+  const uOf = (x, z) => (Math.atan2(z, x) / (Math.PI * 2) + 1) % 1;
+  const bend = CONFIG.pawWristBend, W = [];
+  for (let v = 0; v < n; v++) {
+    const x = S.pos[v * 3], y = S.pos[v * 3 + 1], z = S.pos[v * 3 + 2];
+    W.push(weights(x, y, z, bend));
+    add(x, y, z, S.nrm[v * 3], S.nrm[v * 3 + 1], S.nrm[v * 3 + 2], uOf(x, z), vOf(y), 0.62 + 0.38 * Math.min(1, S.ao[v] * 1.2), W[v]);
   }
-  if (sx < 0) for (let t = 0; t < idx.length; t += 3) { const q = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = q; }
-  // a dark ring that closes the cuff opening round the wrist (the cuff's own lining has cracks)
-  const R = 28, first = pos.length / 3;
+  const twin = new Map();                                 // points on the texture seam get a copy with u + 1
+  const seam = (v) => { if (!twin.has(v)) { const k = v * 3; twin.set(v, pos.length / 3); for (const [arr, m] of [[pos, 3], [nrm, 3], [col, 3], [si, 4], [sw, 4]]) for (let j = 0; j < m; j++) arr.push(arr[v * m + j]); uv.push(uv[v * 2] + 1, uv[v * 2 + 1]); } return twin.get(v); };
+  for (let t = 0; t < S.idx.length; t += 3) {
+    let q = [S.idx[t], S.idx[t + 1], S.idx[t + 2]]; const us = q.map((v) => uv[v * 2]);
+    if (Math.max(...us) - Math.min(...us) > 0.5) q = q.map((v, i) => (us[i] < 0.5 ? seam(v) : v));
+    tri(q[0], q[1], q[2]);
+  }
+  const foreW = (y) => { const w = new Array(14).fill(0); w[13] = ss(y, bend[0], bend[1]); w[0] = 1 - w[13]; return w; };
+  // a dark ring closes the cuff opening behind the fur (the cuff's own lining has cracks)
+  const R = 28, first = pos.length / 3, all = new Array(14).fill(0); all[13] = 1;
   for (let i = 0; i < R; i++) for (let o = 0; o < 2; o++) {
-    const a = i / R * Math.PI * 2, r = o ? 0.067 : 0.036;
-    pos.push(Math.cos(a) * r, o ? 0.0175 : 0.0195, Math.sin(a) * r); nrm.push(0, -1, 0); uv.push(0, 0);
-    c.copy(colors.fur).multiplyScalar(0.16); col.push(c.r, c.g, c.b); si.push(13, 0, 0, 0); sw.push(1, 0, 0, 0);
+    const A = i / R * Math.PI * 2, r = o ? 0.067 : 0.036;
+    add(Math.cos(A) * r, o ? 0.0205 : 0.0225, Math.sin(A) * r, 0, -1, 0, 0.5, 0.02, 0.2, all);
   }
-  for (let i = 0; i < R; i++) { const a = first + i * 2, b = first + (i + 1) % R * 2; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  for (let i = 0; i < R; i++) { const a = first + i * 2, b = first + (i + 1) % R * 2; tri(a, a + 1, b); tri(b, a + 1, b + 1); }
+  // shaggy fur tufts that spill out of the cuff over the wrist (like your character sheet)
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const [count, r0, y0, L] of [[24, 0.054, 0.022, 0.03], [22, 0.0495, 0.013, 0.032], [19, 0.046, 0.003, 0.028]]) for (let i = 0; i < count; i++) {
+    const A = (i + 0.7 * rnd()) / count * Math.PI * 2, ca = Math.cos(A), sa = Math.sin(A), back = Math.max(0, ca);
+    const len = L * (0.75 + 0.5 * rnd()) * (1 + 0.3 * back), hw = 0.0075 + 0.003 * rnd(), lean = (rnd() - 0.5) * 0.012, k = 0.95 + 0.1 * rnd();
+    const ring = [];
+    for (let s = 0; s < 4; s++) {                         // 3 cross-sections (width shrinking to a point) and the tip
+      const t = s / 3, y = y0 - len * t, half = hw * (1 - t) ** 0.7;
+      // lies on the hand: the surface distance in this direction, plus a little lift that closes at the tip
+      let r = 0.03; for (let it = 0; it < 14; it++) { const d = handD(ca * r, y, sa * r); if (d > -0.0003) break; r += Math.max(0.0006, -d); }
+      r = Math.max(r, (r0 + 0.004) * (1 - t) ** 2) + 0.0022 * Math.sin(Math.PI * Math.min(1, t * 1.15 + 0.12));
+      const off = lean * t * t, w = foreW(y), shade = k * (0.78 + 0.22 * t);
+      const pt = (side, up) => add(ca * (r + up) - sa * (side + off), y, sa * (r + up) + ca * (side + off), ca - sa * side * 22, -0.3 * t, sa + ca * side * 22, A / (Math.PI * 2), 0.06 + 0.1 * t, shade, w);
+      ring.push(s < 3 ? [pt(-half, -0.002), pt(0, 0.0022 * (1 - t)), pt(half, -0.002)] : [pt(0, 0)]);
+    }
+    for (let s = 0; s < 2; s++) for (let j = 0; j < 2; j++) { const [p, q, u, v] = [ring[s][j], ring[s][j + 1], ring[s + 1][j], ring[s + 1][j + 1]]; triOut(p, u, q); triOut(q, u, v); }
+    triOut(ring[2][0], ring[3][0], ring[2][1]); triOut(ring[2][1], ring[3][0], ring[2][2]);
+  }
+  // nails: small shiny-dark caps on the back of each fingertip
+  let fi = 0;
+  for (const key in FINGERS) {
+    const f = FINGERS[key], d = new THREE.Vector3(...f.dir), out = new THREE.Vector3(...(key === 'thumb' ? [0.75, 0.15, 0.65] : [1, 0, 0]));
+    out.addScaledVector(d, -out.dot(d)).normalize();
+    const side = new THREE.Vector3().crossVectors(d, out), at = new THREE.Vector3(...f.base).addScaledVector(d, f.total + f.r[1] * 0.28).addScaledVector(out, f.r[1] * 0.8);
+    const tilt = new THREE.Vector3().copy(d).addScaledVector(out, -0.32).normalize(), up = new THREE.Vector3().crossVectors(side, tilt).normalize();
+    if (up.dot(out) < 0) up.negate();
+    const g = new THREE.SphereGeometry(1, 10, 6), p = g.attributes.position, base = pos.length / 3, w = new Array(14).fill(0); w[3 + fi * 3] = 1;
+    const A = f.r[1] * 0.62, B = f.r[1] * 0.72, C = f.r[1] * 0.3, v = new THREE.Vector3(), m = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      const [X, Y, Z] = [p.getX(i), p.getY(i), p.getZ(i)];
+      v.copy(at).addScaledVector(side, X * A).addScaledVector(tilt, Z * B).addScaledVector(up, Y * C);
+      m.set(0, 0, 0).addScaledVector(side, X / A).addScaledVector(tilt, Z / B).addScaledVector(up, Y / C).normalize();
+      add(v.x, v.y, v.z, m.x, m.y, m.z, 0.5, 0.98, [0.5, 0.43, 0.4], w);
+    }
+    for (let i = 0; i < g.index.count; i += 3) triOut(base + g.index.getX(i), base + g.index.getX(i + 1), base + g.index.getX(i + 2));
+    fi++;
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
@@ -437,7 +521,7 @@ export function buildSculptHand(sx, colors) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
   g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
-  g.setIndex(idx);
+  g.setIndex(idx); g.normalizeNormals();
 
   const palmN = new THREE.Vector3(-sx, 0, 0), bones = [new THREE.Bone()], joints = {};
   for (const k in FINGERS) {
@@ -454,17 +538,17 @@ export function buildSculptHand(sx, colors) {
     joints[k] = { chain, axis };
   }
   const fore = new THREE.Bone(); bones[0].add(fore); bones.push(fore);
-  const mesh = new THREE.SkinnedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, map: furNoise() }));
+  const mesh = new THREE.SkinnedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, map: handTexture(colors.fur, new THREE.Color(CONFIG.handSkin)) }));
   mesh.add(bones[0]);
   mesh.updateMatrixWorld(true);
   mesh.bind(new THREE.Skeleton(bones));
   mesh.frustumCulled = false;
-  const bend = (k, t) => {
+  const curl = (k, t) => {
     const J = joints[k], o = CONFIG.handOpen[k], c = CONFIG.handClosed[k];
     for (let j = 0; j < 3; j++) J.chain[j].quaternion.setFromAxisAngle(J.axis, o[j] + (c[j] - o[j]) * t);
   };
   /** 0 = open (relaxed), 1 = closed. */
-  mesh.pose = (index, rest, thumb) => { bend('index', index); bend('middle', rest); bend('pinky', rest); bend('thumb', thumb); };
+  mesh.pose = (index, rest, thumb) => { curl('index', index); curl('middle', rest); curl('pinky', rest); curl('thumb', thumb); };
   mesh.pose(0, 0, 0);
   /** dir = forearm direction (elbow → wrist, unit) in hand space; stretch = forearm length ÷ normal. */
   mesh.setForearm = (dir, stretch) => {
