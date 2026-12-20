@@ -613,6 +613,27 @@ function handPullStep(s, dt) {
   if (p.t >= p.T) s.handPull = null;
 }
 
+/** v53 swingCarry: this web now only takes your speed — you are past its swing point by more than swingCarryAngle (seen along
+ *  the way you fly) and look where you fly. Corner swings (the point beside you) and looking back never count. */
+function swingCarries(s, w, v) {
+  const cfg = s.cfg;
+  if (!featureOn(cfg, 'swingCarry') || w.switchBack) return false;
+  const hv = Math.hypot(v.x, v.z), f = s.headFwd, fl = Math.hypot(f.x, f.z);
+  if (fl < 0.1) return false;
+  // looking on, the swing point behind you and no longer getting forward: this swing is over (it would only swing you back)
+  const back = ((_chest.x - w.anchor.x) * f.x + (_chest.z - w.anchor.z) * f.z) / fl, vf = (v.x * f.x + v.z * f.z) / fl;
+  const ax = w.visualAnchor.x - _chest.x, az = w.visualAnchor.z - _chest.z, al = Math.hypot(ax, az);
+  const atWeb = al > cfg.hangMinDist && (ax * f.x + az * f.z) / (al * fl) > cfg.hangLookCos;   // looking at your web = you want to stay with it
+  if (!atWeb && (w.loaded || w.taut) && hv < cfg.swingCarrySlow && back > cfg.swingThroughPast && vf < cfg.swingThroughSpeed && vf > -cfg.swingThroughSpeed) return true;
+  if (hv < cfg.swingCarrySpeed) return false;
+  const onLook = vf / hv >= cfg.swingCarryLook;   // flying where you look; if not, only a web behind your look counts (it turns you round)
+  const past = ((_chest.x - w.anchor.x) * v.x + (_chest.z - w.anchor.z) * v.z) / hv, up = w.anchor.y - _chest.y;
+  const tr = w.travel, base = tr && (tr.x * f.x + tr.z * f.z) / fl > cfg.swingCarryStraight ? cfg.swingCarryAngle : cfg.swingCarryTurnAngle;
+  const k = !onLook ? 0 : Math.max(0, Math.min(1, (cfg.swingCarryHigh - (s.rig.position.y - (s.world.groundY ?? 0))) / (cfg.swingCarryHigh - cfg.swingCarryLow)));   // low = climb first
+  const lim = (base + k * Math.max(0, cfg.swingCarryLowAngle - base)) * Math.PI / 180;
+  return (onLook && past > 0 && Math.atan2(past, up) > lim) || (back > 0 && Math.atan2(back, up) > lim);
+}
+
 /** Throw toward web i (or both webs: the middle of their two targets, zipTwoWebScale faster),
  *  then let go of the web(s). */
 function doZip(s, i, back, both) {
@@ -850,10 +871,11 @@ export function runFrame(s, frameDt) {
       if (!w.active || w.spent) { if (!w.active) w.through = 0; continue; }
       const tr = w.travel;
       if (!tr || (tr.x === 0 && tr.z === 0) || w.drift || w.zip || r.grounded || w.nWraps > 0 || w.liftFloor != null || s.handPull || s.swingPull) continue;
+      const carry = swingCarries(s, w, v);   // v53
       const along = (_chest.x - w.anchor.x) * tr.x + (_chest.z - w.anchor.z) * tr.z;
-      if (along <= 0) { w.through = 1; continue; }          // behind / under the swing point: the swing is still ahead
-      if (w.through !== 1 || along < cfg.swingThroughPast) continue;
-      if (v.x * tr.x + v.z * tr.z >= cfg.swingThroughSpeed) continue;
+      if (along <= 0 && !carry) { w.through = 1; continue; }          // behind / under the swing point: the swing is still ahead
+      if (!carry && (w.through !== 1 || along < cfg.swingThroughPast)) continue;
+      if (v.x * tr.x + v.z * tr.z >= cfg.swingThroughSpeed && !carry) continue;
       if (featureOn(cfg, 'swingHold') && carryOn(w, _chest, cfg, v, s.world.groundY, s.headLocal.y - cfg.chestOffset, false, s.headFwd)) continue;   // v50: the next swing
       slackWeb(w, v, cfg, r); w.through = 0;   // v40: loose, not gone (user: "poof disappear")
     }

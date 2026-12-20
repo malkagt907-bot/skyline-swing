@@ -252,7 +252,7 @@ test('v34: pull goes up and forward; two hands push harder (not double)', () => 
 import { stressCounts } from './cornerStress.mjs';
 test('v35: swings round a building: never inside it, rope never through it, rarely ends stuck at a wall', () => {
   const now = stressCounts(NEW, 100);
-  const v34 = stressCounts({ ...NEW, features: { ...NEW.features, swingNoBackCatch: false }, featureValues: { ...NEW.featureValues, swingNatural: { ...NEW.featureValues.swingNatural, pivotHomeBack: true } } }, 100);   // (v41 switch off: v34 had none)
+  const v34 = stressCounts({ ...NEW, features: { ...NEW.features, swingNoBackCatch: false, swingCarry: false }, featureValues: { ...NEW.featureValues, swingNatural: { ...NEW.featureValues.swingNatural, pivotHomeBack: true } } }, 100);   // (v41 switch off: v34 had none)
   assert.equal(now.inside, 0, 'head inside the building');
   // v50 (user: "let the rope be no clip and just go through buildings"): only without swingHold does it bend round corners
   assert.equal(stressCounts({ ...NEW, features: { ...NEW.features, swingHold: false } }, 40).through, 0, 'rope through the building');

@@ -342,13 +342,21 @@ export function carryOn(web, point, cfg, vel, groundY, ropeToFeet, die = false, 
   const past = (point.x - va.x) * x + (point.z - va.z) * z;
   // low over the street: the lowest point of the arc stays clear of it, and the rope gives less while it brakes you
   const room = groundY == null ? Infinity : Math.max(0.3, point.y - (groundY + cfg.swingFloorClear + ropeToFeet)), L = up + room;
-  let ahead = Math.max(0, Math.min(up * cfg.swingHoldAhead, (featureOn(cfg, 'hangSwing') ? cfg.hangReach : cfg.swingHoldReach) - past, Math.sqrt(L * L - up * up)));
+  const al = Math.hypot(va.x - point.x, va.z - point.z), ll = look ? Math.hypot(look.x, look.z) : 0;
+  const atWeb = al > cfg.hangMinDist && ll > 0.1 && ((va.x - point.x) * look.x + (va.z - point.z) * look.z) / (al * ll) > cfg.hangLookCos;
+  // v53 swingCarry: only looking at your web takes you back to it; else it carries you on (v51 turned you round hangReach m past the web)
+  const onward = featureOn(cfg, 'swingCarry') && ll > 0.1 && !atWeb;
+  if (onward && hv <= 2) { x = look.x / ll; z = look.z / ll; }   // (nearly) stopped: where you look, not the old way (into the wall)
+  const toLook = onward ? (x * look.x + z * look.z) / ll : 1;
+  if (toLook < cfg.swingCarryLook && toLook > -0.9) {   // bumped off your way (a wall): the next swing turns toward where you look
+    const gx = x + look.x / ll, gz = z + look.z / ll, g = Math.hypot(gx, gz); x = gx / g; z = gz / g;
+  }
+  const reach = onward ? Infinity : featureOn(cfg, 'hangSwing') ? cfg.hangReach : cfg.swingHoldReach;
+  let ahead = Math.max(0, Math.min(up * cfg.swingHoldAhead, reach - past, Math.sqrt(L * L - up * up)));
   // v51 hangSwing (Quest video 2026-12-20, 0–2 s and 16–19 s: hanging dead still in mid-air with the web going sideways;
   // probe tests/v51cases.mjs: 240 of 276 long holds): nothing left ahead = swing back toward the web, like on a real rope.
   // You choose with your look: looking ahead it carries you on (up to hangReach), looking at your web you swing to it.
-  const al = Math.hypot(va.x - point.x, va.z - point.z), ll = look ? Math.hypot(look.x, look.z) : 0;
-  const atWeb = al > cfg.hangMinDist && ll > 0.1 && ((va.x - point.x) * look.x + (va.z - point.z) * look.z) / (al * ll) > cfg.hangLookCos;
-  if (featureOn(cfg, 'hangSwing') && (cfg.hangReach - past < cfg.hangMinAhead || (past > 0 && atWeb) || (die && past < 0))) {
+  if (featureOn(cfg, 'hangSwing') && (reach - past < cfg.hangMinAhead || (past > 0 && atWeb) || (die && past < 0))) {
     const nm = web.normal, nh = Math.hypot(nm.x, nm.z) || 1, nx = nm.x / nh, nz = nm.z / nh;
     const out = (point.x - va.x) * nx + (point.z - va.z) * nz, keep = out < 0 ? out : Math.max(cfg.hangWallNear, Math.min(cfg.hangWallFar, out));
     let gx = va.x + nx * keep - point.x, gz = va.z + nz * keep - point.z, g = Math.hypot(gx, gz);

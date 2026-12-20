@@ -8,7 +8,7 @@ import { holdStats, pullTable, start, shootWeb } from './v50cases.mjs';
 import { cases as starts } from './v41cases.mjs';
 import { chain } from './chainSim.mjs';
 
-const OFF = { ...CONFIG, features: { ...CONFIG.features, swingHold: false, pull360: false } };
+const OFF = { ...CONFIG, features: { ...CONFIG.features, swingHold: false, pull360: false, swingCarry: false } };
 
 test('swingHold: holding one web for 5 s never drops you to the street or drags you back (before: 359 of 828)', () => {
   const now = holdStats(CONFIG), before = holdStats(OFF), t = JSON.stringify({ now, before });

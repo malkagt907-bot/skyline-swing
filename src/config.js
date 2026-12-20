@@ -71,6 +71,8 @@ export const CONFIG = {
     ropeTight: true,     // v52 (user: the rope glitch): a web you hold stays tight — the rope follows you in all the way (it stopped at 8 m:
                          //   saggy, you dropped, then a catch) and takes you again sooner at the top of a swing
     pullSoft: true,      // v52 (user: pull too hard, too much boost, up like crazy, too sharp): softer, longer push, less up
+    swingCarry: true,    // v53 (user: the web just gets you back): after you swung through, the rope pulled you up and BACK until your speed was
+                         //   gone (18 → 3 m/s). Looking ahead it now passes you on into the next swing while you still have your speed
     pullClimb: true,     // v36 (BattleGlide free-play video): a pull at a web high on a WALL near you carries you up the wall
                          //   to the web spot, and over the roof edge onto the roof when it is just above (repeat = climb)
   },
@@ -203,6 +205,13 @@ export const CONFIG = {
         pullTurnUp: 0.6 },               // …and your swing speed is turned toward the pull this much flatter (kept, not shot straight up)
       pullSoftBelow: {                   // from a roof / the ground, or web level with / below you: enough to land on it, less sharp
         pullFollowMaxAccel: 75, pullFollowTail: 0.13, pullFollowTailAccel: 65, pullTurnAccel: 60, pullTurnTime: 0.7 } },
+    swingCarry: { swingCarryAngle: 35,   // v53: degrees past the swing point (along your flight, or behind your look) where the web stops holding you back
+      swingCarryTurnAngle: 45,           // degrees: the same while you look to the side (a sharp turn needs the web longer)
+      swingCarryLowAngle: 60, swingCarryLow: 10, swingCarryHigh: 22,   // low over the street (feet 10 m) the swing lifts you first, up to 60°; from 22 m up it keeps your speed
+      swingCarryStraight: 0.8,           // cos: look within ~37° of the way the swing started = going straight
+      swingCarryLook: 0.5,               // cos: only while you look along your flight (within 60°)
+      swingCarrySpeed: 5,                // m/s: …and fly at least this fast
+      swingCarrySlow: 6 },               // m/s: slower than this with the swing point behind your look = the swing is over, on to the next
     pullFollow: { pullFollowGain: 34,  // v39 sharper (v38 26): m/s² of push per 1 m/s the hand still moves back (a 0.4 m haul ≈ 10 m/s)
       pullFollowMaxAccel: 98,            // m/s²: never harder than this (10 g; two hands × pullHandTwoScale)
       pullFollowStopSpeed: 0.6,          // m/s: the arm slower than this along the pull = stopped…

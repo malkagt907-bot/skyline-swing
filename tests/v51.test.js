@@ -6,7 +6,7 @@ import { runFrame } from '../src/physics/step.js';
 import { hangStats } from './v51cases.mjs';
 import { start, shootWeb, chestOf, holdStats } from './v50cases.mjs';
 
-const F = 1 / 72, OFF = { ...CONFIG, features: { ...CONFIG.features, hangSwing: false, middleLook: false, pullQuick: false } };
+const F = 1 / 72, OFF = { ...CONFIG, features: { ...CONFIG.features, hangSwing: false, middleLook: false, pullQuick: false, swingCarry: false } };
 const OFF51 = { ...OFF, features: { ...OFF.features, pullReal: false } };
 
 test('hangSwing: holding a web 10 s you no longer hang still in mid-air, looking ahead or at the web (v50: 240 of 276)', () => {

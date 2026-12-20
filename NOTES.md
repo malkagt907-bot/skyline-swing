@@ -878,3 +878,18 @@ video; the 15:58 one was watched again: the held web sags and hangs sideways.)
 - v51 → v52: held web loose > 1 s 81 → 8 of 414 (the rest: you are above your own web), share of air time 6.2 → 1.6 %. Dead in cuts 36 → 0.
   Pull at a web 30° up: boost 11.7 → 6.7 m/s, height 10.4 → 4.1 m, 18 → 11 g; two hands 50° up: highest 33 → 17.5 m. Same start time (56 ms), half the push
   at ~167 ms (139). Swing bot, cuts, corners same. Old pull-strength tests run with pullSoft off. Probe tests/v52cases.mjs.
+
+## v53 (2026-12-20) — the web no longer eats your speed / swings you back (swingCarry)
+User on v52: "the web glitch is still up ... destroying the Spider-Man feeling and just getting you back".
+- Why earlier checks missed it: the swing bot lets go at the perfect moment, and "back" only counted > 5 m backward. New probe
+  tests/v53cases.mjs plays like a person (random hold times, alternating hands, looking down the street) and measures forward speed.
+- Cause (older than v50: same with swingHold/hangSwing/ropeTight off): after you passed the swing point the rope pulled you up and BACK
+  until forward speed was < 3 m/s (18 → 3); only then the next swing started. Corner-type webs (web.turn) had the same.
+- Switch swingCarry: looking where you fly, the web passes you on to the next swing once it is 35° past the swing point (45° while you look
+  to the side = sharp turns), keeping the speed you have (nothing added). Low over the street (feet 10 m → 22 m) it lifts you first (up to 60°).
+  Looking ahead you are never turned round any more (hangReach only counts when you look at your web); stopped at a wall, the next swing goes
+  where you look. Looking back / at your web still swings you there.
+- v52 → v53, 120 flights each: time crawling 23.5 → 0.8 % (normal holds), 22.9 → 1.6 % (long), 7.8 → 0.1 % (quick); average forward speed
+  10.4 → 13.5, 9.6 → 11.7, 14.6 → 17.9 m/s; street falls 11 → 3, 4 → 0, 11 → 9. One web 5 s: drag-back 0 of 828. Corner stress stuck 1 → 0 of 300.
+- Costs: sharp turns 156 → 150 of 228; climb along a wall 5.5 → 4.9 m (v40 test limit 1.3 → 1.2); random play: forces felt a bit more often (faster).
+- Bot unchanged (20.3 m/s, min 16.2). To tune: swingCarryAngle (bigger = higher, slower swings). Older before/after tests have swingCarry off in "before".
