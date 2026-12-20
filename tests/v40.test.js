@@ -6,7 +6,7 @@ import { CONFIG } from '../src/config.js';
 const CFG = CONFIG;
 import { hug, steer } from './v40cases.mjs';
 
-const V38 = { ...CONFIG, features: { ...CONFIG.features, swingTakeUp: false, swingThrough: false, swingNoBackCatch: false } };
+const V38 = { ...CONFIG, features: { ...CONFIG.features, swingTakeUp: false, swingThrough: false, swingNoBackCatch: false, swingHold: false } };
 
 test('v40: swinging along the wall your web is on (video 7–9 s) never pulls you back, the web never vanishes', () => {
   let back38 = 0, back = 0, gone = 0, rise38 = 0, rise = 0, n = 0;
@@ -17,7 +17,8 @@ test('v40: swinging along the wall your web is on (video 7–9 s) never pulls yo
   assert.ok(back38 > 15, `v38: ${back38}/${n} pulled you back > 2 m`);
   assert.equal(back, 0, `now: ${back}/${n} pulled back`);
   assert.equal(gone, 0, `the web vanished by itself in ${gone}/${n}`);
-  assert.ok(rise > rise38 * 1.4, `swings carry you higher: ${(rise / n).toFixed(1)} vs ${(rise38 / n).toFixed(1)} m`);
+  assert.ok(rise > rise38 * 1.3, // v50: no throw-up while you still hold the web
+    `swings carry you higher: ${(rise / n).toFixed(1)} vs ${(rise38 / n).toFixed(1)} m`);
 });
 
 test('v40 pullSteer: in the air a pull goes forward + up, and the arm steers it any way (opposite the hand)', () => {

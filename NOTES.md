@@ -834,3 +834,20 @@ User (Quest, v48): "really improved / really good, still some tiny bugs: relook 
   loose falls 209 → 136. Unchanged: straight swing bot, corner stress 5/300, look-back turns 87/147. Cuts 152 → 156 of 228.
 - Not better: street touches 263 → ~285, stuck 44 → ~53 (1200 runs), webs behind you while falling sink ~0.6 m more. 72 of 228 cuts still fail.
 - v41 / v48 tests: their "before" configs also turn swingClose off. Not tested in a headset.
+
+## v50 (2026-12-20) — a held web holds you, 360 pull (switches swingHold, pull360)
+Videos "bug fixx1/2" (v49): hold a web → rope sags, takes you back, you drop to the street with the web still on; a pull on it is tiny. User: huge bug;
+pull 360 like the swing; web shorter (not much) + more stretch; rope may pass through buildings. Probe `node tests/v50cases.mjs`.
+1. CAUSE: v40 swingThrough made a web DEAD for good after its first swing (804 of 828 held webs). swingHold (web.js carryOn): the swing point moves ahead on
+   your way for the next swing (tight, no jump); swung above your web: it takes you again as you come down, softly; 30 m past the spot you hang and settle,
+   then drift slowly to the building (never up). Low over the street the arc stays clear. The release push only comes when YOU let go (web.owed).
+2. Rope: no bending round buildings (ropeMaxWraps 0), longest 34 m (40), stretches ≤ 2.5 m with even braking (swingGive). Cfg ropeStretch was tried: jerky
+   (stiffer the more it stretches: jolts 636 → 1682), so not used.
+3. CAUSE pull: always kept ≥ 0.3 forward + "to mid-street" rules; speed turned in ~2 frames (up to 85 g). pull360: looking ≥ 10–25° toward the web's side
+   (or back) = straight to the web; looking ahead = forward as before; speed turned by a bounded force (pullTurnAccel 70).
+- v49 → v50: 5 s holds ending on the street 359 → 0 of 828; test map 329 → 1 of 672 (the v41 probe hid this: it skipped dead webs). Pull off the web
+  by: 90° 12 → 3, 120° 23 → 4, 150° 37 → 5, 180° 77 → 5; peak 85 → 20 g. Random play (800 runs): loose falls 90 → 9, street 176 → 155, speed 10 → 10.7.
+  Jolts: speed-based count 1.6 × HIGHER, but from real body motion (new "felt" count) 1650 → 1369: v49 stopped the body in one frame.
+  Straight swing over 98 runs the same (median 4.4 g, 20.3 m/s). Corner stress 5/300, look-back 87/147 same. Cuts 156 → ~150 of 228.
+- Old tests changed because the behaviour changed on purpose: rope through buildings (v35), pull turn time (v38), no lift while still holding (v40 ×1.3),
+  one-run peak g → typical peak over 49 runs (v30 → v50 test). Not tested in a headset.

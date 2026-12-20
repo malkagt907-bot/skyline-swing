@@ -21,7 +21,7 @@ test('360 swing: never on the street, no jolt over 6 g, ropes 7–25 m', () => {
 // long for a cut / drift, it gets me down"). Probe: tests/v48ropes.mjs.
 import { cases as ropeCases, shoot, cuts } from './v48ropes.mjs';
 import { chain } from './chainSim.mjs';
-const OFF = { ...CONFIG, features: { ...CONFIG.features, swingAim: false, swingClose: false } };
+const OFF = { ...CONFIG, features: { ...CONFIG.features, swingAim: false, swingClose: false, swingHold: false } };
 
 test('swingAim: a web shot beside-and-behind you holds you (v47: dead at once, ~17 m drop), left and right', () => {
   const run = (cfg, sign) => { let n = 0, dead = 0, drop = 0;
@@ -46,5 +46,6 @@ test('swingAim: cuts turn you round the corner more often, left = right, fewer w
 });
 
 test('swingAim: the normal swing down the street is exactly the same', () => {
+  const OFF = { ...CONFIG, features: { ...CONFIG.features, swingAim: false, swingClose: false } };
   for (const startY of [15, 20, 35]) assert.equal(chain(CONFIG, { yank: 0, startY }).dist, chain(OFF, { yank: 0, startY }).dist);
 });

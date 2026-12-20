@@ -16,10 +16,10 @@ export function play(cfg, seed, { map = 'city', T = 20, pull = 0.2, jump = 0.05,
   const rig = createRig({ x: 0, y: 22, z: map === 'city' ? 0 : -20 });
   const s = createSimState(rig, [createHand('left', 3), createHand('right', 3)], [createWeb('left'), createWeb('right')], world, cfg);
   s.headLocal.y = cfg.playerEyeHeight; set(rig.velocity, 0, 0, -10); rig.grounded = false;
-  const n = { webs: 0, spike: 0, jumpPos: 0, deadEarly: 0, looseFall: 0, stuck: 0, street: 0, streetOnWeb: 0, back: 0, inside: 0, nan: 0, slow: 0 }, ex = {};
+  const n = { webs: 0, spike: 0, felt: 0, felt10: 0, jumpPos: 0, deadEarly: 0, looseFall: 0, stuck: 0, street: 0, streetOnWeb: 0, back: 0, inside: 0, nan: 0, slow: 0 }, ex = {};
   const note = (k, d) => { n[k]++; (ex[k] ??= []).push({ map, seed, t: +t.toFixed(2), ...d }); };
   const held = [0, 0], plan = [null, null], base = [0, 1].map((i) => v3(i ? 0.3 : -0.3, cfg.playerEyeHeight - 0.25, -0.35)), yank = [null, null];
-  let t = 0, wait = 0.2, look = 0, hand = 1, touch = 99, stuckT = 0, streetT = 0, looseT = [0, 0], spikeCool = 0, hist = [], spSum = 0, fr = 0;
+  let t = 0, wait = 0.2, look = 0, hand = 1, touch = 99, stuckT = 0, streetT = 0, looseT = [0, 0], spikeCool = 0, feltCool = 0, ph = [], hist = [], spSum = 0, fr = 0;
   const w0 = [null, null];
   while (t < T) {
     const v = rig.velocity, hv = Math.hypot(v.x, v.z), trav = Math.atan2(v.x, -v.z), chest = v3(rig.position.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z);
@@ -59,7 +59,11 @@ export function play(cfg, seed, { map = 'city', T = 20, pull = 0.2, jump = 0.05,
     hist.push({ ...v }); if (hist.length > 4) hist.shift(); const o = hist[0], W = F * Math.max(1, hist.length - 1);
     const g = Math.hypot(v.x - o.x, v.y - o.y - cfg.gravity * W, v.z - o.z) / W / 9.8;
     const desc = () => ({ webs: s.webs.map((w, i) => w.active ? `${i ? 'R' : 'L'} yaw${w0[i].yaw} lk${w0[i].lk} held${held[i].toFixed(1)} shot${w0[i].shot} rope${w0[i].rope0} rise${w0[i].rise} len${w.length.toFixed(0)}${w.turn ? ' turn' : ''}${w.stray ? ' stray' : ''}${w.switchBack ? ' back' : ''}${w.spent ? ' DEAD' : w.taut ? ' tight' : ' loose'}${w.nWraps ? ' wrap' : ''}` : '-').join(' | '), y: +rig.position.y.toFixed(1), v: [v.x, v.y, v.z].map((q) => +q.toFixed(1)).join(','), g: +g.toFixed(1), act: (s.handPull ? 'PULL ' : '') + (rig.liftLeft > 0 ? 'lift' : '') });
-    spikeCool -= F; if (g > 6 && touch > 4 && !s.handPull && !yank[0] && !yank[1] && spikeCool <= 0) { spikeCool = 0.4; note('spike', desc()); }
+    spikeCool -= F; if (g > 6 && touch > 4 && !s.handPull && !s.pullTurn && !yank[0] && !yank[1] && spikeCool <= 0) { spikeCool = 0.4; note('spike', desc()); }
+    // v50 felt jolts: from how the body really moved (a body stopped in one frame while its speed only fades is invisible to `spike`); over 5 frames
+    ph.push({ ...rig.position }); if (ph.length > 11) ph.shift();
+    if (ph.length === 11) { const a = ph[0], b = ph[5], c = ph[10], T5 = 5 * F, fg = Math.hypot(c.x - 2 * b.x + a.x, c.y - 2 * b.y + a.y - cfg.gravity * T5 * T5, c.z - 2 * b.z + a.z) / T5 / T5 / 9.8;
+      feltCool -= F; if (fg > 6 && touch > 11 && !s.handPull && !s.pullTurn && !yank[0] && !yank[1] && feltCool <= 0) { feltCool = 0.4; n.felt++; if (fg > 10) n.felt10++; } }
     const st = Math.hypot(rig.position.x - p0.x - v.x * F, rig.position.y - p0.y - v.y * F, rig.position.z - p0.z - v.z * F); if (st > 0.3 && touch > 2) note('jumpPos', { st: +st.toFixed(2), ...desc() });
     for (let i = 0; i < 2; i++) { const w = s.webs[i];
       if (w.active && w.spent && !was[i].sp && held[i] < 0.35) note('deadEarly', desc());

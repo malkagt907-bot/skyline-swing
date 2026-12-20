@@ -52,8 +52,10 @@ export function createWeb(side) {
  * `surfaceNormal` + `vel`: the wall pivot assist (pivot moved sideways over your line of travel).
  */
 export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 1.2, surfaceNormal = null, vel = null, grounded = false, look = null, grid = null) {
-  web.active = true; web.spent = false; web.loaded = false; web.shotBehind = undefined; web.switchBack = false; web.stray = false; web.gave = 0;
+  web.active = true; web.spent = false; web.loaded = false; web.shotBehind = undefined; web.switchBack = false; web.stray = false; web.gave = 0; web.held = false; web.owed = false; web.restT = 0; web.drift = false;
   web.groundShot = false;
+  // v50: a fresh swing rope stretches a little while it catches you (not into the street: the arc bottom is ≥ 3 m up)
+  web.giveMax = featureOn(cfg, 'swingHold') ? (groundY == null ? cfg.swingGive : Math.max(0, Math.min(cfg.swingGive, (point.y - groundY - ropeToFeet - 1) / 2))) : 0;
   web.pulled = false; web.zip = false; web.travelPivot = false;
   web.nWraps = 0; web.wrapLen = 0; web.prevOk = false; web.tension = 0; web.holding = false; web.pull = 0; web.yank = 0; web.yankT = 0; web.age = 0;
   if (surfaceNormal) copy(web.normal, surfaceNormal); else set(web.normal, 0, 1, 0);
@@ -290,7 +292,8 @@ export function detachWeb(web) { web.slackT = 0; web.spent = false; web.nWraps =
 /** v40 swingThrough: the swing is over — the web goes loose (stays on until you let go of the trigger) with the
  *  same lift/boost a let-go at that moment gives. */
 export function slackWeb(web, vel, cfg, rig) {
-  releaseKick(web, vel, cfg, rig);
+  // v50 swingHold: you still hold it — the push up belongs to letting go (it threw you up, then you fell a long way)
+  if (featureOn(cfg, 'swingHold')) web.owed = web.taut; else releaseKick(web, vel, cfg, rig);
   web.spent = true; web.taut = false; web.tension = 0;
 }
 export function releaseWeb(web, vel = null, cfg = null, rig = null) {
@@ -298,7 +301,8 @@ export function releaseWeb(web, vel = null, cfg = null, rig = null) {
   detachWeb(web);
 }
 function releaseKick(web, vel, cfg, rig) {
-  if (vel && cfg && web.active && web.taut && !web.spent) {
+  if (vel && cfg && web.active && ((web.taut && !web.spent) || web.owed)) {
+    web.owed = false;
     const sp = len(vel);
     // v26: letting go of a tight web while RISING (the end of a swing) adds webReleaseLift up — the
     // bounce up at the end of each swing in the Spider-Man videos. Spread like the boost.
@@ -307,6 +311,35 @@ function releaseKick(web, vel, cfg, rig) {
     // webReleaseBoostTime (was added in one frame: a 1.4 m/s pop felt as an ~11 g spike at every release)
     if (cfg.webReleaseBoost > 0 && sp > cfg.webReleaseBoostMinSpeed) { if (rig) rig.boostLeft = (rig.boostLeft || 0) + cfg.webReleaseBoost; else scale(vel, vel, (sp + cfg.webReleaseBoost) / sp); }
   }
+}
+
+/**
+ * v50 swingHold (user, Quest videos 2026-12-20: "taking a rope for long, it's not straight, takes you back and gets you on
+ * the ground"). v40 made a web DEAD for good once its swing was over. Now a web you keep holding starts the next swing: the
+ * swing point moves ahead on your way (as high as the real spot allows), rope = the distance now (tight, no jump). Past
+ * swingHoldReach from the real spot it stays right above you: you hang and settle, never dragged back, never dropped.
+ * Returns false (nothing changed) when the web sticks too low to hold you (a floor web, or you are above it).
+ */
+export function carryOn(web, point, cfg, vel, groundY, ropeToFeet) {
+  const va = web.visualAnchor, up = Math.min(va.y + cfg.swingHoldLift - point.y, cfg.swingHoldUpMax);
+  if (up < cfg.swingHoldUp || web.normal.y > 0.5) return false;
+  const sp2 = vel.x * vel.x + vel.y * vel.y + vel.z * vel.z;
+  if (web.spent && up < Math.min(cfg.swingHoldUpMax, sp2 / cfg.swingHoldDecel) && point.y - (groundY ?? 0) > cfg.swingHoldLow) return false;   // falling fast, web barely above: a moment later
+  const hv = Math.hypot(vel.x, vel.z), tr = web.travel;
+  let x = 0, z = 0;
+  if (hv > 2 || !tr || (tr.x === 0 && tr.z === 0)) { if (hv > 0.1) { x = vel.x / hv; z = vel.z / hv; } } else { x = tr.x; z = tr.z; }
+  const past = (point.x - va.x) * x + (point.z - va.z) * z;
+  // low over the street: the lowest point of the arc stays clear of it, and the rope gives less while it brakes you
+  const room = groundY == null ? Infinity : Math.max(0.3, point.y - (groundY + cfg.swingFloorClear + ropeToFeet)), L = up + room;
+  const ahead = Math.max(0, Math.min(up * cfg.swingHoldAhead, cfg.swingHoldReach - past, Math.sqrt(L * L - up * up)));
+  web.giveMax = groundY == null ? cfg.swingHoldGive : Math.max(0.5, Math.min(cfg.swingHoldGive, (point.y - groundY - ropeToFeet - 1) / 2));
+  set(web.anchor, point.x + x * ahead, point.y + up, point.z + z * ahead);
+  web.length = web.targetLength = Math.hypot(ahead, up);
+  web.travel = { x, z }; web.travelPivot = true; web.held = true; web.restT = 0; web.drift = false;
+  web.spent = false; web.loaded = false; web.shotBehind = false; web.switchBack = false; web.stray = false; web.turn = false;
+  web.owed = false; web.gave = 0; web.through = 0; web.slackT = 0; web.caught = 0; web.nWraps = 0; web.wrapLen = 0;
+  clampSwingLength(web, point, cfg, groundY, ropeToFeet);
+  return true;
 }
 
 /** Fastest you may close on the web spot at distance d while pulling: v² = 2·a·s braking to
@@ -580,7 +613,7 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   // it, not rising): the rope keeps following you in — a loose rope there was what later yanked you back/down
   const aheadT = hvT > 1e-6 && (v.x * _n.x + v.z * _n.z) / hvT > cfg.ropeAheadTakeUpCos && featureOn(cfg, 'swingNoBackCatch');
   const fresh = (!web.loaded || aheadT) && v.y < cfg.swingTakeUpRise && hvT > cfg.swingTakeUpMinSpeed && featureOn(cfg, 'swingTakeUp');
-  const floor = web.pulled || fresh ? cfg.minRopeLength : cfg.ropeTakeUpMinLength;
+  const floor = web.pulled || fresh ? cfg.minRopeLength : web.held && !web.loaded ? cfg.swingHoldMin : cfg.ropeTakeUpMinLength;
   //     Zipping (v18): never reels in rope you are already flying back out into — passing beside
   //     the web spot at vAway you'd reach d + vAway² / (2·ropeCatchDecel) anyway; reeling in tighter
   //     than that only turned the pass into a hard rope catch (7–9 g) or a whirl round the spot.
@@ -634,7 +667,7 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   // Position: back onto the rope sphere, keeping up to ropeStretch of give during a catch; the
   // stretch goes away smoothly afterwards (ropeStretchReturn m/s), never in a jump.
   // (at most swingBackGive m, braking harder as it runs out, so it neither pins you nor lets you sink)
-  const backGive = !wrapped && (web.switchBack || web.stray) && featureOn(cfg, 'swingClose') ? cfg.swingBackGive - web.gave : 0;
+  const backGive = wrapped ? 0 : web.held ? web.giveMax - web.gave : (web.switchBack || web.stray) && featureOn(cfg, 'swingClose') ? cfg.swingBackGive - web.gave : featureOn(cfg, 'swingHold') && !web.zip && !web.pulled && web.giveMax > 0 ? web.giveMax - web.gave : 0;
   if (backGive > 0 && vOut0 > 0) budget = Math.max(budget, vOut0 * vOut0 / (2 * Math.max(0.3, backGive)) * dt);
   const catching = vToward < -budget;
   // v49 swingClose: a web behind you (looked back, or a stray one) stops you while you fly away from it. The rope gives as

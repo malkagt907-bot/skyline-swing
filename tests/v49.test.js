@@ -8,7 +8,7 @@ import { createGrid, makeBox } from '../src/physics/collision.js';
 import { createWeb, attachWeb, slackWeb } from '../src/physics/web.js';
 import { createSimState, physicsStep, resetMotion, runFrame } from '../src/physics/step.js';
 import { hunt } from './playFuzz.mjs';
-const OFF = { ...CONFIG, features: { ...CONFIG.features, swingClose: false } };
+const OFF = { ...CONFIG, features: { ...CONFIG.features, swingClose: false, swingHold: false } };
 const wall = () => createGrid([makeBox(8, 0, -60, 20, 60, 40)], 8);
 function fly(cfg, vel, x = 0) {
   const rig = createRig({ x, y: 25, z: 0 }), s = createSimState(rig, [createHand('left', 3), createHand('right', 3)], [createWeb('left'), createWeb('right')], { grid: wall(), groundY: 0 }, cfg);

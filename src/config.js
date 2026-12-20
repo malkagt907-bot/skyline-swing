@@ -56,6 +56,11 @@ export const CONFIG = {
                          //   catches you — tight from the start, no slack drop and no catch behind you that pulls you back
     swingEase: true,     // v39 (user: smoother swing / camera): the swing's curve builds up over the last moment of the rope taking
                          //   you in, instead of snapping from straight to a full turn in one frame (speed unchanged)
+    pull360: true,       // v50 (user: the pull only goes forward/back, glitchy): LOOK toward your web and pull = you go there, any side or
+                         //   back, like the swing (looking ahead past a side web: forward as before); your speed turns over ~0.3 s, no snap
+    swingHold: true,     // v50 (Quest videos "bug fixx1/2"): a web you keep holding keeps holding YOU. Before, it went dead after one
+                         //   swing (804 of 828 held webs: drawn, no force) and you fell to the street. Also: rope passes
+                         //   through buildings, a bit shorter, a little stretch
     pullClimb: true,     // v36 (BattleGlide free-play video): a pull at a web high on a WALL near you carries you up the wall
                          //   to the web spot, and over the roof edge onto the roof when it is just above (repeat = climb)
   },
@@ -121,6 +126,30 @@ export const CONFIG = {
     swingEase: { swingEaseAngle: 10 },  // v39: degrees — the last part of the approach where the swing's turn ramps in
     swingThrough: { swingThroughSpeed: 3,   // v39: m/s — past the swing point, forward speed below this = the swing is over, the web lets go
       swingThroughPast: 1.5 },           // m: …only once you are at least this far ahead of the swing point (went through the bottom)
+    swingHold: { swingCutSide: 9,         // m: cuts / drifts swing a bit tighter (v48: 10.5), fewer walls
+      ropeMaxWraps: 0,        // v50: the rope goes straight through buildings (bending round edges stuck and dropped you)
+      swingMaxLength: 34,                // m: longest swing rope (v34: 40; user: "shorter, but not that much")
+      ropeCatchDecel: 35,                // m/s²: …this evenly (v34: 30)
+      swingGive: 2.5,                    // m: a web stretches up to this much while it catches you (even braking; ropeStretch was jerky)
+      swingHoldUp: 5,                    // m: the web must stick at least this much above you to hold you again
+      swingHoldLift: 4,                  // m: …counting this much above the real spot (swung up level with your web: it takes you sooner)
+      swingHoldUpMax: 14,                // m: the next swing point is at most this high above you
+      swingHoldAhead: 1,                 // × that height: how far ahead the next swing point goes (1 = 45°)
+      swingHoldReach: 30,                // m: how far past the web spot holding carries you on; then you hang and settle
+      swingHoldMin: 8,                   // m: rising toward the next swing point the rope follows you in to this (tight, no drop)
+      swingHoldGive: 8,                  // m: taking you again out of a fall, the rope gives at most this while it brakes you
+      swingHoldDecel: 45,                // m/s²: …and waits until the web is at least speed²/this above you (a longer, softer swing)
+      swingHoldLow: 14,                  // m above the street: lower than this it takes you at once
+      swingHoldRest: 0.8,                // s hanging nearly still before the swing point drifts to the real web spot…
+      swingHoldDrift: 3,                 // m/s: …this slowly (to the building, where your hands can push off)
+      swingHoldRise: 1 },                // m/s: a loose web takes you again once you rise slower than this
+    pull360: { pullLookFrom: 10,         // v50: degrees — looking this far off your travel toward the web's side starts turning the pull to the web…
+      pullLookRamp: 15,                  // …and by this many degrees more it goes fully to the web
+      pullTurnAccel: 70,                // m/s²: your speed is turned onto the pull at most this hard…
+      pullTurnTime: 0.6,                // s: …for at most this long
+      pullTurnRamp: 0.05,                // s: soft start of that turn
+      pullFollowMaxAccel: 85,            // m/s²: the arm's push at most this hard (v39: 98)
+      pullTurnShare: 0.9 },              // how much of your sideways speed is turned
     streetStart: { streetStartMinSpeed: 0.5,   // v38: m/s — moving faster than this low in the street = a high web lifts you
       streetStartAbove: 2 },             // v38: …when the web is at least this much higher than the swing's lowest point
     swingClose: { swingMinLength: 10,    // v49: m — a swing rope shot while moving is at least this long…
