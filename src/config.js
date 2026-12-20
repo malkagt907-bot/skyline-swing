@@ -268,9 +268,9 @@ export const CONFIG = {
   playerModelScale: 0.9,   // size of the monkey (1 = as made, ~1 m incl. head; above ~0.8 the belly dips a little into the floor)
   playerBellySquash: 1,    // 1 = body as made (the user liked it best); below 1 presses the belly shorter
   playerArmLength: 1.1,    // arms this × longer than in the file (Gorilla Tag: long, but not too long)
-  playerArmThickness: 0.82, // arms + wrist cuffs this × as thick as made (1 = fat, 0.8 without the new wrist looked too thin)
+  playerArmThickness: 1.0, // arms + wrist cuffs this × as thick as made (1 = normal, the user wants this; 0.82 looked skinny)
   armMuscle: 0,            // extra muscle shape on the arms: 0 = arms exactly as in the model (user's choice), 1 = strong
-  playerArmBulk: 0.4,      // 0..1: how much thicker an arm gets when it is stretched longer (0 = stays thin, 1 = same shape)
+  playerArmBulk: 0.6,      // 0..1: how much thicker an arm gets when it is stretched longer (0 = stays thin, 1 = same shape)
   playerShoulderMove: [0.06, 0.04, 0.03], // m: shoulder lifts (arm up) / comes forward (reach) / goes back (pull back)
   playerElbowBlend: 0.06,              // m: around the elbow the upper arm and forearm bend as one soft joint
   playerShoulderFollow: 0.75,          // 0..1: how much the shoulder (muscle + top of the arm) turns with the arm
