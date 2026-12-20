@@ -805,3 +805,18 @@ turns you into that street 32/32 (left = right, all 4 directions); 0 street, 0 j
 11.4 / p90 18 m (shortest: webbing the wall 7 m beside you mid-block — nothing to turn into there).
 Tried swingCornerSnap (swing point to the block corner when you look aside): no change in this probe → removed, not
 shipped. Nothing in the game changed. Waiting for the user's video to see what feels wrong (likely rope length).
+
+## v48 (2026-12-20) — 360: the rope holds you to the side and behind, cuts are tighter (switch swingAim)
+User (Quest): going left/right/360 "the rope was there but did not work, it just pulled me down"; "too long for a cut / drift".
+Why my earlier 360 test missed it: it measured only the end heading, never whether the rope was dead. New probe: `node tests/v48ropes.mjs`.
+- Found: a web beside-and-behind you went dead at once unless the head turned > 100° (~17 m drop). Cuts used the whole rope (up to 34 m).
+- swingAimLook 30: look ≥ 30° toward a web beside/behind you = on purpose, the rope holds and swings you that way.
+- swingStrayAhead 4: a stray web behind you while looking ahead carries you on; lets go when its swing is over (also when wrapped).
+- swingAimMinLook 10: the turn uses the middle of look and hand aim. swingCutSide 10.5 / swingCutUp 8: a cut's swing point is nearer and lower.
+- swingAimCorner 2: no cut round a corner too far past the web spot (you hit the wall first). No drift round a spot already behind you.
+- Measured v47 → v48 (simulation): shots dead at once 176 → 4 of 984; drops > 10 m 130 → 12; cuts ok 116 → 152 of 228 (left = right);
+  walls in cuts 18 → 4; corner stuck 33 → 35 of 1500; straight swing bot identical.
+- Not better: shots with wall contact 92 → 122 of 984 (you now swing instead of dropping); plain 90° webs away from a corner still turn only ~20–30°;
+  76 of 228 cuts still fail.
+- Tried and dropped: swing direction following the turn (stuck 14/300), raised swing point (back-pulls 3 → 24+, 4.6 g).
+- tests/v41 and v42: their "before" configs now also turn swingAim off (they compare old behaviour). Not tested in a headset.

@@ -5,7 +5,7 @@ import { CONFIG } from '../src/config.js';
 import { turn, cases } from './v42cases.mjs';
 import { run, cases as slackCases } from './v41cases.mjs';
 
-const OFF = { ...CONFIG, features: { ...CONFIG.features, swingSwitch: false } };
+const OFF = { ...CONFIG, features: { ...CONFIG.features, swingSwitch: false, swingAim: false } };
 function count(cfg) {
   let n = 0, turned = 0, street = 0;
   for (const c of cases()) { if (Math.abs(c.ang) < 120) continue; const r = turn(cfg, c); if (!r) continue;

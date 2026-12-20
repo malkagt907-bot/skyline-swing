@@ -740,6 +740,9 @@ export function runFrame(s, frameDt) {
       if (!w.active) { w.travel = null; continue; }
       // the way you were going when this web took you (horizontal), kept for the web's life
       if (!w.travel) { const hv = Math.hypot(v.x, v.z); w.travel = hv > 1 ? { x: v.x / hv, z: v.z / hv } : { x: 0, z: 0 }; }
+      // v48 swingAim: a stray web (shot behind you, it carried you on) lets go when its swing is over, also when its rope
+      // is bent round a corner — instead of leaving you hanging stuck beside the wall (corner stress: 17/300 → see tests)
+      if (w.stray && !w.pulled && !w.zip && !w.spent && !r.grounded && sp <= cfg.pivotHomeSlow) { slackWeb(w, v, cfg, r); continue; }
       if (w.zip || r.grounded || w.nWraps > 0 || w.liftFloor != null) continue;   // v35: never while the rope bends round a corner; v38: nor while a street lift raises you
       const va = w.visualAnchor, a = w.anchor;
       const gx = va.x - a.x, gy = va.y - a.y, gz = va.z - a.z, gap = Math.hypot(gx, gy, gz);

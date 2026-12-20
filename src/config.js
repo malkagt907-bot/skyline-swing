@@ -23,6 +23,8 @@ export const CONFIG = {
                          //   little (it aimed flat or down into the ground before)
     streetStart: true,   // v38 (bug video): low in the street and moving even slowly, a web held high on a wall lifts you into a
                          //   swing along the street (before: below 3 m/s nothing happened, you stayed on the floor)
+    swingAim: true,      // v48 (user: 360 — rope there but dead, pulled me down; cut rope too long): look + hand decide the turn,
+                         //   a turning swing never goes dead, the rope length fits (not tiny beside a wall, short in a cut)
     swingCorner: true,   // v47 (user: drift round a building — BattleGlide free play): web the wall beside you near its corner = swing round it
     swingTurn: true,     // v38 (user's sharp turns, free-play video 9:19): LOOK where you want to turn and web that side = the
                          //   swing goes round the real web spot (a sharp turn); looking ahead = the straight street swing as before
@@ -119,6 +121,13 @@ export const CONFIG = {
       swingThroughPast: 1.5 },           // m: …only once you are at least this far ahead of the swing point (went through the bottom)
     streetStart: { streetStartMinSpeed: 0.5,   // v38: m/s — moving faster than this low in the street = a high web lifts you
       streetStartAbove: 2 },             // v38: …when the web is at least this much higher than the swing's lowest point
+    swingAim: { swingAimMinLook: 10,     // v48: degrees — looking at least this much to the web's side, your hand's aim counts in the turn too
+      swingAimLook: 30,        // v48: degrees — looking at least this much toward a web beside/behind you = on purpose
+      swingAimCorner: 2,                 // m: a cut needs the corner within (your distance to that wall + this) past the web spot
+      swingStrayAhead: 4,                // m: a web shot behind you while you look ahead swings you from this far AHEAD (never dead)
+      swingStraySpeed: 8,                // m/s: …when you move faster than this
+      swingCutUp: 8,                     // m: …and then comes lower too, but not below this above you
+      swingCutSide: 10.5 },              // m: in a cut / drift the swing point is at most this far to your side (no long slow arc)
     swingCorner: { swingCornerMinSpeed: 10,   // v47: m/s level — a drift needs speed (slower: the normal straight swing)
       swingCornerReach: 8,   // v47: m — you within this of the wall you web (close = a drift)…
       swingCornerShare: 0.8 },           // …the swing point goes this much (0…1) to the real web spot (1: round 36/36 but stuck at corners 11/300; 0.8: 32/36, stuck 5 = v46)
