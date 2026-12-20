@@ -251,7 +251,7 @@ test('v34: pull goes up and forward; two hands push harder (not double)', () => 
 import { stressCounts } from './cornerStress.mjs';
 test('v35: swings round a building: never inside it, rope never through it, rarely ends stuck at a wall', () => {
   const now = stressCounts(NEW, 100);
-  const v34 = stressCounts({ ...NEW, featureValues: { ...NEW.featureValues, swingNatural: { ...NEW.featureValues.swingNatural, pivotHomeBack: true } } }, 100);
+  const v34 = stressCounts({ ...NEW, features: { ...NEW.features, swingNoBackCatch: false }, featureValues: { ...NEW.featureValues, swingNatural: { ...NEW.featureValues.swingNatural, pivotHomeBack: true } } }, 100);   // (v41 switch off: v34 had none)
   assert.equal(now.inside, 0, 'head inside the building');
   assert.equal(now.through, 0, 'rope through the building');
   assert.ok(now.stuck < v34.stuck * 0.6, `stuck at a wall: ${now.stuck}/100 (v34 ${v34.stuck}/100)`);
@@ -295,7 +295,7 @@ test('v36: pulls at a web high on a wall climb you onto the roof (before: never)
 import { floorTug } from './floorTug.mjs';
 test('v37: a pull at floor webs in the air never aims down and carries you farther', () => {
   // (pullFollow off on both sides: this checks the pullSkim switch on its own)
-  const ON = { ...NEW, features: { ...NEW.features, pullFollow: false } };
+  const ON = { ...NEW, features: { ...NEW.features, pullFollow: false, pullWhere: false } };   // (v44 pullWhere off: from high up it now goes DOWN at the spot — tests/v44.test.js)
   const OFF = { ...ON, features: { ...ON.features, pullSkim: false } };
   for (const h0 of [2, 4, 8]) {
     const now = floorTug(ON, { air: true, h0 }), before = floorTug(OFF, { air: true, h0 });

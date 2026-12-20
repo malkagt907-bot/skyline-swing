@@ -52,7 +52,7 @@ export function createWeb(side) {
  * `surfaceNormal` + `vel`: the wall pivot assist (pivot moved sideways over your line of travel).
  */
 export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 1.2, surfaceNormal = null, vel = null, grounded = false, look = null, grid = null) {
-  web.active = true;
+  web.active = true; web.spent = false; web.loaded = false; web.shotBehind = undefined; web.switchBack = false; web.stray = false;
   web.groundShot = false;
   web.pulled = false; web.zip = false; web.travelPivot = false;
   web.nWraps = 0; web.wrapLen = 0; web.prevOk = false; web.tension = 0; web.holding = false; web.pull = 0; web.yank = 0; web.yankT = 0; web.age = 0;
@@ -71,7 +71,10 @@ export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 
     web.groundShot = featureOn(cfg, 'swingMiddle');   // v30: becomes a swing rope when you leave the ground moving (step.js)
     return;
   }
+  web.switchBack = switchBack(cfg, vel, look, point, anchor);
+  if (web.switchBack) web.travel = { x: web.switchBack.x, z: web.switchBack.z };   // the new way: swingThrough / pivot home judge by it
   placePivot(web, anchor, point, cfg, surfaceNormal, vel, look, false, grid);
+  if (featureOn(cfg, 'swingAim') && !grounded && web.travelPivot && !web.switchBack) fitSwingRope(web, point, cfg, hs, vel);
   clampSwingLength(web, point, cfg, groundY, ropeToFeet);   // v31 (swingNatural on; length set again just below)
   // v19: slow (hanging) on a wall web = the rope goes to where it really sticks, so gravity swings
   // you in to the wall and holds you against it (it used to hang you under a hidden point in mid-air,
@@ -120,6 +123,55 @@ export function placePivot(web, anchor, point, cfg, surfaceNormal, vel, look = n
 }
 
 /**
+ * v48 swingAim: the rope fits what you are doing (user 2026-12-20; probe tests/v48ropes.mjs).
+ *  • a cut / drift (the swing goes round the real spot): the swing point is at most swingCutSide m to your side. A web
+ *    across the street gave a 20–34 m rope that hardly turned you and let you drop.
+ *  • a stray web behind you while you look ahead: the swing point goes swingStrayAhead m ahead on your line, so the rope
+ *    carries you on. It went dead at once (v41: so it would not pull you back) and you fell ~17 m with a web on.
+ */
+function fitSwingRope(web, point, cfg, hs, vel) {
+  const a = web.anchor;
+  if (!web.turn && hs >= cfg.swingStraySpeed) {
+    const tx = vel.x / hs, tz = vel.z / hs, al = (a.x - point.x) * tx + (a.z - point.z) * tz;
+    if (al < -1 && a.y > point.y + 1) { a.x += tx * (cfg.swingStrayAhead - al); a.z += tz * (cfg.swingStrayAhead - al); web.stray = true; }
+  }
+  const tx = vel.x / Math.max(1e-6, hs), tz = vel.z / Math.max(1e-6, hs);
+  if (web.turn) {
+    // sideways reach at most swingCutSide (the forward part stays: nearer, you would swing into the wall before the corner)
+    const al = (a.x - point.x) * tx + (a.z - point.z) * tz, sx = a.x - point.x - tx * al, sz = a.z - point.z - tz * al, sl = Math.hypot(sx, sz);
+    if (sl > cfg.swingCutSide) { const k = cfg.swingCutSide / sl; a.x = point.x + tx * al + sx * k; a.z = point.z + tz * al + sz * k;
+      if (a.y > point.y) a.y = Math.min(a.y, point.y + Math.max(cfg.swingCutUp, (a.y - point.y) * k)); }   // and lower with it, like a nearer web
+  }
+}
+
+/**
+ * v42 swingSwitch (user 2026-12-16: "swinging forward and you want to switch back — it won't work, you keep going
+ * forward or go to the ground"; probe tests/v42cases.mjs: 0 of 147 back-turns turned, 87 dropped you to the street).
+ * You LOOK back (≥ swingSwitchLook° off your travel) and the web sticks where you look (behind you, within
+ * acos(swingSwitchAim) of your look): that web is on purpose. It is NOT paid out like a stray web behind you
+ * (swingNoBackCatch): the rope catches you and the pendulum swings you back the way you look. The swing point stays
+ * on your line (travel-line pivot), so you swing back down the street, not into the side wall.
+ * Returns the look way {x, z} (unit) or false.
+ */
+function switchBack(cfg, vel, look, point, anchor) {
+  if (!vel || !look || !featureOn(cfg, 'swingSwitch')) return false;
+  const hs = Math.hypot(vel.x, vel.z), ll = Math.hypot(look.x, look.z);
+  const hx = anchor.x - point.x, hz = anchor.z - point.z, hl = Math.hypot(hx, hz);
+  if (hs < cfg.pivotTravelMinSpeed || ll < 0.1 || hl < 0.5) return false;
+  const tx = vel.x / hs, tz = vel.z / hs, lx = look.x / ll, lz = look.z / ll;
+  const cosLook = tx * lx + tz * lz;
+  const back = cosLook <= Math.cos(cfg.swingSwitchLook * Math.PI / 180);
+  // v48 swingAim: your hand counts too. A web shot beside-and-behind you while you look at least swingAimLook° toward
+  // that side is on purpose (in VR the hand goes all the way, the head only part): before, it went dead at once and
+  // you fell. Looking straight ahead it is still a stray web.
+  if (!back && featureOn(cfg, 'swingAim') && cosLook < Math.cos(cfg.swingAimLook * Math.PI / 180) && (tx * lz - tz * lx) * (tx * hz - tz * hx) > 0 && (hx * tx + hz * tz) / hl < -cfg.ropeBackCatchCos) return { x: hx / hl, z: hz / hl };
+  if (!back) return false;   // not looking back
+  if ((hx * tx + hz * tz) / hl >= 0) return false;                                       // web not behind you
+  if ((hx * lx + hz * lz) / hl < cfg.swingSwitchAim) return false;                        // not where you look
+  return { x: lx, z: lz };
+}
+
+/**
  * v38 swingTurn (the user's sharp turns; BattleGlide free-play 9:19: a web on the corner of a tower ahead-right
  * carries you round it, the view turns ~140°). The travel-line pivot above keeps every swing going straight
  * (probe: a corner web at a crossing turned you 0 of 6 times). Looking toward where you want to go — more than
@@ -128,31 +180,57 @@ export function placePivot(web, anchor, point, cfg, surfaceNormal, vel, look = n
  */
 const _tc = v3(), _td = v3(), _th = { point: v3(), normal: v3(), t: 0, boxIndex: -1 };
 function turnShare(cfg, vel, look, hx, hz, anchor, n, grid) {
-  if (!look || !featureOn(cfg, 'swingTurn')) return 0;
-  const hs = Math.hypot(vel.x, vel.z), ll = Math.hypot(look.x, look.z);
-  if (hs < cfg.pivotTravelMinSpeed || ll < 0.1) return 0;
-  const tx = vel.x / hs, tz = vel.z / hs, lx = look.x / ll, lz = look.z / ll;
-  const ang = Math.acos(Math.max(-1, Math.min(1, tx * lx + tz * lz))) * 180 / Math.PI;
-  const lookSide = tx * lz - tz * lx, webSide = tx * -hz - tz * -hx;      // which side of your travel (sign)
-  if (lookSide * webSide <= 0) return 0;
-  const share = Math.max(0, Math.min(1, (ang - cfg.swingTurnLook) / cfg.swingTurnRamp));
+  const lookOn = !!look && featureOn(cfg, 'swingTurn'), cornerOn = featureOn(cfg, 'swingCorner');
+  if (!lookOn && !cornerOn) return 0;
+  const hs = Math.hypot(vel.x, vel.z);
+  if (hs < cfg.pivotTravelMinSpeed) return 0;
+  const tx = vel.x / hs, tz = vel.z / hs, webSide = tx * -hz - tz * -hx;      // which side of your travel (sign)
+  let share = 0;
+  if (lookOn) {
+    const ll = Math.hypot(look.x, look.z);
+    if (ll >= 0.1) {
+      const lx = look.x / ll, lz = look.z / ll;
+      let ang = Math.acos(Math.max(-1, Math.min(1, tx * lx + tz * lz))) * 180 / Math.PI;
+      // v48 swingAim: where your hand shot counts as much as where you look (the middle of the two)
+      // — but only when you do look to that side (swingAimMinLook°): looking ahead stays the straight swing
+      if (featureOn(cfg, 'swingAim') && ang >= cfg.swingAimMinLook) { const hl = Math.hypot(hx, hz) || 1, webAng = Math.acos(Math.max(-1, Math.min(1, -(tx * hx + tz * hz) / hl))) * 180 / Math.PI; ang = Math.max(ang, (ang + webAng) / 2); }
+      const lookSide = tx * lz - tz * lx;
+      if (lookSide * webSide > 0) share = Math.max(0, Math.min(1, (ang - cfg.swingTurnLook) / cfg.swingTurnRamp));
+    }
+  }
+  // v47 swingCorner (user: "drift — fast, close to a building, a web to the right side → take me round right, a half
+  // circle"; BattleGlide free play 9:19, 14:01, 14:10, 15:35: a web on the wall BESIDE you near the block's corner
+  // carries you round it). Probe tests/v47cases.mjs: looking ahead that never turned you (0 of 24, left and right).
+  // Now: a side-wall web within swingCornerReach m of you (horizontally) whose wall ends within swingTurnCorner m
+  // past the spot = the swing goes round the real spot by swingCornerShare, whatever way you look.
+  let cornerShare = 0;
+  const nh0 = n ? Math.hypot(n.x, n.z) : 0;
+  if (cornerOn && nh0 > 0.5 && Math.abs((tx * n.x + tz * n.z) / nh0) <= 0.7) {
+    const toWall = Math.abs((hx * n.x + hz * n.z) / nh0);   // you ↔ the wall, straight out from it
+    // only with speed ("I'm taking speed"): slow, a rope to the real spot near a corner just hangs you on the wall
+    if (toWall <= cfg.swingCornerReach && hs >= cfg.swingCornerMinSpeed && Math.abs(webSide) > 1e-6) cornerShare = cfg.swingCornerShare;
+    if (featureOn(cfg, 'swingAim') && hx * tx + hz * tz > 1) cornerShare = 0;   // v48: the spot is already behind you — nothing to drift round
+  }
+  if (share <= 0 && cornerShare <= 0) return 0;
   // Only where there IS a corner to go round: a wall facing you, or a side wall that ends within swingTurnCorner m
   // past the web spot (the corner of the block). Looking at the side wall you web mid-street = straight swing (no
   // pull into that wall).
   const nh = n ? Math.hypot(n.x, n.z) : 0;
-  if (share > 0 && grid && nh > 0.5) {
+  if (grid && nh > 0.5) {
     const nx = n.x / nh, nz = n.z / nh, vn = tx * nx + tz * nz;
     if (Math.abs(vn) <= 0.7) {
       let ax = tx - nx * vn, az = tz - nz * vn; const al = Math.hypot(ax, az); ax /= al; az /= al;
       let corner = false;
-      for (let k = 1; k <= cfg.swingTurnCorner && !corner; k++) {
+      // v48: close to the wall, a corner far past the spot cannot be cut: the rope would pull you into the wall first
+      const reach = featureOn(cfg, 'swingAim') ? Math.min(cfg.swingTurnCorner, Math.abs(hx * nx + hz * nz) + cfg.swingAimCorner) : cfg.swingTurnCorner;
+      for (let k = 1; k <= reach && !corner; k++) {
         set(_tc, anchor.x + ax * k + nx * 0.3, anchor.y, anchor.z + az * k + nz * 0.3); set(_td, -nx, 0, -nz);
         if (!raycast(grid, _tc, _td, 0.8, null, _th)) corner = true;
       }
       if (!corner) return 0;
-    }
+    } else cornerShare = 0;                         // a wall facing you: only the look turn (v38)
   }
-  return share;
+  return Math.max(share, cornerShare);
 }
 
 /**
@@ -179,7 +257,7 @@ export function clampSwingLength(web, point, cfg, groundY, ropeToFeet) {
   return true;
 }
 
-export function detachWeb(web) { web.nWraps = 0; web.wrapLen = 0; web.prevOk = false; web.tension = 0; web.zip = false; web.holding = false; web.active = false; web.taut = false; web.pull = 0; web.pulled = false; web.yank = 0; web.yankT = 0; web.caught = 0; }
+export function detachWeb(web) { web.slackT = 0; web.spent = false; web.nWraps = 0; web.wrapLen = 0; web.prevOk = false; web.tension = 0; web.zip = false; web.holding = false; web.active = false; web.taut = false; web.pull = 0; web.pulled = false; web.yank = 0; web.yankT = 0; web.caught = 0; }
 
 /** Let go (trigger released): the web just disappears. Your velocity is untouched (all momentum kept). */
 /**
@@ -187,8 +265,18 @@ export function detachWeb(web) { web.nWraps = 0; web.wrapLen = 0; web.prevOk = f
  * default): only when letting go of a TIGHT rope while moving faster than webReleaseBoostMinSpeed,
  * added along your direction of travel (never turns you), so a well-timed release flings you on.
  */
+/** v40 swingThrough: the swing is over — the web goes loose (stays on until you let go of the trigger) with the
+ *  same lift/boost a let-go at that moment gives. */
+export function slackWeb(web, vel, cfg, rig) {
+  releaseKick(web, vel, cfg, rig);
+  web.spent = true; web.taut = false; web.tension = 0;
+}
 export function releaseWeb(web, vel = null, cfg = null, rig = null) {
-  if (vel && cfg && web.active && web.taut) {
+  releaseKick(web, vel, cfg, rig);
+  detachWeb(web);
+}
+function releaseKick(web, vel, cfg, rig) {
+  if (vel && cfg && web.active && web.taut && !web.spent) {
     const sp = len(vel);
     // v26: letting go of a tight web while RISING (the end of a swing) adds webReleaseLift up — the
     // bounce up at the end of each swing in the Spider-Man videos. Spread like the boost.
@@ -197,7 +285,6 @@ export function releaseWeb(web, vel = null, cfg = null, rig = null) {
     // webReleaseBoostTime (was added in one frame: a 1.4 m/s pop felt as an ~11 g spike at every release)
     if (cfg.webReleaseBoost > 0 && sp > cfg.webReleaseBoostMinSpeed) { if (rig) rig.boostLeft = (rig.boostLeft || 0) + cfg.webReleaseBoost; else scale(vel, vel, (sp + cfg.webReleaseBoost) / sp); }
   }
-  detachWeb(web);
 }
 
 /** Fastest you may close on the web spot at distance d while pulling: v² = 2·a·s braking to
@@ -365,8 +452,13 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   sub(_d, piv, point);
   const d = len(_d);
   if (d < 1e-6) return;
+  // v40 swingThrough: a swing that is over stays attached but loose — it pays out, never pulls (no snap back, no poof)
+  if (web.spent) { if (d > web.length) web.length = d; web.taut = false; web.tension = 0; web.caught = 0; return; }
   scale(_n, _d, 1 / d);                                  // unit, body → pivot
   const v = rig.velocity;
+  // v41: was this web shot BEHIND you while you fly on? (decided on its first step)
+  if (web.shotBehind === undefined && web.switchBack) web.shotBehind = false;   // v42: on purpose (swingSwitch)
+  if (web.shotBehind === undefined) { const hv = Math.hypot(v.x, v.z); web.shotBehind = hv > (cfg.ropeBackCatchMinSpeed ?? cfg.swingTakeUpMinSpeed) && (v.x * _n.x + v.z * _n.z) / hv < -cfg.ropeBackCatchCos; }
   const wrapped = web.nWraps > 0;
   web.tension = 0;
 
@@ -453,7 +545,17 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   let shortened = 0;   // metres the swing-height assist took in this step (carries you, below)
   //  a) reel-in: moving toward the anchor, the rope follows you in (keeps what you gained; never
   //     pushes you). Pulling: all the way. Just swinging: not tighter than ropeTakeUpMinLength.
-  const floor = web.pulled ? cfg.minRopeLength : cfg.ropeTakeUpMinLength;
+  // v40 swingTakeUp (Quest video 2026-12-15 21:18, 7–9 s: "the rope goes in a straight line, gets you back, then
+  // poof"): a fresh web shot ahead of you while you fly level or falling toward it went SLACK at 12 m (the v33
+  // floor), you dropped, and it caught you only after you passed its swing point — pulling you back. Before the
+  // rope has caught you once (and not while rising toward it, the v33 case) it now follows you in: tight from
+  // the start, you go straight into the swing.
+  const hvT = Math.hypot(v.x, v.z);
+  // v41 swingNoBackCatch: also after the first catch, while the web spot is still AHEAD of you (you fly toward
+  // it, not rising): the rope keeps following you in — a loose rope there was what later yanked you back/down
+  const aheadT = hvT > 1e-6 && (v.x * _n.x + v.z * _n.z) / hvT > cfg.ropeAheadTakeUpCos && featureOn(cfg, 'swingNoBackCatch');
+  const fresh = (!web.loaded || aheadT) && v.y < cfg.swingTakeUpRise && hvT > cfg.swingTakeUpMinSpeed && featureOn(cfg, 'swingTakeUp');
+  const floor = web.pulled || fresh ? cfg.minRopeLength : cfg.ropeTakeUpMinLength;
   //     Zipping (v18): never reels in rope you are already flying back out into — passing beside
   //     the web spot at vAway you'd reach d + vAway² / (2·ropeCatchDecel) anyway; reeling in tighter
   //     than that only turned the pass into a hard rope catch (7–9 g) or a whirl round the spot.
@@ -481,7 +583,19 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
 
   // 4. CONSTRAINT: only when the rope is tight (d ≥ length). A rope, not a rod: slack = no force.
   web.taut = d >= web.length - 1e-6;
-  if (!web.taut) { web.caught = 0; return; }
+  if (!web.taut) { web.caught = 0; web.slackT = (web.slackT || 0) + dt; return; }
+  // v41 swingNoBackCatch (user, Quest 2026-12-15: "the rope is not straight, then it pulls you back / down onto
+  // the floor"): a rope that was LOOSE (slack ≥ ropeSlackCatchTime) and goes tight again where the web spot is
+  // BELOW you would only yank you down. (Behind-and-above is the normal back-swing: swingThrough loosens it.) It pays out instead
+  // and the web goes loose for good (spent: still attached, never pulls). Not while pulling / zipping / wrapped.
+  const slackWas = web.slackT || 0; web.slackT = 0;
+  //  Also a web shot BEHIND you while you fly on (before it ever caught you): it would only stop you and swing you back.
+  if (!web.pulled && !web.zip && !wrapped && (slackWas >= cfg.ropeSlackCatchTime || (web.shotBehind && !web.loaded)) && featureOn(cfg, 'swingNoBackCatch')) {
+    const hv = Math.hypot(v.x, v.z), ahead = hv > 1e-6 ? (v.x * _n.x + v.z * _n.z) / hv : 0, outV = -dot(v, _n);
+    if (outV > 0.5 && ((web.shotBehind && !web.loaded && hv > (cfg.ropeBackCatchMinSpeed ?? cfg.swingTakeUpMinSpeed) && ahead < -cfg.ropeBackCatchCos) || (slackWas >= cfg.ropeSlackCatchTime && _n.y < -(cfg.ropeSlackBelowCos ?? cfg.ropeBackCatchCos)))) {   // v43 ropeSlackBelowCos 0.1 (was 0.2): the last 3 down-yanks of the v41 probe
+      web.length = d; web.spent = true; web.taut = false; web.tension = 0; web.caught = 0; return;
+    }
+  }
   // How hard the rope may act this step: what a pendulum needs to hold you on its circle
   // (holdDecel), what stops an outward fall inside the stretch that's left (progressive: stiffer as
   // it stretches, so it never runs out and never has to snap you back), and the soft catch.
@@ -509,6 +623,7 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   const vOut = -dot(v, _n);
   if (vOut > 0) {
     const removed = Math.min(vOut, budget);
+    if (removed > 0.05) web.loaded = true;   // v40: the rope has caught you (see swingTakeUp)
     addScaled(v, v, _n, removed);
     web.tension += removed / dt;
     // ...and when the rope snaps tight, turn part of that speed into swing speed instead of losing

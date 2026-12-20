@@ -26,9 +26,11 @@ test('v39 swingThrough: the swing bot (lets go itself) is unchanged', () => {
 });
 
 test('v39 pullMiddle: pulling at a side-wall web while swinging along it sends you forward and away from that wall', () => {
-  const OFFM = { ...CONFIG, features: { ...CONFIG.features, pullMiddle: false } };
+  // (v40 pullSteer off on both sides: this checks the v39 pullMiddle switch on its own)
+  const ON = { ...CONFIG, features: { ...CONFIG.features, pullSteer: false } };
+  const OFFM = { ...ON, features: { ...ON.features, pullMiddle: false } };
   for (const side of [1, -1]) for (const x0 of [3, 6, 8]) {
-    const a = sidePull(OFFM, { x0, side }), b = sidePull(CONFIG, { x0, side });
+    const a = sidePull(OFFM, { x0, side }), b = sidePull(ON, { x0, side });
     assert.ok(a.pulled && b.pulled, 'the pull fired');
     assert.ok(a.xEnd >= a.xStart, `before: toward the web's wall (${a.xStart} → ${a.xEnd})`);
     assert.ok(b.xEnd < b.xStart - 0.5, `now: away from it toward the middle (${b.xStart} → ${b.xEnd})`);

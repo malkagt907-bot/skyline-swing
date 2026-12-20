@@ -694,3 +694,144 @@ off; Gorilla = "the version we started work on the webs" = approved 12-10, commi
 - Shoulders: body skin has L/R shoulder bones that turn playerShoulderFollow 0.65 of the arm rotation; the upper-arm top follows them. First-person body (layer 7) shares the full body's skeleton; head + full body are mirror-only (layer 5).
 - The size note for the map is in the shared notes (player-size-for-map.md): SAVED, NOT SENT. Send it only when the user says.
 - Test repo: malkagt907-bot/skyline-swing-monkey-test (stamp v39, then sed ?v=v39 → ?v=v39mN).
+## v40 (2026-12-15) — the "rope in a straight line, gets you back, poof" bug; pull forward + up, steered by the arm
+- Quest video com.oculus.browser-20261215-211857 (19.6 s, v39): 7.7 s swinging right next to the left wall with the web on
+  that wall ahead (15.6 m/s); 8.3 s the web gone (v39 swingThrough let go by itself = "poof"); then again at 7 m/s.
+  Probe tests/v40cases.mjs `hug` (192 wall swings): the v31 length clamp moves the swing point along the rope TOWARD
+  you; flying level at it, the rope went slack at 12 m (v33 take-up floor), you dropped ~0.75 s and it caught you only
+  AFTER passing the point → pulled back (29/192 > 2 m in v38) and lost most of the speed (15 → 3 m/s).
+- swingTakeUp (switch): before a web has caught you once, flying level/falling > swingTakeUpMinSpeed 6 m/s, the rope
+  follows you in (no 12 m floor) → tight from the start, straight into the swing. Not while rising (v33 case).
+  Tried first: a swing point across your motion (swingTangent) — tight too, but carried the bot into roofs/walls
+  (67 g) and slowed it; removed.
+- swingThrough now makes the finished swing's web go LOOSE (web.spent: stays attached and drawn, pays out, never pulls)
+  instead of letting go — no more poof. Let go of the trigger as usual. Release lift/boost still given at that moment.
+- pullSteer (switch, user: "push right, left, up, down; going straight a pull should take you forward AND up"):
+  in the air moving > 3 m/s level at a non-floor web (not heading into its wall = climb/throw as before), the push =
+  travel direction + pullSteerUp 0.7 up + the opposite of the hand's motion across your travel (pullSteerSide 1) +
+  pullMiddle's push out from a near side wall. A yank of the web hand ≥ pullSteerYank 2.2 m/s in ANY direction now
+  fires it (before: only away from the web, so up / toward the web side did nothing). Probe steer: straight back
+  +9.7 fwd +3.7 up; hand down +6.6 up; hand up −1.9; hand left → +6.1 right; hand right → 5.6 left.
+- Checks: 182 tests. Wall swings: pulled back 0/192, web never vanishes, rise 7.6 m (v38 4.0). Bot sweep (30 starts):
+  height −12.3 vs −14.3, 24.2 m/s vs 23.4, 324 m vs 311, street 0.05 s vs 0.42. Corner stuck 15/300, climb = v39.
+  Tag checkpoint-before-v40.
+
+## v41 (2026-12-15) — loose rope no longer yanks you back / down; the pull goes where your web is
+- User (Quest, v40): "the rope is not straight, then it pulls you back, then it pulled me to the floor"; "the pull
+  only gets you forward, and when you look around it goes the wrong way — make it go up and down too".
+- swingNoBackCatch (switch): (a) a web shot BEHIND you while flying on (> 6 m/s, decided on its first step) never
+  catches you before it has caught once — it pays out and goes loose (spent) instead of stopping you and swinging
+  you back; (b) a rope that was loose ≥ 0.12 s and tightens with the web spot BELOW you (you rose above it) pays
+  out instead of yanking you down. Behind-and-above re-catches are the normal back-swing (swingThrough loosens).
+  Tried and dropped: paying out every behind re-catch — wall swings then fell to the street (40 → 60 of 192).
+  Probe tests/v41cases.mjs (664 held webs, 4 s): pulled backward > 2 m 145 → 45 (all left = webs shot behind-side
+  at ≤ 6 m/s), yanked down 22 → 3. Wall swings (v40 probe) unchanged.
+- pullToWeb (switch, with pullSteer): an air pull goes TOWARD the web (both: their middle) + pullWebUp 0.55 lift,
+  arm steer across it (pullWebSteer 0.6), at least pullWebMinFwd 0.5 along your travel (never backward), plus
+  pullMiddle's push out of a near side wall. A web on the wall ahead is a normal pull unless high on it
+  (> pullWebClimbSlope 0.4) or the wall is closer than pullWebClimbDist 10 m → v36 climb as before.
+  Probe (straight pull-back, 14 m/s): ahead +10.3 fwd +2.7 up; right wall → +5.3 right; left → 5.3 left; low web
+  → 1.6 down; high web → +7.3 up (v40: all of these went the same way: forward + up).
+- Bot: swings without pulls unchanged (20.1 m/s); with a pull every swing 25.3 m/s (v40 28.4, v39 23.4) — the
+  bot's side-wall webs now pull it sideways, as asked. Corner stuck 5/300 (v40 15). Climb 12/12. 184 tests.
+  Tag checkpoint-before-v41.
+
+## v42 (2026-12-16) — switch direction mid-swing (swingSwitch), fewer stray-web back yanks
+User (new day, v41 on Quest): swing good, tiny rope glitch left (later). "Swinging forward and you want to switch back — it's not
+gonna work, you keep going forward or go to the ground." Pull still not right (next: after this).
+- Cause (probe tests/v42cases.mjs, 147 back-turns: look 120–150° back, web where you look, 10–20 m/s): the travel-line pivot
+  put the swing point straight behind you, then v41's stray-web rule (shotBehind) paid it out at once = loose rope, you kept
+  flying and fell. 0/147 turned, 87 hit the street.
+- swingSwitch (new switch, on): look ≥ swingSwitchLook 100° off your travel AND the web sticks behind you within 60° of your
+  look (swingSwitchAim 0.5) = on purpose: no pay-out, the rope catches (~2 g) and the pendulum swings you back the way you
+  look; the point stays on your line (no wall crash); w.travel = look way; pivot home only once nearly stopped.
+  Result: 87/87 back-turns (all that hit a wall), street 0, back speed 11–13 m/s, takes ~1.1 s to stop and come back.
+  Needs the HEAD turned back (look), not only the hand pointed back.
+- swingNoBackCatch: ropeBackCatchMinSpeed 5 (was swingTakeUpMinSpeed 6): stray webs behind you while looking ahead
+  pulled you back 45/664 → 9/664; down 3; street 0.
+- Unchanged: bot 327 m / 23.8 m/s, corner stuck 5/300, 186 tests. Not tried on a headset.
+
+## v43 (2026-12-17) — pull goes where you pull, rope down-yanks gone, swing jump (A/X), Grip reel
+User: "everything to upgrade and fix, do it now" (pull: "up a little then you just swing forward — sharp, but not that
+sharp"; the tiny rope glitch; the approved A/X swing jump and Grip reel). Four switches, all on:
+- pullAim: an air pull (pullSteer path) also TURNS pullAimTurn 0.7 of the off-pull part of your velocity onto the pull,
+  front-loaded over pullAimTime 0.15 s; speed kept (none made or lost), then the push adds as before. pullToWeb lift
+  pullWebUp 0.55 → 0.2 (low webs really go down), pullWebMinFwd 0.5 → 0.3. Flight direction after a pull at 14–20 m/s:
+  side web 6° → 13° side + 15° up, low web → 11–12° down, high web 8–15° → 30° up. A first try that BRAKED the off part
+  (no turn) cost the bot 327 → 199 m. The pull-every-swing bot now flies high (maxY 53, 302 m, 24.3 m/s); no-pull swings
+  are exactly v42 (242 m, 18.6 m/s).
+- ropeSlackBelowCos 0.1 (swingNoBackCatch, was 0.2): the 3 remaining down-yanks of the v41 probe (rising past a low
+  web, rope catching with the spot just below you) → 0. The 9 "back" cases left are webs shot straight to your side
+  (you circle the spot: normal rope).
+- swingJump: A / X in the air with a web on = let go (normal release lift/boost) + launch: direction = travel + 0.6 ×
+  look (level) + 1.2 up; 0.8 of the off part turned onto it (speed kept) + 6 m/s, over 0.15 s. 3–6 m higher than a plain
+  let-go, look right = ~6 m to the right. On the ground A is still respawn/height reset. Desktop: X.
+- gripReel: featureValues { webGripPull: true } = the v16 Grip pull (webPullAccel 39, webPullMaxSpeed 18, arrival
+  hold). Fix: the swingMiddle ground-shot pivot move no longer runs during a reel (it pulled you to a hidden mid-air
+  point 10 m from the web and you circled it). Ground reel 27 → 5 m in 2.5 s (half squeeze 27 → 15); ~7.8 g at the
+  arrival (old arrival brake; watch for it on the Quest).
+- Checks: 190 tests, corners 5/300 stuck (same), back-turns 87/87 (same), v27 mode unchanged. Not tried on a headset.
+
+## v44 (2026-12-17) — the pull works everywhere (pullWhere) + test playground behind the spawn
+User (PULL BUG video, 17 s): on a high roof, both webs on a lower roof / the street below, pull → thrown forward and UP
+instead of down onto it; "forward + up is good only when you swing — fix the pull in every place in the map". Also: "add
+more builds" to the test map. User also: v43 movement "so cool"; a video about hard direction switches (the rope
+catching you at once when you drift) is coming — wait for it.
+- Probe tests/v44cases.mjs (own world: roof A 40 m, lower roof B 20 m, side wall C, street): 12 places × one/two hands.
+  v43: every pull at a spot below you went 66–84° off the web, UP (ground lift pullHandGroundUp 0.5, pullHandUp/Fwd,
+  pullSkim); pulls at a level wall from a roof ~45° too high.
+- pullWhere (switch, on): for a web spot LEVEL with or BELOW you (direction y < pullWhereBelow 0.15): push toward the
+  web (both: middle) + the arm share; +0.1 up only when not below; from the ground at a level spot ≥ 0.2 up to leave it;
+  a roof/floor web is aimed 1.5 m above its spot (land on top); standing on a roof with the spot below: a hop (0.35 up),
+  then once 0.06 s in the air the rest of the push turns down at the spot; in the air also the pullAim turn (speed
+  kept). Unchanged: webs clearly ABOVE you (v34 pull + v36 climb), swinging fast (≥ 8 m/s level) or low (< 4 m) over a
+  floor web = the v37 skim, the pullSteer swing pulls, pullMiddle.
+  Result: roof → lower roof peak 0.1–0.2 m (v43 2–4 m up) and you land on it (two hands by the web; v43 two hands flew
+  over it to the street); stepping off / falling / slow air pulls at a spot below 14–36° off it (v43 66–84°).
+- Test playground (src/world/arenaLayout.js playgroundBoxes, appended after the street, all at z > 10 = turn round at
+  the spawn): roof steps 44/32/20/9 m, a 6 m alley between two 56 m towers + a skybridge at 30 m, a plaza of 4 towers
+  (45–70 m) round an 18 m square, an 85 m lone tower, low blocks (7 m, 14 m, a 3 m wall). Street boxes unchanged.
+- Old tests isolated (pullWhere off): v37 skim from 8 m (now goes down there, on purpose). 194 tests; bot / corners /
+  back-turns = v43. Not tried on a headset.
+
+## v46 (2026-12-17) — v45 undone (user: "the movement became absolutely trash")
+User: delete the last movement update, keep the new map; from now on work one step at a time, user checks each step.
+v45 reverted in full (code = v44: v44 pull + test playground). v45 saved as tag saved-v45 (its 360° probe and the 3
+swing-glitch findings are in that tag's NOTES.md). Never reuse v45. Next: one small step at a time, user approves each.
+
+## v47 (2026-12-17) — drift round a corner, left and right (swingCorner) — one step
+User: swing was only checked forward/back; check left/right/half swings/drift (fast, close to a building, web the side
+→ round that way, a half circle). Video notes: docs/VIDEO_ANALYSIS_freeplay.md "360° swings".
+- Probe tests/v47cases.mjs: down the arena street, 2/4/7 m from the right or left wall, 12/18 m/s, looking 0/30/60°,
+  web on that wall 3 m or 9 m before the block's corner.
+- v46: web 3 m before the corner, looking 0 or 30° → round 0 of 24 (both sides); looking 60° → 12/12.
+- swingCorner (switch, on): moving ≥ swingCornerMinSpeed 10 m/s, within swingCornerReach 8 m of the wall you web, the
+  wall ends within swingTurnCorner 8 m past the spot (a real corner) → the swing point goes swingCornerShare 0.8 of the
+  way to the real web spot, whatever way you look. Now 36/36 round (both sides the same).
+  Share 1 also gave 36/36 but more stuck at corners (11/300); 0.8 = 5/300 = v46.
+- Unchanged: side webs 9 m before a corner swing straight; swing bot 242 m / 18.6, pulling bot 302 / 24.3, back-turns
+  87/87. 197 tests. Not tried on a headset.
+
+## 2026-12-17 (no new version) — 360° swing check in a city grid (tests/v48cases.mjs)
+User: "make the swing read where you look / body / hands, work 360, webs not too long or short — it's really bad".
+Probe: city grid (16 m blocks, 14 m streets), 4 travel directions × look −90…+90° × 12/18 m/s × 4 or 12 m before a
+crossing; web shot where you look (45° up), hand on that side. v47 result: looking 60° to a side near a crossing
+turns you into that street 32/32 (left = right, all 4 directions); 0 street, 0 jolts > 6 g. Ropes p10 7.4 / median
+11.4 / p90 18 m (shortest: webbing the wall 7 m beside you mid-block — nothing to turn into there).
+Tried swingCornerSnap (swing point to the block corner when you look aside): no change in this probe → removed, not
+shipped. Nothing in the game changed. Waiting for the user's video to see what feels wrong (likely rope length).
+
+## v48 (2026-12-20) — 360: the rope holds you to the side and behind, cuts are tighter (switch swingAim)
+User (Quest): going left/right/360 "the rope was there but did not work, it just pulled me down"; "too long for a cut / drift".
+Why my earlier 360 test missed it: it measured only the end heading, never whether the rope was dead. New probe: `node tests/v48ropes.mjs`.
+- Found: a web beside-and-behind you went dead at once unless the head turned > 100° (~17 m drop). Cuts used the whole rope (up to 34 m).
+- swingAimLook 30: look ≥ 30° toward a web beside/behind you = on purpose, the rope holds and swings you that way.
+- swingStrayAhead 4: a stray web behind you while looking ahead carries you on; lets go when its swing is over (also when wrapped).
+- swingAimMinLook 10: the turn uses the middle of look and hand aim. swingCutSide 10.5 / swingCutUp 8: a cut's swing point is nearer and lower.
+- swingAimCorner 2: no cut round a corner too far past the web spot (you hit the wall first). No drift round a spot already behind you.
+- Measured v47 → v48 (simulation): shots dead at once 176 → 4 of 984; drops > 10 m 130 → 12; cuts ok 116 → 152 of 228 (left = right);
+  walls in cuts 18 → 4; corner stuck 33 → 35 of 1500; straight swing bot identical.
+- Not better: shots with wall contact 92 → 122 of 984 (you now swing instead of dropping); plain 90° webs away from a corner still turn only ~20–30°;
+  76 of 228 cuts still fail.
+- Tried and dropped: swing direction following the turn (stuck 14/300), raised swing point (back-pulls 3 → 24+, 4.6 g).
+- tests/v41 and v42: their "before" configs now also turn swingAim off (they compare old behaviour). Not tested in a headset.
