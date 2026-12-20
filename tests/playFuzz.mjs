@@ -11,15 +11,15 @@ const { boxes } = await import('./v48cases.mjs');
 const F = 1 / 72, R = Math.PI / 180, MAPS = { city: boxes, arena: arenaBoxes() }, GRIDS = { city: createGrid(boxes, 8), arena: createGrid(arenaBoxes(), 8) };
 const rng = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 /** One random run. opts: pull / jump = chance per web, overlap = chance to keep the old web while shooting the next. */
-export function play(cfg, seed, { map = 'city', T = 20, pull = 0.2, jump = 0.05, overlap = 0.4, log = null } = {}) {
+export function play(cfg, seed, { map = 'city', T = 20, pull = 0.2, jump = 0.05, overlap = 0.4, log = null, slew = 0 } = {}) {
   const r = rng(seed * 7919 + 13), grid = GRIDS[map], world = { grid, groundY: 0 };
   const rig = createRig({ x: 0, y: 22, z: map === 'city' ? 0 : -20 });
   const s = createSimState(rig, [createHand('left', 3), createHand('right', 3)], [createWeb('left'), createWeb('right')], world, cfg);
   s.headLocal.y = cfg.playerEyeHeight; set(rig.velocity, 0, 0, -10); rig.grounded = false;
-  const n = { webs: 0, spike: 0, felt: 0, felt10: 0, jumpPos: 0, deadEarly: 0, looseFall: 0, stuck: 0, street: 0, streetOnWeb: 0, back: 0, inside: 0, nan: 0, slow: 0 }, ex = {};
+  const n = { accident: 0, webs: 0, spike: 0, felt: 0, felt10: 0, jumpPos: 0, deadEarly: 0, looseFall: 0, stuck: 0, street: 0, streetOnWeb: 0, back: 0, inside: 0, nan: 0, slow: 0 }, ex = {};
   const note = (k, d) => { n[k]++; (ex[k] ??= []).push({ map, seed, t: +t.toFixed(2), ...d }); };
   const held = [0, 0], plan = [null, null], base = [0, 1].map((i) => v3(i ? 0.3 : -0.3, cfg.playerEyeHeight - 0.25, -0.35)), yank = [null, null];
-  let t = 0, wait = 0.2, look = 0, hand = 1, touch = 99, stuckT = 0, streetT = 0, looseT = [0, 0], spikeCool = 0, feltCool = 0, ph = [], hist = [], spSum = 0, fr = 0;
+  let t = 0, wait = 0.2, look = 0, body = 0, hand = 1, touch = 99, stuckT = 0, streetT = 0, looseT = [0, 0], spikeCool = 0, feltCool = 0, ph = [], hist = [], spSum = 0, fr = 0;
   const w0 = [null, null];
   while (t < T) {
     const v = rig.velocity, hv = Math.hypot(v.x, v.z), trav = Math.atan2(v.x, -v.z), chest = v3(rig.position.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z);
@@ -42,8 +42,10 @@ export function play(cfg, seed, { map = 'city', T = 20, pull = 0.2, jump = 0.05,
       } else wait = 0.1;
     }
     s.hands[1].primaryPressed = false;
+    // v51 slew (°/s): a real body turns at a finite speed (0 = the old instant turn, which throws the hands round in one frame)
+    if (slew) { let d = look - body; d -= 2 * Math.PI * Math.round(d / 2 / Math.PI); body += Math.sign(d) * Math.min(Math.abs(d), slew * R * F); set(s.headFwd, Math.sin(body), 0, -Math.cos(body)); } else body = look;
     for (let i = 0; i < 2; i++) {
-      const w = s.webs[i], h = s.hands[i], c = Math.cos(look), q = Math.sin(look);
+      const w = s.webs[i], h = s.hands[i], c = Math.cos(body), q = Math.sin(body);
       if (w.active) { held[i] += F; const p = plan[i];
         if (p.act === 'pull' && held[i] >= p.at && !yank[i]) { const l = Math.hypot(w.visualAnchor.x - chest.x, w.visualAnchor.y - chest.y, w.visualAnchor.z - chest.z); yank[i] = { t: 0, x: (w.visualAnchor.x - chest.x) / l, y: (w.visualAnchor.y - chest.y) / l, z: (w.visualAnchor.z - chest.z) / l }; }
         if (p.act === 'jump' && held[i] >= p.at) { s.hands[1].primaryPressed = true; p.act = null; }
@@ -52,7 +54,7 @@ export function play(cfg, seed, { map = 'city', T = 20, pull = 0.2, jump = 0.05,
       const b = base[i]; set(h.gripPos, b.x * c - b.z * q - (y ? y.x * k * 0.45 : 0), b.y - (y ? y.y * k * 0.45 : 0), b.x * q + b.z * c - (y ? y.z * k * 0.45 : 0)); h.connected = true;
     }
     const was = s.webs.map((w) => ({ a: w.active, sp: w.spent })), p0 = { ...rig.position }, v0 = { ...v };
-    runFrame(s, F); t += F; fr++;
+    runFrame(s, F); t += F; fr++; if (s.zipEvent >= 0 && !yank[0] && !yank[1]) n.accident++;
     if (!Number.isFinite(rig.position.x + rig.position.y + v.x)) { note('nan', {}); break; }
     touch = s.wallTouch || rig.grounded || s.planted > 0 ? 0 : touch + 1;
     const sp = Math.hypot(v.x, v.y, v.z); spSum += sp;

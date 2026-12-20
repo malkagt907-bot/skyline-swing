@@ -61,6 +61,13 @@ export const CONFIG = {
     swingHold: true,     // v50 (Quest videos "bug fixx1/2"): a web you keep holding keeps holding YOU. Before, it went dead after one
                          //   swing (804 of 828 held webs: drawn, no force) and you fell to the street. Also: rope passes
                          //   through buildings, a bit shorter, a little stretch
+    hangSwing: true,     // v51 (Quest video 2026-12-20: hanging dead still in mid-air on a web that goes sideways): a web you keep holding never
+                         //   runs out — past it you swing back toward it, to and fro like on a real rope (v50 stopped you in the air)
+    middleLook: true,    // v51 (user: hard to stay in the middle): drifting slowly at a wall, look down the street + web that wall = you
+                         //   swing down the street (before: into the wall, 88–106 of 106)
+    pullQuick: true,     // v51 (user: the pull is delayed): in the air no waiting for the other hand unless that hand is really pulling too
+    pullReal: true,      // v51 (probe: turning your body swung your hands round and fired a pull on ~half of all webs): only your ARM pulls —
+                         //   the part of the hand's motion that comes from turning / moving your body does not count
     pullClimb: true,     // v36 (BattleGlide free-play video): a pull at a web high on a WALL near you carries you up the wall
                          //   to the web spot, and over the roof edge onto the roof when it is just above (repeat = climb)
   },
@@ -143,6 +150,20 @@ export const CONFIG = {
       swingHoldRest: 0.8,                // s hanging nearly still before the swing point drifts to the real web spot…
       swingHoldDrift: 3,                 // m/s: …this slowly (to the building, where your hands can push off)
       swingHoldRise: 1 },                // m/s: a loose web takes you again once you rise slower than this
+    hangSwing: { hangReach: 45,          // v51: m — looking ahead, holding carries you on up to this far past the web spot…
+      hangLookCos: 0.5,                  // …looking at your web (within 60°, level) you swing to it instead
+      hangMinAhead: 6,                   // m: less than this left to carry you on = time to swing back
+      hangWallNear: 6,                   // m: the to-and-fro swing stays at least this far out from the web's wall…
+      hangWallFar: 11,                   // m: …and at most this far (a web on a tower far ahead swings you over to it)
+      hangMinDist: 3,                    // m: closer than this to under the web = really hanging under it (still is right there)
+      hangSpeed: 2.5,                    // m/s: slower than this with the swing point above you = the swing died…
+      hangTime: 0.1,                     // s: …for this long: start the swing back
+      hangOver: 0.35 },                  // …"above you" = its level distance is under this × its height
+    middleLook: { middleLookMax: 10,     // v51: m/s — only below this speed…
+      middleLookAngle: 40,               // degrees: …looking at least this far off the way you drift…
+      middleLookOut: 0.6,                // s: the swing point goes this × your speed out from that wall (brakes the drift)
+      middleLookInto: 0.5 },             // cos: …and drifting this much INTO the web's wall
+    pullQuick: { pullQuickJoin: 0.2 },   // v51: m/s — the other web hand moving back at least this fast = wait for it (two-hand pull), else go at once
     pull360: { pullLookFrom: 10,         // v50: degrees — looking this far off your travel toward the web's side starts turning the pull to the web…
       pullLookRamp: 15,                  // …and by this many degrees more it goes fully to the web
       pullTurnAccel: 70,                // m/s²: your speed is turned onto the pull at most this hard…

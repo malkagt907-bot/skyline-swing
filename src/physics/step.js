@@ -169,6 +169,24 @@ function wallThrowMidSwing(s, i, both) {
   return false;
 }
 
+/** v51 pullReal: how your body turns (rad/s, level) and moves, averaged over the same 3 frames as the hand tracker. */
+function bodyMotion(s, dt) {
+  const f = s.headFwd, h = s.headLocal, yaw = Math.hypot(f.x, f.z) > 0.3 ? Math.atan2(f.x, -f.z) : null;
+  const b = s.body || (s.body = { yaw: null, x: h.x, y: h.y, z: h.z, q: [], w: 0, vx: 0, vy: 0, vz: 0 });
+  if (!(dt > 0)) return;
+  let d = yaw == null || b.yaw == null ? 0 : yaw - b.yaw; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
+  const e = b.q.length >= s.hands[0].tracker.frames ? b.q.shift() : {};
+  e.w = d / dt; e.x = (h.x - b.x) / dt; e.y = (h.y - b.y) / dt; e.z = (h.z - b.z) / dt; b.q.push(e);
+  b.yaw = yaw; b.x = h.x; b.y = h.y; b.z = h.z; b.w = b.vx = b.vy = b.vz = 0;
+  for (const k of b.q) { b.w += k.w / b.q.length; b.vx += k.x / b.q.length; b.vy += k.y / b.q.length; b.vz += k.z / b.q.length; }
+}
+/** The hand's velocity without what turning / moving your body gives it (what your arm itself does). */
+const _arm = v3();
+function armVelocity(s, hand) {
+  const b = s.body, v = hand.tracker.velocity, rx = hand.gripPos.x - s.headLocal.x, rz = hand.gripPos.z - s.headLocal.z;
+  return set(_arm, v.x - b.vx + b.w * rz, v.y - b.vy, v.z - b.vz - b.w * rx);
+}
+
 function doPullBack(s, i, back, both) {
   const { webs, cfg } = s;
   if (featureOn(cfg, 'pullHand')) { doHandPull(s, i, back, both); return; }
@@ -697,6 +715,7 @@ export function runFrame(s, frameDt) {
     s.pulls[i] = h.connected ? pullInput(s.webs[i], _chest, h.tracker.velocity, h.grip, cfg, frameDt, _rel) : (s.webs[i].pull = 0);
     if (s.pulls[i] > 0) pulling++;
   }
+  if (featureOn(cfg, 'pullReal')) bodyMotion(s, frameDt);
   // Zip throw (v21): a quick pull-back of a web hand throws you toward its web and lets go of it.
   s.zipEvent = -1; s.dropEvent = -1; s.jumpEvent = false;
   // v43 swingJump (user decision 2026-12-13: "A/X = swing jump: let go + a powerful controllable launch from the swing's
@@ -714,10 +733,12 @@ export function runFrame(s, frameDt) {
       if (!h.connected || w.age < cfg.zipArmDelay) continue;
       set(_rel, h.gripPos.x - s.headLocal.x, h.gripPos.y - (s.headLocal.y - cfg.chestOffset), h.gripPos.z - s.headLocal.z);
       backs[i] = yankBack(w, _chest, h.tracker.velocity, _rel, cfg);
+      const arm = featureOn(cfg, 'pullReal') ? armVelocity(s, h) : null;
+      if (arm) backs[i] = Math.min(backs[i], yankBack(w, _chest, arm, _rel, cfg));
       // v40 pullSteer: in the air and moving, a quick yank of the web hand in ANY direction is a pull (it steers
       // the push) — before, only a pull AWAY from the web counted, so pulling up or toward the web's side did nothing
       if (featureOn(cfg, 'pullSteer') && steerable(s, [i])) {
-        const hv = h.tracker.velocity, hs = Math.hypot(hv.x, hv.y, hv.z);
+        const hv = h.tracker.velocity, hs = Math.min(Math.hypot(hv.x, hv.y, hv.z), arm ? Math.hypot(arm.x, arm.y, arm.z) : Infinity);
         if (hs >= cfg.pullSteerYank) backs[i] = Math.max(backs[i], hs);
       }
       // v30 pullHand: remember the hand's motion at the strongest moment of its pull-back (= the push direction)
@@ -738,8 +759,10 @@ export function runFrame(s, frameDt) {
       const a = backs[0] >= yMin, b = backs[1] >= yMin;
       // a pull-back starts: measure it for zipPairWindow (its peak speed = the throw's strength), and
       // the other hand may join in that time (two-web throw)
-      if (a || b) { const i = a && b ? (backs[0] >= backs[1] ? 0 : 1) : a ? 0 : 1; s.zipPending = i; s.zipPendingT = featureOn(cfg, 'pullHand') ? cfg.pullHandPairWindow : cfg.zipPairWindow; s.zipPendingBack = backs[i];
-        if (a && b) s.zipPendingBoth = true; else s.zipPendingBoth = false; }
+      if (a || b) { const i = a && b ? (backs[0] >= backs[1] ? 0 : 1) : a ? 0 : 1; s.zipPending = i; const o = 1 - i, join = s.webs[o].active && (a && b ? false : backs[o] > cfg.pullQuickJoin);
+        s.zipPendingT = featureOn(cfg, 'pullHand') ? (featureOn(cfg, 'pullQuick') && !s.rig.grounded && !join ? 0 : cfg.pullHandPairWindow) : cfg.zipPairWindow; s.zipPendingBack = backs[i];
+        if (a && b) s.zipPendingBoth = true; else s.zipPendingBoth = false; 
+        if (s.zipPendingT <= 0) { doPullBack(s, i, s.zipPendingBack, s.zipPendingBoth); s.zipPending = -1; } }
     }
   }
   followRate(s, frameDt);
@@ -780,6 +803,12 @@ export function runFrame(s, frameDt) {
       if (!w.travel) { const hv = Math.hypot(v.x, v.z); w.travel = hv > 1 ? { x: v.x / hv, z: v.z / hv } : { x: 0, z: 0 }; }
       // v48 swingAim: a stray web (shot behind you, it carried you on) lets go when its swing is over, also when its rope
       // is bent round a corner — instead of leaving you hanging stuck beside the wall (corner stress: 17/300 → see tests)
+      // v51 hangSwing: the swing died (slow, the swing point above you) but your web is off to the side: swing over to it
+      if (featureOn(cfg, 'hangSwing') && w.held && !w.spent && !w.zip && !w.pulled && !r.grounded && !s.handPull) {
+        const px = w.anchor.x - _chest.x, py = w.anchor.y - _chest.y, pz = w.anchor.z - _chest.z;
+        w.hangT = sp < cfg.hangSpeed && Math.hypot(px, pz) < cfg.hangOver * py ? (w.hangT || 0) + frameDt : 0;
+        if (w.hangT >= cfg.hangTime) { w.hangT = 0; if (carryOn(w, _chest, cfg, v, s.world.groundY, s.headLocal.y - cfg.chestOffset, true, s.headFwd)) continue; }
+      }
       if (w.held) {   // v50 swingHold: only once you hang still: the swing point drifts to the real spot (never left hanging in mid-air, v34)
         w.restT = sp <= cfg.pivotHomeSlow ? (w.restT || 0) + frameDt : w.drift ? w.restT : 0;
         if (w.restT < cfg.swingHoldRest || w.zip || r.grounded) continue;
@@ -818,7 +847,7 @@ export function runFrame(s, frameDt) {
       if (along <= 0) { w.through = 1; continue; }          // behind / under the swing point: the swing is still ahead
       if (w.through !== 1 || along < cfg.swingThroughPast) continue;
       if (v.x * tr.x + v.z * tr.z >= cfg.swingThroughSpeed) continue;
-      if (featureOn(cfg, 'swingHold') && carryOn(w, _chest, cfg, v, s.world.groundY, s.headLocal.y - cfg.chestOffset)) continue;   // v50: the next swing
+      if (featureOn(cfg, 'swingHold') && carryOn(w, _chest, cfg, v, s.world.groundY, s.headLocal.y - cfg.chestOffset, false, s.headFwd)) continue;   // v50: the next swing
       slackWeb(w, v, cfg, r); w.through = 0;   // v40: loose, not gone (user: "poof disappear")
     }
   }
@@ -826,7 +855,7 @@ export function runFrame(s, frameDt) {
   if (featureOn(cfg, 'swingHold') && !s.rig.grounded && !s.handPull && !s.swingPull) {
     const r = s.rig, v = r.velocity;
     set(_chest, r.position.x + s.headLocal.x, r.position.y + s.headLocal.y - cfg.chestOffset, r.position.z + s.headLocal.z);
-    for (const w of s.webs) if (w.active && w.spent && !w.zip && !w.gripPull && v.y < cfg.swingHoldRise) carryOn(w, _chest, cfg, v, s.world.groundY, s.headLocal.y - cfg.chestOffset);
+    for (const w of s.webs) if (w.active && w.spent && !w.zip && !w.gripPull && v.y < cfg.swingHoldRise) carryOn(w, _chest, cfg, v, s.world.groundY, s.headLocal.y - cfg.chestOffset, false, s.headFwd);
   }
   // v32 swingNatural (bug video: dragged along the street on a tight web at 12–17 m/s, couldn't get up):
   // a tight web that drags you along the floor shortens (autoShortenSpeed, carrying you) until the bottom

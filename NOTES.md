@@ -851,3 +851,17 @@ pull 360 like the swing; web shorter (not much) + more stretch; rope may pass th
   Straight swing over 98 runs the same (median 4.4 g, 20.3 m/s). Corner stress 5/300, look-back 87/147 same. Cuts 156 → ~150 of 228.
 - Old tests changed because the behaviour changed on purpose: rope through buildings (v35), pull turn time (v38), no lift while still holding (v40 ×1.3),
   one-run peak g → typical peak over 49 runs (v30 → v50 test). Not tested in a headset.
+
+## v51 (2026-12-20) — no more hanging in mid-air, stay in the middle, faster + cleaner pull (hangSwing, middleLook, pullQuick, pullReal)
+Quest video 15:58 on v50. User: "the bug still exists, a new bug, really hard to be in the middle and just fly around; the pull is kind of okay, a bit delayed".
+Video: 0–2 s and 16–19 s hanging dead still in mid-air, the web going sideways to a far tower (HUD 0.1 m/s).
+1. Hang = my v50 bug: carryOn stopped 30 m past the web with the swing point straight above you. hangSwing: looking AHEAD it carries you on (to 45 m);
+   looking AT your web (within 60°) you swing back over to it; a swing that died restarts. First try (always swing back) dragged you back in 150 of 828
+   holds → rejected (the user hates that), so the look decides.
+2. middleLook: drifting 3–10 m/s at a wall, looking along the street, webbing that wall: the swing line is your look, swing point a bit out from the wall.
+3. pullQuick: in the air no 40 ms wait unless the other web hand is also moving back (on a roof the wait stays: two-hand pulls overshot by 6 m without it).
+4. pullReal (found with random play, NOT from the video): turning fast (> ~220°/s) swung your hands round = counted as a pull, web let go. Now the turn /
+   body move is taken out of the hand speed, and BOTH the raw and the arm speed must be a pull.
+- v50 → v51: hang > 1 s in 10 s holds 240 → 8 of 276 (looking at the web 14); dragged back looking ahead 0, street 0 of 828. Drift 4 m/s at a wall: hits
+  88 → 16 of 106, 7 m/s: 106 → 37. Pull: half the push 181 → 139 ms. Corner stuck 5 → 1 of 300, look-back 87 → 112 of 147, cuts 156, swing bot same.
+  Random play turning 300°/s: jolts > 10 g 1002 → 91. Street touches in random play not better (175 → 196, about noise). Probe tests/v51cases.mjs; playFuzz has `slew`.

@@ -6,7 +6,7 @@ import { CONFIG } from '../src/config.js';
 import { CASES, pull } from './v44cases.mjs';
 import { arenaBoxes, playgroundBoxes } from '../src/world/arenaLayout.js';
 
-const OFF = { ...CONFIG, features: { ...CONFIG.features, pullWhere: false, pull360: false } };
+const OFF = { ...CONFIG, features: { ...CONFIG.features, pullWhere: false, pull360: false, pullQuick: false } };
 
 test('pullWhere: on a roof, a pull at a lower roof / the street takes you down onto it (v43: up first, overshot)', () => {
   for (const k of ['roofToLowerRoof', 'roofToStreet']) for (const both of [false, true]) {
@@ -28,7 +28,7 @@ test('pullWhere: in the air, a pull at a spot below goes DOWN at it (v43: 66–8
 
 test('pullWhere: swinging fast at a roof still skims (the part that was good), webs above you unchanged', () => {
   for (const k of ['swingFastToRoof', 'roofToHighWall', 'streetToFarRoof']) {
-    const C = { ...CONFIG, features: { ...CONFIG.features, pull360: false } }, now = pull(C, CASES[k]), v43 = pull(OFF, CASES[k]);
+    const C = { ...CONFIG, features: { ...CONFIG.features, pull360: false, pullQuick: false } }, now = pull(C, CASES[k]), v43 = pull(OFF, CASES[k]);
     assert.deepEqual(now.land, v43.land, `${k} same as v43`);
   }
 });

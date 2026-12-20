@@ -111,6 +111,15 @@ export function placePivot(web, anchor, point, cfg, surfaceNormal, vel, look = n
     const ll = Math.hypot(look.x, look.z); fx = look.x / ll; fz = look.z / ll;
   } else return false;
   const nl = surfaceNormal ? Math.hypot(surfaceNormal.x, surfaceNormal.z) : 0;
+  // v51 middleLook: drifting slowly INTO the wall you web while you look along it = the swing goes the way you look
+  let byLook = false;
+  if (look && nl > 0.5 && hs > cfg.pivotTravelMinSpeed && hs < cfg.middleLookMax && featureOn(cfg, 'middleLook')) {
+    const ll = Math.hypot(look.x, look.z), nx = surfaceNormal.x / nl, nz = surfaceNormal.z / nl;
+    if (ll > 0.1 && -(fx * nx + fz * nz) > cfg.middleLookInto) {
+      const lx = look.x / ll, lz = look.z / ll;
+      if (lx * fx + lz * fz < Math.cos(cfg.middleLookAngle * Math.PI / 180) && Math.abs(lx * nx + lz * nz) <= 0.7) { fx = lx; fz = lz; byLook = true; }
+    }
+  }
   if (nl > 0.5) {
     const nx = surfaceNormal.x / nl, nz = surfaceNormal.z / nl, vn = nx * fx + nz * fz;
     if (Math.abs(vn) > 0.7) { fx = nx; fz = nz; }          // web on the face in front of you
@@ -118,9 +127,11 @@ export function placePivot(web, anchor, point, cfg, surfaceNormal, vel, look = n
   }
   const hx = point.x - anchor.x, hz = point.z - anchor.z;
   const along = hx * fx + hz * fz;
-  const assist = cfg.wallPivotAssist * (1 - turnShare(cfg, vel, look, hx, hz, anchor, surfaceNormal, grid));
+  const assist = cfg.wallPivotAssist * (1 - (byLook ? 0 : 1) * turnShare(cfg, vel, look, hx, hz, anchor, surfaceNormal, grid));
   web.turn = assist < cfg.wallPivotAssist;
   addScaled(web.anchor, anchor, { x: hx - fx * along, y: 0, z: hz - fz * along }, assist);
+  // v51: …with the swing point a little out from that wall, so the rope also brakes your drift into it
+  if (byLook) { const o = cfg.middleLookOut * hs; web.anchor.x += surfaceNormal.x / nl * o; web.anchor.z += surfaceNormal.z / nl * o; }
   web.travelPivot = true;
   return true;
 }
@@ -320,7 +331,7 @@ function releaseKick(web, vel, cfg, rig) {
  * swingHoldReach from the real spot it stays right above you: you hang and settle, never dragged back, never dropped.
  * Returns false (nothing changed) when the web sticks too low to hold you (a floor web, or you are above it).
  */
-export function carryOn(web, point, cfg, vel, groundY, ropeToFeet) {
+export function carryOn(web, point, cfg, vel, groundY, ropeToFeet, die = false, look = null) {
   const va = web.visualAnchor, up = Math.min(va.y + cfg.swingHoldLift - point.y, cfg.swingHoldUpMax);
   if (up < cfg.swingHoldUp || web.normal.y > 0.5) return false;
   const sp2 = vel.x * vel.x + vel.y * vel.y + vel.z * vel.z;
@@ -331,7 +342,26 @@ export function carryOn(web, point, cfg, vel, groundY, ropeToFeet) {
   const past = (point.x - va.x) * x + (point.z - va.z) * z;
   // low over the street: the lowest point of the arc stays clear of it, and the rope gives less while it brakes you
   const room = groundY == null ? Infinity : Math.max(0.3, point.y - (groundY + cfg.swingFloorClear + ropeToFeet)), L = up + room;
-  const ahead = Math.max(0, Math.min(up * cfg.swingHoldAhead, cfg.swingHoldReach - past, Math.sqrt(L * L - up * up)));
+  let ahead = Math.max(0, Math.min(up * cfg.swingHoldAhead, (featureOn(cfg, 'hangSwing') ? cfg.hangReach : cfg.swingHoldReach) - past, Math.sqrt(L * L - up * up)));
+  // v51 hangSwing (Quest video 2026-12-20, 0–2 s and 16–19 s: hanging dead still in mid-air with the web going sideways;
+  // probe tests/v51cases.mjs: 240 of 276 long holds): nothing left ahead = swing back toward the web, like on a real rope.
+  // You choose with your look: looking ahead it carries you on (up to hangReach), looking at your web you swing to it.
+  const al = Math.hypot(va.x - point.x, va.z - point.z), ll = look ? Math.hypot(look.x, look.z) : 0;
+  const atWeb = al > cfg.hangMinDist && ll > 0.1 && ((va.x - point.x) * look.x + (va.z - point.z) * look.z) / (al * ll) > cfg.hangLookCos;
+  if (featureOn(cfg, 'hangSwing') && (cfg.hangReach - past < cfg.hangMinAhead || (past > 0 && atWeb) || (die && past < 0))) {
+    const nm = web.normal, nh = Math.hypot(nm.x, nm.z) || 1, nx = nm.x / nh, nz = nm.z / nh;
+    const out = (point.x - va.x) * nx + (point.z - va.z) * nz, keep = out < 0 ? out : Math.max(cfg.hangWallNear, Math.min(cfg.hangWallFar, out));
+    let gx = va.x + nx * keep - point.x, gz = va.z + nz * keep - point.z, g = Math.hypot(gx, gz);
+    // along your own line when the web is ahead of / behind you on it (stays mid-street, no cut into the wall beside you)
+    if (tr && (tr.x !== 0 || tr.z !== 0)) {
+      let p = (va.x - point.x) * tr.x + (va.z - point.z) * tr.z;
+      const face = out > 0 && Math.abs(nx * tr.x + nz * tr.z) > 0.7 ? cfg.hangWallNear : 0;   // toward a wall facing you: stop short of it
+      p = Math.sign(p) * Math.max(0, Math.abs(p) - face);
+      if (Math.abs(p) > cfg.hangMinDist || out < 0) { gx = tr.x * p; gz = tr.z * p; g = Math.abs(p); }
+    }
+    if (g > cfg.hangMinDist) { x = gx / g; z = gz / g; ahead = Math.min(up * cfg.swingHoldAhead, g, Math.sqrt(L * L - up * up)); }
+    else if (die) return false;                         // right under your web: hanging still is what a rope does
+  } else if (die && ahead < 1) return false;
   web.giveMax = groundY == null ? cfg.swingHoldGive : Math.max(0.5, Math.min(cfg.swingHoldGive, (point.y - groundY - ropeToFeet - 1) / 2));
   set(web.anchor, point.x + x * ahead, point.y + up, point.z + z * ahead);
   web.length = web.targetLength = Math.hypot(ahead, up);
