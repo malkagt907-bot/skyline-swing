@@ -284,6 +284,23 @@ export const CONFIG = {
   handOpen: { index: [0.14, 0.28, 0.2], middle: [0.2, 0.34, 0.24], pinky: [0.26, 0.38, 0.26], thumb: [0.05, 0.15, 0.15] },  // rad per joint, relaxed
   handClosed: { index: [1.25, 1.5, 0.85], middle: [1.3, 1.5, 0.85], pinky: [1.35, 1.5, 0.85], thumb: [0.95, 0.7, 0.75] },   // rad per joint, fist
   pawSmooth: true,           // the smooth rebuilt paw (v39-monkey20); false = the earlier paws
+  // Hand animation (render only, src/render/handAnim.js). false = fingers just follow the buttons (before v39-monkey28)
+  handAnim: {
+    on: true,
+    speed: 55,               // how snappy every finger move is (bigger = faster)
+    shootTime: 0.09,         // s: web-shooting pose before the hand closes on the web
+    kick: 0.6,               // recoil of the hand when you shoot (0 = none)
+    kickRot: 0.45, kickBack: 0.03,   // recoil: rad the hand flips up / m it jumps back, × kick
+    webTurn: 0.35,           // rad: the fist turns at most this much to line up with the web (0 = exactly your controller)
+    squeeze: 0.08,           // rad: fingers squeeze tighter when the web pulls hard
+    idle: 0.07, twitch: 0.35, twitchEvery: 5,   // relaxed hand: slow finger movement (rad), one finger twitches (rad) about every … s
+    shoot: { index: [-0.05, 0.05, 0.05], middle: [1.3, 1.5, 0.8], pinky: [-0.02, 0.08, 0.08], thumb: [-0.3, 0.05, 0.05] },
+    hold: { index: [1.1, 1.45, 0.8], middle: [1.12, 1.48, 0.8], pinky: [1.15, 1.45, 0.8], thumb: [0.75, 0.6, 0.65] },
+    spread: { index: [-0.08, 0.06, 0.05], middle: [-0.05, 0.06, 0.05], pinky: [-0.08, 0.06, 0.05], thumb: [-0.3, 0, 0] },
+    wallBend: [0.6, 0.45], wallTilt: 0.22,      // Grip on a wall: bend of the 2 outer finger joints; heel of the hand lifted (rad)
+  },
+  life: { breath: 1, wind: 1 },  // small life: breathing, wind in shirt + fur (0 = off, 2 = double)
+  webShootTime: 0.08,        // s: the web is seen flying to the wall (picture only, it holds at once); 0 = instantly there
   pawWristBend: [-0.035, 0.016], // m: the wrist skin bends softly between here (all paw) and here (all forearm)
   pawFingerThick: 1.1,       // finger thickness ×
   pawFurTile: 7,             // fur pattern repeats per metre (bigger = finer fur)

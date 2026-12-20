@@ -63,6 +63,22 @@ const handWorld = [v3(), v3()];
 camera.layers.enable(FP_LAYER);           // you see your own (headless) body; the mirror sees the full one
 const headQuat = new THREE.Quaternion();   // your head's world rotation (for the monkey's head)
 const wasContact = [false, false];
+// what the monkey's hands need to know for their animation (render only)
+const handFx = { vel: rig.velocity, webs, grabs: [0, 1].map(() => ({ on: false, p: v3(), n: v3() })) };
+const _surf = {}, _into = v3();
+// Grip holds a surface: find the exact spot on it (the physics hand is a ball that can hover up to 13 cm off it)
+function updateGrabs() {
+  for (let i = 0; i < 2; i++) {
+    const h = hands[i], g = handFx.grabs[i], on = h.connected && h.grabbing && h.contact;
+    if (on && !g.on) {
+      const n = h.normal; _into.x = -n.x; _into.y = -n.y; _into.z = -n.z;
+      const hit = raycast(world.grid, h.anchor, _into, 0.3, world.groundY, _surf), d = hit ? hit.t : CONFIG.handRadius;
+      g.n.x = n.x; g.n.y = n.y; g.n.z = n.z;
+      g.p.x = h.anchor.x - n.x * d; g.p.y = h.anchor.y - n.y * d; g.p.z = h.anchor.z - n.z * d;
+    }
+    g.on = on;
+  }
+}
 const lastTap = [-1, -1];   // time of last hand-tap pulse (s), for the cooldown
 let reelBuzzT = 0;
 
@@ -236,8 +252,8 @@ renderer.setAnimationLoop(() => {
   }
   handViews.update(handWorld);
   const eye = { x: rp.x + sim.headLocal.x, y: rp.y + sim.headLocal.y, z: rp.z + sim.headLocal.z };
-  if (player) { camera.getWorldQuaternion(headQuat); player.update(frameDt, eye, sim.headFwd, headQuat, handWorld, inXR); }
-  webViews.update(frameDt, webs, handWorld, targets, eye);
+  if (player) { camera.getWorldQuaternion(headQuat); updateGrabs(); player.update(frameDt, eye, sim.headFwd, headQuat, handWorld, inXR, handFx); }
+  webViews.update(frameDt, webs, handWorld, targets, eye, player && player.ready && CONFIG.handAnim.on ? player.webHolds : null);
   hud.update(frameDt, physicsMs, renderer.info, inXR, hudExtra);
 
   renderer.render(scene, camera);

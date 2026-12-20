@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CONFIG } from '../config.js';
 import { solveArm, followYaw } from './armIK.js';
+import { createHandAnim, stepHandAnim, wallCurls, WALL_POINT } from './handAnim.js';
 import { buildPaw, rigPaw, buildSmoothPaw, buildSculptHand } from './paw.js';
 
 // --- Facts about the model file (model space: meters, faces +Z, the monkey's LEFT arm is at +X) ---
@@ -50,6 +51,33 @@ const C_HAND = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().
   0, 0, 0, 1));
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+// Wind: moves only the loose parts (shirt hem, hair tuft, wrist fur tips), in the vertex shader (no CPU work).
+const _windAmp = { value: 0 }, _windT = { value: 0 }, _windDir = { value: new THREE.Vector3() };
+function addWind(mat, dirUniform, move) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uWindA = _windAmp; sh.uniforms.uWindT = _windT; sh.uniforms.uWindD = dirUniform;
+    sh.vertexShader = 'uniform float uWindA, uWindT;\nuniform vec3 uWindD;\n' + (move === HAND_WIND ? 'attribute float sway;\n' : '')
+      + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + move);
+  };
+  mat.customProgramCacheKey = () => (move === HAND_WIND ? 'handWind' : 'bodyWind');
+  return mat;
+}
+// shirt: from the chest (y 0.36) down to the hem it flutters outward (never into the belly), most on the side the
+// wind blows to; hair: the top few cm lean with the wind
+const BODY_WIND = `{
+  float r = length(position.xz);
+  float hem = smoothstep(0.36, 0.22, position.y) * smoothstep(0.187, 0.2, r);
+  vec3 o = vec3(position.x, 0.0, position.z) / max(r, 1e-3);
+  float wv = 0.5 + 0.5 * sin(uWindT + position.x * 17.0 + position.z * 13.0 - position.y * 30.0);
+  transformed += o * hem * uWindA * (0.026 * wv + 0.045 * max(0.0, dot(o, uWindD)));
+  float hair = smoothstep(0.93, 1.0, position.y);
+  transformed += hair * uWindA * (uWindD * 0.06 + vec3(sin(uWindT * 0.8), 0.0, cos(uWindT * 0.63)) * 0.018);
+}`;
+const HAND_WIND = `{
+  float q = sin(uWindT * 1.3 + position.x * 90.0 + position.z * 70.0);
+  transformed += sway * uWindA * (normal * (0.002 + 0.0025 * q) + uWindD * 0.006);
+}`;
+
 /** Layer of the parts only the mirror sees (the head). The VR eyes use layers 0-2. */
 export const MIRROR_LAYER = 5;
 /** Layer of the parts only YOUR eyes see (the body without the head). main.js enables it on the camera. */
@@ -64,6 +92,10 @@ export function createPlayerModel(scene, hands) {
   let yaw = 0, ready = false;
   let headBone = null, shoulderBones = null;                    // turns with your real head; the neck bends smoothly to follow
   const eyes = [];                         // { mesh, pos } for blinking
+  let effort = 0, breathT = 0;             // breathing: faster and deeper after moving fast
+  const webHolds = [0, 1].map(() => ({ on: false, pts: new Float32Array(15) }));   // the web inside each fist (world), read by webs.js
+  const wallPose = wallCurls(CONFIG.handAnim.wallBend, CONFIG.handAnim.wallTilt);
+  const _inp = { trigger: 0, grip: 0, web: false, tension: 0, grab: false };
   let blinkT = 0, nextBlink = 2, blinkDouble = false;
 
   new GLTFLoader().load('./assets/monkey.glb?m=dec17', (gltf) => {
@@ -87,13 +119,14 @@ export function createPlayerModel(scene, hands) {
     // Bones: body, head, left shoulder, right shoulder. Around the neck and the shoulders the weights
     // blend softly, so the neck bends with your head and the shoulder muscles move with your arms
     // (same texture, no gap, no seam).
-    const full = skinNeck(bodyGeo, mat);
+    const bodyMat = CONFIG.life.wind ? addWind(new THREE.MeshLambertMaterial({ map }), _windDir, BODY_WIND) : mat;
+    const full = skinNeck(bodyGeo, bodyMat);
     full.layers.set(MIRROR_LAYER);
     root.add(full);
     headBone = full.skeleton.bones[1];
     shoulderBones = [full.skeleton.bones[2], full.skeleton.bones[3]];
     // First person: the same skinned body without the head (layer FP_LAYER = only your own eyes see it).
-    const body = new THREE.SkinnedMesh(cutAbove(full.geometry, CONFIG.playerHeadCut), mat);
+    const body = new THREE.SkinnedMesh(cutAbove(full.geometry, CONFIG.playerHeadCut), bodyMat);
     body.frustumCulled = false;
     body.layers.set(FP_LAYER);
     root.add(body);
@@ -126,7 +159,11 @@ export function createPlayerModel(scene, hands) {
         : CONFIG.pawNew ? buildPaw(sx, hObj.geometry, mat) : skinHand(hObj.geometry, mat, sx);
       hand.matrixAutoUpdate = false; hand.frustumCulled = false;
       root.add(hand);
+      const windDir = { value: new THREE.Vector3() };
+      if (hand.setFingers && CONFIG.life.wind) addWind(hand.material, windDir, HAND_WIND);
       arms.push({
+        anim: createHandAnim(sx > 0 ? 1 : 2), windDir, side1: 0, wallP: new THREE.Vector3(), wallN: new THREE.Vector3(), wallF: new THREE.Vector3(),
+        swing: new THREE.Vector3(),
         side, sx, shoulder, L1: elbowOfs.length(), L2: wristOfs.length(),
         F1: restFrame(elbowOfs, restN), F2: restFrame(wristOfs, restN),
         d1: elbowOfs.clone().normalize(), d2: wristOfs.clone().normalize(),
@@ -143,8 +180,8 @@ export function createPlayerModel(scene, hands) {
   function setGrip(side, grip) { grips[side] = grip; }
 
   /** eye = world eye position, headFwd = world look direction, headQuat = world head (camera) rotation,
-   *  handWorld = [{x,y,z}] per hand. */
-  function update(dt, eye, headFwd, headQuat, handWorld, inXR) {
+   *  handWorld = [{x,y,z}] per hand. fx (optional) = { vel, webs, grabs } for the animations (main.js). */
+  function update(dt, eye, headFwd, headQuat, handWorld, inXR, fx = null) {
     if (!ready) return;
     root.visible = true;
     const s = CONFIG.playerModelScale;
@@ -175,6 +212,18 @@ export function createPlayerModel(scene, hands) {
     const shut = blinkT < 0.15 ? Math.sin(blinkT / 0.15 * Math.PI) : 0;
     for (const e of eyes) e.mesh.scale.y = 1 - 0.96 * shut;
 
+    // small life: breathing (chest + shoulders) and the wind
+    const speed = fx ? Math.hypot(fx.vel.x, fx.vel.y, fx.vel.z) : 0;
+    effort += (Math.min(1, speed / 12) - effort) * (1 - Math.exp(-dt * (speed / 12 > effort ? 0.8 : 0.25)));
+    breathT += dt * Math.PI * 2 * (0.27 + 0.4 * effort);
+    const breath = Math.sin(breathT) * (0.7 + 0.8 * effort) * CONFIG.life.breath;
+    const chest = headBone.parent.skeleton.bones[0];
+    chest.scale.set(1 + 0.016 * breath, 1 + 0.004 * breath, 1 + 0.03 * breath);
+    const wind = CONFIG.life.wind * Math.min(1.3, 0.3 + speed / 14);
+    _windAmp.value += (wind - _windAmp.value) * (1 - Math.exp(-dt * 6));
+    _windT.value = (_windT.value + dt * (2.2 + 16 * Math.min(1, speed / 16))) % 6283.185;
+    if (fx) _windDir.value.set(-fx.vel.x, -fx.vel.y, -fx.vel.z).divideScalar(Math.max(8, speed)).applyQuaternion(_qm);
+
     for (let i = 0; i < 2; i++) {
       const a = arms[i], h = hands[i];
       const vis = h.connected;
@@ -187,18 +236,61 @@ export function createPlayerModel(scene, hands) {
       _qt.setFromAxisAngle(_v.set(1, 0, 0), CONFIG.playerHandPitch);
       _q.multiply(_qt).multiply(C_HAND);
       _q.premultiply(_qm);                                         // model-space hand rotation
+      const live = CONFIG.handAnim.on && a.hand.setFingers, an = a.anim, web = live && fx ? fx.webs[i] : null, gr = live && fx ? fx.grabs[i] : null;
+      if (live) {
+        _inp.trigger = h.trigger; _inp.grip = h.grip; _inp.web = !!(web && web.active); _inp.grab = !!(gr && gr.on);
+        _inp.tension = _inp.web ? THREE.MathUtils.clamp((web.tension - 10) / 40, 0, 1) : 0;
+        stepHandAnim(an, _inp, CONFIG, wallPose, dt);
+        // recoil: the hand flips up
+        _q.multiply(_qt.setFromAxisAngle(_v.set(0, 0, 1), a.sx * an.kick * CONFIG.handAnim.kickRot));
+        // holding a web: the fist turns a little so the web runs through it
+        if (an.hold > 0.01 && _inp.web) {
+          _swing(web, handWorld[i], _d1).applyQuaternion(_qm);        // rope direction (model space)
+          _v2.set(0, 0, 1).applyQuaternion(_q);                       // thumb side of the fist
+          a.side1 += ((_v2.dot(_d1) >= -0.15 ? 1 : -1) - a.side1) * (1 - Math.exp(-dt * 14));
+          if (_d1.dot(_v2) < 0) _d1.negate();
+          const ang = Math.acos(Math.min(1, _d1.dot(_v2)));
+          if (ang > 1e-3) _q.premultiply(_qt.setFromAxisAngle(_b1.crossVectors(_v2, _d1).normalize(), Math.min(ang, CONFIG.handAnim.webTurn) * an.hold * smooth(1.6, 1.1, ang)));
+        }
+      }
       // 3) wrist target (model space) = hand position minus the palm offset
       _p.set(handWorld[i].x, handWorld[i].y, handWorld[i].z).applyMatrix4(_inv);
       const hs = CONFIG.playerHandSize;
       _v.copy(a.palm).multiplyScalar(hs).applyQuaternion(_q);
       _W.x = _p.x - _v.x; _W.y = _p.y - _v.y; _W.z = _p.z - _v.z;
+      if (live) {
+        _v.set(0, 1, 0).applyQuaternion(_q).multiplyScalar(an.kick * CONFIG.handAnim.kickBack);   // recoil: jumps back
+        _W.x += _v.x; _W.y += _v.y; _W.z += _v.z;
+        // Grip on a wall: the hand lies on the real surface, palm to the wall, and stays planted while you move
+        if (_inp.grab && an.grabAge === 0) {
+          a.wallP.copy(gr.p); a.wallN.copy(gr.n);
+          const f = a.wallF.set(0, -1, 0).applyQuaternion(_q).multiplyScalar(0.7);                // where your fingers point,
+          f.add(_v2.set(_W.x - a.shoulder.x, _W.y - a.shoulder.y, _W.z - a.shoulder.z).normalize().multiplyScalar(0.5)).applyQuaternion(root.quaternion);   // along your arm,
+          f.y += 0.5 * (1 - Math.abs(gr.n.y));                                                     // and up the wall
+          f.addScaledVector(a.wallN, -f.dot(a.wallN));
+          if (f.lengthSq() < 1e-4) f.set(headFwd.x, 0.3, headFwd.z).addScaledVector(a.wallN, -(headFwd.x * gr.n.x + 0.3 * gr.n.y + headFwd.z * gr.n.z));
+          f.normalize();
+        }
+        if (an.wall > 0) {
+          const t = CONFIG.handAnim.wallTilt, c = Math.cos(t), s1 = Math.sin(t);
+          _v.copy(a.wallN).applyQuaternion(_qm); _v2.copy(a.wallF).applyQuaternion(_qm);            // normal, fingers (model space)
+          _d1.copy(_v).multiplyScalar(c).addScaledVector(_v2, s1).multiplyScalar(a.sx);             // hand X (back of the hand)
+          _n1.copy(_v).multiplyScalar(s1).addScaledVector(_v2, -c);                                  // hand Y (to the wrist)
+          _b1.crossVectors(_d1, _n1);
+          _qt.setFromRotationMatrix(_m.makeBasis(_d1, _n1, _b1));
+          _v.copy(a.wallP).applyMatrix4(_inv).sub(_v2.set(WALL_POINT[0] * a.sx, WALL_POINT[1], WALL_POINT[2]).multiplyScalar(hs).applyQuaternion(_qt));
+          _q.slerp(_qt, an.wall);
+          _W.x += (_v.x - _W.x) * an.wall; _W.y += (_v.y - _W.y) * an.wall; _W.z += (_v.z - _W.z) * an.wall;
+        }
+        a.windDir.value.copy(_windDir.value).applyQuaternion(_qt.copy(_q).invert());
+      }
       // shoulder joint moves with the arm like a real one: lifts (shrug) when the arm goes up, comes forward
       // when you reach forward, goes back when you pull back. Smoothed so it never jitters.
       _v.set(_W.x - a.shoulder.x, _W.y - a.shoulder.y, _W.z - a.shoulder.z).normalize();
       const [shUp, shFwd, shBack] = CONFIG.playerShoulderMove;
       _v2.set(0, shUp * Math.max(0, _v.y + 0.2) / 1.2, _v.z > 0 ? shFwd * _v.z : shBack * _v.z);
       a.shOfs.lerp(_v2, 1 - Math.exp(-dt * 18));
-      _S.x = a.shoulder.x + a.shOfs.x; _S.y = a.shoulder.y + a.shOfs.y; _S.z = a.shoulder.z + a.shOfs.z;
+      _S.x = a.shoulder.x + a.shOfs.x; _S.y = a.shoulder.y + a.shOfs.y + 0.006 * breath; _S.z = a.shoulder.z + a.shOfs.z;
       _pole.x = a.sx * 0.6; _pole.y = -1; _pole.z = -0.5;           // elbow points out, down and back
       const armK = CONFIG.playerArmLength;                            // longer arms than the file (gorilla)
       solveArm(_S, _W, a.L1 * armK, a.L2 * armK, _pole, CONFIG.playerArmStretch, _ik);
@@ -266,6 +358,7 @@ export function createPlayerModel(scene, hands) {
       }
       a.gaunt.matrixWorldNeedsUpdate = a.hand.matrixWorldNeedsUpdate = true;
       // 5) fingers: grip closes the hand, trigger bends the index (smoothed so tracking noise can't flick them)
+      if (live) { a.hand.setFingers(an.c, an.s); holdWeb(i, a, web, fx, handWorld[i], dt); continue; }
       const k = 1 - Math.exp(-dt * CONFIG.pawSpeed);
       a.curl.f += (h.grip - a.curl.f) * k;
       a.curl.i += (Math.max(h.trigger, h.grip * 0.8) - a.curl.i) * k;
@@ -278,7 +371,29 @@ export function createPlayerModel(scene, hands) {
     }
   }
 
-  return { root, setGrip, update, get ready() { return ready; } };
+  // direction the web leaves the hand (world, unit): to the last corner it bends round, or the web spot
+  function _swing(w, from, out) {
+    const e = w.nWraps > 0 ? w.wraps[w.nWraps - 1].p : w.visualAnchor;
+    return out.set(e.x - from.x, e.y - from.y, e.z - from.z).normalize();
+  }
+  // The web inside the fist, 5 world points: loose end (3) → middle of the fist → where it leaves the fist.
+  // While shooting it comes out under the wrist; as the hand closes it slides into the fist.
+  const GRIP = [-0.029, -0.094, 0.009], WRIST = [-0.036, -0.02, 0.004];
+  function holdWeb(i, a, web, fx, hw, dt) {
+    const H = webHolds[i]; H.on = !!(web && web.active);
+    if (!H.on) { a.swing.set(0, 0, 0); return; }
+    const q = a.anim.hold, P = H.pts, s = CONFIG.playerModelScale, side = a.side1;
+    const put = (j, x, y, z) => { _v.set(x * a.sx, y, z).applyMatrix4(a.hand.matrix).applyMatrix4(root.matrix); P[j * 3] = _v.x; P[j * 3 + 1] = _v.y; P[j * 3 + 2] = _v.z; };
+    const gx = WRIST[0] + (GRIP[0] - WRIST[0]) * q, gy = WRIST[1] + (GRIP[1] - WRIST[1]) * q, gz = WRIST[2] + (GRIP[2] - WRIST[2]) * q;
+    put(3, gx, gy, gz); put(4, gx, gy, gz + 0.055 * side * q); put(2, gx, gy, gz - 0.05 * side * q);
+    // loose end: hangs down and trails behind when you move
+    _v2.set(-fx.vel.x * 0.05, -1 - fx.vel.y * 0.05, -fx.vel.z * 0.05).normalize();
+    a.swing.lerp(_v2, 1 - Math.exp(-dt * 9));
+    const L = 0.05 * q * s, wob = Math.sin(_windT.value * 0.9 + i) * 0.012 * q * _windAmp.value;
+    for (let j = 1; j >= 0; j--) { const k = 2 - j; P[j * 3] = P[6] + a.swing.x * L * k + wob * k; P[j * 3 + 1] = P[7] + a.swing.y * L * k; P[j * 3 + 2] = P[8] + a.swing.z * L * k + wob * k; }
+  }
+
+  return { root, webHolds, setGrip, update, get ready() { return ready; } };
 }
 
 // Paw colours for the smooth paw: fur = the average arm fur in the body texture, skin = the skin

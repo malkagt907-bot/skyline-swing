@@ -438,10 +438,11 @@ function handTexture(fur, skin) {
 }
 /** colors = { fur, skin }. Returns the hand mesh with .pose(index, fingers, thumb) and .setForearm(dir, stretch). */
 export function buildSculptHand(sx, colors) {
+  const sway = [];                                        // per point: how much the wind moves it (fur tuft tips)
   const S = _sculpt || (_sculpt = sculptHand()), n = S.pos.length / 3, ss = THREE.MathUtils.smoothstep;
   const pos = [], nrm = [], col = [], uv = [], si = [], sw = [], idx = [];
-  const add = (x, y, z, nx, ny, nz, u, v, shade, w) => {  // left-hand values; mirrored here for the right hand
-    pos.push(x * sx, y, z); nrm.push(nx * sx, ny, nz); uv.push(u, v);
+  const add = (x, y, z, nx, ny, nz, u, v, shade, w, sw_ = 0) => {  // left-hand values; mirrored here for the right hand
+    pos.push(x * sx, y, z); nrm.push(nx * sx, ny, nz); uv.push(u, v); sway.push(sw_);
     if (Array.isArray(shade)) col.push(...shade); else col.push(shade, shade, shade);
     const used = []; for (let b = 0; b < 14; b++) if (w[b] > 0) used.push([b, w[b]]);
     for (let j = 0; j < 4; j++) { si.push(used[j] ? used[j][0] : 0); sw.push(used[j] ? used[j][1] : 0); }
@@ -463,7 +464,7 @@ export function buildSculptHand(sx, colors) {
     add(x, y, z, S.nrm[v * 3], S.nrm[v * 3 + 1], S.nrm[v * 3 + 2], uOf(x, z), vOf(y), 0.5 + 0.5 * Math.min(1, S.ao[v] * 1.1), W[v]);
   }
   const twin = new Map();                                 // points on the texture seam get a copy with u + 1
-  const seam = (v) => { if (!twin.has(v)) { const k = v * 3; twin.set(v, pos.length / 3); for (const [arr, m] of [[pos, 3], [nrm, 3], [col, 3], [si, 4], [sw, 4]]) for (let j = 0; j < m; j++) arr.push(arr[v * m + j]); uv.push(uv[v * 2] + 1, uv[v * 2 + 1]); } return twin.get(v); };
+  const seam = (v) => { if (!twin.has(v)) { const k = v * 3; twin.set(v, pos.length / 3); for (const [arr, m] of [[pos, 3], [nrm, 3], [col, 3], [si, 4], [sw, 4]]) for (let j = 0; j < m; j++) arr.push(arr[v * m + j]); uv.push(uv[v * 2] + 1, uv[v * 2 + 1]); sway.push(0); } return twin.get(v); };
   for (let t = 0; t < S.idx.length; t += 3) {
     let q = [S.idx[t], S.idx[t + 1], S.idx[t + 2]]; const us = q.map((v) => uv[v * 2]);
     if (Math.max(...us) - Math.min(...us) > 0.5) q = q.map((v, i) => (us[i] < 0.5 ? seam(v) : v));
@@ -489,7 +490,7 @@ export function buildSculptHand(sx, colors) {
       let r = 0.03; for (let it = 0; it < 14; it++) { const d = handD(ca * r, y, sa * r); if (d > -0.0003) break; r += Math.max(0.0006, -d); }
       r = Math.max(r, (r0 + 0.004) * (1 - t) ** 2) + 0.0022 * Math.sin(Math.PI * Math.min(1, t * 1.15 + 0.12));
       const off = lean * t * t, w = foreW(y), shade = k * (0.78 + 0.22 * t);
-      const pt = (side, up) => add(ca * (r + up) - sa * (side + off), y, sa * (r + up) + ca * (side + off), ca - sa * side * 22, -0.3 * t, sa + ca * side * 22, A / (Math.PI * 2), 0.06 + 0.1 * t, shade, w);
+      const pt = (side, up) => add(ca * (r + up) - sa * (side + off), y, sa * (r + up) + ca * (side + off), ca - sa * side * 22, -0.3 * t, sa + ca * side * 22, A / (Math.PI * 2), 0.06 + 0.1 * t, shade, w, t * t);
       ring.push(s < 3 ? [pt(-half, -0.002), pt(0, 0.0022 * (1 - t)), pt(half, -0.002)] : [pt(0, 0)]);
     }
     for (let s = 0; s < 2; s++) for (let j = 0; j < 2; j++) { const [p, q, u, v] = [ring[s][j], ring[s][j + 1], ring[s + 1][j], ring[s + 1][j + 1]]; triOut(p, u, q); triOut(q, u, v); }
@@ -502,6 +503,7 @@ export function buildSculptHand(sx, colors) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
   g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  g.setAttribute('sway', new THREE.Float32BufferAttribute(sway, 1));
   g.setIndex(idx); g.normalizeNormals();
 
   const palmN = new THREE.Vector3(-sx, 0, 0), bones = [new THREE.Bone()], joints = {};
@@ -524,6 +526,15 @@ export function buildSculptHand(sx, colors) {
   mesh.updateMatrixWorld(true);
   mesh.bind(new THREE.Skeleton(bones));
   mesh.frustumCulled = false;
+  /** c = 3 bend angles per finger (index, middle, pinky, thumb), s = sideways spread per finger (rad). */
+  const chains = [joints.index, joints.middle, joints.pinky, joints.thumb], qs = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0);
+  mesh.setFingers = (c, s) => {
+    for (let f = 0; f < 4; f++) {
+      const J = chains[f];
+      for (let j = 0; j < 3; j++) J.chain[j].quaternion.setFromAxisAngle(J.axis, c[f * 3 + j]);
+      J.chain[0].quaternion.premultiply(qs.setFromAxisAngle(X, s[f]));
+    }
+  };
   const curl = (k, t) => {
     const J = joints[k], o = CONFIG.handOpen[k], c = CONFIG.handClosed[k];
     for (let j = 0; j < 3; j++) J.chain[j].quaternion.setFromAxisAngle(J.axis, o[j] + (c[j] - o[j]) * t);

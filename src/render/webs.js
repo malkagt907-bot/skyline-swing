@@ -8,11 +8,14 @@ import { CONFIG } from '../config.js';
 import { MAX_WRAPS } from '../physics/ropeWrap.js';
 
 const SEG = 12;                       // samples on the free (swinging) part of the rope
-const MAXP = SEG + 1 + MAX_WRAPS + 1;  // + every wrap corner + the anchor
+const HAND_PTS = 5;                   // the web inside the fist: loose end (3), middle of the fist, where it leaves the fist
+const MAXP = HAND_PTS + SEG + 1 + MAX_WRAPS + 1;  // + every wrap corner + the anchor
 const W_SLACK = 0.028, W_TIGHT = 0.018; // ribbon width (m)
 const C_SLACK = new THREE.Color(0xd8d8d8), C_TIGHT = new THREE.Color(0xffffff);
 const MISS_TIME = 0.18;
 const DROP_SEG = 10;                  // v30: points on a let-go (falling) web
+
+const _h = { x: 0, y: 0, z: 0 };
 
 export function createWebViews(scene) {
   const make = () => {
@@ -46,7 +49,7 @@ export function createWebViews(scene) {
     const drop = new THREE.Line(dropGeo, new THREE.LineBasicMaterial({ color: 0xf0f0f0, transparent: true, opacity: 1 }));
     drop.frustumCulled = false; drop.visible = false;
     scene.add(drop);
-    return { line, splat, reticle, miss, missT: 0, missDir: new THREE.Vector3(),
+    return { line, splat, reticle, miss, age: 0, missT: 0, missDir: new THREE.Vector3(),
       drop, dropT: 1, dropTime: 1, dropA: new THREE.Vector3(), dropH: new THREE.Vector3() };
   };
   const views = [make(), make()];
@@ -66,15 +69,20 @@ export function createWebViews(scene) {
 
   /**
    * webs[i], hands[i], handWorld[i] = {x,y,z} world hand pos, targets[i] = hit or null (aim preview),
-   * eye = camera world position (to size the reticle).
+   * eye = camera world position (to size the reticle). holds[i] (optional) = { on, pts: 5 world points as
+   * 15 numbers } = how the monkey's fist holds the web (playerModel.js); the rope then starts at the fist.
    */
-  function update(dt, webs, handWorld, targets, eye) {
+  function update(dt, webs, handWorld, targets, eye, holds = null) {
     for (let i = 0; i < 2; i++) {
-      const v = views[i], w = webs[i], h = handWorld[i];
+      const v = views[i], w = webs[i], hold = holds && holds[i].on ? holds[i].pts : null;
+      let h = handWorld[i];
+      v.age = w.active ? v.age + dt : 0;
+      const grow = CONFIG.webShootTime > 0 ? Math.min(1, v.age / CONFIG.webShootTime) : 1;   // the web flies to the wall
 
       // Rope
-      v.line.visible = v.splat.visible = w.active;
+      v.line.visible = w.active; v.splat.visible = w.active && grow >= 1;
       if (w.active) {
+        if (hold) { _h.x = hold[12]; _h.y = hold[13]; _h.z = hold[14]; h = _h; }
         const ax = w.visualAnchor.x, ay = w.visualAnchor.y, az = w.visualAnchor.z;
         // free part: hand → last wrap corner (or the web spot)
         const nw = w.nWraps || 0, end = nw > 0 ? w.wraps[nw - 1].p : w.visualAnchor;
@@ -83,19 +91,21 @@ export function createWebViews(scene) {
         const sag = w.taut ? 0 : Math.min(4, Math.max(0, w.length - d) * CONFIG.webSag + 0.05 * d * CONFIG.webSag);
         const pts = v.line.userData.pts;
         let n = 0;
-        for (let k = 0; k <= SEG; k++, n++) {
-          const t = k / SEG;
+        if (hold) for (; n < HAND_PTS; n++) { pts[3 * n] = hold[3 * n]; pts[3 * n + 1] = hold[3 * n + 1]; pts[3 * n + 2] = hold[3 * n + 2]; }
+        for (let k = hold ? 1 : 0; k <= SEG; k++, n++) {
+          const t = k / SEG * grow;
           pts[3 * n] = h.x + dx * t; pts[3 * n + 1] = h.y + dy * t - sag * 4 * t * (1 - t); pts[3 * n + 2] = h.z + dz * t;
         }
         // still part, lying against the buildings: corner → corner → web spot
-        for (let k = nw - 2; k >= -1; k--, n++) {
+        for (let k = nw - 2; k >= -1 && grow >= 1; k--, n++) {
           const q = k >= 0 ? w.wraps[k].p : w.visualAnchor;
           pts[3 * n] = q.x; pts[3 * n + 1] = q.y; pts[3 * n + 2] = q.z;
         }
         const tight = w.taut ? 1 : 0;
-        ribbon(v.line, pts, n, eye, W_SLACK + (W_TIGHT - W_SLACK) * tight);
+        ribbon(v.line, pts, n, eye, W_SLACK + (W_TIGHT - W_SLACK) * tight, hold ? HAND_PTS : 0);
         v.line.material.color.copy(C_SLACK).lerp(C_TIGHT, tight);
         v.splat.position.set(ax, ay, az);
+        v.splat.scale.setScalar(1 + 0.9 * Math.max(0, 1 - (v.age - CONFIG.webShootTime) / 0.12));   // splats out, then settles
       }
 
       // Aim reticle (only when this hand has no web)
@@ -136,7 +146,7 @@ export function createWebViews(scene) {
   }
 
   /** Fill a camera-facing strip through pts[0..n-1] (width wd); unused quads collapse to nothing. */
-  function ribbon(mesh, pts, n, eye, wd) {
+  function ribbon(mesh, pts, n, eye, wd, inHand = 0) {
     const p = mesh.geometry.attributes.position, a = p.array, hw = wd / 2;
     for (let k = 0; k < MAXP; k++) {
       const j = Math.min(k, n - 1), i0 = Math.max(0, j - 1), i1 = Math.min(n - 1, j + 1);
@@ -146,7 +156,7 @@ export function createWebViews(scene) {
       let sx = ty * ez - tz * ey, sy = tz * ex - tx * ez, sz = tx * ey - ty * ex;
       const sl = Math.hypot(sx, sy, sz) || 1;
       // a little wider far away, so a 60 m web stays visible (about 1.5 px minimum)
-      const f = hw * Math.max(1, Math.hypot(ex, ey, ez) * 0.04) / sl;
+      const f = (j < inHand ? hw * 0.6 : hw) * Math.max(1, Math.hypot(ex, ey, ez) * 0.04) / sl;
       sx *= f; sy *= f; sz *= f;
       a[6 * k] = x - sx; a[6 * k + 1] = y - sy; a[6 * k + 2] = z - sz;
       a[6 * k + 3] = x + sx; a[6 * k + 4] = y + sy; a[6 * k + 5] = z + sz;
