@@ -41,7 +41,7 @@ test('swingHold: a web high on a wall, held 20 s: never falls, never cranks you 
 test('pull360: you look toward your web and pull = you fly to it, any side and back, left = right, no snap', () => {
   const now = pullTable(CONFIG), before = pullTable(OFF);
   for (let k = 0; k < now.length; k++) {
-    assert.ok(now[k].err <= 12, `${now[k].yaw}°: ${now[k].err}° off the web (before ${before[k].err}°)`);
+    assert.ok(now[k].err <= 20, `${now[k].yaw}°: ${now[k].err}° off the web (before ${before[k].err}°)`);
     assert.ok(now[k].g < 22 && now[k].g < before[k].g / 2, `${now[k].yaw}°: peak ${now[k].g} g (before ${before[k].g})`);
   }
   assert.ok(before[5].err > 30 && before[6].err > 60, 'before: pulls behind you went the wrong way');

@@ -68,6 +68,9 @@ export const CONFIG = {
     pullQuick: true,     // v51 (user: the pull is delayed): in the air no waiting for the other hand unless that hand is really pulling too
     pullReal: true,      // v51 (probe: turning your body swung your hands round and fired a pull on ~half of all webs): only your ARM pulls —
                          //   the part of the hand's motion that comes from turning / moving your body does not count
+    ropeTight: true,     // v52 (user: the rope glitch): a web you hold stays tight — the rope follows you in all the way (it stopped at 8 m:
+                         //   saggy, you dropped, then a catch) and takes you again sooner at the top of a swing
+    pullSoft: true,      // v52 (user: pull too hard, too much boost, up like crazy, too sharp): softer, longer push, less up
     pullClimb: true,     // v36 (BattleGlide free-play video): a pull at a web high on a WALL near you carries you up the wall
                          //   to the web spot, and over the roof edge onto the roof when it is just above (repeat = climb)
   },
@@ -191,6 +194,15 @@ export const CONFIG = {
     swingTurn: { swingTurnLook: 30,    // v38: degrees — looking more than this off your travel (toward the web's side) starts a turn…
       swingTurnRamp: 15,                 // …and by this many degrees more the swing point is fully the real web spot (45° = full turn)
       swingTurnCorner: 8 },              // m: a side-wall web turns you only if that wall ends within this far past the spot (a corner)
+    ropeTight: { swingHoldMin: 3, swingHoldLift: 7, swingHoldUp: 4, ropeTightMin: 12 },   // v52: m — shortest rope while held; the next swing point up to this far above the web; needs this much height
+    pullSoft: {                          // v52: the push is softer and longer, by where the web is
+      pullSoftAbove: {                   // in the air, web above you ("up like crazy"): about half of v51
+        pullHandMin: 6, pullHandMax: 8.5, pullHandPerYank: 1.5, pullHandTwoScale: 1.25,   // m/s of push (v34 8.5–12.5, two hands × 1.45)
+        pullHandTime: 0.3, pullFollowGain: 24, pullFollowMaxAccel: 42,   // m/s²: ≤ 42 (was 85)…
+        pullFollowTail: 0.2, pullFollowTailAccel: 40, pullTurnAccel: 48, pullTurnTime: 0.9,
+        pullTurnUp: 0.6 },               // …and your swing speed is turned toward the pull this much flatter (kept, not shot straight up)
+      pullSoftBelow: {                   // from a roof / the ground, or web level with / below you: enough to land on it, less sharp
+        pullFollowMaxAccel: 75, pullFollowTail: 0.13, pullFollowTailAccel: 65, pullTurnAccel: 60, pullTurnTime: 0.7 } },
     pullFollow: { pullFollowGain: 34,  // v39 sharper (v38 26): m/s² of push per 1 m/s the hand still moves back (a 0.4 m haul ≈ 10 m/s)
       pullFollowMaxAccel: 98,            // m/s²: never harder than this (10 g; two hands × pullHandTwoScale)
       pullFollowStopSpeed: 0.6,          // m/s: the arm slower than this along the pull = stopped…

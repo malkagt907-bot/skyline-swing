@@ -643,7 +643,7 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   // it, not rising): the rope keeps following you in — a loose rope there was what later yanked you back/down
   const aheadT = hvT > 1e-6 && (v.x * _n.x + v.z * _n.z) / hvT > cfg.ropeAheadTakeUpCos && featureOn(cfg, 'swingNoBackCatch');
   const fresh = (!web.loaded || aheadT) && v.y < cfg.swingTakeUpRise && hvT > cfg.swingTakeUpMinSpeed && featureOn(cfg, 'swingTakeUp');
-  const floor = web.pulled || fresh ? cfg.minRopeLength : web.held && !web.loaded ? cfg.swingHoldMin : cfg.ropeTakeUpMinLength;
+  const floor = web.pulled || fresh ? cfg.minRopeLength : web.held && (!web.loaded || featureOn(cfg, 'ropeTight')) ? cfg.swingHoldMin : featureOn(cfg, 'ropeTight') ? cfg.ropeTightMin : cfg.ropeTakeUpMinLength;
   //     Zipping (v18): never reels in rope you are already flying back out into — passing beside
   //     the web spot at vAway you'd reach d + vAway² / (2·ropeCatchDecel) anyway; reeling in tighter
   //     than that only turned the pass into a hard rope catch (7–9 g) or a whirl round the spot.

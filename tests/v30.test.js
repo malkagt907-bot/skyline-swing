@@ -11,7 +11,7 @@ import { createSimState, runFrame } from '../src/physics/step.js';
 import { chain } from './chainSim.mjs';
 
 const FRAME = 1 / 72;
-const NEW = { ...CONFIG, v27Mode: false };
+const NEW = { ...CONFIG, v27Mode: false, features: { ...CONFIG.features, pullSoft: false } };   // (v34 pull strength; the softer v52 pull: tests/v52.test.js)
 
 function setup(cfg, boxes, spawn) {
   const rig = createRig(spawn);

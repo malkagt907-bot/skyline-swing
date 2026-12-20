@@ -865,3 +865,16 @@ Video: 0–2 s and 16–19 s hanging dead still in mid-air, the web going sidewa
 - v50 → v51: hang > 1 s in 10 s holds 240 → 8 of 276 (looking at the web 14); dragged back looking ahead 0, street 0 of 828. Drift 4 m/s at a wall: hits
   88 → 16 of 106, 7 m/s: 106 → 37. Pull: half the push 181 → 139 ms. Corner stuck 5 → 1 of 300, look-back 87 → 112 of 147, cuts 156, swing bot same.
   Random play turning 300°/s: jolts > 10 g 1002 → 91. Street touches in random play not better (175 → 196, about noise). Probe tests/v51cases.mjs; playFuzz has `slew`.
+
+## v52 (2026-12-20) — rope stays tight, pull about half as strong (ropeTight, pullSoft)
+User on v51: "you did not fix the glitches: the rope glitch is destroying; pulling is too hard, too much boost, going up like crazy, too sharp". (No new
+video; the 15:58 one was watched again: the held web sags and hangs sideways.)
+1. ropeTight: a web you keep holding could not get shorter than 8 m (saggy, you dropped, then a catch) and went dead near the height of your web. Now the
+   rope follows you in (swingHoldMin 3) and takes you again sooner (swingHoldLift 7, swingHoldUp 4). A FRESH web keeps the 12 m floor (ropeTightMin):
+   6–9 m brought back "the swing takes you back" (9 → 28–31 in the v42/v43 tests).
+2. pullSoft: web ABOVE you in the air (pullSoftAbove): push 6–8.5 m/s, two hands × 1.25, ≤ 42 m/s² (was 8.5–12.5, × 1.45, 85), and your swing speed is
+   turned onto a flatter line (pullTurnUp 0.6): it was turned straight up. Roof / ground pulls and webs level or below (pullSoftBelow): strength kept, a bit
+   less sharp — weaker ones missed the lower roof. Roof climbs: full strength.
+- v51 → v52: held web loose > 1 s 81 → 8 of 414 (the rest: you are above your own web), share of air time 6.2 → 1.6 %. Dead in cuts 36 → 0.
+  Pull at a web 30° up: boost 11.7 → 6.7 m/s, height 10.4 → 4.1 m, 18 → 11 g; two hands 50° up: highest 33 → 17.5 m. Same start time (56 ms), half the push
+  at ~167 ms (139). Swing bot, cuts, corners same. Old pull-strength tests run with pullSoft off. Probe tests/v52cases.mjs.

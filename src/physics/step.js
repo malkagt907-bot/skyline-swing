@@ -330,19 +330,21 @@ function doHandPull(s, i, back, both) {
     const ml = Math.hypot(middle.x, middle.z) || 1;
     x = middle.x / ml * lv; y = Math.max(up, cfg.pullMiddleUp); z = middle.z / ml * lv;
   }
-  const dv = Math.min(cfg.pullHandMax, cfg.pullHandMin + Math.max(0, back - cfg.pullHandYankMin) * cfg.pullHandPerYank) * (both ? (cfg.pullHandTwoScale || cfg.zipTwoWebScale) : 1);
+  // v52 pullSoft: how strong / sharp this pull is (web above you in the air = the softest)
+  const pc = featureOn(cfg, 'pullSoft') ? Object.assign(Object.create(cfg), !rig.grounded && wy > cfg.pullWhereBelow ? cfg.pullSoftAbove : cfg.pullSoftBelow) : cfg;
+  const dv = Math.min(pc.pullHandMax, pc.pullHandMin + Math.max(0, back - pc.pullHandYankMin) * pc.pullHandPerYank) * (both ? (pc.pullHandTwoScale || cfg.zipTwoWebScale) : 1);
   // the push carries your weight while it acts (like the web you let go of did): otherwise gravity eats
   // its upward part during those 0.3 s (v30: 8 cm hop from the ground, a sag in the air)
   const P0 = { x, y, z, dv };
   let P = P0;
   if (featureOn(cfg, 'pullClimb') && !middle && !steer) P = climbAim(s, a, b, webs[i].normal, P, both) || P;
-  s.handPull = { x: P.x, y: P.y, z: P.z, dv: P.dv, t: 0, T: cfg.pullHandTime, carry: true, front: !!cfg.pullHandFront };
+  s.handPull = { x: P.x, y: P.y, z: P.z, dv: P.dv, t: 0, T: pc.pullHandTime, carry: true, front: !!cfg.pullHandFront, c: pc };
   if (reaim && P === P0) s.handPull.reaim = reaim;   // v44 pullWhere: re-aimed at the spot below once you leave the roof
   // v38 pullFollow: the push follows the real arm (see followRate) — P.dv is then the least it gives, the cap the most
   if (featureOn(cfg, 'pullFollow') && P === P0) {   // (a climb is planned to the roof edge: its push stays exact)
     const hs = both ? [i, 1 - i] : [i], dirs = hs.map((k) => { const p = s.pvel[k], l = Math.hypot(p.x, p.y, p.z) || 1; return { k, x: p.x / l, y: p.y / l, z: p.z / l }; });
-    const cap = Math.max(P.dv, cfg.pullHandMax * (both ? (cfg.pullHandTwoScale || 1) : 1));
-    Object.assign(s.handPull, { follow: true, dirs, rate: 0, given: 0, cap, quiet: 0, tail: 0, scale: both ? (cfg.pullHandTwoScale || 1) : 1 });
+    const cap = Math.max(P.dv, pc.pullHandMax * (both ? (pc.pullHandTwoScale || 1) : 1));
+    Object.assign(s.handPull, { follow: true, dirs, rate: 0, given: 0, cap, quiet: 0, tail: 0, scale: both ? (pc.pullHandTwoScale || 1) : 1 });
   }
   // v43 pullAim (user 2026-12-16: "you pull straight / down / up and you go up a little bit and then you just swing
   // forward — it needs to be a sharp move, but not that sharp"): the push only ADDED to your speed, so at swing speed
@@ -350,12 +352,16 @@ function doHandPull(s, i, back, both) {
   // of your velocity that is NOT along the pull, front-loaded over pullAimTime — you head where you pulled. No speed
   // is made or lost: the sideways part is TURNED onto the pull (your speed stays), then the push adds as before.
   if ((steer || (where && !rig.grounded && !middle)) && featureOn(cfg, 'pullAim') && (P === P0 || !featureOn(cfg, 'pull360'))) {   // v44: also every air pull of pullWhere
-    const v = rig.velocity, al = v.x * s.handPull.x + v.y * s.handPull.y + v.z * s.handPull.z;
-    const lx = v.x - s.handPull.x * al, ly = v.y - s.handPull.y * al, lz = v.z - s.handPull.z * al;
+    // v52 pullSoft: the push goes where you pull, but your swing speed is turned onto a FLATTER line (pullTurnUp × the up part):
+    // it was turned straight up (20 m/s forward → 33 m high). Speed kept, as before.
+    const t = { x: s.handPull.x, y: s.handPull.y, z: s.handPull.z };
+    if (pc.pullTurnUp > 0 && t.y > 0) { const y = t.y * pc.pullTurnUp, q = Math.hypot(t.x, y, t.z); if (q > 0.2) { t.x /= q; t.y = y / q; t.z /= q; } }
+    const v = rig.velocity, al = v.x * t.x + v.y * t.y + v.z * t.z;
+    const lx = v.x - t.x * al, ly = v.y - t.y * al, lz = v.z - t.z * al;
     if (featureOn(cfg, 'pull360')) {   // v50: the same turn (speed kept), but as a bounded force over ~0.1–0.4 s
       const k = cfg.pullTurnShare, sp2 = v.x * v.x + v.y * v.y + v.z * v.z, L2 = (lx * lx + ly * ly + lz * lz) * (1 - k) * (1 - k);
       const add = Math.sqrt(Math.max(0, sp2 - L2)) - al;
-      s.pullTurn = { t: 0, dx: s.handPull.x * add - lx * k, dy: s.handPull.y * add - ly * k, dz: s.handPull.z * add - lz * k };
+      s.pullTurn = { c: pc, t: 0, dx: t.x * add - lx * k, dy: t.y * add - ly * k, dz: t.z * add - lz * k };
     } else s.handPull.aim = { x: lx, y: ly, z: lz, k: cfg.pullAimTurn, t: 0, T: cfg.pullAimTime };
   }
   for (const k of both ? [i, 1 - i] : [i]) { copy(s.dropped[k], webs[k].visualAnchor); detachWeb(webs[k]); }
@@ -395,7 +401,7 @@ function pullLook(s, wx, wz, tx, tz) {
 }
 /** v50 pull360: turn your speed onto the pull with a bounded, soft-started force (v43 did it within ~2 frames: 50–85 g). */
 function pullTurnStep(s, dt) {
-  const p = s.pullTurn, v = s.rig.velocity, cfg = s.cfg;
+  const p = s.pullTurn, v = s.rig.velocity, cfg = p.c;
   p.t += dt;
   const left = Math.hypot(p.dx, p.dy, p.dz);
   if (left < 0.05 || p.t > cfg.pullTurnTime || s.rig.grounded) { s.pullTurn = null; return; }
@@ -550,8 +556,9 @@ function climbOverStep(s, dt) {
  * arm gave less than the normal pull (P.dv), the rest comes at once over pullFollowTail s (a pull is always felt).
  */
 function followRate(s, frameDt) {
-  const p = s.handPull, cfg = s.cfg;
+  const p = s.handPull;
   if (!p || !p.follow || p.tail) return;
+  const cfg = p.c;
   let u = 0;
   for (const d of p.dirs) { const hv = s.hands[d.k].tracker.velocity; u += Math.max(0, hv.x * d.x + hv.y * d.y + hv.z * d.z); }
   u /= p.dirs.length;

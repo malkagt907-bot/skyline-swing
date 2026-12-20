@@ -18,7 +18,7 @@ test('v41 swingNoBackCatch: holding a web, a loose rope no longer yanks you back
 
 test('v41 pullToWeb: an air pull goes where your web is — right, left, up, down — and a web ahead gives forward + up', () => {
   // the v41 switch as it shipped (v43 pullAim off, v41 lift/forward values)
-  const V41 = { ...F({ pullAim: false, pull360: false, pullQuick: false }), featureValues: { ...CONFIG.featureValues, pullToWeb: { ...CONFIG.featureValues.pullToWeb, pullWebUp: 0.55, pullWebMinFwd: 0.5 } } };
+  const V41 = { ...F({ pullAim: false, pull360: false, pullQuick: false, pullSoft: false }), featureValues: { ...CONFIG.featureValues, pullToWeb: { ...CONFIG.featureValues.pullToWeb, pullWebUp: 0.55, pullWebMinFwd: 0.5 } } };
   const W = (w, nn) => steer(V41, [0, 0, 1], { web: w, n: nn });
   const ahead = W([0, 15, -45], [0, 0, 1]), right = W([11, 17, -30], [-1, 0, 0]), left = W([-11, 17, -30], [1, 0, 0]);
   const low = W([11, 4, -32], [-1, 0, 0]), high = W([-11, 32, -28], [1, 0, 0]);
