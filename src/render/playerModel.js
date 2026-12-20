@@ -259,6 +259,10 @@ export function createPlayerModel(scene, hands) {
       fb[0].matrixWorldNeedsUpdate = fb[1].matrixWorldNeedsUpdate = true;
       a.upper.skeleton.bones[2].matrix.copy(fb[1].matrix); a.upper.skeleton.bones[2].matrixWorldNeedsUpdate = true;
       a.hand.matrix.compose(_v.set(_W.x, _W.y, _W.z), _q, _v2.set(hs, hs, hs));
+      if (a.hand.setForearm) {                                        // the paw's wrist skin lines up with the arm
+        const len = _d1.set(_W.x - E.x, _W.y - E.y, _W.z - E.z).length();
+        a.hand.setForearm(_d1.divideScalar(len || 1).applyQuaternion(_qk.copy(_q).invert()), len / (a.L2 * armK));
+      }
       a.gaunt.matrixWorldNeedsUpdate = a.hand.matrixWorldNeedsUpdate = true;
       // 5) fingers: grip closes the hand, trigger bends the index (smoothed so tracking noise can't flick them)
       const k = 1 - Math.exp(-dt * CONFIG.pawSpeed);
@@ -470,13 +474,20 @@ function skinShoulder(geo, mat, shoulder, elbowOfs, root) {
 // Forearm as a skinned mesh in model space: bone 0 = the upper arm, bone 1 = the forearm. Its elbow end
 // (first few cm) shares the upper arm's bone, so the elbow bends as one soft joint: the two arm pieces
 // never poke through each other.
+const ARM_IN = 0.21, ARM_END = 0.25;               // m from the elbow (wrist = 0.30, cuff = 0.15..0.29)
 function skinElbow(geo, mat, elbowRest, wristOfs, root) {
   const g = geo.clone();
   const dir = wristOfs.clone().normalize();
   const pos = g.attributes.position, n = pos.count;
   const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
   for (let v = 0; v < n; v++) {
-    const d = pos.getX(v) * dir.x + pos.getY(v) * dir.y + pos.getZ(v) * dir.z;   // distance from the elbow
+    let d = pos.getX(v) * dir.x + pos.getY(v) * dir.y + pos.getZ(v) * dir.z;     // distance from the elbow
+    if (CONFIG.pawSmooth && d > ARM_IN) {                                         // the arm tapers and ends inside the cuff;
+      const dd = Math.min(d, ARM_END), k = 1 - 0.3 * smooth(ARM_IN, ARM_END, d);  // from there the paw's own wrist skin goes on
+      const m = dd - d * k;
+      pos.setXYZ(v, pos.getX(v) * k + dir.x * m, pos.getY(v) * k + dir.y * m, pos.getZ(v) * k + dir.z * m);
+      d = dd;
+    }
     const wu = 0.5 * (1 - smooth(-0.025, CONFIG.playerElbowBlend, d));
     si.set([0, 1, 0, 0], v * 4);
     sw.set([wu, 1 - wu, 0, 0], v * 4);

@@ -297,6 +297,36 @@ function furNoise() {
   return _noise;
 }
 
+// Palm + wrist as ONE skin: cross-sections from just inside the cuff (round, filling the cuff opening so
+// the cuff's cracked inner lining never shows), in to a narrower wrist, out to the knuckles (wide, flat). [y, half width x, half width z, centre z, squareness]
+const PALM_RINGS = [
+  [0.036, 0.07, 0.07, 0, 2], [0.0235, 0.066, 0.066, 0, 2], [0.0125, 0.0475, 0.0505, 0, 2], [0.001, 0.0375, 0.0425, 0.002, 2.1],
+  [-0.015, 0.0325, 0.0405, 0.007, 2.3], [-0.04, 0.0315, 0.0445, 0.011, 2.5], [-0.07, 0.0305, 0.049, 0.013, 2.7],
+  [-0.1, 0.0285, 0.0515, 0.013, 2.7], [-0.118, 0.0255, 0.0495, 0.013, 2.6], [-0.129, 0.0195, 0.0435, 0.013, 2.4], [-0.1355, 0.009, 0.03, 0.013, 2.2]];
+function palmSkin(around = 24, between = 2) {
+  const pos = [], idx = [], R = PALM_RINGS, N = R.length;
+  const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+  let rings = 0;
+  for (let i = 0; i < N; i++) for (let k = 0; k < (i < N - 1 ? between : 1); k++, rings++) {
+    const at = (j) => cr(R[Math.max(0, i - 1)][j], R[i][j], R[Math.min(N - 1, i + 1)][j], R[Math.min(N - 1, i + 2)][j], k / between);
+    const y = at(0), hx = at(1), hz = at(2), cz = at(3), e = 2 / at(4);
+    for (let a = 0; a < around; a++) {
+      const A = a / around * Math.PI * 2, c = Math.cos(A), q = Math.sin(A);
+      pos.push(Math.sign(c) * Math.abs(c) ** e * hx, y, cz + Math.sign(q) * Math.abs(q) ** e * hz);
+    }
+  }
+  for (let r = 0; r < rings - 1; r++) for (let a = 0; a < around; a++) {
+    const b = (a + 1) % around, p = r * around;
+    idx.push(p + a, p + b, p + around + a, p + b, p + around + b, p + around + a);
+  }
+  const tip = pos.length / 3; pos.push(0, -0.1375, 0.013);          // closed at the knuckles, open inside the cuff
+  for (let a = 0; a < around; a++) idx.push((rings - 1) * around + a, (rings - 1) * around + (a + 1) % around, tip);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
 function smoothPart(g, bone, colorAt) {
   g = g.index ? g.toNonIndexed() : g;
   const p = g.attributes.position, nrm = g.attributes.normal, n = p.count;
@@ -322,17 +352,18 @@ export function buildSmoothPaw(sx, colors) {
   const palmN = new THREE.Vector3(-sx, 0, 0), ss = THREE.MathUtils.smoothstep;
   const rig = makeRig(sx, 1);
   const parts = [];
-  // palm: rounded, a bit narrower and thicker at the wrist, wider and flatter at the knuckles
-  const palm = roundedBox(0.056, 0.14, 0.1, 0.027);
-  { const p = palm.attributes.position;
+  // palm + wrist: one skin. Its wrist end follows the forearm (bone `fore`), the rest the paw, blended
+  // softly, so the wrist bends like skin and the join with the arm is hidden inside the cuff.
+  const fore = new THREE.Bone();
+  rig.bones[0].add(fore);
+  const iFore = rig.bones.push(fore) - 1;
+  const palm = smoothPart(palmSkin(), 0, (v, n, c) => c.copy(fur).lerp(skin, ss(n.dot(palmN), -0.05, 0.55) * ss(-v.y, -0.005, 0.045)).multiplyScalar(1 - 0.5 * ss(v.y, 0.004, 0.024)));   // darker inside the cuff
+  { const p = palm.attributes.position, si = palm.attributes.skinIndex, sw = palm.attributes.skinWeight;
     for (let i = 0; i < p.count; i++) {
-      const t = ss(-p.getY(i), -0.07, 0.07);               // 0 at the wrist end → 1 at the knuckles
-      p.setX(i, p.getX(i) * THREE.MathUtils.lerp(1.06, 0.9, t));
-      p.setZ(i, p.getZ(i) * THREE.MathUtils.lerp(0.86, 1.04, t));
-    }
-    palm.computeVertexNormals(); }
-  palm.translate(0, -0.062, 0.012);
-  parts.push(smoothPart(palm, 0, (v, n, c) => c.copy(fur).lerp(skin, ss(n.dot(palmN), -0.05, 0.55))));
+      const w = ss(p.getY(i), CONFIG.pawWristBend[0], CONFIG.pawWristBend[1]);
+      si.setY(i, iFore); sw.setXY(i, 1 - w, w);
+    } }
+  parts.push(palm);
   // fingers: smooth tapered capsules; the back of the first segment keeps a little fur
   for (const f of Object.values(rig.fingers)) {
     const ch = f.ch, restM = new THREE.Matrix4().compose(new THREE.Vector3(...ch.base), f.q0, new THREE.Vector3(1, 1, 1));
@@ -354,6 +385,12 @@ export function buildSmoothPaw(sx, colors) {
   for (const f of Object.values(rig.fingers)) { f.b1.quaternion.copy(f.q0); f.b2.quaternion.identity(); }
   mesh.updateMatrixWorld(true);
   mesh.bind(new THREE.Skeleton(rig.bones));
+  /** dir = forearm direction (elbow → wrist, unit) in hand space: the wrist end of the skin lines up with it. */
+  mesh.setForearm = (dir, stretch) => {                // stretch = forearm length ÷ normal: the cuff grows with it, so does this end
+    fore.quaternion.setFromUnitVectors(UP, dir);
+    const t = Math.pow(stretch, CONFIG.playerArmBulk);
+    fore.scale.set(t, stretch, t);
+  };
   mesh.frustumCulled = false;
   mesh.pose = rig.pose;
   mesh.pose(0, 0, 0);

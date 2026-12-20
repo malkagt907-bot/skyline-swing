@@ -279,6 +279,7 @@ export const CONFIG = {
   playerForearmTwist: 0.6,   // 0..1: how much the forearm + cuff roll with the paw when you turn your wrist (bending never moves the arm)
   playerHandSize: 0.95,     // paw size × (0.85 looked a bit small next to the arm, the file's 1.19 too big)
   pawSmooth: true,           // the smooth rebuilt paw (v39-monkey20); false = the earlier paws
+  pawWristBend: [-0.035, 0.016], // m: the wrist skin bends softly between here (all paw) and here (all forearm)
   pawFingerThick: 1.1,       // finger thickness ×
   pawFurTile: 7,             // fur pattern repeats per metre (bigger = finer fur)
   pawSkinSide: 0.25,
