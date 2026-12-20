@@ -110,6 +110,7 @@ export function createPlayerModel(scene, hands) {
     }
 
     let pawMat = null, pawCol = null;
+    const armMat = CONFIG.armMuscle ? new THREE.MeshLambertMaterial({ map, vertexColors: true }) : mat;   // muscle lines = vertex shading
     for (const [side, sx, tag] of [['left', 1, 'L'], ['right', -1, 'R']]) {
       const shoulder = new THREE.Vector3(SHOULDER[0] * sx, SHOULDER[1], SHOULDER[2]);
       const elbowOfs = new THREE.Vector3(ELBOW_OFS[0] * sx, ELBOW_OFS[1], ELBOW_OFS[2]);
@@ -129,7 +130,7 @@ export function createPlayerModel(scene, hands) {
         side, sx, shoulder, L1: elbowOfs.length(), L2: wristOfs.length(),
         F1: restFrame(elbowOfs, restN), F2: restFrame(wristOfs, restN),
         d1: elbowOfs.clone().normalize(), d2: wristOfs.clone().normalize(),
-        upper: skinShoulder(src.getObjectByName('UpperArm_' + tag).geometry, mat, shoulder, elbowOfs, root), fore: skinElbow(src.getObjectByName('Forearm_' + tag).geometry, mat, elbowRest, wristOfs, root), gaunt: take('Gauntlet_' + tag), hand,
+        upper: skinShoulder(sculptArm(src.getObjectByName('UpperArm_' + tag).geometry, elbowOfs, sx, UPPER_MUSCLE), armMat, shoulder, elbowOfs, root), fore: skinElbow(sculptArm(src.getObjectByName('Forearm_' + tag).geometry, wristOfs, sx, FORE_MUSCLE), armMat, elbowRest, wristOfs, root), gaunt: take('Gauntlet_' + tag), hand,
         palm: new THREE.Vector3(PALM[0] * sx, PALM[1], PALM[2]).multiplyScalar(CONFIG.pawFromFile ? CONFIG.pawFileScale : 1),
         curl: { f: 0, i: 0, t: 0 },
         elbowRest, shOfs: new THREE.Vector3(), foreM: new THREE.Matrix4(),
@@ -439,6 +440,43 @@ function shortBody(geo) {
     if (y < top) pos.setY(v, top - (top - y) * k);
   }
   pos.needsUpdate = true;
+  return g;
+}
+
+// Muscle shape for an arm piece: pushes the surface in/out around the bone and darkens the lines between
+// muscles. shape(d, A) → [radius ×, line 0..1]; d = m along the bone, A = angle (0 = front, + = outside).
+const hump = (x, at, w) => Math.exp(-(((x - at) / w) ** 2));
+const around = (A, at, w) => { const q = Math.atan2(Math.sin(A - at), Math.cos(A - at)); return Math.exp(-((q / w) ** 2)); };
+const ELBOW_THIN = 1.0;                            // both pieces meet at the elbow with this ×
+const UPPER_MUSCLE = (d, A) => {
+  const on = smooth(0.03, 0.09, d), L = 0.32;
+  const biceps = around(A, 0, 0.95) * hump(d, 0.17, 0.065), triceps = around(A, Math.PI, 1.0) * hump(d, 0.145, 0.075);
+  const line = (around(A, 1.55, 0.3) + around(A, -1.55, 0.3)) * hump(d, 0.18, 0.075);
+  return [1 + on * (0.15 * biceps + 0.12 * triceps - 0.13 * line - 0.06) - (0.94 - ELBOW_THIN) * smooth(L - 0.1, L - 0.02, d), on * line];
+};
+const FORE_MUSCLE = (d, A) => {
+  const belly = hump(d, 0.06, 0.06), lines = (around(A, 0.75, 0.24) + around(A, 2.75, 0.24) + around(A, -1.5, 0.24)) * smooth(0.02, 0.07, d) * (1 - smooth(0.12, 0.19, d));
+  return [ELBOW_THIN - 0.3 * (1 - smooth(-0.025, 0.04, d)) + 0.06 * belly * smooth(-0.02, 0.03, d) - 0.2 * smooth(0.06, 0.16, d) - 0.1 * lines, lines];
+};
+function sculptArm(geo, boneOfs, sx, shape) {
+  if (!CONFIG.armMuscle) return geo;
+  const g = geo.clone(), pos = g.attributes.position, n = pos.count, d1 = boneOfs.clone().normalize();
+  const Z = new THREE.Vector3(0, 0, 1).addScaledVector(d1, -d1.z).normalize(), X = new THREE.Vector3().crossVectors(d1, Z);
+  if (X.x * sx < 0) X.negate();                    // X = away from the body on both arms
+  const v = new THREE.Vector3(), col = new Float32Array(n * 3), k = CONFIG.armMuscle;
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(pos, i);
+    const d = v.dot(d1), [r, line] = shape(d, Math.atan2(v.dot(X), v.dot(Z))), q = 1 + (r - 1) * k;
+    v.addScaledVector(d1, -d).multiplyScalar(q).addScaledVector(d1, d);
+    pos.setXYZ(i, v.x, v.y, v.z);
+    col.fill(1 - 0.38 * k * Math.min(1, line), i * 3, i * 3 + 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  // smooth normals for the new shape (points that share a place share the normal, so texture seams stay invisible)
+  g.computeVertexNormals();
+  const nr = g.attributes.normal, at = new Map(), key = (i) => Math.round(pos.getX(i) * 2e4) + ',' + Math.round(pos.getY(i) * 2e4) + ',' + Math.round(pos.getZ(i) * 2e4);
+  for (let i = 0; i < n; i++) { const q = key(i); if (!at.has(q)) at.set(q, new THREE.Vector3()); at.get(q).add(v.fromBufferAttribute(nr, i)); }
+  for (let i = 0; i < n; i++) { v.copy(at.get(key(i))).normalize(); nr.setXYZ(i, v.x, v.y, v.z); }
   return g;
 }
 

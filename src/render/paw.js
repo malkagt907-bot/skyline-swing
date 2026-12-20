@@ -460,7 +460,7 @@ export function buildSculptHand(sx, colors) {
   for (let v = 0; v < n; v++) {
     const x = S.pos[v * 3], y = S.pos[v * 3 + 1], z = S.pos[v * 3 + 2];
     W.push(weights(x, y, z, bend));
-    add(x, y, z, S.nrm[v * 3], S.nrm[v * 3 + 1], S.nrm[v * 3 + 2], uOf(x, z), vOf(y), 0.62 + 0.38 * Math.min(1, S.ao[v] * 1.2), W[v]);
+    add(x, y, z, S.nrm[v * 3], S.nrm[v * 3 + 1], S.nrm[v * 3 + 2], uOf(x, z), vOf(y), 0.5 + 0.5 * Math.min(1, S.ao[v] * 1.1), W[v]);
   }
   const twin = new Map();                                 // points on the texture seam get a copy with u + 1
   const seam = (v) => { if (!twin.has(v)) { const k = v * 3; twin.set(v, pos.length / 3); for (const [arr, m] of [[pos, 3], [nrm, 3], [col, 3], [si, 4], [sw, 4]]) for (let j = 0; j < m; j++) arr.push(arr[v * m + j]); uv.push(uv[v * 2] + 1, uv[v * 2 + 1]); } return twin.get(v); };
