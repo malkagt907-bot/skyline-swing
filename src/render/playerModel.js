@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CONFIG } from '../config.js';
 import { solveArm, followYaw } from './armIK.js';
-import { buildPaw, rigPaw, buildSmoothPaw } from './paw.js';
+import { buildPaw, rigPaw, buildSmoothPaw, buildSculptHand } from './paw.js';
 
 // --- Facts about the model file (model space: meters, faces +Z, the monkey's LEFT arm is at +X) ---
 const SHOULDER = [0.25, 0.45, 0];                 // Body 0.315 + UpperArm 0.135
@@ -119,7 +119,7 @@ export function createPlayerModel(scene, hands) {
       const restN = new THREE.Vector3().subVectors(wristRest, shoulder).cross(elbowOfs).normalize();
       const hObj = src.getObjectByName('Hand_' + tag);
       const fileK = CONFIG.pawFileScale;   // the paw in the file = the code paw × this (your Blender version)
-      const hand = CONFIG.pawSmooth ? buildSmoothPaw(sx, pawCol || (pawCol = pawColors(hObj.material.map, map, src.getObjectByName('UpperArm_' + tag).geometry)))
+      const hand = CONFIG.pawSmooth ? (CONFIG.handSculpt ? buildSculptHand : buildSmoothPaw)(sx, pawCol || (pawCol = pawColors(hObj.material.map, map, src.getObjectByName('UpperArm_' + tag).geometry)))
         : CONFIG.pawFromFile && fileK ? rigPaw(hObj.geometry, new THREE.MeshLambertMaterial({ map: hObj.material.map }), sx, fileK)
         : CONFIG.pawNew && fileK ? buildPaw(sx, hObj.geometry, pawMat || (pawMat = matchedPawMat(hObj.material.map, map, src.getObjectByName('UpperArm_' + tag).geometry)), fileK)
         : CONFIG.pawNew ? buildPaw(sx, hObj.geometry, mat) : skinHand(hObj.geometry, mat, sx);
@@ -474,7 +474,7 @@ function skinShoulder(geo, mat, shoulder, elbowOfs, root) {
 // Forearm as a skinned mesh in model space: bone 0 = the upper arm, bone 1 = the forearm. Its elbow end
 // (first few cm) shares the upper arm's bone, so the elbow bends as one soft joint: the two arm pieces
 // never poke through each other.
-const ARM_IN = 0.21, ARM_END = 0.25;               // m from the elbow (wrist = 0.30, cuff = 0.15..0.29)
+const ARM_IN = 0.22, ARM_END = 0.285;               // m from the elbow (wrist = 0.30, cuff = 0.15..0.29)
 function skinElbow(geo, mat, elbowRest, wristOfs, root) {
   const g = geo.clone();
   const dir = wristOfs.clone().normalize();

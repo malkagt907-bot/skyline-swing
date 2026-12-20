@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../config.js';
+import { FINGERS, sculptHand, weights } from './handSculpt.js';
 
 const UP = new THREE.Vector3(0, -1, 0);
 const _qa = new THREE.Quaternion(), _uv = [0, 0];
@@ -394,5 +395,82 @@ export function buildSmoothPaw(sx, colors) {
   mesh.frustumCulled = false;
   mesh.pose = rig.pose;
   mesh.pose(0, 0, 0);
+  return mesh;
+}
+
+// ---------------------------------------------------------------------------------------------------
+// SCULPTED HAND (v39-monkey22): one continuous hand (handSculpt.js) with 3 joints per finger. Fur on the
+// back and wrist, skin on the palm and fingers, soft shading in the gaps. Same 4 fingers.
+let _sculpt = null;                                       // made once, mirrored for the right hand
+/** colors = { fur, skin }. Returns the hand mesh with .pose(index, fingers, thumb) and .setForearm(dir, stretch). */
+export function buildSculptHand(sx, colors) {
+  const S = _sculpt || (_sculpt = sculptHand()), n = S.pos.length / 3, ss = THREE.MathUtils.smoothstep;
+  const pos = [], nrm = [], col = [], uv = [], si = [], sw = [], idx = S.idx.slice(), c = new THREE.Color(), T = CONFIG.pawFurTile;
+  for (let v = 0; v < n; v++) {
+    const x = S.pos[v * 3], y = S.pos[v * 3 + 1], z = S.pos[v * 3 + 2], nx = S.nrm[v * 3];
+    const w = weights(x, y, z, CONFIG.pawWristBend), used = [];
+    for (let b = 0; b < 14; b++) if (w[b] > 0) used.push([b, w[b]]);
+    for (let j = 0; j < 4; j++) { si.push(used[j] ? used[j][0] : 0); sw.push(used[j] ? used[j][1] : 0); }
+    // fur: the wrist all round, the back of the hand, fading out along the fingers
+    const back = ss(nx, -0.45, 0.35), wrist = ss(y, -0.03, 0.004);
+    const tip = w[2] + w[5] + w[8] + w[11], end = w[3] + w[6] + w[9] + w[12];
+    const fur = Math.max(wrist, back * (1 - 0.45 * tip - 0.75 * end));
+    c.copy(colors.skin).lerp(colors.fur, fur).multiplyScalar(0.55 + 0.45 * Math.min(1, S.ao[v] * 1.15));
+    c.multiplyScalar(1 - 0.35 * ss(y, 0.004, 0.022));     // in the shade of the cuff
+    col.push(c.r, c.g, c.b);
+    pos.push(x * sx, y, z); nrm.push(nx * sx, S.nrm[v * 3 + 1], S.nrm[v * 3 + 2]);
+    uv.push((z + 0.6 * x) * T, y * T);
+  }
+  if (sx < 0) for (let t = 0; t < idx.length; t += 3) { const q = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = q; }
+  // a dark ring that closes the cuff opening round the wrist (the cuff's own lining has cracks)
+  const R = 28, first = pos.length / 3;
+  for (let i = 0; i < R; i++) for (let o = 0; o < 2; o++) {
+    const a = i / R * Math.PI * 2, r = o ? 0.067 : 0.036;
+    pos.push(Math.cos(a) * r, o ? 0.0175 : 0.0195, Math.sin(a) * r); nrm.push(0, -1, 0); uv.push(0, 0);
+    c.copy(colors.fur).multiplyScalar(0.16); col.push(c.r, c.g, c.b); si.push(13, 0, 0, 0); sw.push(1, 0, 0, 0);
+  }
+  for (let i = 0; i < R; i++) { const a = first + i * 2, b = first + (i + 1) % R * 2; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  g.setIndex(idx);
+
+  const palmN = new THREE.Vector3(-sx, 0, 0), bones = [new THREE.Bone()], joints = {};
+  for (const k in FINGERS) {
+    const f = FINGERS[k], d = new THREE.Vector3(f.dir[0] * sx, f.dir[1], f.dir[2]);
+    // fingers curl toward the palm; the thumb swings across the palm toward the fingers
+    const to = k === 'thumb' ? new THREE.Vector3(-0.75 * sx, -0.15, -0.65) : palmN;
+    const axis = new THREE.Vector3().crossVectors(d, to).normalize();
+    let parent = bones[0]; const chain = [];
+    for (let j = 0; j < 3; j++) {
+      const b = new THREE.Bone();
+      if (j) b.position.copy(d).multiplyScalar(f.len[j - 1]); else b.position.set(f.base[0] * sx, f.base[1], f.base[2]);
+      parent.add(b); bones.push(b); chain.push(b); parent = b;
+    }
+    joints[k] = { chain, axis };
+  }
+  const fore = new THREE.Bone(); bones[0].add(fore); bones.push(fore);
+  const mesh = new THREE.SkinnedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, map: furNoise() }));
+  mesh.add(bones[0]);
+  mesh.updateMatrixWorld(true);
+  mesh.bind(new THREE.Skeleton(bones));
+  mesh.frustumCulled = false;
+  const bend = (k, t) => {
+    const J = joints[k], o = CONFIG.handOpen[k], c = CONFIG.handClosed[k];
+    for (let j = 0; j < 3; j++) J.chain[j].quaternion.setFromAxisAngle(J.axis, o[j] + (c[j] - o[j]) * t);
+  };
+  /** 0 = open (relaxed), 1 = closed. */
+  mesh.pose = (index, rest, thumb) => { bend('index', index); bend('middle', rest); bend('pinky', rest); bend('thumb', thumb); };
+  mesh.pose(0, 0, 0);
+  /** dir = forearm direction (elbow → wrist, unit) in hand space; stretch = forearm length ÷ normal. */
+  mesh.setForearm = (dir, stretch) => {
+    fore.quaternion.setFromUnitVectors(UP, dir);
+    const t = Math.pow(stretch, CONFIG.playerArmBulk);
+    fore.scale.set(t, stretch, t);
+  };
   return mesh;
 }
