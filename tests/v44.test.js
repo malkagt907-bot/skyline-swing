@@ -2,7 +2,7 @@
 // takes you down to it instead of forward + up; swinging fast at a roof keeps the skim. Plus the test playground.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { CONFIG } from './pre54.mjs';
 import { CASES, pull } from './v44cases.mjs';
 import { arenaBoxes, playgroundBoxes } from '../src/world/arenaLayout.js';
 

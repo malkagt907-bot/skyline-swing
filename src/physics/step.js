@@ -12,7 +12,7 @@ import { applyWeb, pullInput, yankBack, zipThrowSpeed, zipPlanTime, zipSolve, zi
 import { updateWrap } from './ropeWrap.js';
 import { raycast } from './collision.js';
 import { featureOn, effectiveConfig, gorillaConfig } from './features.js';
-import { placePivot, clampSwingLength, slackWeb, releaseWeb, carryOn } from './web.js';
+import { placePivot, clampSwingLength, slackWeb, releaseWeb, carryOn, nextWeb } from './web.js';
 
 export function createSimState(rig, hands, webs, world, cfg) {
   cfg = effectiveConfig(cfg);   // v30: the config + the values of every feature that is on (v27 mode: unchanged)
@@ -20,6 +20,8 @@ export function createSimState(rig, hands, webs, world, cfg) {
     cfgG: gorillaConfig(cfg),   // v30 gorilla1210: the 12-10 Gorilla settings, used while no web is involved (null = off)
     webMode: false,             // a web is (or was, until you land / plant a hand) carrying you: web physics
     bodyCfg: cfg,               // settings for gravity / body / Gorilla hands this frame (cfgG or cfg)
+    nextEvent: -1, nextFrom: v3(),   // v54 webNext: this hand's held web shot on (one frame), and where it was stuck
+    roofPull: null, easeBuf: v3(), easeA: 0,   // v54 pullRoof / pullEase
     handPull: null,             // v30 pullHand: a push in progress { x, y, z, dv, t, T }
     climbOver: null,            // v36 pullClimb: { nx, nz, roofY, t } — carry over the roof edge once you clear it
     pvel: [v3(), v3()], ppk: [0, 0],   // hand velocity at the peak of a pull-back (its direction = the push)
@@ -277,6 +279,14 @@ function doHandPull(s, i, back, both) {
   if (fl > 1e-6 && cfg.pullHandFwd) { x += s.headFwd.x / fl * cfg.pullHandFwd; z += s.headFwd.z / fl * cfg.pullHandFwd; }
   const l = Math.hypot(x, y, z) || 1;
   x /= l; y /= l; z /= l;
+  const roof = featureOn(cfg, 'pullRoof') ? roofAim(s, a, b, webs[i].normal, both) : null;
+  if (roof) {
+    s.roofPull = roof; s.handPull = s.pullTurn = s.climbOver = null; set(s.easeBuf, 0, 0, 0);
+    for (const k of both ? [i, 1 - i] : [i]) { copy(s.dropped[k], webs[k].visualAnchor); detachWeb(webs[k]); }
+    if (!both && webs[1 - i].active) detachWeb(webs[1 - i]);
+    s.dropEvent = both ? 2 : i; s.zipGhostT = Math.max(s.zipGhostT, 0.6); s.zipEvent = both ? 2 : i; s.zipKind = 'throw';
+    return;
+  }
   // v37 pullSkim (free-play video 12:40 / 16:40: a two-hand tug at the FLOOR ahead, from the air, skims you
   // forward): a floor/roof web (normal up) pulled in the air aimed you flat or DOWN into the ground (probe: 8 m
   // up → −0.11, ground hit). Now it lifts at least pullSkimUp, like a pull from the ground does.
@@ -613,6 +623,129 @@ function handPullStep(s, dt) {
   if (p.t >= p.T) s.handPull = null;
 }
 
+/** v54: no new spot and you get low: the rope you still hold catches you at its real length, from where it really sticks. */
+function realCatch(s, w) {
+  const { cfg, rig } = s, va = w.visualAnchor;
+  if (!featureOn(cfg, 'webNext') || w.normal.y > 0.5 || rig.position.y - (s.world.groundY ?? 0) > cfg.webNextLow || va.y - _chest.y < cfg.swingHoldUp) return;
+  copy(w.anchor, va); w.length = w.targetLength = len3(va, _chest);
+  w.spent = w.loaded = w.held = w.turn = w.stray = w.owed = false; w.through = 0; w.slackT = 0; w.caught = 0; w.gave = 0; w.travelPivot = false; w.nWraps = 0; w.wrapLen = 0;
+  const f = s.headFwd, l = Math.hypot(f.x, f.z); if (l > 0.1) w.travel = { x: f.x / l, z: f.z / l };
+}
+
+/** A held web's swing is over: what now? Looking at your web = swing back to it (carryOn); else the next real spot (v54). */
+function holdOn(s, w, v, die = false) {
+  const { cfg } = s, r2f = s.headLocal.y - cfg.chestOffset, f = s.headFwd;
+  if (featureOn(cfg, 'webNext')) {
+    const ax = w.visualAnchor.x - _chest.x, az = w.visualAnchor.z - _chest.z, al = Math.hypot(ax, az), fl = Math.hypot(f.x, f.z);
+    if (!(al > cfg.hangMinDist && fl > 0.1 && (ax * f.x + az * f.z) / (al * fl) > cfg.hangLookCos)) {
+      const i = s.webs.indexOf(w);
+      if (s.zipPending === i || (w.nextT || 0) > s.time) return false;
+      copy(s.nextFrom, w.visualAnchor);
+      if (nextWeb(w, _chest, cfg, v, s.world.groundY, r2f, f, s.world.grid)) { s.nextEvent = i; return true; }
+      w.nextT = s.time + cfg.webNextRetry;
+      return false;
+    }
+  }
+  return carryOn(w, _chest, cfg, v, s.world.groundY, r2f, die, f);
+}
+
+/**
+ * v54 swingSteer: while a web holds you, looking to the side it sticks on turns the swing that way, all the time (before, your
+ * look counted only in the frame you shot). It only TURNS the level speed (none made or lost); the swing point turns with you.
+ */
+function swingSteerStep(s, dt) {
+  const { rig, cfg } = s, v = rig.velocity, f = s.headFwd, hv = Math.hypot(v.x, v.z), fl = Math.hypot(f.x, f.z);
+  let want = 0;
+  if (!rig.grounded && !s.handPull && !s.roofPull && hv > cfg.steerMinSpeed && fl > 0.3) {
+    const tx = v.x / hv, tz = v.z / hv, lx = f.x / fl, lz = f.z / fl;
+    const ang = Math.atan2(tx * lz - tz * lx, tx * lx + tz * lz), deg = Math.abs(ang) * 180 / Math.PI, sg = Math.sign(ang);
+    const hold = s.webs.some((w) => w.active && w.taut && !w.zip && !w.pulled && !w.switchBack && !w.turn && w.nWraps === 0 && sg * (tx * (w.visualAnchor.z - _chest.z) - tz * (w.visualAnchor.x - _chest.x)) > -1);
+    if (hold && deg > cfg.steerFrom && deg < 150) {
+      want = sg * cfg.steerAccel * Math.min(1, (deg - cfg.steerFrom) / cfg.steerRamp);
+      // not into a wall: the way you would fly a moment later must be free
+      set(_co, _chest.x, _chest.y, _chest.z);
+      for (const q of [0.35, 0.8]) {
+        const a = sg * Math.min(q, Math.abs(ang)), c = Math.cos(a), n = Math.sin(a);
+        set(_cd, tx * c - tz * n, 0, tz * c + tx * n);
+        if (raycast(s.world.grid, _co, _cd, cfg.steerClear, null, _chit)) { want = 0; break; }
+      }
+    }
+  }
+  s.steerA = (s.steerA || 0) + (want - (s.steerA || 0)) * Math.min(1, dt / cfg.steerEase);
+  if (Math.abs(s.steerA) < 0.05 || hv < 1) return;
+  const q = s.steerA / hv * dt, c = Math.cos(q), n = Math.sin(q), vx = v.x;
+  v.x = vx * c - v.z * n; v.z = v.z * c + vx * n;
+  for (const w of s.webs) {
+    if (!w.active || w.zip || w.nWraps > 0) continue;
+    const ax = w.anchor.x - _chest.x, az = w.anchor.z - _chest.z;
+    w.anchor.x = _chest.x + ax * c - az * n; w.anchor.z = _chest.z + az * c + ax * n;
+    if (w.travel) { const t = w.travel.x; w.travel.x = t * c - w.travel.z * n; w.travel.z = w.travel.z * c + t * n; }
+  }
+}
+
+/** v54 pullEase: the pull's push goes through a short store: all of it reaches you, but it swells and fades. */
+function pullEaseStep(s, ex, ey, ez, dt) {
+  const v = s.rig.velocity, b = s.easeBuf, cfg = s.cfg;
+  b.x += v.x - ex; b.y += v.y - ey; b.z += v.z - ez; v.x = ex; v.y = ey; v.z = ez;
+  const l = len(b);
+  if (l < 1e-4) { s.easeA = 0; return; }
+  s.easeA = Math.min(s.easeA + cfg.pullEaseSlew * dt, Math.max(l / cfg.pullEaseTau, 4), cfg.pullEaseMax);
+  const k = Math.min(1, s.easeA * dt / l);
+  v.x += b.x * k; v.y += b.y * k; v.z += b.z * k; scale(b, b, 1 - k);
+}
+
+/**
+ * v54 pullRoof: a pull at a web just under a roof edge carries you ONTO that roof: a planned arc (over the edge by
+ * pullRoofClear, down pullRoofIn m in), never higher. Returns the plan or null (then the normal pull).
+ */
+function roofAim(s, a, b, n, both) {
+  const { rig, cfg } = s, nh = Math.hypot(n.x, n.z), v = rig.velocity, f = s.headFwd;
+  if (Math.abs(n.y) > 0.5 || nh < 1e-6) return null;
+  const nx = n.x / nh, nz = n.z / nh, ax = (a.x + b.x) / 2, ay = (a.y + b.y) / 2, az = (a.z + b.z) / 2;
+  const d = (_chest.x - ax) * nx + (_chest.z - az) * nz;
+  if (d < 0 || d > cfg.pullRoofReach) return null;
+  // you mean that roof: you look at it, or fly at it, or are slow (flying past along the wall = the normal pull)
+  const hv = Math.hypot(v.x, v.z), wx = ax - _chest.x, wz = az - _chest.z, wl = Math.hypot(wx, wz) || 1, fl = Math.hypot(f.x, f.z) || 1;
+  if (hv > 3 && (wx * f.x + wz * f.z) / (wl * fl) < 0.6 && -(v.x * nx + v.z * nz) / hv < 0.5) return null;
+  let roofY = null;
+  for (let h = 0.25; h <= cfg.pullRoofSearch + 1e-9; h += 0.25) {
+    set(_co, ax + nx * 0.3, ay + h, az + nz * 0.3); set(_cd, -nx, 0, -nz);
+    if (!raycast(s.world.grid, _co, _cd, 0.3 + cfg.pullRoofIn, null, _chit)) { roofY = ay + h; break; }
+  }
+  if (roofY === null || roofY + cfg.pullRoofClear < rig.position.y) return null;
+  const p = { x: ax - nx * cfg.pullRoofIn, z: az - nz * cfg.pullRoofIn, roofY, nx, nz, ax, az, t: 0, a: 0, push: true };
+  set(_co, p.x, roofY + 0.5, p.z); set(_cd, 0, -1, 0);
+  if (!raycast(s.world.grid, _co, _cd, 1, null, _chit)) return null;
+  p.roofY = _chit.point.y;
+  const u = roofNeed(s, p);
+  return Math.hypot(u.x - v.x, u.y - v.y, u.z - v.z) > (both ? cfg.pullRoofMaxTwo : cfg.pullRoofMax) ? null : p;
+}
+const _ru = v3();
+/** The speed that, from here, flies you over the edge and down onto the spot. */
+function roofNeed(s, p) {
+  const { rig, cfg } = s, g = Math.abs(cfg.gravity), H = Math.max(0.05, p.roofY + cfg.pullRoofClear - rig.position.y) * 1.08;   // (a little more: the air slows you)
+  const vy = Math.sqrt(2 * g * H), T = vy / g + Math.sqrt(2 * cfg.pullRoofClear / g);
+  return set(_ru, (p.x - _chest.x) / T, vy, (p.z - _chest.z) / T) || _ru;
+}
+function roofPullStep(s, dt) {
+  const { rig, cfg } = s, p = s.roofPull, v = rig.velocity;
+  set(_chest, rig.position.x + s.headLocal.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z + s.headLocal.z);
+  p.t += dt;
+  const out = (_chest.x - p.ax) * p.nx + (_chest.z - p.az) * p.nz;
+  if (p.t > 3 || out < -1 || (p.t > 0.4 && rig.grounded) || s.webs.some((w) => w.active)) { s.roofPull = null; return; }
+  if (p.push) {
+    roofNeed(s, p);
+    const x = _ru.x - v.x, y = _ru.y - v.y, z = _ru.z - v.z, l = Math.hypot(x, y, z);
+    p.a = Math.min(cfg.pullRoofAccel, p.a + cfg.pullRoofAccel / cfg.pullRoofRamp * dt, Math.max(l / 0.06, 15));
+    const k = Math.min(1, p.a * dt / Math.max(l, 1e-6));
+    v.x += x * k; v.y += y * k; v.z += z * k;
+    if (l < 0.3 || p.t > cfg.pullRoofTime) p.push = false;
+  } else if (rig.position.y > p.roofY + 0.05 && out < 2.5) {   // over the edge: the wall took your level speed on the way up
+    const vin = -(v.x * p.nx + v.z * p.nz), add = Math.min(Math.max(0, cfg.pullClimbOverSpeed - vin), 40 * dt);
+    v.x -= p.nx * add; v.z -= p.nz * add;
+  }
+}
+
 /** v53 swingCarry: this web now only takes your speed — you are past its swing point by more than swingCarryAngle (seen along
  *  the way you fly) and look where you fly. Corner swings (the point beside you) and looking back never count. */
 function swingCarries(s, w, v) {
@@ -665,7 +798,7 @@ function doZip(s, i, back, both) {
 
 /** v49: forget every push in progress (respawn): a pull, throw, jump or climb no longer carries on at the spawn. */
 export function resetMotion(s) {
-  s.zip = s.swingPull = s.handPull = s.pullTurn = s.climbOver = s.zipArrive = null;
+  s.zip = s.swingPull = s.handPull = s.pullTurn = s.climbOver = s.zipArrive = s.roofPull = null; set(s.easeBuf, 0, 0, 0); s.easeA = 0;
   s.zipPending = -1; s.zipGhostT = 0; s.webMode = false; s.ppk[0] = s.ppk[1] = 0;
   s.rig.boostLeft = 0; s.rig.liftLeft = 0; s.rig.webPulling = false;
 }
@@ -697,8 +830,12 @@ export function physicsStep(s, dt) {
     if (z.push <= 0) s.zip = null;
   }
   if (s.swingPull) { set(_chest, rig.position.x + s.headLocal.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z + s.headLocal.z); swingPullStep(s, dt); }
+  const ease = featureOn(cfg, 'pullEase'), ev = rig.velocity, ex = ev.x, ey = ev.y, ez = ev.z;
   if (s.pullTurn) pullTurnStep(s, dt);
   if (s.handPull) handPullStep(s, dt);
+  if (ease) pullEaseStep(s, ex, ey, ez, dt);
+  if (s.roofPull) roofPullStep(s, dt);
+  if (featureOn(cfg, 'swingSteer')) swingSteerStep(s, dt);
   if (s.climbOver) climbOverStep(s, dt);
   // soft arrival at the wall a throw was aimed at (stop at the spot; the hands can then grab it)
   if (s.zipArrive) {
@@ -728,6 +865,7 @@ export function physicsStep(s, dt) {
  */
 export function runFrame(s, frameDt) {
   const { cfg } = s;
+  s.time = (s.time || 0) + frameDt;
   for (const h of s.hands) {
     if (h.connected && frameDt > 0) updateHandTracker(h.tracker, h.gripPos, frameDt, cfg.handVelocityCap);
   }
@@ -745,7 +883,7 @@ export function runFrame(s, frameDt) {
   }
   if (featureOn(cfg, 'pullReal')) bodyMotion(s, frameDt);
   // Zip throw (v21): a quick pull-back of a web hand throws you toward its web and lets go of it.
-  s.zipEvent = -1; s.dropEvent = -1; s.jumpEvent = false;
+  s.zipEvent = -1; s.dropEvent = -1; s.nextEvent = -1; s.jumpEvent = false;
   // v43 swingJump (user decision 2026-12-13: "A/X = swing jump: let go + a powerful controllable launch from the swing's
   // velocity/direction"): A or X in the air with a web on = let go of every web and launch the way you fly, steered by
   // where you look, with a lift.
@@ -801,7 +939,7 @@ export function runFrame(s, frameDt) {
   for (const w of s.webs) w.pullShare = pulling > 1 ? 1 / pulling : 1;   // two webs share one pull strength
   // v30 gorilla1210: is a web carrying you? (a web on, a throw/pull in progress, or flying after one
   // until you land or plant a hand). Yes = the v27 web physics; no = the approved 12-10 Gorilla settings.
-  if (s.webs[0].active || s.webs[1].active || s.zip || s.swingPull || s.handPull) s.webMode = true;
+  if (s.webs[0].active || s.webs[1].active || s.zip || s.swingPull || s.handPull || s.roofPull) s.webMode = true;
   else if (s.rig.grounded || s.planted > 0) s.webMode = false;
   s.bodyCfg = s.cfgG && !s.webMode ? s.cfgG : cfg;
   // v30 swingMiddle: a web shot while standing becomes a swing rope once you leave the ground moving
@@ -835,7 +973,7 @@ export function runFrame(s, frameDt) {
       if (featureOn(cfg, 'hangSwing') && w.held && !w.spent && !w.zip && !w.pulled && !r.grounded && !s.handPull) {
         const px = w.anchor.x - _chest.x, py = w.anchor.y - _chest.y, pz = w.anchor.z - _chest.z;
         w.hangT = sp < cfg.hangSpeed && Math.hypot(px, pz) < cfg.hangOver * py ? (w.hangT || 0) + frameDt : 0;
-        if (w.hangT >= cfg.hangTime) { w.hangT = 0; if (carryOn(w, _chest, cfg, v, s.world.groundY, s.headLocal.y - cfg.chestOffset, true, s.headFwd)) continue; }
+        if (w.hangT >= cfg.hangTime) { w.hangT = 0; if (holdOn(s, w, v, true)) continue; }
       }
       if (w.held) {   // v50 swingHold: only once you hang still: the swing point drifts to the real spot (never left hanging in mid-air, v34)
         w.restT = sp <= cfg.pivotHomeSlow ? (w.restT || 0) + frameDt : w.drift ? w.restT : 0;
@@ -876,7 +1014,8 @@ export function runFrame(s, frameDt) {
       if (along <= 0 && !carry) { w.through = 1; continue; }          // behind / under the swing point: the swing is still ahead
       if (!carry && (w.through !== 1 || along < cfg.swingThroughPast)) continue;
       if (v.x * tr.x + v.z * tr.z >= cfg.swingThroughSpeed && !carry) continue;
-      if (featureOn(cfg, 'swingHold') && carryOn(w, _chest, cfg, v, s.world.groundY, s.headLocal.y - cfg.chestOffset, false, s.headFwd)) continue;   // v50: the next swing
+      if (featureOn(cfg, 'swingHold') && holdOn(s, w, v)) continue;
+      if (featureOn(cfg, 'webNext') && r.position.y - (s.world.groundY ?? 0) < cfg.webNextLow) continue;   // v54: nothing to go on to and low = still a rope; high = you fly on free   // v50: the next swing
       slackWeb(w, v, cfg, r); w.through = 0;   // v40: loose, not gone (user: "poof disappear")
     }
   }
@@ -884,7 +1023,7 @@ export function runFrame(s, frameDt) {
   if (featureOn(cfg, 'swingHold') && !s.rig.grounded && !s.handPull && !s.swingPull) {
     const r = s.rig, v = r.velocity;
     set(_chest, r.position.x + s.headLocal.x, r.position.y + s.headLocal.y - cfg.chestOffset, r.position.z + s.headLocal.z);
-    for (const w of s.webs) if (w.active && w.spent && !w.zip && !w.gripPull && v.y < cfg.swingHoldRise) carryOn(w, _chest, cfg, v, s.world.groundY, s.headLocal.y - cfg.chestOffset, false, s.headFwd);
+    for (const w of s.webs) if (w.active && w.spent && !w.zip && !w.gripPull && v.y < cfg.swingHoldRise && !holdOn(s, w, v)) realCatch(s, w);
   }
   // v32 swingNatural (bug video: dragged along the street on a tight web at 12–17 m/s, couldn't get up):
   // a tight web that drags you along the floor shortens (autoShortenSpeed, carrying you) until the bottom

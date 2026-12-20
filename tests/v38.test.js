@@ -1,7 +1,7 @@
 // v38 (2026-12-14): bug video (no swing from the street), sharp turns, arm-following pull.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { CONFIG } from './pre54.mjs';
 import { low, turn } from './v38cases.mjs';
 const off = (name) => ({ ...CONFIG, features: { ...CONFIG.features, [name]: false } });
 

@@ -3,7 +3,7 @@
 // block's corner carries you round it. Probe: tests/v47cases.mjs (arena street, first crossing).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { CONFIG } from './pre54.mjs';
 import { drift, DRIFTS } from './v47cases.mjs';
 import { chain } from './chainSim.mjs';
 

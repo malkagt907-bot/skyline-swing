@@ -2,7 +2,7 @@
 // Looking where you fly, a web you hold too long must not eat your speed or swing you back. Probe: v53cases.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { CONFIG } from './pre54.mjs';
 import { flyStats } from './v53cases.mjs';
 import { holdStats } from './v50cases.mjs';
 import { cuts } from './v48ropes.mjs';

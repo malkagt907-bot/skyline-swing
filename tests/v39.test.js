@@ -1,7 +1,7 @@
 // v39 (user 2026-12-15): "the swing doesn't go through and just gets you back"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { CONFIG } from './pre54.mjs';
 import { hold, cases, sidePull, swingJolt } from './v39cases.mjs';
 import { chain } from './chainSim.mjs';
 

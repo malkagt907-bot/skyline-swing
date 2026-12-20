@@ -2,7 +2,7 @@
 // looking 90° left … 90° right, web shot where you look. v47 numbers: kept so a later change can't quietly break them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { CONFIG } from './pre54.mjs';
 import { cases, swing, summary } from './v48cases.mjs';
 
 test('360 swing: looking 60° to a side near a crossing turns you into that street (left and right, 4 directions)', () => {

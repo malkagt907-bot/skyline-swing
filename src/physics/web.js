@@ -380,6 +380,40 @@ export function carryOn(web, point, cfg, vel, groundY, ropeToFeet, die = false, 
   return true;
 }
 
+/**
+ * v54 webNext: the held web's swing is over → shoot on to a REAL spot: rays around where you fly / look, the web hand's side
+ * first. (carryOn moved only the hidden swing point: the drawn web stayed behind, stretched, and you hung on nothing.)
+ */
+const _straight = new WeakMap();
+const _nh = { point: v3(), normal: v3(), t: 0, boxIndex: -1 }, _nd = v3(), _nb = v3(), _nn = v3();
+export function nextWeb(web, point, cfg, vel, groundY, ropeToFeet, look, grid) {
+  const hv = Math.hypot(vel.x, vel.z), ll = look ? Math.hypot(look.x, look.z) : 0;
+  let x = 0, z = 0;
+  if (ll > 0.1) { x = look.x / ll; z = look.z / ll; }
+  if (hv > 2 && (ll <= 0.1 || (vel.x * x + vel.z * z) / hv > 0)) { x += vel.x / hv; z += vel.z / hv; }
+  const l = Math.hypot(x, z);
+  if (l < 1e-6) return false;
+  x /= l; z /= l;
+  const hand = web.side === 'left' ? -1 : 1;
+  let best = Infinity;
+  for (const sd of [hand, -hand]) for (const yaw of [15, 30, 45, 62]) for (const pit of [25, 38, 52]) {
+    const a = sd * yaw * Math.PI / 180, e = pit * Math.PI / 180, c = Math.cos(e);
+    set(_nd, (x * Math.cos(a) - z * Math.sin(a)) * c, Math.sin(e), (z * Math.cos(a) + x * Math.sin(a)) * c);
+    if (!raycast(grid, point, _nd, cfg.webNextMax, null, _nh) || _nh.t < cfg.webNextMin || _nh.normal.y > 0.5) continue;
+    const up = _nh.point.y - point.y, al = (_nh.point.x - point.x) * x + (_nh.point.z - point.z) * z;
+    if (up < cfg.webNextUp || al < cfg.webNextAhead) continue;
+    const score = Math.abs(al - 14) + Math.abs(up - cfg.webNextHigh) + (sd === hand ? 0 : 5);
+    if (score < best) { best = score; copy(_nb, _nh.point); copy(_nn, _nh.normal); }
+  }
+  if (best === Infinity) return false;
+  const age = web.age;
+  // you did not aim this one: it never whips you round a corner by itself (only your look turns you)
+  if (!_straight.has(cfg)) _straight.set(cfg, { ...cfg, features: { ...cfg.features, swingCorner: false } });
+  attachWeb(web, _nb, point, _straight.get(cfg), groundY, ropeToFeet, _nn, vel, false, look, grid);
+  web.age = age; web.through = 0; web.travel = hv > 2 ? { x: vel.x / hv, z: vel.z / hv } : { x, z };
+  return true;
+}
+
 /** Fastest you may close on the web spot at distance d while pulling: v² = 2·a·s braking to
  *  arrive at webArriveDist, plus enough left to coast webZipOvershoot m past it (pop over a ledge). */
 export function zipArriveSpeed(d, cfg) {

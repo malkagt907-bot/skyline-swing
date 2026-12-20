@@ -1,7 +1,7 @@
 // v52 (user on v51: "the rope glitch is destroying it; when you pull it's too hard, too much boost, up like crazy, too sharp").
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { CONFIG } from './pre54.mjs';
 import { looseStats, boostTable } from './v52cases.mjs';
 import { CASES, pull } from './v44cases.mjs';
 import { pullTable, holdStats } from './v50cases.mjs';

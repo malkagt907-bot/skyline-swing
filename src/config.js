@@ -73,6 +73,11 @@ export const CONFIG = {
     pullSoft: true,      // v52 (user: pull too hard, too much boost, up like crazy, too sharp): softer, longer push, less up
     swingCarry: true,    // v53 (user: the web just gets you back): after you swung through, the rope pulled you up and BACK until your speed was
                          //   gone (18 → 3 m/s). Looking ahead it now passes you on into the next swing while you still have your speed
+    webNext: true,       // v54 (Quest video 2026-12-20 21:06: held web stretched ~18 m, an invisible hook carried you away from it): a held web
+                         //   whose swing is over shoots on to the next REAL building spot where you look; none there = it stays a rope to where it sticks
+    swingSteer: true,    // v54 (user: drift isn't working, 360 not smooth): looking to the web's side turns the swing that way all the time
+    pullRoof: true,      // v54 (user: a pull at the top of a building only gets me closer): it carries you onto that roof
+    pullEase: true,      // v54 (user: the pull is still sharp): same push, but it swells and fades instead of hitting at once
     pullClimb: true,     // v36 (BattleGlide free-play video): a pull at a web high on a WALL near you carries you up the wall
                          //   to the web spot, and over the roof edge onto the roof when it is just above (repeat = climb)
   },
@@ -212,6 +217,27 @@ export const CONFIG = {
       swingCarryLook: 0.5,               // cos: only while you look along your flight (within 60°)
       swingCarrySpeed: 5,                // m/s: …and fly at least this fast
       swingCarrySlow: 6 },               // m/s: slower than this with the swing point behind your look = the swing is over, on to the next
+    webNext: { webNextMin: 8, webNextMax: 45,   // v54: m — how far away the next real web spot may be…
+      webNextHigh: 18,                   // m: …best about this much above you (a full swing, clear of the street)
+      webNextUp: 5,                      // m: …at least this much above you…
+      webNextAhead: 4,                   // m: …and this much ahead
+      webNextLow: 16,                    // m over the street: no spot = higher you fly on free, lower the rope you hold still holds you
+      webNextRetry: 0.1 },               // s between looks for a spot while there is none
+    swingSteer: { steerFrom: 15,         // v54: degrees — looking this far off your flight toward the web's side starts turning the swing…
+      steerRamp: 30,                     // …fully by this many degrees more
+      steerAccel: 24,                    // m/s²: sideways, at most (2.4 g: 90° at 14 m/s in ~0.9 s)
+      steerEase: 0.15,                   // s: the turn swells and fades over about this
+      steerClear: 8,                     // m: no turning into a wall nearer than this
+      steerMinSpeed: 4 },                // m/s
+    pullRoof: { pullRoofSearch: 6,       // v54: m — web at most this far under the roof edge…
+      pullRoofReach: 28,                 // m: …on a wall this near
+      pullRoofClear: 1.3,                // m: your feet pass this much over the roof
+      pullRoofIn: 1.8,                   // m: land this far in from the edge
+      pullRoofMax: 26, pullRoofMaxTwo: 30,   // m/s: most speed change, one / two hands (more needed = the normal pull)
+      pullRoofAccel: 48, pullRoofRamp: 0.12, pullRoofTime: 0.8 },   // m/s² at most, s to swell to it, s at most
+    pullEase: { pullEaseTau: 0.09,       // v54: s — the push reaches you spread over about this
+      pullEaseMax: 48,                   // m/s²: …at most this hard (two hands too)…
+      pullEaseSlew: 900 },               // m/s³: …and never swells faster than this
     pullFollow: { pullFollowGain: 34,  // v39 sharper (v38 26): m/s² of push per 1 m/s the hand still moves back (a 0.4 m haul ≈ 10 m/s)
       pullFollowMaxAccel: 98,            // m/s²: never harder than this (10 g; two hands × pullHandTwoScale)
       pullFollowStopSpeed: 0.6,          // m/s: the arm slower than this along the pull = stopped…

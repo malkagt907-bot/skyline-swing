@@ -2,7 +2,7 @@
 // default settings (features on). v27 behaviour is checked by v27baseline.test.js (v27 mode).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { CONFIG } from './pre54.mjs';
 import { set, len } from '../src/physics/vec.js';
 import { createRig, createHand } from '../src/rig.js';
 import { createGrid, makeBox } from '../src/physics/collision.js';

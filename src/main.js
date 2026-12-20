@@ -194,6 +194,10 @@ renderer.setAnimationLoop(() => {
     for (let i = 0; i < 2; i++) if (sim.zipEvent === 2 || sim.zipEvent === i) xrInput.pulse(hands[i].side, sim.zipKind === 'swing' ? 0.5 : 0.8, sim.zipKind === 'swing' ? 50 : 70);
     audio.release();
   }
+  if (sim.nextEvent >= 0) {   // v54 webNext: the web you hold shot on to the next building: the old line falls away, a new shot
+    const i = sim.nextEvent; webViews.showDrop(i, sim.nextFrom, handWorld[i], sim.cfg.pullDropTime);
+    xrInput.pulse(hands[i].side, 0.5, 35); audio.shoot(); audio.attach();
+  }
   if (sim.dropEvent >= 0) {   // v30 pullHand: the let-go web falls away and fades (from where it was stuck to your hand)
     for (let i = 0; i < 2; i++) if (sim.dropEvent === 2 || sim.dropEvent === i) webViews.showDrop(i, sim.dropped[i], handWorld[i], sim.cfg.pullDropTime);
   }

@@ -1,7 +1,7 @@
 // v51 (user, Quest video 2026-12-20 15:58): hanging dead still in mid-air on a sideways web; hard to stay in the middle; the pull is late.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { CONFIG } from './pre54.mjs';
 import { runFrame } from '../src/physics/step.js';
 import { hangStats } from './v51cases.mjs';
 import { start, shootWeb, chestOf, holdStats } from './v50cases.mjs';

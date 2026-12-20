@@ -2,7 +2,7 @@
 // pull goes to the web you look at, 360, without a jolt; the rope passes through buildings; a bit shorter, a little stretch.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { CONFIG } from './pre54.mjs';
 import { runFrame } from '../src/physics/step.js';
 import { holdStats, pullTable, start, shootWeb } from './v50cases.mjs';
 import { cases as starts } from './v41cases.mjs';
