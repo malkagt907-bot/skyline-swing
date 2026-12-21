@@ -2,7 +2,7 @@
 // and your arm steers it in any direction.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { CONFIG } from './pre55.mjs';
 const CFG = CONFIG;
 import { hug, steer } from './v40cases.mjs';
 

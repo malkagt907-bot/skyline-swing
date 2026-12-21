@@ -909,3 +909,12 @@ User sent a video of BattleGlide next to our v54 (docs/VIDEO_ANALYSIS_v55_user_b
 **v54 → v55 (120 flights, ~1300 s):** wall hits 152 → 8, near a wall 18.5 → 1.1 %, slow 17.1 → 2.7 %, on the street 32 → 15, forward 11.9 → 14.5 m/s. Head turned fully to the web: 234 → 49. 200 fresh flights not used for tuning: 272 → 30. Stuck at corners 23 → 2 of 300. Bot unchanged (22.3–23.6 m/s).
 **Price:** drifts 284 → 234 of 456 and cuts 146 → 112 of 228: a small glance (~30°) no longer turns you, that is the same head turn as aiming. Knobs: `turnOpenLook` lower = turns easier but more walls; `turnOpenDist`.
 Not fixed: hard jolts (> 6 g) at the bottom of fast swings (1099 → 659 frames). Old v54 tests run on tests/pre55.mjs. Tag checkpoint-before-v55.
+
+## v56 (2026-12-21) — a web takes you at once (webGrab)
+User on v55: "you did not change nothing". Right: v55 only changed big head turns. Its probe had FROZEN hands and mostly the narrower test street.
+**New probe tests/v56cases.mjs** flies like their video: moving arms, head 8–22° toward the web the whole hold, real arena map; measures what the web does to you.
+**Cause:** since v40 (swingTakeUp) the rope only shortened while you flew toward the swing point: no force for 1.08 s after a shot, dead 78 % of the hold, then a 5–12 m rope whipped you round.
+**webGrab:** flying toward the swing point the web contracts and pulls (14 m/s², swelling in over 0.18 s), bends your path at any speed, adds speed only below 16–23 m/s; the swing point of a far web keeps 18 m ahead until the real spot (grabSlide); press limited to 28 m/s² (rope pays out), more only to keep you off the street.
+**v55 → v56 (100 flights, 1400 s):** wait 1094 → 72 ms, dead 78 → 11 %, over 4 g 10.4 → 1.1 %, jolts 439 → 41, forward 14.3 → 18.9 m/s, street 21 → 2, walls 10 → 1. Holds of 2–5 s: 11.7 → 17 m/s, walls 19 → 1. Drifts 234 → 251, cuts 112 → 124, look back 143 → 140 of 147.
+Knobs: `grabPull` (stronger / weaker web), `grabSpeed` (top speed it pulls you to), `grabMaxPress` (softer / harder swing), `grabRamp`.
+Known: tapping webs very quickly (0.4–1.2 s holds) goes low: 65 street touches in 1400 s (49 in v55). Tag checkpoint-before-v56.

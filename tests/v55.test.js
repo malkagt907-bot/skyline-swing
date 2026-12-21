@@ -1,7 +1,7 @@
 // v55 (user's own video 2026-12-21, BattleGlide next to our v54): webs dragged them into the walls.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { CONFIG } from './pre56.mjs';
 import { CONFIG as V54 } from './pre55.mjs';
 import { flightStats } from './v55cases.mjs';
 import { drifts } from './v54cases.mjs';

@@ -53,7 +53,7 @@ export function createWeb(side) {
  */
 export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 1.2, surfaceNormal = null, vel = null, grounded = false, look = null, grid = null) {
   web.active = true; web.spent = false; web.loaded = false; web.shotBehind = undefined; web.switchBack = false; web.stray = false; web.gave = 0; web.held = false; web.owed = false; web.restT = 0; web.drift = false;
-  web.groundShot = false;
+  web.groundShot = false; web.grabT = 0; web.grabbing = false; web.lowY = groundY == null ? -1e9 : groundY + ropeToFeet;   // chest height standing on the street
   // v50: a fresh swing rope stretches a little while it catches you (not into the street: the arc bottom is ≥ 3 m up)
   web.giveMax = featureOn(cfg, 'swingHold') ? (groundY == null ? cfg.swingGive : Math.max(0, Math.min(cfg.swingGive, (point.y - groundY - ropeToFeet - 1) / 2))) : 0;
   web.pulled = false; web.zip = false; web.travelPivot = false;
@@ -597,10 +597,27 @@ function startPull(web, rig, point, cfg) {
  * position correction is applied to rig.position. `swingGravity`: add the extra swing gravity
  * (only the first taut web does, so two webs don't make you twice as heavy).
  */
+/**
+ * v56 webGrab: a far web swings you round a point part way along it (swingMaxLength). Flying in, you outran that point: the rope
+ * shrank to 2–5 m and went dead while the web you see was still far ahead. While the real spot is farther on, the swing point keeps
+ * grabKeep m ahead of you, sliding along your line toward the real spot (forward and up only, never past it).
+ */
+function grabSlide(web, point, cfg, v) {
+  if (!web.travelPivot || web.turn || web.switchBack || web.stray || web.zip || web.pulled || web.pull > 0 || web.nWraps > 0) return;
+  const a = web.anchor, va = web.visualAnchor, h = Math.hypot(v.x, v.z); if (h < 3) return;
+  const tx = v.x / h, tz = v.z / h, dx = a.x - point.x, dy = a.y - point.y, dz = a.z - point.z, d = Math.hypot(dx, dy, dz);
+  if (d >= cfg.grabKeep || dx * tx + dz * tz <= 0) return;
+  const f = (va.x - a.x) * tx + (va.z - a.z) * tz, u = Math.max(0, va.y - a.y), l = Math.hypot(f, u);
+  if (f <= 0 || l < 0.1) return;
+  const m = Math.min(l, cfg.grabKeep - d) / l;
+  a.x += tx * f * m; a.y += u * m; a.z += tz * f * m;
+  web.length = Math.max(web.length, Math.hypot(a.x - point.x, a.y - point.y, a.z - point.z)); web.targetLength = web.length;
+}
 export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   if (!web.active) return;
   const pull = web.pull;
   if (pull > 0 && (!web.pulled || (web.spent && web.gripPull))) startPull(web, rig, point, cfg);
+  if (!web.spent && featureOn(cfg, 'webGrab')) grabSlide(web, point, cfg, rig.velocity);
   const piv = ropePivot(web);                            // anchor, or the last corner the rope wraps
   sub(_d, piv, point);
   const d = len(_d);
@@ -665,6 +682,31 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
     }
   }
 
+  // 2c. v56 webGrab (user 2026-12-21, "you did not change nothing"; probe tests/v56cases.mjs with their arm and head motion: a web
+  //     gave NO force for 1.1 s after the shot and for 78 % of the time held (v40 only took in the rope while you flew toward the
+  //     swing point: free fall), then a short rope whipped you round it). A web now takes you at once: it contracts and pulls along
+  //     the rope, swelling in over grabRamp. Across your flight = it bends your path up into the swing; along your flight it only
+  //     adds speed below grabFull … grabSpeed, so it never pumps you up.
+  const grab = featureOn(cfg, 'webGrab') && pull === 0 && !web.zip && !web.holding && !wrapped && !rig.grounded && (web.travelPivot || web.held);
+  web.grabbing = false;
+  // how hard a swing may press: more only when you would hit the street otherwise (stop the fall in the room that is left)
+  const press = grab ? Math.max(cfg.grabMaxPress, v.y < 0 ? Math.min(cfg.grabLowPress, v.y * v.y / (2 * Math.max(0.5, point.y - web.lowY - cfg.grabLowRoom)) - cfg.gravity) : 0) : 0;
+  if (grab) {
+    web.grabT = (web.grabT || 0) + dt;
+    const sp = len(v), vIn = dot(v, _n);
+    if (vIn > 0 && d >= web.length - 0.3 && _n.y > cfg.grabMinUp) {
+      const s = Math.min(1, web.grabT / cfg.grabRamp), T = cfg.grabPull * s * s * (3 - 2 * s) * Math.min(1, d / cfg.grabNear);
+      const k = Math.max(0, Math.min(1, (cfg.grabSpeed - sp) / (cfg.grabSpeed - cfg.grabFull))), c = sp > 0.1 ? vIn / sp : 1;
+      const ax = sp > 0.1 ? T * c * (k - 1) / sp : 0;          // take out the part along the flight that would go over grabSpeed
+      addScaled(v, v, _n, T * dt); v.x += v.x * ax * dt; v.y += v.y * ax * dt; v.z += v.z * ax * dt;
+      // falling low over the street with the web still far ahead: it holds you up as hard as it takes to stop the fall in the room left
+      const up = v.y < 0 && piv.y > point.y + 3 ? v.y * v.y / (2 * Math.max(0.5, point.y - web.lowY - cfg.grabLowRoom)) - cfg.gravity : 0;
+      const lift = up > cfg.grabLowFrom ? Math.max(0, Math.min(cfg.grabLowPress, up) - T * _n.y) * s : 0;
+      v.y += lift * dt;
+      web.tension += T + lift; web.grabbing = true;
+    }
+  }
+
   // 2b. v39 swingEase (user: "make the swing smoother, the camera should move right"; probe: when the rope
   //     takes you from the straight take-up into the swing circle, the bend went from 0 to ~4 g in ONE
   //     frame — a kink in the camera path). Over the last swingEaseAngle° of the approach the path already
@@ -678,7 +720,7 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
       // what the rope will have to give: the circle's turn minus what gravity already does (signed: a swing point
       // below you needs less, maybe nothing — then the rope stays slack and nothing is eased)
       const need = vt2 / Math.max(0.5, d) - cfg.gravity * _n.y;
-      const turn = need > 0 ? k * need * dt : 0;                 // m/s of sideways change this step
+      const turn = need > 0 ? (grab ? Math.max(0, k * Math.min(need, press) - web.tension) : k * need) * dt : 0;                 // m/s of sideways change this step
       // direction: the part of "toward the swing point" across your velocity
       const vx = v.x / sp, vy = v.y / sp, vz = v.z / sp, c = vIn / sp;
       let px = _n.x - vx * c, py = _n.y - vy * c, pz = _n.z - vz * c;
@@ -759,6 +801,11 @@ export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   const holdDecel = dot(_t, _t) / Math.max(0.5, web.length) + gAlong;
   let budget = cfg.ropeCatchDecel > 0 ? Math.max(cfg.ropeCatchDecel * (pull > 0 ? 0.5 : 1), needDecel, holdDecel) * dt : Infinity;
   if (slips && cfg.ropeTurnMaxDecel > 0) budget = Math.min(budget, Math.max(cfg.ropeCatchDecel, cfg.ropeTurnMaxDecel) * dt);
+  // v56 webGrab: never harder than grabMaxPress: the rope pays out (a wider, softer curve) instead of whipping you round a short one
+  if (grab && !web.switchBack && !web.turn && vToward <= 0) {
+    const cap = press * dt;
+    if (budget > cap || holdDecel * dt > cap) { budget = Math.min(budget, cap); if (stretch > 0) { web.length = d; web.targetLength = Math.max(web.targetLength, d); stretch = 0; } }
+  }
   // Position: back onto the rope sphere, keeping up to ropeStretch of give during a catch; the
   // stretch goes away smoothly afterwards (ropeStretchReturn m/s), never in a jump.
   // (at most swingBackGive m, braking harder as it runs out, so it neither pins you nor lets you sink)

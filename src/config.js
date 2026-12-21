@@ -77,6 +77,7 @@ export const CONFIG = {
                          //   whose swing is over shoots on to the next REAL building spot where you look; none there = it stays a rope to where it sticks
     turnOpen: true,      // v55 (user's video 2026-12-21: webs drag me into the wall): looking AT a building = aiming, looking into an open street = turning
     wallFlow: true,      // v55 (same video: face on the wall, speed gone): on a web you run along a wall you fly at, instead of into it
+    webGrab: true,       // v56 (user: "you did not change nothing"): a web takes you at once and carries you the whole swing (was dead 1.1 s, then a whip)
     swingSteer: true,    // v54 (user: drift isn't working, 360 not smooth): looking to the web's side turns the swing that way all the time
     pullRoof: true,      // v54 (user: a pull at the top of a building only gets me closer): it carries you onto that roof
     pullEase: true,      // v54 (user: the pull is still sharp): same push, but it swells and fades instead of hitting at once
@@ -234,6 +235,15 @@ export const CONFIG = {
       wallFlowFrom: 6, wallFlowAccel: 30, // m/s²: starts once this much turning is needed … never harder than this
       wallFlowHeadOn: 65,                // degrees: flying straighter at a wall than this = you want to go to it
       wallFlowMinSpeed: 5, wallFlowFree: false },
+    webGrab: { grabPull: 14,             // v56: m/s² — how hard a web pulls you in while you fly toward its swing point
+      grabRamp: 0.18,                    // s: …swelling in over this
+      grabFull: 16, grabSpeed: 23,       // m/s: adds full speed up to the first, none from the second
+      grabKeep: 18,                      // m: a far web's swing point stays this far ahead of you until it is at the real spot
+      grabNear: 6,                       // m: fades when the swing point is nearer than this
+      grabMinUp: 0.1,                    // the swing point must be at least this much above you (sine)
+      swingEaseAngle: 25,                // degrees: the bend into the swing swells in over this (v39: 10)
+      grabMaxPress: 28,                  // m/s²: a swing never presses you harder than this (~2.9 g)…
+      grabLowPress: 60, grabLowRoom: 1.5, grabLowFrom: 14 }, // …except to keep you off the street: up to this, stopping the fall this many m above it
     swingSteer: { steerFrom: 15,         // v54: degrees — looking this far off your flight toward the web's side starts turning the swing…
       steerRamp: 30,                     // …fully by this many degrees more
       steerAccel: 24,                    // m/s²: sideways, at most (2.4 g: 90° at 14 m/s in ~0.9 s)

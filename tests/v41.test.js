@@ -1,7 +1,7 @@
 // v41 (user, Quest 2026-12-15): a loose rope pulled you back / down to the floor; the pull only went forward.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { CONFIG } from './pre55.mjs';
 import { run, cases } from './v41cases.mjs';
 import { steer } from './v40cases.mjs';
 
