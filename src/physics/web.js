@@ -127,7 +127,7 @@ export function placePivot(web, anchor, point, cfg, surfaceNormal, vel, look = n
   }
   const hx = point.x - anchor.x, hz = point.z - anchor.z;
   const along = hx * fx + hz * fz;
-  const assist = cfg.wallPivotAssist * (1 - (byLook ? 0 : 1) * turnShare(cfg, vel, look, hx, hz, anchor, surfaceNormal, grid));
+  const assist = cfg.wallPivotAssist * (1 - (byLook ? 0 : 1) * turnShare(cfg, vel, look, hx, hz, anchor, surfaceNormal, grid, point));
   web.turn = assist < cfg.wallPivotAssist;
   addScaled(web.anchor, anchor, { x: hx - fx * along, y: 0, z: hz - fz * along }, assist);
   // v51: …with the swing point a little out from that wall, so the rope also brakes your drift into it
@@ -213,12 +213,35 @@ function switchBack(cfg, vel, look, point, anchor) {
  * swingTurnLook° off your travel — with the web on that same side: the pivot stays (part way) at the real web
  * spot, so the rope pulls you round it. Returns 0 (straight, as before) … 1 (fully the real spot).
  */
+/**
+ * v55 turnOpen (user's video 2026-12-21, 12:27 / 12:38 / 12:46: the web dragged them into the wall they webbed; BattleGlide in the same
+ * video: they look at the web's building for 1–2 s and fly on down the street). To AIM you look at a building, and v38/v47/v54 read
+ * that look as "turn this way". Now a turn needs an OPEN way where you look: a street, not a wall. True = open.
+ */
+const _lo = v3(), _ld = v3();
+export function lookOpen(cfg, from, look, grid) {
+  const l = look ? Math.hypot(look.x, look.z) : 0;
+  if (!grid || l < 0.1) return false;
+  set(_ld, look.x / l, 0, look.z / l);
+  for (const o of [0, cfg.turnOpenSide, -cfg.turnOpenSide]) {
+    set(_lo, from.x - _ld.z * o, from.y, from.z + _ld.x * o);
+    if (raycast(grid, _lo, _ld, cfg.turnOpenDist, null, _th)) return false;
+  }
+  return true;
+}
+/** v55: you want to turn = you look well to the side (turnOpenLook°: more than aiming needs), or into an open street. */
+export function turnMeant(cfg, point, look, vel, grid, deg = cfg.turnOpenLook) {
+  const l = look ? Math.hypot(look.x, look.z) : 0, h = Math.hypot(vel.x, vel.z);
+  if (l < 0.1 || h < 0.1) return false;
+  return (look.x * vel.x + look.z * vel.z) / (l * h) < Math.cos(deg * Math.PI / 180) || lookOpen(cfg, point, look, grid);
+}
 const _tc = v3(), _td = v3(), _th = { point: v3(), normal: v3(), t: 0, boxIndex: -1 };
-function turnShare(cfg, vel, look, hx, hz, anchor, n, grid) {
+function turnShare(cfg, vel, look, hx, hz, anchor, n, grid, point) {
   const lookOn = !!look && featureOn(cfg, 'swingTurn'), cornerOn = featureOn(cfg, 'swingCorner');
   if (!lookOn && !cornerOn) return 0;
   const hs = Math.hypot(vel.x, vel.z);
   if (hs < cfg.pivotTravelMinSpeed) return 0;
+  if (featureOn(cfg, 'turnOpen') && !turnMeant(cfg, point, look, vel, grid, cfg.turnOpenCorner)) return 0;   // v55: you look AT a building = you aim
   const tx = vel.x / hs, tz = vel.z / hs, webSide = tx * -hz - tz * -hx;      // which side of your travel (sign)
   let share = 0;
   if (lookOn) {

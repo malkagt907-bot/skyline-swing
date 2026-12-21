@@ -901,3 +901,11 @@ User on v53 (video 21:06): web glitch still there, drift not working, pull at th
 **v53 → v54:** web stretched > 4 m 91 → 7 %; drifts 194 → 284 of 456; roof pulls one hand 0 → 56, two hands 6 → 64 of 72; pull 11.4 → 5.6 g, jerk halved, starts 56 → 83 ms; look-back 128 → 143 of 147; jolts > 10 g in random play 103 → 33; bot 20.3 m/s (min 16.2).
 **Costs:** very long holds (2.5–5 s) crawl 4.2 % of the time (1.6 %); 5 s holds: 16 of 828 swung back, 3 on the street (mostly at the open end of the test street; v53 0 / 0); lone tower, 6 s hold: 23 of 300 end hanging at its wall (0); drifts depend on the look: looking 60° into the turn 134 of 152 (v53 72), looking only 0–30° while already at the corner mostly go straight on (6 of 88).
 Older before/after tests run on tests/pre54.mjs (v53 settings); live settings: tests/v54.test.js. An auto-shot web never uses swingCorner (it whipped you round corners unasked).
+
+## v55 (2026-12-21) — looking at a building only aims; run along walls
+User sent a video of BattleGlide next to our v54 (docs/VIDEO_ANALYSIS_v55_user_battleglide.md; no voice was recorded). In ours the webs dragged them into the walls.
+**Cause (probe tests/v55cases.mjs, flies with the head turning to each web):** swingTurn / swingCorner / swingSteer read a head turned to AIM as "turn this way". All three off: 152 → 12 wall hits, but no drifting.
+**Switches:** `turnOpen` — a turn needs an open street where you look (45 m free) or a head turn ≥ 42°; your look also steers you back out of a turn. `wallFlow` — on a web, flying at a wall at an angle (< 65°) you run along it, turn only, no speed added.
+**v54 → v55 (120 flights, ~1300 s):** wall hits 152 → 8, near a wall 18.5 → 1.1 %, slow 17.1 → 2.7 %, on the street 32 → 15, forward 11.9 → 14.5 m/s. Head turned fully to the web: 234 → 49. 200 fresh flights not used for tuning: 272 → 30. Stuck at corners 23 → 2 of 300. Bot unchanged (22.3–23.6 m/s).
+**Price:** drifts 284 → 234 of 456 and cuts 146 → 112 of 228: a small glance (~30°) no longer turns you, that is the same head turn as aiming. Knobs: `turnOpenLook` lower = turns easier but more walls; `turnOpenDist`.
+Not fixed: hard jolts (> 6 g) at the bottom of fast swings (1099 → 659 frames). Old v54 tests run on tests/pre55.mjs. Tag checkpoint-before-v55.

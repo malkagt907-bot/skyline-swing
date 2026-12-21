@@ -12,7 +12,7 @@ import { applyWeb, pullInput, yankBack, zipThrowSpeed, zipPlanTime, zipSolve, zi
 import { updateWrap } from './ropeWrap.js';
 import { raycast } from './collision.js';
 import { featureOn, effectiveConfig, gorillaConfig } from './features.js';
-import { placePivot, clampSwingLength, slackWeb, releaseWeb, carryOn, nextWeb } from './web.js';
+import { placePivot, clampSwingLength, slackWeb, releaseWeb, carryOn, nextWeb, turnMeant } from './web.js';
 
 export function createSimState(rig, hands, webs, world, cfg) {
   cfg = effectiveConfig(cfg);   // v30: the config + the values of every feature that is on (v27 mode: unchanged)
@@ -650,6 +650,26 @@ function holdOn(s, w, v, die = false) {
 }
 
 /**
+ * v55 wallFlow (user's video 2026-12-21, 12:27–12:57): swinging at a wall at an angle ended with your face on it, speed gone. On a
+ * web, the swing bends to run ALONG that wall, wallFlowGap m off it: just as hard as needed to come round in the room that is left
+ * (so nothing happens far away), a turn only (no speed made or lost). Head-on (> wallFlowHeadOn°) = you mean that wall: untouched.
+ * Returns the sideways acceleration (sign = turn direction) or 0.
+ */
+function wallFlow(s, hv) {
+  const { rig, cfg } = s, v = rig.velocity;
+  if (rig.grounded || s.handPull || s.roofPull || s.pullTurn || hv < cfg.wallFlowMinSpeed) return 0;
+  if (!s.webs.some((w) => w.active && !w.zip && !w.pulled && w.nWraps === 0) && !(cfg.wallFlowFree && s.webMode)) return 0;
+  set(_co, _chest.x, _chest.y, _chest.z); set(_cd, v.x / hv, 0, v.z / hv);
+  if (!raycast(s.world.grid, _co, _cd, Math.max(6, hv * cfg.wallFlowTime), null, _chit)) return 0;
+  const nl = Math.hypot(_chit.normal.x, _chit.normal.z); if (nl < 0.5) return 0;
+  const nx = _chit.normal.x / nl, nz = _chit.normal.z / nl, into = -(_cd.x * nx + _cd.z * nz);
+  if (into < 0.05 || into > Math.sin(cfg.wallFlowHeadOn * Math.PI / 180)) return 0;
+  const room = Math.max(0.3, _chit.t * into - cfg.wallFlowGap), need = hv * hv * (1 - Math.sqrt(1 - into * into)) / room;
+  if (need < cfg.wallFlowFrom) return 0;
+  return Math.sign(_cd.x * nz - _cd.z * nx) * Math.min(cfg.wallFlowAccel, need * 1.15);
+}
+
+/**
  * v54 swingSteer: while a web holds you, looking to the side it sticks on turns the swing that way, all the time (before, your
  * look counted only in the frame you shot). It only TURNS the level speed (none made or lost); the swing point turns with you.
  */
@@ -659,8 +679,13 @@ function swingSteerStep(s, dt) {
   if (!rig.grounded && !s.handPull && !s.roofPull && hv > cfg.steerMinSpeed && fl > 0.3) {
     const tx = v.x / hv, tz = v.z / hv, lx = f.x / fl, lz = f.z / fl;
     const ang = Math.atan2(tx * lz - tz * lx, tx * lx + tz * lz), deg = Math.abs(ang) * 180 / Math.PI, sg = Math.sign(ang);
-    const hold = s.webs.some((w) => w.active && w.taut && !w.zip && !w.pulled && !w.switchBack && !w.turn && w.nWraps === 0 && sg * (tx * (w.visualAnchor.z - _chest.z) - tz * (w.visualAnchor.x - _chest.x)) > -1);
-    if (hold && deg > cfg.steerFrom && deg < 150) {
+    const open = featureOn(cfg, 'turnOpen');   // v55: your look also takes you back out of a turn, away from the web's side
+    const hold = s.webs.some((w) => {
+      if (!w.active || !w.taut || w.zip || w.pulled || w.switchBack || w.nWraps > 0) return false;
+      const webSide = sg * (tx * (w.visualAnchor.z - _chest.z) - tz * (w.visualAnchor.x - _chest.x));   // > 0: you look to the web's side
+      return w.turn ? open && webSide < 0 : open || webSide > -1;
+    });
+    if (hold && deg > cfg.steerFrom && deg < 150 && (!open || turnMeant(cfg, _chest, f, v, s.world.grid))) {
       want = sg * cfg.steerAccel * Math.min(1, (deg - cfg.steerFrom) / cfg.steerRamp);
       // not into a wall: the way you would fly a moment later must be free
       set(_co, _chest.x, _chest.y, _chest.z);
@@ -671,6 +696,7 @@ function swingSteerStep(s, dt) {
       }
     }
   }
+  if (featureOn(cfg, 'wallFlow')) { const away = wallFlow(s, hv); if (away) want = away; }
   s.steerA = (s.steerA || 0) + (want - (s.steerA || 0)) * Math.min(1, dt / cfg.steerEase);
   if (Math.abs(s.steerA) < 0.05 || hv < 1) return;
   const q = s.steerA / hv * dt, c = Math.cos(q), n = Math.sin(q), vx = v.x;

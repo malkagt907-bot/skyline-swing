@@ -1,7 +1,7 @@
 // v54 (Quest video 2026-12-20 21:06): honest held webs (webNext), look-steered swings (swingSteer), roof pulls (pullRoof), soft pulls (pullEase).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { CONFIG } from './pre55.mjs';
 import { CONFIG as V53 } from './pre54.mjs';
 import { ropeTruth, roofPulls, airPulls, drifts } from './v54cases.mjs';
 import { start, shootWeb, chestOf, holdStats, pullTable } from './v50cases.mjs';

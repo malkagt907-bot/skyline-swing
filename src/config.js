@@ -75,6 +75,8 @@ export const CONFIG = {
                          //   gone (18 → 3 m/s). Looking ahead it now passes you on into the next swing while you still have your speed
     webNext: true,       // v54 (Quest video 2026-12-20 21:06: held web stretched ~18 m, an invisible hook carried you away from it): a held web
                          //   whose swing is over shoots on to the next REAL building spot where you look; none there = it stays a rope to where it sticks
+    turnOpen: true,      // v55 (user's video 2026-12-21: webs drag me into the wall): looking AT a building = aiming, looking into an open street = turning
+    wallFlow: true,      // v55 (same video: face on the wall, speed gone): on a web you run along a wall you fly at, instead of into it
     swingSteer: true,    // v54 (user: drift isn't working, 360 not smooth): looking to the web's side turns the swing that way all the time
     pullRoof: true,      // v54 (user: a pull at the top of a building only gets me closer): it carries you onto that roof
     pullEase: true,      // v54 (user: the pull is still sharp): same push, but it swells and fades instead of hitting at once
@@ -223,6 +225,15 @@ export const CONFIG = {
       webNextAhead: 4,                   // m: …and this much ahead
       webNextLow: 16,                    // m over the street: no spot = higher you fly on free, lower the rope you hold still holds you
       webNextRetry: 0.1 },               // s between looks for a spot while there is none
+    turnOpen: { turnOpenDist: 45,        // v55: m free along your look (level) = a street you can turn into
+      turnOpenSide: 1,                   // m: …this wide to each side
+      turnOpenCorner: 42,                // degrees off your flight: the same for a web shot right at a building's corner
+      turnOpenLook: 42 },                // degrees off your flight: looking this far to the side is a turn anyway (aiming needs less)
+    wallFlow: { wallFlowGap: 1.5,        // v55: m kept off the wall you run along
+      wallFlowTime: 1,                   // s ahead it looks for walls
+      wallFlowFrom: 6, wallFlowAccel: 30, // m/s²: starts once this much turning is needed … never harder than this
+      wallFlowHeadOn: 65,                // degrees: flying straighter at a wall than this = you want to go to it
+      wallFlowMinSpeed: 5, wallFlowFree: false },
     swingSteer: { steerFrom: 15,         // v54: degrees — looking this far off your flight toward the web's side starts turning the swing…
       steerRamp: 30,                     // …fully by this many degrees more
       steerAccel: 24,                    // m/s²: sideways, at most (2.4 g: 90° at 14 m/s in ~0.9 s)
