@@ -144,7 +144,8 @@ function updateWebs(frameDt) {
       if (!webs[i].active) continue;
       // pulling: buzz with the pull; otherwise buzz with how hard the rope is pulling on you (a catch,
       // a tight swing). Just hanging (~14 m/s²) does not buzz.
-      const k = sim.pulls[i] > 0 ? 0.15 + 0.35 * sim.pulls[i] : Math.min(0.5, Math.max(0, (webs[i].tension - 17) / 90));
+      const k = sim.pulls[i] > 0 ? 0.15 + 0.35 * sim.pulls[i] : featureOn(sim.cfg, 'trueWeb') ? Math.min(0.5, 0.03 + webs[i].tension / 110)   // v57: you always feel the web stretch
+        : Math.min(0.5, Math.max(0, (webs[i].tension - 17) / 90));
       if (k > 0) xrInput.pulse(hands[i].side, k, 60);
     }
   }

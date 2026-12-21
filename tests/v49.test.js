@@ -1,7 +1,7 @@
 // v49 bug hunt (user 2026-12-20: "it's really good, still some tiny bugs, search for them"). Found with tests/playFuzz.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { CONFIG } from './pre57.mjs';
 import { v3, set, len } from '../src/physics/vec.js';
 import { createRig, createHand } from '../src/rig.js';
 import { createGrid, makeBox } from '../src/physics/collision.js';

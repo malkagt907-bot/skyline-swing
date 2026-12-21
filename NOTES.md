@@ -918,3 +918,26 @@ User on v55: "you did not change nothing". Right: v55 only changed big head turn
 **v55 → v56 (100 flights, 1400 s):** wait 1094 → 72 ms, dead 78 → 11 %, over 4 g 10.4 → 1.1 %, jolts 439 → 41, forward 14.3 → 18.9 m/s, street 21 → 2, walls 10 → 1. Holds of 2–5 s: 11.7 → 17 m/s, walls 19 → 1. Drifts 234 → 251, cuts 112 → 124, look back 143 → 140 of 147.
 Knobs: `grabPull` (stronger / weaker web), `grabSpeed` (top speed it pulls you to), `grabMaxPress` (softer / harder swing), `grabRamp`.
 Known: tapping webs very quickly (0.4–1.2 s holds) goes low: 65 street touches in 1400 s (49 in v55). Tag checkpoint-before-v56.
+
+## v57 (2026-12-21) — ONE honest web (switch `trueWeb`, src/physics/trueWeb.js)
+
+User (narrated video, docs/VIDEO_ANALYSIS_v57_narrated.md): webs shot by themselves, the pull is a rocket, the web pulls back.
+Root cause: v30–v56 swung you round a HIDDEN point moved by ~10 rules that fought each other. Replaced, not patched again.
+- attachTrue / applyTrue: the web stays where it stuck until you let go. Always pulls (17 m/s², swells in 0.15 s, no speed added above
+  12–19 m/s), bends into the circle softly, presses ≤ 28 m/s². What needs more stretches the web.
+- A web AHEAD (< ~42° off your flight) swings you along your line only. A web BESIDE you (> ~78°) takes you round the real spot = a cut.
+- Past a web ahead it gives more (10 m/s²) and turns speed upward instead of braking (trueNoBrake).
+- Standing = tether. Moving on the street > 4 m/s with a high web = it lifts you.
+- truePull: toward the web(s), a little up, 6–10 m/s, web kept, up speed ≤ 8.5 from pulls, total ≤ 25. Off to the side: half the other speed goes.
+- Roof pulls (v54) kept: only ≤ 15 m up, and swinging along a wall you must face it.
+- Off with trueWeb on: webNext, swingCarry, swingHold, swingSteer, swingThrough, pivotHome, webGrab. Grip reel unchanged.
+
+Measured (computer only), v56 → v57:
+- flown like the user: speed 18.9 → 19.2 m/s, wait 72 → 41 ms, dead 11 → 2 %, jerks 3370 → 805, wall hits 1 → 10 and street touches 2 → 11 in 23 min
+- web 90° to the side: turned 9° → 83° after 1.2 s, left = right. Cuts 112 → 128 of 228
+- pull spam: up 21–30 → 9–14 m/s (slow two-hand hauls with fresh webs up to 18)
+- random play: accidents 158 → 30, dead webs 36 → 0
+Price: held 2–5 s speed 17 → 15.3 m/s (a real rope takes you back), more webs behind you pull you back (the user wants the web, not the eyes, to decide).
+Roof pulls one hand 56 → 40 of 72 (no 14 m rockets). Drifts of the v54 probe 234 → 216 of 456.
+Tests of v42 / v49 / v56 now run on tests/pre57.mjs (= v56). Probes: tests/v57cases.mjs, tests/v56cases.mjs (new option skill = lets go in time).
+Knobs: truePull (stronger web), truePullMin/Max (pull), truePastPress (higher = swings you back sooner), trueCutFrom/Full, trueCenter.

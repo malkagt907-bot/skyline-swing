@@ -9,6 +9,7 @@ import { MAX_WRAPS } from '../physics/ropeWrap.js';
 
 const SEG = 12;                       // samples on the free (swinging) part of the rope
 const MAXP = SEG + 1 + MAX_WRAPS + 1;  // + every wrap corner + the anchor
+const W_THIN = 0.007;                 // v57 (user: "thin, not heavy and fat")
 const W_SLACK = 0.028, W_TIGHT = 0.018; // ribbon width (m)
 const C_SLACK = new THREE.Color(0xd8d8d8), C_TIGHT = new THREE.Color(0xffffff);
 const MISS_TIME = 0.18;
@@ -80,7 +81,8 @@ export function createWebViews(scene) {
         const nw = w.nWraps || 0, end = nw > 0 ? w.wraps[nw - 1].p : w.visualAnchor;
         const dx = end.x - h.x, dy = end.y - h.y, dz = end.z - h.z;
         const d = Math.hypot(dx, dy, dz);
-        const sag = w.taut ? 0 : Math.min(4, Math.max(0, w.length - d) * CONFIG.webSag + 0.05 * d * CONFIG.webSag);
+        const honest = CONFIG.features?.trueWeb && !CONFIG.v27Mode;   // v57: always a thin straight line
+        const sag = honest || w.taut ? 0 : Math.min(4, Math.max(0, w.length - d) * CONFIG.webSag + 0.05 * d * CONFIG.webSag);
         const pts = v.line.userData.pts;
         let n = 0;
         for (let k = 0; k <= SEG; k++, n++) {
@@ -93,7 +95,7 @@ export function createWebViews(scene) {
           pts[3 * n] = q.x; pts[3 * n + 1] = q.y; pts[3 * n + 2] = q.z;
         }
         const tight = w.taut ? 1 : 0;
-        ribbon(v.line, pts, n, eye, W_SLACK + (W_TIGHT - W_SLACK) * tight);
+        ribbon(v.line, pts, n, eye, honest ? W_THIN : W_SLACK + (W_TIGHT - W_SLACK) * tight);
         v.line.material.color.copy(C_SLACK).lerp(C_TIGHT, tight);
         v.splat.position.set(ax, ay, az);
       }

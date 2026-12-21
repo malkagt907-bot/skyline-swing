@@ -27,6 +27,7 @@ import { v3, set, copy, sub, scale, addScaled, dot, len, dist, normalize } from 
 import { createWraps, ropePivot } from './ropeWrap.js';
 import { integrateBody } from './locomotion.js';
 import { featureOn } from './features.js';
+import { attachTrue, applyTrue } from './trueWeb.js';
 import { raycast } from './collision.js';
 
 export function createWeb(side) {
@@ -61,6 +62,7 @@ export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 
   if (surfaceNormal) copy(web.normal, surfaceNormal); else set(web.normal, 0, 1, 0);
   copy(web.visualAnchor, anchor);
   copy(web.anchor, anchor);
+  if (featureOn(cfg, 'trueWeb')) { attachTrue(web, anchor, point, cfg, vel, look, surfaceNormal); return; }   // v57: one honest web
   const hs = vel ? Math.hypot(vel.x, vel.z) : 0;
   // v18: shot while standing on the ground = a plain rope to where it sticks. It does nothing by
   // itself ("stationary attachments do not pull you"): no hidden pivot in the air, no shortening
@@ -615,6 +617,13 @@ function grabSlide(web, point, cfg, v) {
 }
 export function applyWeb(web, rig, point, cfg, dt, swingGravity = true) {
   if (!web.active) return;
+  if (featureOn(cfg, 'trueWeb')) {
+    if (!(web.gripPull && web.pull > 0)) {              // (Grip = reel in to the spot: the v43 winch below)
+      if (web.zip) { web.zip = web.pulled = web.holding = false; web.length = dist(point, web.anchor); }
+      applyTrue(web, rig, point, cfg, dt, web.pairShare || 1);
+      return;
+    }
+  }
   const pull = web.pull;
   if (pull > 0 && (!web.pulled || (web.spent && web.gripPull))) startPull(web, rig, point, cfg);
   if (!web.spent && featureOn(cfg, 'webGrab')) grabSlide(web, point, cfg, rig.velocity);

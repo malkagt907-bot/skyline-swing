@@ -1,7 +1,7 @@
 // v56 webGrab (user 2026-12-21 on v55: "you did not change nothing"): a fresh web did nothing for ~1.1 s, then whipped you.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { CONFIG } from './pre57.mjs';
 import { CONFIG as V55 } from './pre56.mjs';
 import { flyLike } from './v56cases.mjs';
 import { start, shootWeb } from './v50cases.mjs';
