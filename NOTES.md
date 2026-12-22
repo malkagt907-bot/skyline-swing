@@ -964,3 +964,17 @@ Computer flights like the user's (v57 → v58): forward 19.2 → 20.2 m/s, wall 
 Tried and dropped: holding fully until you climb (more bumps, slower); hands sliding longer after a pull (no effect).
 Known: steep pulls (60° up) add less than in v57 (6 → 4.5 m/s); drifts end at a wall 42 → 54 times; random play 30 → 42 "accidents" (street touches fewer);
 one bot start of 12 hits a wall (15.9 m/s average); fast tapping touches the street often (120 in 14 min). Not tested on a headset.
+
+## v59 — look at your web and it swings you round; smoother, faster (12-22)
+
+Video: docs/VIDEO_ANALYSIS_v59.md. User on v58: "much better", but cuts pull them off, too slow, not smooth, pulled down without sense.
+All inside the switch `trueWeb` (src/physics/trueWeb.js). Checkpoint tag: checkpoint-before-v59. Probe: `node tests/v59cases.mjs`.
+
+- **Look at a web you fly away from = it swings you round to it** (lookAt, trueLook*, trueRound*). It turns the speed, it does not eat it. v58: round after ~3.7–4.8 s, nearly stopped (5 m/s), web up to 120 m. Now ~2 s, never under 9 m/s. Looking on ahead: unchanged, it never turns you back.
+- **Smooth** (trueSmooth 0.03 s): the web's force swells and fades. Worst jump of the force in a cut 2.65 g → 0.66 g; jerks in 100 flights 1123 → 562. It reacts 3× quicker near the street.
+- **Faster** (trueFull 12 → 15, trueSpeed 19 → 22): 19.9 → 21.5 m/s, wall bumps the same (12 in 100 flights).
+- **Pulled down**: a web below you pulls down at 0.4 of before (trueDown), a web level with you carries part of your weight (trueLevel 0.6).
+- Price: cuts that succeed 164 → 160 of 228 (faster ones); accidents in random two-handed play 42 → 49; swing bot with a bad run (flies out over the roofs, nothing to web) 2 → 3 of 35 starts.
+
+Tried and thrown out: a limit on how far a web stretches (threw you up, 20 → 17 m/s); full cut near a street corner (bumps 3 → 28); full cut from the head's turn (150 instead of 160 cuts, more bumps); stronger pull of far webs in a cut (no effect); softer grab trueRamp / truePress (108–140 cuts); trueSpeed 24 (tapping fast launched you at 16 m/s up, a roof 20 m off was missed).
+A frame at 72 fps holds 1 or 2 physics steps, so force per frame seems to jump 2-2-1. Measure smoothness at 120 fps.

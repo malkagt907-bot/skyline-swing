@@ -248,7 +248,7 @@ export const CONFIG = {
       grabLowPress: 60, grabLowRoom: 1.5, grabLowFrom: 14 }, // …except to keep you off the street: up to this, stopping the fall this many m above it
     trueWeb: {
       truePull: 17, trueRamp: 0.15,      // v57: m/s² the web pulls you in with from the start, s to swell to it
-      trueFull: 12, trueSpeed: 19,       // m/s: it adds speed fully below / not at all above
+      trueFull: 15, trueSpeed: 22,       // m/s: it adds speed fully below / not at all above
       trueRunSpeed: 4, trueRunLift: 4,   // m/s: moving on the street faster than this with a high web = it lifts you off, up to this fast
       trueUpMax: 6,                      // m/s: the web never hauls you up faster than this
       trueNear: 4,                       // m: the pull fades from 2 × this to this near the spot
@@ -258,6 +258,8 @@ export const CONFIG = {
       trueKeepMax: 20,                   // m/s²: …at most this hard
       trueKeep: 0.95,                    // of the speed a stretch or catch takes out, this much goes on as swing speed
       trueCarry: 0.8,                    // a web above and ahead carries this much of your weight while you fall
+      trueLookFrom: 60, trueLookFull: 30, trueRound: 30, trueRoundSide: 0.6, trueRoundUp: 0.8, trueRoundKeep: 0.7,   // v59: look within this many degrees of a web you fly away from = it swings you round to it: m/s² of pure turn, how much sideways / up it goes round, share of the braking left out meanwhile
+      trueSmooth: 0.03, trueDown: 0.4, trueLevel: 0.6,                 // v59: s: every force of the web swells and fades over this
       trueLowPress: 60, trueLowFrom: 14, trueLowRoom: 1.5, trueHoldSlope: 0.25, trueLiftUnder: 5,   // …except to keep you off the street
       trueEase: 25,                      // degrees: the bend into the circle swells in over this
       trueMiddle: 0.88,                  // sideways share of a web AHEAD taken out (easier mid-street); 0 = pure rope into the wall, 1 = on rails

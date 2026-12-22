@@ -966,7 +966,7 @@ export function runFrame(s, frameDt) {
       if (arm) backs[i] = Math.min(backs[i], yankBack(w, _chest, arm, _rel, cfg));
       // v40 pullSteer: in the air and moving, a quick yank of the web hand in ANY direction is a pull (it steers
       // the push) — before, only a pull AWAY from the web counted, so pulling up or toward the web's side did nothing
-      if (trueOn) w.drawV = Math.max(0, backs[i]);
+      if (trueOn) { w.lookX = s.headFwd.x; w.lookZ = s.headFwd.z; w.drawV = Math.max(0, backs[i]); }
       if (trueOn) {   // v57: one haul = one pull (the hand must come to rest first); only hauling back counts
         if (backs[i] < cfg.truePullYank * 0.5) w.pullReady = true;
         if (!w.pullReady || s.handPull) backs[i] = 0;

@@ -21,7 +21,7 @@ export function cutShare(cfg, point, anchor, fx, fz) {
 
 /** A fresh web. Height and distance are the real spot's; only sideways the pull is eased toward your line (easier to stay mid-street). */
 export function attachTrue(web, anchor, point, cfg, vel, look, normal) {
-  web.grabT = 0; web.pullReady = true; web.drawV = 0; web.lineX = web.lineZ = 0; web.floor = !!normal && normal.y > 0.5;
+  web.lookX = look ? look.x : 0; web.lookZ = look ? look.z : 0; web.grabT = 0; web.fx = web.fy = web.fz = 0; web.pullReady = true; web.drawV = 0; web.lineX = web.lineZ = 0; web.floor = !!normal && normal.y > 0.5;
   const hv = vel ? Math.hypot(vel.x, vel.z) : 0, ll = look ? Math.hypot(look.x, look.z) : 0;
   let fx = 0, fz = 0;
   if (hv > cfg.trueLineSpeed) { fx = vel.x / hv; fz = vel.z / hv; } else if (ll > 0.1) { fx = look.x / ll; fz = look.z / ll; }
@@ -40,8 +40,32 @@ export function attachTrue(web, anchor, point, cfg, vel, look, normal) {
   web.taut = true;
 }
 
-/** One physics step of one web. share = this web's part of the pull (two webs: less each). */
+/**
+ * One physics step of one web. share = this web's part of the pull (two webs: less each).
+ * v59 (user 15:12 "it's not smooth"): what the web does to you swells and fades over trueSmooth seconds, so no force ever kicks in
+ * at once. A delay only: it never leaves you faster than the unsmoothed web would. Keeping you off the street reacts quicker.
+ */
 export function applyTrue(web, rig, point, cfg, dt, share = 1) {
+  const v = rig.velocity, x = v.x, y = v.y, z = v.z;
+  web.urgent = false;
+  webStep(web, rig, point, cfg, dt, share);
+  if (!(cfg.trueSmooth > 0)) return;
+  if (web.grabT === 0) { web.fx = web.fy = web.fz = 0; return; }       // standing (tether)
+  const raw = len(v), k = Math.min(1, dt / (web.urgent ? cfg.trueSmooth / 3 : cfg.trueSmooth));
+  web.fx += ((v.x - x) / dt - web.fx) * k; web.fy += ((v.y - y) / dt - web.fy) * k; web.fz += ((v.z - z) / dt - web.fz) * k;
+  v.x = x + web.fx * dt; v.y = y + web.fy * dt; v.z = z + web.fz * dt;
+  const now = len(v), most = Math.max(raw, Math.hypot(x, y, z)); if (now > most && now > 0) { const q = most / now; v.x *= q; v.y *= q; v.z *= q; }
+}
+
+/** How much you look at your web (level): 0 at trueLookFrom degrees off it, 1 at trueLookFull. */
+function lookAt(web, n, nh, cfg) {
+  const l = Math.hypot(web.lookX, web.lookZ);
+  if (l < 0.3 || nh < 0.2) return 0;
+  const deg = Math.acos(Math.max(-1, Math.min(1, (web.lookX * n.x + web.lookZ * n.z) / l / nh))) * 180 / Math.PI;
+  return smooth((cfg.trueLookFrom - deg) / (cfg.trueLookFrom - cfg.trueLookFull));
+}
+
+function webStep(web, rig, point, cfg, dt, share) {
   const v = rig.velocity;
   sub(_d, web.anchor, point);
   const d = len(_d);
@@ -68,7 +92,8 @@ export function applyTrue(web, rig, point, cfg, dt, share = 1) {
   const sp = len(v), vIn = dot(v, _n), s = smooth(web.grabT / cfg.trueRamp);
   // how hard it may press you: more only when you would hit the street otherwise
   const room = Math.max(0.5, point.y - web.lowY - cfg.trueLowRoom), stop = v.y < 0 && _n.y > 0.1 ? v.y * v.y / (2 * room) - cfg.gravity : 0;
-  const hv = Math.hypot(v.x, v.z), behind = hv > 1 ? smooth(-(v.x * _n.x + v.z * _n.z) / hv / cfg.trueBehind) * (1 - web.cut) : 0;   // past a web you shot ahead
+  const hv = Math.hypot(v.x, v.z), nh = Math.hypot(_n.x, _n.z), hold = web.floor ? 0 : lookAt(web, _n, nh, cfg) * (1 - web.cut),   // v59: 1 = you look at your web
+    past = hv > 1 ? smooth(-(v.x * _n.x + v.z * _n.z) / hv / cfg.trueBehind) * (1 - web.cut) * (1 - hold) : 0, behind = past;   // past a web you shot ahead, looking on
   const tiny = sp > cfg.trueLineSpeed ? cfg.trueTinyPress + (1 - cfg.trueTinyPress) * smooth(d / cfg.trueTiny) : 1;   // v58: a web 1–3 m from you stretches past, it does not stop you dead
   const press = web.floor && _n.y < 0 ? cfg.trueFloorPress : Math.max((cfg.truePress + (cfg.truePastPress - cfg.truePress) * behind) * tiny, Math.min(cfg.trueLowPress, stop * (1 - behind)));
   // running / sliding along the street with a high web on: it picks you up into the swing
@@ -83,12 +108,13 @@ export function applyTrue(web, rig, point, cfg, dt, share = 1) {
   if (T > 0) {
     const k = Math.max(0, Math.min(1, (cfg.trueSpeed - sp) / (cfg.trueSpeed - cfg.trueFull))), ax = sp > 0.1 ? T * (vIn / sp) * (k - 1) / sp * dt : 0;
     const up = _n.y > 0 && v.y > 0 ? Math.max(0, Math.min(1, (cfg.trueUpMax - v.y) / 4)) : 1;   // …and never hauls you up faster than trueUpMax
-    v.x += _n.x * T * dt; v.y += _n.y * T * (web.floor && _n.y < 0 ? cfg.trueFloorDown : up) * dt; v.z += _n.z * T * dt; v.x += v.x * ax; v.y += v.y * ax; v.z += v.z * ax;
+    v.x += _n.x * T * dt; v.y += _n.y * T * (_n.y < 0 ? (web.floor ? cfg.trueFloorDown : cfg.trueDown) : up) * dt; v.z += _n.z * T * dt; v.x += v.x * ax; v.y += v.y * ax; v.z += v.z * ax;
     const lift = stop > cfg.trueLowFrom && web.anchor.y > point.y + 3 ? Math.max(0, Math.min(cfg.trueLowPress, stop) - T * _n.y) * s : 0;
     v.y += lift * dt; web.tension += T + lift;
     // a long web high ahead carries your weight too (it only slows a fall, it never lifts you by itself)
-    if (v.y < 0 && _n.y > 0) {
-      const c = Math.max(0, -cfg.gravity * cfg.trueCarry * smooth(_n.y / 0.3) * Math.min(1, -v.y / 3) * s - T * _n.y - lift);
+    // (v59: one level with you still carries trueLevel of it: "it's pulling me down … it needs to make sense", 15:12 at 0:25)
+    if (v.y < 0 && _n.y > -0.3 && !web.floor) {
+      const c = Math.max(0, -cfg.gravity * cfg.trueCarry * (_n.y > 0 ? cfg.trueLevel + (1 - cfg.trueLevel) * smooth(_n.y / 0.3) : cfg.trueLevel * smooth(1 + _n.y / 0.3)) * Math.min(1, -v.y / 3) * s - T * _n.y - lift);
       v.y += c * dt; web.tension += c;
     }
   }
@@ -108,11 +134,24 @@ export function applyTrue(web, rig, point, cfg, dt, share = 1) {
       const q = sp1 / len(v); v.x *= q; v.y *= q; v.z *= q; web.tension += turn;
     }
   }
+  // v59: looking at a web you fly away from, it swings you ROUND to it: it turns your speed that way, a little up, and does not eat it.
+  // Before, it let you fly on and on (a 25 m web became 120 m): 15:12 at 0:07 "it's just pulling me off".
+  const sp2 = len(v), away = -dot(v, _n), round = hold > 0 && away > 0 && sp2 > 2 ? hold * smooth(away / sp2 / 0.3) : 0;
+  if (round > 0) {
+    let side = (v.x * _n.z - v.z * _n.x) >= 0 ? 1 : -1; if (hv < 0.1) side = 0;   // the shorter way round
+    _t.x = _n.x - v.z / (hv || 1) * side * cfg.trueRoundSide; _t.y = cfg.trueRoundUp; _t.z = _n.z + v.x / (hv || 1) * side * cfg.trueRoundSide;
+    addScaled(_t, _t, v, -dot(_t, v) / sp2 / sp2); const tl = len(_t);
+    if (tl > 1e-3) {
+      const turn = cfg.trueRound * round * s, q = Math.min(0.2, turn * dt / sp2), cq = Math.cos(q), sq = Math.sin(q) * sp2 / tl;
+      v.x = v.x * cq + _t.x * sq; v.y = v.y * cq + _t.y * sq; v.z = v.z * cq + _t.z * sq; web.tension += turn;
+    }
+  }
   // 3. The rope: it follows you in, and never lets you out — pressing you at most `press`; what needs more stretches it (a wider curve).
   web.length = Math.min(web.length, d);
+  if (stop > cfg.trueLowFrom) web.urgent = true;
   const out = -dot(v, _n);
   if (out > 0) {
-    const most = Math.max(0, press * s - web.tension) * dt, cut = Math.min(out, most);
+    const most = Math.max(0, press * s - web.tension) * (1 - round * cfg.trueRoundKeep) * dt, cut = Math.min(out, most);
     // past a web you shot ahead it turns your speed upward more than it brakes it (22:25 "it pulls me back")
     const br = sp > 1 ? cut * Math.max(0, -(v.x * _n.x + v.y * _n.y + v.z * _n.z) / len(v)) * behind * cfg.trueNoBrake / len(v) : 0;
     addScaled(v, v, _n, cut); v.x += v.x * br; v.y += v.y * br; v.z += v.z * br; web.tension += cut / dt;
@@ -124,8 +163,8 @@ export function applyTrue(web, rig, point, cfg, dt, share = 1) {
   }
   // 4. Coming in, a web ahead leans you a little to its side (v58: 15:15, 19:18). Once you are past it, its braking must not
   //    turn into sideways speed (that threw you into the wall).
-  if (behind > 0) {
-    const more = (v.x * -web.lineZ + v.z * web.lineX - side0) * behind;
+  if (past > 0) {
+    const more = (v.x * -web.lineZ + v.z * web.lineX - side0) * past;
     v.x -= -web.lineZ * more; v.z -= web.lineX * more;
   }
 }
