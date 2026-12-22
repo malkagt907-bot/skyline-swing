@@ -19,5 +19,5 @@ test('v62: a full circle needs less speed', () => {
   const a = circleNeeds(CONFIG), b = circleNeeds(V61); assert.ok(a.every((v, i) => v <= b[i]) && a.reduce((x, y) => x + y) <= b.reduce((x, y) => x + y) - 10, J({ a, b }));
 });
 test('v62 cuts as a person does them: sooner, more speed kept, left = right', () => {
-  const a = humanCuts(CONFIG), b = humanCuts(V61), m = J({ a, b }); assert.ok(a.kept >= b.kept + 8 && a.lag9 <= b.lag9 - 0.2 && a.pct >= b.pct && a.g9 < 4.6, m);
+  const a = humanCuts(CONFIG), b = humanCuts(V61), m = J({ a, b }); assert.ok(a.kept >= b.kept + 8 && a.lag9 <= b.lag9 - 0.2 && a.pct >= b.pct && a.g9 < 6.5, m)   // (4.6 before v63: the user asked for sharper cuts);
 });

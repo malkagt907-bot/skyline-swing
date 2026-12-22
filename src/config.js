@@ -97,12 +97,16 @@ export const CONFIG = {
       circleUp: 6,                         // m/s: it never hauls you up faster than this
       circleNear: 5, circleShortest: 6, circleTurn: 28, circleWide: 22,    // m: the pull fades from 2 × this to this near the spot; the rope never gets shorter than this by itself
       circleReel: 2.5, circleReelTo: 9,    // m/s it winds in while it carries you (a swing gets its speed from that), down to this many m
-      circleWind: 4, circleWindTo: 7, circleWindCut: 1,   // m/s it winds in while you swing up (easier to get over the top), down to this many m
+      circleWind: 5, circleWindTo: 7, circleWindCut: 1,   // m/s it winds in while you swing up (easier to get over the top), down to this many m
+      circleCorner: 12, circleCornerFrom: 50, circleCornerBack: 1,   // m: a web shot this many degrees or more to your side sticks at the building's corner when that is this near
+      circleCutRamp: 0.06, circleCutPull: 46, circleCutTurn: 55, circleCutFast: 1, circleCutStiff: 50, circleCutPass: 0.4, circleCutNear: 3, circleCutPress: 48, circleCutAhead: 1.5, circleCutSmooth: 0.03,
+      // ^ the same values for a cut (a web you go round): it bites sooner, harder, in a tighter bend. Fast: 1 = a web beside you pulls fully at any speed. Pass: it never drags you closer past its spot than this share of the bend you need. Press: how hard it may hold you in the bend. Ahead: higher = the full pull only once the web is more beside you. circleCornerBack: 1 = it sticks so far before the corner that your curve ends in the middle of the side street
       circleStiff: 25, circleDamp: 7,      // how springy: a hard swing (3 g) stretches it more than a metre (v61: half a metre)
       circlePress: 38, circleCatch: 14,    // m/s²: more than this stretches it further instead; flying straight away from it it slows you this hard
       circleRoom: 8, circleLowFrom: 10, circleLowPress: 36, circleLowSlope: 0.4,   // m above the street it swings you through; how hard it may press for that
       circleLift: 6, circleLiftBy: 10, circleLiftMost: 30,   // m above the street: under this it lifts you (fades out by twice that), m/s² upward, at most this hard
       circleSmooth: 0.06,                  // s: every change of the pull is spread over this
+      circleOpenTime: 0.6, circleOpenMin: 4, circleOpenMax: 12, circleOpenWide: 20, circleBeside: 9, circleLookBack: 0.2, circleLookWeb: 14, circleBackTime: 0.4,   // it goes sideways to a web only where a street opens on that side: within this many s (m at least / most) ahead, this many m free; a web right beside you keeps at least this long a rope
       circleMiddle: 1,                     // share of 'beside your line' taken out for a web AHEAD (you stay mid-street)
       circleLookFrom: 30, circleLookFull: 45, circleLookTime: 0.12,
       truePullYank: 2.4, truePullUpMax: 6.6, webReleaseLift: 3.4 },   // a slow arm does nothing, a fast hard haul pulls (4:33–4:53); up speeds fitted to the lighter gravity (same heights)   // circleLook…: degrees you look toward the web's side = you want to go round it; s to move over

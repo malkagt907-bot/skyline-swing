@@ -13,6 +13,7 @@ import { updateWrap } from './ropeWrap.js';
 import { raycast } from './collision.js';
 import { featureOn, effectiveConfig, gorillaConfig } from './features.js';
 import { truePull, middleAccel } from './trueWeb.js';
+import { sideOpen } from './circleWeb.js';
 import { placePivot, clampSwingLength, slackWeb, releaseWeb, carryOn, nextWeb, turnMeant } from './web.js';
 
 export function createSimState(rig, hands, webs, world, cfg) {
@@ -953,12 +954,14 @@ export function runFrame(s, frameDt) {
   if (cfg.zipThrow && !s.jumpEvent) {
     const backs = [0, 0];
     // v31 pullHand: a lighter pull-back counts (pullHandYankMin); v27: zipYankMin
-    const trueOn = featureOn(cfg, 'trueWeb');
+    const trueOn = featureOn(cfg, 'trueWeb'), circleOn = trueOn && featureOn(cfg, 'circleWeb');
     const yMin = trueOn ? cfg.truePullYank : featureOn(cfg, 'pullHand') ? cfg.pullHandYankMin : cfg.zipYankMin;
     for (let i = 0; i < s.webs.length; i++) {
       const w = s.webs[i], h = s.hands[i];
       if (!w.active) continue;
       w.age = (w.age || 0) + frameDt;
+      // v63: where you look counts from the first frame (it waited for the arm's zipArmDelay: part of the lag of a cut)
+      if (circleOn) { w.lookX = s.headFwd.x; w.lookZ = s.headFwd.z; if (w.ease > 0) w.open = sideOpen(w, _chest, s.rig.velocity, s.world.grid, cfg, s.headFwd); }
       if (!h.connected || w.age < cfg.zipArmDelay) continue;
       set(_rel, h.gripPos.x - s.headLocal.x, h.gripPos.y - (s.headLocal.y - cfg.chestOffset), h.gripPos.z - s.headLocal.z);
       backs[i] = yankBack(w, _chest, h.tracker.velocity, _rel, cfg);

@@ -36,7 +36,7 @@ test('v61 (6:56): with speed the circle goes on far past where v60 let go', () =
   }
 });
 test('v61 (5:39): too slow = no circle, the rope brings you back down', () => {
-  const p = { x: 0, y: 0, z: 0 }, w = rope({ x: 0, y: 16, z: -1 }, p), c = { ...cfg, circlePull: 0, circleReel: 0, circleWind: 0 }, rig = { velocity: { x: 0, y: 0, z: -12 }, position: p }; let top = -99, back = false;
+  const p = { x: 0, y: 0, z: 0 }, w = rope({ x: 0, y: 16, z: -1 }, p), c = { ...cfg, circlePull: 0, circleCutPull: 0, circleReel: 0, circleWind: 0 }, rig = { velocity: { x: 0, y: 0, z: -12 }, position: p }; let top = -99, back = false;
   for (let k = 0; k < 600; k++) { applyCircle(w, rig, p, c, 1 / 120); const v = rig.velocity; v.y += cfg.gravity / 120; p.x += v.x / 120; p.y += v.y / 120; p.z += v.z / 120; top = Math.max(top, p.y); if (v.z > 3) back = true; }
   assert.ok(top < 12 && back, J({ top, back }));
 });

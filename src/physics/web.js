@@ -28,7 +28,7 @@ import { createWraps, ropePivot } from './ropeWrap.js';
 import { integrateBody } from './locomotion.js';
 import { featureOn } from './features.js';
 import { attachTrue, applyTrue } from './trueWeb.js';
-import { attachCircle, applyCircle } from './circleWeb.js';
+import { attachCircle, applyCircle, cornerSpot } from './circleWeb.js';
 import { raycast } from './collision.js';
 
 export function createWeb(side) {
@@ -61,9 +61,11 @@ export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 
   web.pulled = false; web.zip = false; web.travelPivot = false;
   web.nWraps = 0; web.wrapLen = 0; web.prevOk = false; web.tension = 0; web.holding = false; web.pull = 0; web.yank = 0; web.yankT = 0; web.age = 0;
   if (surfaceNormal) copy(web.normal, surfaceNormal); else set(web.normal, 0, 1, 0);
+  web.corner = false;
+  if (!grounded && featureOn(cfg, 'trueWeb') && featureOn(cfg, 'circleWeb')) { const q = cornerSpot(anchor, surfaceNormal, point, vel, grid, cfg); if (q) { anchor = q; web.corner = true; } }
   copy(web.visualAnchor, anchor);
   copy(web.anchor, anchor);
-  if (featureOn(cfg, 'trueWeb')) { attachTrue(web, anchor, point, cfg, vel, look, surfaceNormal); if (featureOn(cfg, 'circleWeb')) attachCircle(web, point, cfg); return; }   // v57: one honest web
+  if (featureOn(cfg, 'trueWeb')) { attachTrue(web, anchor, point, cfg, vel, look, surfaceNormal); if (featureOn(cfg, 'circleWeb')) attachCircle(web, point, cfg, vel, grid); return; }   // v57: one honest web
   const hs = vel ? Math.hypot(vel.x, vel.z) : 0;
   // v18: shot while standing on the ground = a plain rope to where it sticks. It does nothing by
   // itself ("stationary attachments do not pull you"): no hidden pivot in the air, no shortening

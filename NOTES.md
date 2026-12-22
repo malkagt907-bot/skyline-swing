@@ -1018,3 +1018,13 @@ Old test limits changed on purpose (they described the flat swing): v57 whip / j
 - circleWind: the rope winds in on the way up and in cuts. It is still a pull along the web only.
 - applyCircle allocates nothing per step any more (possible cause of small hitches; not measured on the Quest).
 - Rollback: put back the values in tests/pre62.mjs. Tag checkpoint-before-v62.
+
+## v63 (2026-12-22): look at your web without hitting its wall, sharper cuts, more circles (circleWeb, no new switch)
+
+- Causes and changes: docs/VIDEO_ANALYSIS_v63.md. Probe tests/v63cases.mjs (lookCircles = you look at the web while you swing, real streets). v62's values: tests/pre63.mjs.
+- Rule kept: every web force is only along the web. New: `sideOpen` (is there a street to turn into?), `cornerSpot` (a side web sticks at the corner), `circleCut…` values that count for cuts only.
+- Look at the web while holding: wall touched 68 → 20 of 224, hard hits 28 → 6. Looking only half-way to it still touches 68 (v62: 96): that also looks like "turn into this street".
+- Circles in the street (6.5 s hold): 101 → 138 of 144. Cuts: 170 → 204 of 228, sloppy cuts 73 → 84 %, 109 % speed kept (86). In the game's own 22 m street (streetCuts): 215 → 236 of 267, turned 15° after 0.21 s instead of 0.38.
+- Pitfall found in the running game: a web exactly AT the corner made street cuts worse than v62 (158 of 267), because you swing past a narrow side street. `cornerSpot` measures the side street and sticks so far before the corner that the curve ends in its middle. Check cuts in the arena street as well as in the v48 crossing.
+- Price: cuts press harder (hardest tenth 4.2 → 6 g) and jerk more in random play (400 → 659 of ~4700 webs); hanging still 99 → 131, pulled backwards 372 → 304. An arm pull on a web exactly beside you adds 3.9 m/s toward it (5.2). Webs only 30–45° to the side still cut badly (18 of 54). Circles still take about 5 s for a long web.
+- Rollback: tag checkpoint-before-v63.

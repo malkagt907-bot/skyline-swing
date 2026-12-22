@@ -35,7 +35,7 @@ test('spamming the pull is not a rocket (23:07): climbs far slower than v56, nev
 test('a pull goes toward the web, keeps the web, medium strong, soft; a slow draw-back is no pull (7:19)', () => {
   for (const o of [{}, { pitch: 60 }, { pitch: 0 }, { pitch: -30 }, { hands: [0, 1] }, { dist: 60 }, { y: 0, floor: 0, sp: 0 }]) { const r = onePull(CONFIG, o), m = J({ o, r }); assert.ok(r.pulls === 1 && r.on && r.off <= 28 && r.dv > 4 && r.dv < 10.5 && r.g < 8, m); }
   assert.equal(onePull(CONFIG, { haul: 1.3, N: 30 }).pulls, 0);
-  const l = onePull(CONFIG, { yaw: -90, pitch: 15, hands: [0] }), r = onePull(CONFIG, { yaw: 90, pitch: 15 }); assert.ok(l.to > 5 && Math.abs(l.to - r.to) < 0.2, J({ l, r }));
+  const l = onePull(CONFIG, { yaw: -90, pitch: 15, hands: [0] }), r = onePull(CONFIG, { yaw: 90, pitch: 15 }); assert.ok(l.to > 3.5 &&   /* (5 before v63: the web itself now turns you toward it sooner, so the arm adds less) */ Math.abs(l.to - r.to) < 0.2, J({ l, r }));
 });
 test('360 (17:20): the web decides where you go, not your eyes; left = right; nearer = sharper [v60 web]', () => {
   const t = (yaw, o = {}) => turn(V60, { yaw, ...o }).deg;
