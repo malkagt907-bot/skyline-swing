@@ -6,7 +6,7 @@ import { runFrame } from '../src/physics/step.js';
 import { createGrid } from '../src/physics/collision.js';
 const F = 1 / 72, R = Math.PI / 180;
 /** Put a web on spot (made-up wall), open air: only the web and the pull are measured. */
-function open(cfg, { yaw = 0, pitch = 30, dist = 22, sp = 14, vy = 0, look = 0, hands = [1], y = 24, floor = -200 }) {
+export function open(cfg, { yaw = 0, pitch = 30, dist = 22, sp = 14, vy = 0, look = 0, hands = [1], y = 24, floor = -200 }) {
   const s = start(cfg, { map: 'city', x: 0, y, z: 0, sp, vy, look }); s.world = { grid: createGrid([], 8), groundY: floor };
   if (y <= floor + 0.01) for (let k = 0; k < 20; k++) runFrame(s, F);
   const c = chestOf(s), A = yaw * R, e = pitch * R, d = { x: Math.sin(A) * Math.cos(e), y: Math.sin(e), z: -Math.cos(A) * Math.cos(e) }, spot = { x: c.x + d.x * dist, y: c.y + d.y * dist, z: c.z + d.z * dist };
@@ -14,7 +14,7 @@ function open(cfg, { yaw = 0, pitch = 30, dist = 22, sp = 14, vy = 0, look = 0, 
   for (const i of hands) attachWeb(s.webs[i], spot, c, s.cfg, floor, s.headLocal.y - s.cfg.chestOffset, n, s.rig.velocity, s.rig.grounded, s.headFwd, s.world.grid);
   return { s, d, spot };
 }
-function haul(s, hands, d, k, N = 14, sp = 3.2) { if (k < N) for (const i of hands) { const h = s.hands[i].gripPos, m = Math.sin(Math.PI * (k + 0.5) / N) * sp * F; h.x -= d.x * m; h.y -= d.y * m; h.z -= d.z * m; } }
+export function haul(s, hands, d, k, N = 14, sp = 3.2) { if (k < N) for (const i of hands) { const h = s.hands[i].gripPos, m = Math.sin(Math.PI * (k + 0.5) / N) * sp * F; h.x -= d.x * m; h.y -= d.y * m; h.z -= d.z * m; } }
 /** The user's test 23:07: hold webs high on a wall ahead and pull, pull, pull. How fast / high does it throw you? */
 export function spam(cfg, { hands = [0, 1], T = 8, every = 0.5, reshoot = true, pitch = 45, map = null } = {}) {
   const s = start(cfg, { map: 'arena', x: 0, y: 14, z: -20, sp: 12 }); let up = 0, top = 0, fast = 0, pulls = 0, made = 0; const n = Math.round(every / F), rest = s.hands.map((h) => ({ ...h.gripPos }));

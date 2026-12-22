@@ -198,7 +198,8 @@ function doTruePull(s, i, back, both) {
   if (roof) { doHandPull(s, i, back, both); return; }
   const dirs = ks.map((k) => { const q = webs[k].visualAnchor, x = q.x - _chest.x, y = q.y - _chest.y, z = q.z - _chest.z, l = Math.hypot(x, y, z) || 1; return { x: x / l, y: y / l, z: z / l }; });
   const arm = { x: 0, y: 0, z: 0 }; for (const k of ks) { arm.x += s.pvel[k].x; arm.y += s.pvel[k].y; arm.z += s.pvel[k].z; }
-  const P = truePull(cfg, rig.velocity, dirs, arm, back, rig.grounded);
+  const f = ks.every((k) => webs[k].floor) ? { drop: rig.position.y - (a.y + b.y) / 2, level: Math.hypot((a.x + b.x) / 2 - _chest.x, (a.z + b.z) / 2 - _chest.z) } : null;
+  const P = truePull(cfg, rig.velocity, dirs, arm, back, rig.grounded, f && f.drop > -0.5 ? f : null);
   if (!P) return;
   s.handPull = { x: P.x, y: P.y, z: P.z, dv: P.dv, t: 0, T: cfg.truePullTime, carry: rig.grounded, front: false, c: cfg };
   s.zipGhostT = Math.max(s.zipGhostT, cfg.truePullTime + 0.1);
@@ -965,6 +966,7 @@ export function runFrame(s, frameDt) {
       if (arm) backs[i] = Math.min(backs[i], yankBack(w, _chest, arm, _rel, cfg));
       // v40 pullSteer: in the air and moving, a quick yank of the web hand in ANY direction is a pull (it steers
       // the push) — before, only a pull AWAY from the web counted, so pulling up or toward the web's side did nothing
+      if (trueOn) w.drawV = Math.max(0, backs[i]);
       if (trueOn) {   // v57: one haul = one pull (the hand must come to rest first); only hauling back counts
         if (backs[i] < cfg.truePullYank * 0.5) w.pullReady = true;
         if (!w.pullReady || s.handPull) backs[i] = 0;
@@ -1002,7 +1004,10 @@ export function runFrame(s, frameDt) {
   // touching Gorilla hand sets your speed — it used to cancel the pull every frame). Same just after a throw.
   s.rig.webPulling = pulling > 0 || s.zipGhostT > 0;
   const trueW = featureOn(cfg, 'trueWeb'), two = s.webs[0].active && s.webs[1].active;
-  for (const w of s.webs) w.pairShare = two ? cfg.truePair : 1;
+  if (trueW) {                                        // two webs: the nearer one pulls more (v58: 15:35, 19:18)
+    const q = (w) => 1 / Math.max(4, Math.hypot(w.anchor.x - s.rig.position.x, w.anchor.y - s.rig.position.y, w.anchor.z - s.rig.position.z)), a = two ? q(s.webs[0]) : 1, b = two ? q(s.webs[1]) : 1;
+    s.webs[0].pairShare = two ? 2 * cfg.truePair * a / (a + b) : 1; s.webs[1].pairShare = two ? 2 * cfg.truePair * b / (a + b) : 1;
+  }
   for (const w of s.webs) w.pullShare = pulling > 1 ? 1 / pulling : 1;   // two webs share one pull strength
   // v30 gorilla1210: is a web carrying you? (a web on, a throw/pull in progress, or flying after one
   // until you land or plant a hand). Yes = the v27 web physics; no = the approved 12-10 Gorilla settings.

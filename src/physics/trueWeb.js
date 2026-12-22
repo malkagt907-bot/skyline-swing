@@ -21,12 +21,11 @@ export function cutShare(cfg, point, anchor, fx, fz) {
 
 /** A fresh web. Height and distance are the real spot's; only sideways the pull is eased toward your line (easier to stay mid-street). */
 export function attachTrue(web, anchor, point, cfg, vel, look, normal) {
-  web.grabT = 0; web.pullReady = true; web.ahead = false;
+  web.grabT = 0; web.pullReady = true; web.drawV = 0; web.lineX = web.lineZ = 0; web.floor = !!normal && normal.y > 0.5;
   const hv = vel ? Math.hypot(vel.x, vel.z) : 0, ll = look ? Math.hypot(look.x, look.z) : 0;
   let fx = 0, fz = 0;
   if (hv > cfg.trueLineSpeed) { fx = vel.x / hv; fz = vel.z / hv; } else if (ll > 0.1) { fx = look.x / ll; fz = look.z / ll; }
   web.cut = fx || fz ? cutShare(cfg, point, anchor, fx, fz) : 1;
-  web.ahead = web.cut < 0.5;                          // shot ahead: once you fly past it, it stretches more (a long, wide swing on)
   if (fx || fz) {
     const nh = normal ? Math.hypot(normal.x, normal.z) : 0;
     if (nh > 0.5) {                                   // a side wall: your line runs along it, not into it
@@ -54,13 +53,13 @@ export function applyTrue(web, rig, point, cfg, dt, share = 1) {
     web.grabT = 0;
     const h = Math.hypot(_d.x, _d.z);
     web.length = Math.min(web.length, d + cfg.trueSlack);
-    web.tension = 2;
+    if (web.drawV > cfg.trueDrawMin) web.length = Math.min(web.length, d) - Math.min(web.drawV, cfg.trueDrawMax) * dt;   // hand drawn back = that much closer (13:38)
     if (d > web.length && h > 0.5) {
       const nx = _d.x / h, nz = _d.z / h, out = -(v.x * nx + v.z * nz), over = Math.min(d - web.length, 0.05);
       rig.position.x += nx * over; rig.position.z += nz * over;
       const cut = Math.min(Math.max(0, out), cfg.truePress * dt); v.x += nx * cut; v.z += nz * cut;
       if (out > cut + 0.01) web.length = d;             // (a hard run-out is braked, never stopped dead)
-      web.tension = 12;
+      web.tension = 12;                               // (you feel it only while it holds or draws you, 15:14)
     }
     return;
   }
@@ -69,10 +68,14 @@ export function applyTrue(web, rig, point, cfg, dt, share = 1) {
   const sp = len(v), vIn = dot(v, _n), s = smooth(web.grabT / cfg.trueRamp);
   // how hard it may press you: more only when you would hit the street otherwise
   const room = Math.max(0.5, point.y - web.lowY - cfg.trueLowRoom), stop = v.y < 0 && _n.y > 0.1 ? v.y * v.y / (2 * room) - cfg.gravity : 0;
-  const hv = Math.hypot(v.x, v.z), behind = web.ahead && hv > 1 ? smooth(-(v.x * _n.x + v.z * _n.z) / hv / cfg.trueBehind) : 0;
-  const press = Math.max(cfg.truePress + (cfg.truePastPress - cfg.truePress) * behind, Math.min(cfg.trueLowPress, stop * (1 - behind)));
+  const hv = Math.hypot(v.x, v.z), behind = hv > 1 ? smooth(-(v.x * _n.x + v.z * _n.z) / hv / cfg.trueBehind) * (1 - web.cut) : 0;   // past a web you shot ahead
+  const tiny = sp > cfg.trueLineSpeed ? cfg.trueTinyPress + (1 - cfg.trueTinyPress) * smooth(d / cfg.trueTiny) : 1;   // v58: a web 1–3 m from you stretches past, it does not stop you dead
+  const press = web.floor && _n.y < 0 ? cfg.trueFloorPress : Math.max((cfg.truePress + (cfg.truePastPress - cfg.truePress) * behind) * tiny, Math.min(cfg.trueLowPress, stop * (1 - behind)));
   // running / sliding along the street with a high web on: it picks you up into the swing
   if (run && _n.y > 0.1 && web.anchor.y > point.y + 3 && v.y < cfg.trueRunLift) { const a = (cfg.trueRunLift * 4 - cfg.gravity) * s; v.y += a * dt; web.tension += a; }
+  // v58: the same just above the street: a high web picks you up again instead of letting you slide along low
+  const low = run ? 0 : 1 - smooth((point.y - web.lowY - cfg.trueLowRoom) / cfg.trueLiftUnder);
+  if (low > 0 && web.anchor.y > point.y + 3 && v.y < cfg.trueRunLift && v.y > -cfg.trueRunLift) { const a = (cfg.trueRunLift * 2 - cfg.gravity) * s * low * smooth(_n.y / cfg.trueHoldSlope) * smooth((cfg.trueRunLift - v.y) / 2); v.y += a * dt; web.tension += a; }
   // 1. The web contracts: a steady pull toward it while you are closing in or level with it. It bends your way at any speed;
   //    along your flight it adds speed only below trueFull … trueSpeed, so it never pumps you up.
   const near = smooth((d - cfg.trueNear) / cfg.trueNear);
@@ -80,7 +83,7 @@ export function applyTrue(web, rig, point, cfg, dt, share = 1) {
   if (T > 0) {
     const k = Math.max(0, Math.min(1, (cfg.trueSpeed - sp) / (cfg.trueSpeed - cfg.trueFull))), ax = sp > 0.1 ? T * (vIn / sp) * (k - 1) / sp * dt : 0;
     const up = _n.y > 0 && v.y > 0 ? Math.max(0, Math.min(1, (cfg.trueUpMax - v.y) / 4)) : 1;   // …and never hauls you up faster than trueUpMax
-    v.x += _n.x * T * dt; v.y += _n.y * T * up * dt; v.z += _n.z * T * dt; v.x += v.x * ax; v.y += v.y * ax; v.z += v.z * ax;
+    v.x += _n.x * T * dt; v.y += _n.y * T * (web.floor && _n.y < 0 ? cfg.trueFloorDown : up) * dt; v.z += _n.z * T * dt; v.x += v.x * ax; v.y += v.y * ax; v.z += v.z * ax;
     const lift = stop > cfg.trueLowFrom && web.anchor.y > point.y + 3 ? Math.max(0, Math.min(cfg.trueLowPress, stop) - T * _n.y) * s : 0;
     v.y += lift * dt; web.tension += T + lift;
     // a long web high ahead carries your weight too (it only slows a fall, it never lifts you by itself)
@@ -88,6 +91,11 @@ export function applyTrue(web, rig, point, cfg, dt, share = 1) {
       const c = Math.max(0, -cfg.gravity * cfg.trueCarry * smooth(_n.y / 0.3) * Math.min(1, -v.y / 3) * s - T * _n.y - lift);
       v.y += c * dt; web.tension += c;
     }
+  }
+  // v58: past a web that is still above you it keeps you off the street too (straight up: no braking, never lifts you by itself)
+  if (behind > 0 && v.y < 0 && web.anchor.y > point.y + 2 && stop > cfg.trueLowFrom) {
+    const c = Math.min(-v.y / dt, Math.min(cfg.trueLowPress, stop) * behind * s * smooth(_n.y / cfg.trueHoldSlope));
+    v.y += c * dt; web.tension += c;
   }
   // 2. The bend into the circle swells in (a turn only: speed kept), so there is no kink when the web takes your whole weight.
   const s0 = Math.sin(cfg.trueEase * Math.PI / 180), sp1 = len(v), in1 = dot(v, _n);
@@ -110,13 +118,14 @@ export function applyTrue(web, rig, point, cfg, dt, share = 1) {
     addScaled(v, v, _n, cut); v.x += v.x * br; v.y += v.y * br; v.z += v.z * br; web.tension += cut / dt;
     // part of what the catch takes out goes on as swing speed (never more than it took)
     const k = cfg.trueKeep, add2 = out > 0.5 ? k * k * cut * (2 * out - cut) : 0;
-    if (add2 > 0) { addScaled(_t, v, _n, -dot(v, _n)); const ts = len(_t); if (ts > 0.3) addScaled(v, v, _t, (Math.sqrt(ts * ts + add2) - ts) / ts); }
+    if (add2 > 0) { addScaled(_t, v, _n, -dot(v, _n)); const ts = len(_t); if (ts > 0.3) addScaled(v, v, _t, Math.min(cfg.trueKeepMax * dt, Math.sqrt(ts * ts + add2) - ts) / ts); }   // (never harder than trueKeepMax: a tiny web cannot fling you up)
     if (out > most + 1e-6) web.length = d;            // stretched
     else if (d > web.length) addScaled(rig.position, rig.position, _n, Math.min(d - web.length, 0.05));
   }
-  // 4. A web you shot ahead swings you along your line (up / down, on / back); only a web beside you takes you round to its side.
-  if (web.ahead) {
-    const more = (v.x * -web.lineZ + v.z * web.lineX - side0) * (1 - web.cut) * cfg.trueMiddle;
+  // 4. Coming in, a web ahead leans you a little to its side (v58: 15:15, 19:18). Once you are past it, its braking must not
+  //    turn into sideways speed (that threw you into the wall).
+  if (behind > 0) {
+    const more = (v.x * -web.lineZ + v.z * web.lineX - side0) * behind;
     v.x -= -web.lineZ * more; v.z -= web.lineX * more;
   }
 }
@@ -126,7 +135,7 @@ export function applyTrue(web, rig, point, cfg, dt, share = 1) {
  * stays on. Not a rocket (user 6:59, 16:17, 23:07 "going up crazy"): it never takes you up faster than truePullUpMax nor adds
  * speed over truePullSpeed. Returns { x, y, z, dv } or null.
  */
-export function truePull(cfg, vel, dirs, arm, back, grounded) {
+export function truePull(cfg, vel, dirs, arm, back, grounded, floor = null) {
   let x = 0, y = 0, z = 0;
   for (const q of dirs) { x += q.x; y += q.y; z += q.z; }
   let l = Math.hypot(x, y, z); if (l < 1e-6) return null; x /= l; y /= l; z /= l;
@@ -143,7 +152,13 @@ export function truePull(cfg, vel, dirs, arm, back, grounded) {
     const ux = x / hd, uz = z / hd, a = vel.x * ux + vel.z * uz, k = cfg.truePullTurn * smooth((0.75 - a / hs) / 0.75);
     dx -= (vel.x - ux * a) * k; dz -= (vel.z - uz * a) * k;
   }
-  if (y > 0 && vel.y < 0) dy += Math.min(cfg.truePullCatch, -vel.y) * y;      // it stops your fall first
+  if (floor && floor.level > floor.drop * 0.7) {
+    // a web on the floor / a roof ahead and below: skim (12:34 crossing the park "boom, down, up, forward"): the up / down part is
+    // what flies you just over the spot; slow = down onto it. (A web nearly under you: straight down to it, below.)
+    const go = Math.hypot(vel.x + dx, vel.z + dz), t = Math.max(0.35, Math.min(1, floor.level / Math.max(go, 1)));
+    const over = hs > cfg.trueSkimSpeed ? cfg.trueSkimOver : cfg.trueLandOver;
+    dy = Math.max(-cfg.trueSkimMax, Math.min(cfg.trueSkimMax, (over - floor.drop) / t - cfg.gravity * t / 2 - vel.y));
+  } else if (y > 0 && vel.y < 0) dy += Math.min(cfg.truePullCatch, -vel.y) * y;      // it stops your fall first
   dy = Math.min(dy, Math.max(0, cfg.truePullUpMax - vel.y));
   const nx = vel.x + dx, ny = vel.y + dy, nz = vel.z + dz, n = Math.hypot(nx, ny, nz), most = Math.max(sp, cfg.truePullSpeed);
   if (n > most) { const k = most / n; dx = nx * k - vel.x; dy = ny * k - vel.y; dz = nz * k - vel.z; }

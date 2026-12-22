@@ -941,3 +941,26 @@ Price: held 2–5 s speed 17 → 15.3 m/s (a real rope takes you back), more web
 Roof pulls one hand 56 → 40 of 72 (no 14 m rockets). Drifts of the v54 probe 234 → 216 of 456.
 Tests of v42 / v49 / v56 now run on tests/pre57.mjs (= v56). Probes: tests/v57cases.mjs, tests/v56cases.mjs (new option skill = lets go in time).
 Knobs: truePull (stronger web), truePullMin/Max (pull), truePastPress (higher = swings you back sooner), trueCutFrom/Full, trueCenter.
+
+## v58 (2026-12-22) — the v57 web gone over again (user: "redo it … will need to be better"; v57 was not playtested)
+
+Same switch (`trueWeb`), same module; no new rules on top. Backup of v57: tag checkpoint-before-v58. Probe: `node tests/v58cases.mjs [config]`.
+Weak spots found in v57 and what changed:
+- "On rails": webs up to 50° to the side gave no side pull at all, two webs ignored which one was nearer. Now 12 % of the side pull stays
+  (trueMiddle 0.88), one smooth scale instead of an ahead / beside switch, the nearer of two webs pulls more (pairShare by 1/distance).
+- Low over the street the web only slowed the sinking, so you slid along the floor. Now a high web picks you up again (trueLiftUnder 5 m), and the
+  street guard also works after you have passed the web (trueHoldSlope).
+- Webs on the floor hauled you down into it. Now they barely pull down (trueFloorDown / trueFloorPress); a pull at them flies you just over the
+  spot (trueSkim*), slow = lands on it.
+- A web 1–3 m away stopped a 15 m/s climb dead (28 m/s² on a tiny rope). Short webs give way (trueTiny 9 m, trueTinyPress 0.2).
+- "Going up crazy": the speed-keeping step had no force limit (18 m/s up from a tiny web): trueKeepMax 20. Held webs lifted you like an elevator
+  at 6–7 m/s: trueUpMax 10 → 6.
+- Holding on too long: trueNoBrake 0.7 → 0.9, truePastPress 10 → 8.
+- Standing: drawing the hand back walks you in along the web (13:38). No buzz while you just stand (15:14).
+- Pull 6–10 → 6.5–10.5 m/s, top speed from pulls 25 → 23.
+Computer flights like the user's (v57 → v58): forward 19.2 → 20.2 m/s, wall bumps 9 → 6, street touches 7 → 3, hard jerks 33 → 8; holding 2–5 s:
+15.6 → 18.3 m/s, bumps 18 → 9; fast tapping 6.9 → 17.7 m/s; cuts 128 → 164 of 228; drifts 216 → 252 of 456; two-hand park crossing on the floor
+49 → 14 % of the time.
+Tried and dropped: holding fully until you climb (more bumps, slower); hands sliding longer after a pull (no effect).
+Known: steep pulls (60° up) add less than in v57 (6 → 4.5 m/s); drifts end at a wall 42 → 54 times; random play 30 → 42 "accidents" (street touches fewer);
+one bot start of 12 hits a wall (15.9 m/s average); fast tapping touches the street often (120 in 14 min). Not tested on a headset.

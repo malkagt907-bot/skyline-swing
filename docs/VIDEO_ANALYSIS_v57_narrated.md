@@ -21,3 +21,14 @@ First video with the user's voice. Speech was transcribed on this PC (whisper sm
 | 6:07 | the speed as it is now is right | average kept (18.9 → 19.2 m/s) |
 
 Later, not now (16:34): wall sticking and the like.
+
+## v58: second pass over the same video
+
+| time | the user says | v57 missed | v58 |
+|---|---|---|---|
+| 9:29, 15:35, 19:18 | two webs: the closer one pulls you first | both equal | nearer = more |
+| 15:15 | closer to the building = pulled closer to it | no side pull below 50° | a little, growing smoothly |
+| 12:34–12:50, 8:44 | cross the park with pulls: down, up, forward | half the time dragging on the floor | skims over |
+| 13:38 | standing, hand back = it gets me closer | nothing | walks you in |
+| 23:07 | spam = going up crazy | still 17–18 m/s up in some cases | at most ~12 |
+| 14:58–15:14 | buzz stops when you stand | light buzz stayed | off until it holds you |
