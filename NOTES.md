@@ -978,3 +978,26 @@ All inside the switch `trueWeb` (src/physics/trueWeb.js). Checkpoint tag: checkp
 
 Tried and thrown out: a limit on how far a web stretches (threw you up, 20 → 17 m/s); full cut near a street corner (bumps 3 → 28); full cut from the head's turn (150 instead of 160 cuts, more bumps); stronger pull of far webs in a cut (no effect); softer grab trueRamp / truePress (108–140 cuts); trueSpeed 24 (tapping fast launched you at 16 m/s up, a roof 20 m off was missed).
 A frame at 72 fps holds 1 or 2 physics steps, so force per frame seems to jump 2-2-1. Measure smoothness at 120 fps.
+
+## v60 — a real swing: drop, sweep, rise (12-22)
+
+Video notes: docs/VIDEO_ANALYSIS_v60_swing_shape.md. User on v59: "nothing has been changed", rewatch every video, webs + swing + gravity like the video.
+All inside the switch `trueWeb` (src/physics/trueWeb.js), plus the visual switch `webDetails`. Checkpoint tag: checkpoint-before-v60. Probe: `node tests/v60cases.mjs`
+(it measures the SHAPE: how far you fall and rise per swing; use it with v56cases, which only sees speed and bumps).
+
+- **You drop in**: up high the web holds only trueHang 0.4 of its pull and none of your weight (trueDrop); from trueSweepFrom 30 to trueSweepFull 13 m above the street
+  it takes over, so you sweep along low and fast. Moving slowly, in a cut, or on a web level with / below you it holds as before.
+- **You rise**: past a web above you it goes on turning you up (trueSwingPress 32 m/s², ~3 g), until you climb at trueClimbFrom … trueClimbFull. Then it lets you fly on.
+- **One web = one swing**: over the top it is done and only trails (web.done); it bears a little weight (trueAfter), never hauls you back.
+- **Street**: a high web scoops you up before the street also when you fall past it slowly; one shot while you fall takes you forward out of the fall.
+- **Bugs found**: past a web it could speed your fall up to 22 m/s² ("pulling me down"); a 9 m web could lift you like an elevator at 16 m/s
+  (speed was given back twice); the swing up threw you sideways into the wall.
+- **Look back at your web**: trueRoundUp 0.8 → 1.2, trueRound 30 → 38: comes round in under 3 s in 80 of 80 cases (v59: 50).
+- Pull only touched a little: truePullUpMax 8.5 → 7.8.
+- **webDetails** (src/render/webDetails.js): web tail under the hand, puff at the shot, a let-go web falls away, wind streaks at the edge of the view from 17 m/s. Max +4 draw calls.
+
+v59 → v60 on a web held 1.5–3 s: rise 5.3 → 12.8 m, fall 4.9 → 7.5 m, fastest up 4.8 → 9.7 m/s, rises over 10 m 13 → 74 %.
+Price: forward 21.5 → 19.3 m/s, wall bumps 4 → 11 per 60 flights, street 13 → 5. Letting go while rising: 20.7 m/s, bumps 3 → 6, street 10 → 2, rise 13.7 m.
+Holding a web 2–5 s is worse than before (20 → 14.7 m/s, bumps 6 → 25): the swing goes over the top and drifts off your line. Cuts 160 → 150 of 228.
+Swing bot 20.1 → 23.9 m/s on average, one bad start of 35 (9.9 m/s).
+Old test limits changed on purpose (they described the flat swing): v57 whip / jerks, v58 bumps, v59 slowest point, drop, cuts. Computer only, not tested on a headset.

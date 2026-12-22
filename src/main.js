@@ -16,6 +16,7 @@ import { buildArena } from './world/arena.js';
 import { buildSky } from './render/sky.js';
 import { createHandViews } from './render/hands.js';
 import { createWebViews } from './render/webs.js';
+import { createWebDetails } from './render/webDetails.js';
 import { createPerfHud } from './render/perfHud.js';
 import { BUILD } from './version.js';
 import { modeLabel } from './physics/features.js';
@@ -68,6 +69,7 @@ const xrInput = setupXR(renderer, rigGroup, handsBySide, {
 });
 const handViews = createHandViews(scene, rigGroup, hands);
 const webViews = createWebViews(scene);
+const details = featureOn(CONFIG, 'webDetails') ? createWebDetails(scene, CONFIG.featureValues.webDetails) : null;   // v60
 const desktop = createDesktopMode(renderer.domElement, camera, rig, hands);
 
 // Gorilla body = torso only (no legs): the tracking space is lowered by bodyLower so your hands,
@@ -128,13 +130,14 @@ function updateWebs(frameDt) {
         attachWeb(w, targets[i].point, chest, sim.cfg, world.groundY, sim.headLocal.y - CONFIG.chestOffset, targets[i].normal, rig.velocity, rig.grounded, sim.headFwd, world.grid);
         xrInput.pulse(h.side, 0.7, 40);
         audio.shoot(); audio.attach();
+        if (details) details.shot(i, handWorld[i]);
       } else {
         webViews.showMiss(i, h.aimDir);
         audio.miss();
         xrInput.pulse(h.side, 0.15, 15);
       }
     }
-    if (h.triggerReleased && w.active) { releaseWeb(w, rig.velocity, sim.cfg, rig); xrInput.pulse(h.side, 0.2, 15); audio.release(); }
+    if (h.triggerReleased && w.active) { if (details) webViews.showDrop(i, w.visualAnchor, handWorld[i], sim.cfg.pullDropTime); releaseWeb(w, rig.velocity, sim.cfg, rig); xrInput.pulse(h.side, 0.2, 15); audio.release(); }
   }
   // rumble while a web pulls you (stronger pull = stronger buzz)
   reelBuzzT -= frameDt;
@@ -233,10 +236,11 @@ renderer.setAnimationLoop(() => {
   handViews.update(handWorld);
   const eye = { x: rp.x + sim.headLocal.x, y: rp.y + sim.headLocal.y, z: rp.z + sim.headLocal.z };
   webViews.update(frameDt, webs, handWorld, targets, eye);
+  if (details) details.update(frameDt, webs, handWorld, rig.velocity, eye);
   hud.update(frameDt, physicsMs, renderer.info, inXR, hudExtra);
 
   renderer.render(scene, camera);
 });
 
 // Debug handle for the browser console (e.g. window.game.rig.position)
-window.game = { CONFIG, rig, hands, webs, world, renderer, scene, sim, desktop };
+window.game = { CONFIG, rig, hands, webs, world, renderer, scene, sim, desktop, details };

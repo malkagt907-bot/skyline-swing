@@ -22,7 +22,8 @@ test('one press = one web: held for 6 s it never moves, never shoots on by itsel
 });
 test('flown like the user: takes you at once, same speed as v56, far fewer jerks, no whip', () => {
   const a = flyLike(CONFIG), b = flyLike(V56), m = J({ a, b });
-  assert.ok(a.waitMs < 80 && a.deadPct < 6 && a.whipPct < 0.6, m); assert.ok(a.fwd > 17 && a.fwd < 22 && a.kicks < b.kicks * 0.5, m); assert.ok(a.hits <= 14 && a.slowPct < 3, m);
+  assert.ok(a.waitMs < 80 && a.deadPct < 6 && a.whipPct < 0.8, m); assert.ok(a.fwd > 17 && a.fwd < 22 && a.kicks < b.kicks * 0.7, m);   // (v60: a real swing presses harder: up to 3 g at its bottom; was 0.6 / 0.5)
+  assert.ok(a.hits <= 14 && a.slowPct < 3, m);
 });
 test('letting go in time (what you learn): fast and clean; fast tapping works too (12:58)', () => {
   const a = flyLike(CONFIG, 60, { skill: 0.3 }), b = flyLike(CONFIG, 60, { hold: [0.4, 1.2], gap: [0, 0.3] }), m = J({ a, b }); assert.ok(a.fwd > 18 && a.hits <= 8 && a.slowPct < 2, m); assert.ok(b.fwd > 18 && b.hits <= 4 && b.waitMs < 80, m);
