@@ -1,3 +1,3 @@
 // The live settings WITHOUT the v57 switch (= v56).
 import { CONFIG as LIVE } from '../src/config.js';
-export const CONFIG = { ...LIVE, features: { ...LIVE.features, trueWeb: false } };
+export const CONFIG = { ...LIVE, features: { ...LIVE.features, trueWeb: false, circleWeb: false } };

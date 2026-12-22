@@ -1001,3 +1001,13 @@ Price: forward 21.5 → 19.3 m/s, wall bumps 4 → 11 per 60 flights, street 13 
 Holding a web 2–5 s is worse than before (20 → 14.7 m/s, bumps 6 → 25): the swing goes over the top and drifts off your line. Cuts 160 → 150 of 228.
 Swing bot 20.1 → 23.9 m/s on average, one bad start of 35 (9.9 m/s).
 Old test limits changed on purpose (they described the flat swing): v57 whip / jerks, v58 bumps, v59 slowest point, drop, cuts. Computer only, not tested on a headset.
+
+## v61 (2026-12-22): the web in the air is a real rope (switch circleWeb), web curl (switch webSwish)
+- Feedback on v60 (narrated video): circles and cuts do not work, "too sensitive", "like a robot", two webs sink. Notes: docs/VIDEO_ANALYSIS_v61.md.
+- Root cause: about 15 stacked helpers pushed the player in directions the web does not point, and the web switched itself off after half a circle.
+- circleWeb replaces trueWeb's AIR rules only (tether on the ground, cut share and pulls stay). Rule: every web force is along the web. Never add a sideways, lift or turn helper to it; tune the circle* values.
+- circleCatch is the main trade: higher = bigger circles, lower = straighter flight when you hold on too long.
+- circleLift: without it a web could not lift you off the street (short swings touched it 14 times in 40 flights, now 0).
+- Pull needs a faster arm (truePullYank 1.8 → 2.4). Spamming pulls can still send you up at about 18–20 m/s (v60: about 12). Pull work comes later (user).
+- Old tests on v60's rules use tests/pre61.mjs. pre54–pre57 must switch circleWeb off too, or its gravity leaks in.
+- Rollback: circleWeb: false = v60's web. Tag checkpoint-before-v61. Probe tests/v61cases.mjs.

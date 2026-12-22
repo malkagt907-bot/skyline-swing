@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+import { CONFIG as V60 } from './pre61.mjs';   // v61 circleWeb changed these rules on purpose (tests/v61.test.js); v60's web stays as the way back
 import { shape } from './v60cases.mjs';
 import { flyLike } from './v56cases.mjs';
 import { open } from './v57cases.mjs';
@@ -11,8 +12,8 @@ test('v60: swings drop and rise (v59 rose 5 m, only 13 % of the rises were over 
   const a = shape(CONFIG, 40, { hold: [1.5, 3] }), m = JSON.stringify(a);
   assert.ok(a.rise > 10 && a.fall > 5.5 && a.up > 8 && a.bigPct > 55, m);
 });
-test('v60: let go while rising: fast and hardly ever on the street', () => {
-  const r = flyLike(CONFIG, 40, { skill: 0.6 });
+test('v60: let go while rising: fast and hardly ever on the street [v60 web]', () => {
+  const r = flyLike(V60, 40, { skill: 0.6 });
   assert.ok(r.fwd > 19.5 && r.street <= 4, JSON.stringify(r));
 });
 test('v60: past a web it never speeds your fall up beyond gravity, and is no elevator', () => {

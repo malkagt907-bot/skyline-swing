@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { MAX_WRAPS } from '../physics/ropeWrap.js';
 
-const SEG = 12;                       // samples on the free (swinging) part of the rope
+const SEG = 28;                       // samples on the free (swinging) part of the rope
 const MAXP = SEG + 1 + MAX_WRAPS + 1;  // + every wrap corner + the anchor
 const W_THIN = 0.007;                 // v57 (user: "thin, not heavy and fat")
 const W_SLACK = 0.028, W_TIGHT = 0.018; // ribbon width (m)
@@ -47,7 +47,7 @@ export function createWebViews(scene) {
     const drop = new THREE.Line(dropGeo, new THREE.LineBasicMaterial({ color: 0xf0f0f0, transparent: true, opacity: 1 }));
     drop.frustumCulled = false; drop.visible = false;
     scene.add(drop);
-    return { line, splat, reticle, miss, missT: 0, missDir: new THREE.Vector3(),
+    return { line, splat, reticle, miss, age: 0, missT: 0, missDir: new THREE.Vector3(),
       drop, dropT: 1, dropTime: 1, dropA: new THREE.Vector3(), dropH: new THREE.Vector3() };
   };
   const views = [make(), make()];
@@ -75,6 +75,7 @@ export function createWebViews(scene) {
 
       // Rope
       v.line.visible = v.splat.visible = w.active;
+      v.age = w.active ? v.age + dt : 0;
       if (w.active) {
         const ax = w.visualAnchor.x, ay = w.visualAnchor.y, az = w.visualAnchor.z;
         // free part: hand → last wrap corner (or the web spot)
@@ -84,10 +85,16 @@ export function createWebViews(scene) {
         const honest = CONFIG.features?.trueWeb && !CONFIG.v27Mode;   // v57: always a thin straight line
         const sag = honest || w.taut ? 0 : Math.min(4, Math.max(0, w.length - d) * CONFIG.webSag + 0.05 * d * CONFIG.webSag);
         const pts = v.line.userData.pts;
+        // v61 webSwish (user 7:04 "they got like the swish thing … when it's attaching it's keeping things straight"): it flies out
+        // as a curl and pulls straight. Only drawn: the web holds you from the first moment.
+        const S = CONFIG.features?.webSwish && !CONFIG.v27Mode ? CONFIG.featureValues.webSwish : null;
+        const out = S ? Math.min(1, v.age / Math.min(S.swishFlyMax, d / S.swishSpeed)) : 1, curl = S && v.age < S.swishTime ? Math.min(S.swishSize, d * 0.03) * (1 - v.age / S.swishTime) ** 2 : 0;
+        const hl = Math.hypot(dx, dz) || 1, sx = -dz / hl, sz = dx / hl, ux = -dx * dy / hl / d, uy = hl / d, uz = -dz * dy / hl / d;   // sideways / up, across the web
+        v.splat.visible = out >= 1;
         let n = 0;
         for (let k = 0; k <= SEG; k++, n++) {
-          const t = k / SEG;
-          pts[3 * n] = h.x + dx * t; pts[3 * n + 1] = h.y + dy * t - sag * 4 * t * (1 - t); pts[3 * n + 2] = h.z + dz * t;
+          const t = k / SEG * out, a = curl > 0 ? S.swishTurns * 6.283 * t * d / 20 - v.age * S.swishSpin : 0, c = curl > 0 ? curl * Math.min(1, t * d / 2) * (out < 1 ? 1 : Math.min(1, (1 - t) * 6)) : 0, p = Math.sin(a) * c, q = Math.cos(a) * c;
+          pts[3 * n] = h.x + dx * t + sx * p + ux * q; pts[3 * n + 1] = h.y + dy * t - sag * 4 * t * (1 - t) + uy * q; pts[3 * n + 2] = h.z + dz * t + sz * p + uz * q;
         }
         // still part, lying against the buildings: corner → corner → web spot
         for (let k = nw - 2; k >= -1; k--, n++) {

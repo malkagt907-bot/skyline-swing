@@ -8,7 +8,7 @@ import { runFrame } from '../src/physics/step.js';
 import { raycast } from '../src/physics/collision.js';
 const F = 1 / 72, R = Math.PI / 180;
 const rng = (n) => () => { n |= 0; n = n + 0x6D2B79F5 | 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-export function fly(cfg, seed, { T = 14, arms = 1, headKeep = [8, 22], hold = [0.8, 3], gap = [0, 0.7], drift = 3, skill = 0, log = null, opt4 = null } = {}) {
+export function fly(cfg, seed, { T = 14, arms = 1, headKeep = [8, 22], hold = [0.8, 3], gap = [0, 0.7], drift = 3, skill = 0, sense = 0, log = null, opt4 = null, probe = null } = {}) {
   const r = rng(seed), s = start(cfg, { map: 'arena', x: (r() - 0.5) * 8, y: 12 + r() * 14, z: -8 - r() * 60, sp: 8 + r() * 10, vy: -4 + r() * 6 });
   s.rig.velocity.x = (r() - 0.5) * 2 * drift;
   const o = { t: 0, hits: 0, near: 0, slow: 0, street: 0, fwd: 0, sp: 0, y: 0, webs: 0, pulls: 0, side: 0, sideMax: 0, jolt: 0, dead: 0, held: 0, wait: 0, whip: 0, shake: 0, sideG: 0, bodyMax: 0 };
@@ -18,7 +18,8 @@ export function fly(cfg, seed, { T = 14, arms = 1, headKeep = [8, 22], hold = [0
   const plan = () => { side = hand ? 1 : -1; if (r() < 0.12) side = -side; aim = { yaw: side * (10 + r() * 38), pitch: 18 + r() * 34 }; };
   plan();
   for (let t = 0; t < T && s.rig.position.z > -400; t += F) {
-    if (skill) for (let i = 0; i < 2; i++) { const w = s.webs[i], v = s.rig.velocity; if (w.active && t - tShot[i] > 0.4 && w.visualAnchor.z - s.rig.position.z > 0 && v.y > skill * Math.hypot(v.x, v.z)) { until = Math.min(until, t); next = Math.min(next, t + gap[0] + r() * (gap[1] - gap[0])); } }
+    if (skill) for (let i = 0; i < 2; i++) { const w = s.webs[i], v = s.rig.velocity; const dz = w.visualAnchor.z - s.rig.position.z, back = sense && dz > 0 && dz > sense * Math.hypot(w.visualAnchor.x - s.rig.position.x, w.visualAnchor.y - s.rig.position.y - 1, dz);   // sense: lets go when the web is that far behind (cos), as a person does before it pulls back
+      if (w.active && t - tShot[i] > 0.4 && dz > 0 && (back || v.y > skill * Math.hypot(v.x, v.z))) { until = Math.min(until, t); next = Math.min(next, t + gap[0] + r() * (gap[1] - gap[0])); } }
     for (const w of s.webs) if (w.active && t > until) releaseWeb(w, s.rig.velocity, s.cfg, s.rig);
     if (t > next - 0.3) headTo = aim.yaw * 0.6;
     yaw += Math.max(-200 * F, Math.min(200 * F, headTo - yaw)); s.headFwd.x = Math.sin(yaw * R); s.headFwd.z = -Math.cos(yaw * R); s.headFwd.y = 0;
@@ -41,6 +42,10 @@ export function fly(cfg, seed, { T = 14, arms = 1, headKeep = [8, 22], hold = [0
     const w = s.webs.find((q) => q.active), fx = (v.x - pvO.x) / F, fy = (v.y - pvO.y) / F - s.cfg.gravity, fz = (v.z - pvO.z) / F, f = Math.hypot(fx, fy, fz) / 9.8; pvO = { ...v };
     if (w && q.y > 0.5 && !s.wallTouch) { o.held += F; const ten = w.tension / 9.8; if (ten < 0.3) o.dead += F; if (f > 4) { o.whip += F; if (opt4) opt4.push({ ten, f, ground: s.rig.grounded, turn: w.turn, back: w.switchBack, held: w.held, L: w.length, sp: Math.hypot(v.x, v.y, v.z), grab: w.grabbing }); } if (Math.abs(fx) > 15) o.sideG += F; if (pa && Math.hypot(fx - pa.x, fy - pa.y, fz - pa.z) / 9.8 > 1.2) o.shake++; if (waiting) { if (ten < 0.5) wt += F; else { waiting = false; o.wait += wt; } } } else if (waiting && !w) { waiting = false; o.wait += wt; }
     pa = { x: fx, y: fy, z: fz };
+    if (probe && w && t > 0.1 && q.y > 0.5 && !s.wallTouch) {   // v61: how much of what you feel does not come along a web you hold
+      const c = chestOf(s); let best = f * 9.8; for (const k of s.webs) if (k.active) { const p = k.visualAnchor, dx = p.x - c.x, dy = p.y - c.y, dz = p.z - c.z, l = Math.hypot(dx, dy, dz) || 1, al = Math.max(0, (fx * dx + fy * dy + fz * dz) / l); best = Math.min(best, Math.sqrt(Math.max(0, fx * fx + fy * fy + fz * fz - al * al))); }
+      const hs = Math.hypot(v.x, v.z), hh = Math.atan2(v.x, -v.z), dh = o.ph == null ? 0 : Math.abs(Math.atan2(Math.sin(hh - o.ph), Math.cos(hh - o.ph))) / F * 57.3; o.ph = hs > 3 ? hh : null; probe.push({ f: f * 9.8, off: best, turn: dh });
+    }
     if (a > 6) o.jolt++; o.t += F; o.fwd += -v.z * F; o.sp += Math.hypot(v.x, v.y, v.z) * F; o.y += q.y * F; o.side += Math.abs(v.x) * F; if (Math.abs(v.x) > 6) o.sideMax += F;
     if (g < 1.2) o.near += F; if (s.wallTouch) { if (hitT > 0.7) { o.hits++; } hitT = 0; } else hitT += F; if (-v.z < 5) o.slow += F;
     if (q.y < 0.3) { if (!low) o.street++; low = true; } else if (q.y > 3) low = false;

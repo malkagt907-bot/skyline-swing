@@ -1,0 +1,3 @@
+// The live settings WITHOUT the v61 switch (= v60's web in the air).
+import { CONFIG as LIVE } from '../src/config.js';
+export const CONFIG = { ...LIVE, features: { ...LIVE.features, circleWeb: false } };
