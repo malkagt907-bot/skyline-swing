@@ -11,6 +11,7 @@
 // Standing on the ground it stays the tether of trueWeb.js.
 import { len, dot } from './vec.js';
 
+const n = { x: 0, y: 0, z: 0 };   // (reused: nothing is allocated 120 times a second)
 const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 
 /** Shot: the rope goes to the real spot; for a web AHEAD the pull starts eased toward your line (you stay mid-street), a web to the side is a cut. */
@@ -41,9 +42,10 @@ export function applyCircle(web, rig, point, cfg, dt, share = 1) {
   const x = web.anchor.x - point.x, y = web.anchor.y - point.y, z = web.anchor.z - point.z, d = Math.hypot(x, y, z);
   web.tension = 0;
   if (d < 0.5) return;
-  const n = { x: x / d, y: y / d, z: z / d }, sp = len(v), vIn = dot(v, n), s = smooth(web.grabT / cfg.circleRamp);
+  n.x = x / d; n.y = y / d; n.z = z / d;
+  const sp = len(v), vIn = dot(v, n), s = smooth(web.grabT / cfg.circleRamp);
   // 1. It pulls you in, less and less as you get fast or near, and never hauls you up like a lift.
-  const bear = n.y > 0 ? cfg.circleBear * smooth(-v.y / 6) : 0, slow = bear + (1 - bear) * smooth((cfg.circleSpeed - sp) / (cfg.circleSpeed - cfg.circleFull)), up = n.y > 0 ? 1 - n.y * smooth((v.y - cfg.circleUp + 3) / 3) : web.floor ? cfg.trueFloorDown : 1 + n.y;
+  const bear = n.y > 0 ? cfg.circleBear * smooth(-v.y / cfg.circleBearAt) : 0, slow = bear + (1 - bear) * smooth((cfg.circleSpeed - sp) / (cfg.circleSpeed - cfg.circleFull)), up = n.y > 0 ? 1 - n.y * smooth((v.y - cfg.circleUp + 3) / 3) : web.floor ? cfg.trueFloorDown : 1 + n.y;
   let T = cfg.circlePull * share * slow * up * smooth((d - cfg.circleNear) / cfg.circleNear);
   // 2. The rope: tight at the distance you got to, and it winds in slowly while it carries you.
   //    Flying close past the spot it does not follow you all the way in: a circle too small for your speed would whip you round.
@@ -52,6 +54,9 @@ export function applyCircle(web, rig, point, cfg, dt, share = 1) {
   const stretch = d - web.length;
   if (stretch >= 0) {
     if (!web.floor && n.y > 0 && web.length > Math.max(cfg.circleReelTo, least)) web.length -= cfg.circleReel * share * slow * smooth(web.pullT / 20) * dt;
+    // v62: on the way up it winds in faster, like a climber pulling the rope in: a smaller circle, so you get over the top with less speed.
+    const side = 1 - web.ease / cfg.circleMiddle;   // 1 = a cut: you go round the real spot
+    if (!web.floor && (v.y > 0 || side > 0) && web.length > Math.max(cfg.circleWindTo, least)) web.length -= cfg.circleWind * share * Math.max(smooth(v.y / 6), cfg.circleWindCut * side) * smooth(web.pullT / 10) * dt;
     const hold = cfg.circleStiff * stretch - cfg.circleDamp * vIn;
     if (hold > T) T = hold;
     // It holds a circle firmly, but flying straight away from it it gives: it slows you softly instead of yanking you back.

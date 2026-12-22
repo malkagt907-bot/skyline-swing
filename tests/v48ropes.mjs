@@ -17,7 +17,7 @@ export function cases() { const out = [];
   for (const yaw of YAWS) for (const lk of [0, 0.5, 1]) for (const pitch of [30, 50]) for (const sp of [10, 16]) for (const vy of [-6, 0, 5]) for (const before of [2, 10, 18]) for (const offX of [-3, 3]) out.push({ yaw, lk, pitch, sp, vy, before, offX });
   return out; }
 // letGo = degrees turned at which the player lets go (a cut), null = hold all the way
-export function shoot(cfg, c, trace = null, letGo = null) {
+export function shoot(cfg, c, trace = null, letGo = null, T = 1.6) {
   const rig = createRig({ x: c.offX, y: 22, z: 7 + c.before }), world = { grid, groundY: 0 };
   const s = createSimState(rig, [createHand('left', 3), createHand('right', 3)], [createWeb('left'), createWeb('right')], world, cfg);
   s.headLocal.y = cfg.playerEyeHeight;
@@ -33,12 +33,13 @@ export function shoot(cfg, c, trace = null, letGo = null) {
   const w = s.webs[side];
   attachWeb(w, hit.point, ch, s.cfg, 0, s.headLocal.y - cfg.chestOffset, hit.normal, rig.velocity, false, s.headFwd, grid, s);
   const shot = Math.hypot(hit.point.x - ch.x, hit.point.y - ch.y, hit.point.z - ch.z), rope = w.length;
-  let t = 0, held = 0, dead = null, walls = 0, peakG = 0, minY = 1e9, prev = { ...rig.velocity }, wk = -99, k = 0, maxTurn = 0, street = 0;
+  let t = 0, rel = 0, lag = 0, held = 0, dead = null, walls = 0, peakG = 0, minY = 1e9, prev = { ...rig.velocity }, wk = -99, k = 0, maxTurn = 0, street = 0;
   const y0 = rig.position.y;
-  while (t < 1.6) {
+  while (t < T && !(rel > 0 && t > rel + 0.6)) {
     const through = w.loaded; runFrame(s, F); t += F; k++;
     const v = rig.velocity;
-    if (letGo && w.active && Math.abs(wrap(deg(v.x, v.z))) >= letGo) releaseWeb(w, v, s.cfg, rig);
+    if (!lag && Math.abs(wrap(deg(v.x, v.z))) >= 15) lag = t;
+    if (letGo && w.active && Math.abs(wrap(deg(v.x, v.z))) >= letGo) { releaseWeb(w, v, s.cfg, rig); if (T !== 1.6) rel = t; }
     if (w.taut) held += F;
     if (w.spent && dead === null) dead = { t: +t.toFixed(2), why: w.shotBehind && !through ? 'behind' : w.slackT ? 'below' : 'through', turned: Math.round(wrap(deg(v.x, v.z))) };
     if (s.wallTouch || rig.grounded) wk = k; if (s.wallTouch) walls++;
@@ -48,7 +49,7 @@ export function shoot(cfg, c, trace = null, letGo = null) {
     if (trace) trace.push([+t.toFixed(2), +rig.position.x.toFixed(1), +rig.position.y.toFixed(1), +rig.position.z.toFixed(1), +v.x.toFixed(1), +v.y.toFixed(1), +v.z.toFixed(1), w.spent ? 'DEAD' : w.taut ? 'tight' : 'loose', +w.length.toFixed(1)]);
   }
   const v = rig.velocity, hs = Math.hypot(v.x, v.z);
-  return { shot, rope, held: held / 1.6, dead, walls, street, peakG, drop: y0 - rig.position.y, vy: v.y, sp: Math.hypot(hs, v.y), turned: wrap(deg(v.x, v.z)) };
+  return { lag, shot, rope, held: held / T, dead, walls, street, peakG, drop: y0 - rig.position.y, vy: v.y, sp: Math.hypot(hs, v.y), turned: wrap(deg(v.x, v.z)) };
 }
 /** Cuts: web to the side (60° / 90°) near a corner, let go once turned 70°. ok = going 55–125° to that side, no wall, not dropped. */
 export function cuts(cfg) {

@@ -91,19 +91,20 @@ export const CONFIG = {
     webDetails: true,    // v60: visual only: web tail under the hand, puff at the shot, a let-go web falls, wind streaks at speed
   },
   featureValues: {
-    circleWeb: { gravity: -9.81,           // m/s²: the same weight on a web as on your hands (was 13.5 from the shot until you landed)
-      circlePull: 20, circleRamp: 0.25,    // m/s²: the web pulls you in this hard, s to swell to it
-      circleFull: 24, circleSpeed: 30, circleBear: 1,   // m/s: it adds speed fully below / not at all above; falling it still bears this share
+    circleWeb: { gravity: -9.81, airMaxSpeed: 21,          // m/s²: the same weight on a web as on your hands (was 13.5 from the shot until you landed)
+      circlePull: 18, circleRamp: 0.3,    // m/s²: the web pulls you in this hard, s to swell to it
+      circleFull: 15, circleSpeed: 22, circleBear: 1, circleBearAt: 3,   // m/s: it adds speed fully below / not at all above; falling this fast it still bears this share
       circleUp: 6,                         // m/s: it never hauls you up faster than this
       circleNear: 5, circleShortest: 6, circleTurn: 28, circleWide: 22,    // m: the pull fades from 2 × this to this near the spot; the rope never gets shorter than this by itself
       circleReel: 2.5, circleReelTo: 9,    // m/s it winds in while it carries you (a swing gets its speed from that), down to this many m
-      circleStiff: 60, circleDamp: 11,     // how springy: a hard swing (3 g) stretches it about half a metre
+      circleWind: 4, circleWindTo: 7, circleWindCut: 1,   // m/s it winds in while you swing up (easier to get over the top), down to this many m
+      circleStiff: 25, circleDamp: 7,      // how springy: a hard swing (3 g) stretches it more than a metre (v61: half a metre)
       circlePress: 38, circleCatch: 14,    // m/s²: more than this stretches it further instead; flying straight away from it it slows you this hard
       circleRoom: 8, circleLowFrom: 10, circleLowPress: 36, circleLowSlope: 0.4,   // m above the street it swings you through; how hard it may press for that
       circleLift: 6, circleLiftBy: 10, circleLiftMost: 30,   // m above the street: under this it lifts you (fades out by twice that), m/s² upward, at most this hard
       circleSmooth: 0.06,                  // s: every change of the pull is spread over this
       circleMiddle: 1,                     // share of 'beside your line' taken out for a web AHEAD (you stay mid-street)
-      circleLookFrom: 35, circleLookFull: 60, circleLookTime: 0.5,
+      circleLookFrom: 30, circleLookFull: 45, circleLookTime: 0.12,
       truePullYank: 2.4, truePullUpMax: 6.6, webReleaseLift: 3.4 },   // a slow arm does nothing, a fast hard haul pulls (4:33–4:53); up speeds fitted to the lighter gravity (same heights)   // circleLook…: degrees you look toward the web's side = you want to go round it; s to move over
     webSwish: { swishSpeed: 260, swishFlyMax: 0.16, swishTime: 0.45, swishSize: 0.45, swishTurns: 2, swishSpin: 22 },   // m/s, s: it flies out this fast; s until it is straight; m wide; turns per 20 m; rad/s
     webDetails: { tailLength: 0.55, tailBlow: 0.06, puffTime: 0.28, puffSize: 0.11,   // m, how far your speed blows the tail back, s, m

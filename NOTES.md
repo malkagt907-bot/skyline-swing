@@ -1011,3 +1011,10 @@ Old test limits changed on purpose (they described the flat swing): v57 whip / j
 - Pull needs a faster arm (truePullYank 1.8 → 2.4). Spamming pulls can still send you up at about 18–20 m/s (v60: about 12). Pull work comes later (user).
 - Old tests on v60's rules use tests/pre61.mjs. pre54–pre57 must switch circleWeb off too, or its gravity leaks in.
 - Rollback: circleWeb: false = v60's web. Tag checkpoint-before-v61. Probe tests/v61cases.mjs.
+
+## v62 (2026-12-22): slower, stretchier, easier circles and cuts (values of circleWeb, no new switch)
+- Feedback on v61: better, but too fast, speed comes too quickly, cuts not good, circles should be easier, web should stretch more.
+- Changes and numbers: docs/VIDEO_ANALYSIS_v62.md. Probe tests/v62cases.mjs (humanCuts = sloppy cuts, circleNeeds). v61's values: tests/pre62.mjs.
+- circleWind: the rope winds in on the way up and in cuts. It is still a pull along the web only.
+- applyCircle allocates nothing per step any more (possible cause of small hitches; not measured on the Quest).
+- Rollback: put back the values in tests/pre62.mjs. Tag checkpoint-before-v62.
