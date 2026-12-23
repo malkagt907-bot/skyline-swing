@@ -101,7 +101,7 @@ function respawn() {
 // --- Sound (browsers only allow it after a press) ---
 const audio = createAudio();
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => audio.start(), { capture: true });
-const _tens = [0, 0];
+const _tens = [0, 0]; let pullBuzzT = 0;
 renderer.xr.addEventListener('sessionstart', () => { audio.start(); });
 renderer.xr.addEventListener('sessionstart', () => { standEye = 0; respawn(); document.body.classList.add('in-vr'); });
 renderer.xr.addEventListener('sessionend', () => {
@@ -196,7 +196,10 @@ renderer.setAnimationLoop(() => {
   else runFrame(sim, frameDt);
   if (sim.zipEvent >= 0) {   // a web throw happened (pull-back): a firm buzz on the hand(s), the release sound
     for (let i = 0; i < 2; i++) if (sim.zipEvent === 2 || sim.zipEvent === i) xrInput.pulse(hands[i].side, sim.zipKind === 'swing' ? 0.5 : 0.8, sim.zipKind === 'swing' ? 50 : 70);
-    audio.release();
+    if (sim.handPull && sim.handPull.aim360) audio.pull(); else audio.release();
+  }
+  if (sim.handPull && sim.handPull.aim360 && (pullBuzzT -= frameDt) <= 0) {   // v66: you feel the pull in your hand for as long as it carries you
+    pullBuzzT = 0.05; for (const i of sim.handPull.hands) xrInput.pulse(hands[i].side, 0.8, 60);
   }
   if (sim.nextEvent >= 0) {   // v54 webNext: the web you hold shot on to the next building: the old line falls away, a new shot
     const i = sim.nextEvent; webViews.showDrop(i, sim.nextFrom, handWorld[i], sim.cfg.pullDropTime);
@@ -236,7 +239,7 @@ renderer.setAnimationLoop(() => {
   handViews.update(handWorld);
   const eye = { x: rp.x + sim.headLocal.x, y: rp.y + sim.headLocal.y, z: rp.z + sim.headLocal.z };
   webViews.update(frameDt, webs, handWorld, targets, eye);
-  if (details) details.update(frameDt, webs, handWorld, rig.velocity, eye);
+  if (details) details.update(frameDt, webs, handWorld, rig.velocity, eye, sim.handPull ? 1 : 0);
   hud.update(frameDt, physicsMs, renderer.info, inXR, hudExtra);
 
   renderer.render(scene, camera);

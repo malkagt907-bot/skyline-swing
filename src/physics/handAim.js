@@ -20,7 +20,7 @@ export function haulWant(cfg, v, hand, peak, web, look, two, floor, out) {
   let x = hx * h + web.x * cfg.aimPullWeb + look.x * cfg.aimPullLook, y = hy * h + web.y * cfg.aimPullWeb + look.y * cfg.aimPullLook, z = hz * h + web.z * cfg.aimPullWeb + look.z * cfg.aimPullLook;
   if (hy > -0.3) y += cfg.aimPullLift * smooth((hy + 0.3) / 0.3);                       // a little up, unless you haul yourself down
   const n = Math.hypot(x, y, z) || 1; x /= n; y /= n; z /= n;
-  const dv = Math.min(cfg.aimPullMax, cfg.aimPullMin + Math.max(0, peak - cfg.truePullYank) * cfg.aimPullPerYank) * (two ? cfg.aimPullTwo : 1);
+  const dv = Math.min(cfg.aimPullMax, cfg.aimPullMin + Math.max(0, peak - cfg.aimPullYank) * cfg.aimPullPerYank) * (two ? cfg.aimPullTwo : 1);
   let dx = x * dv, dy = y * dv, dz = z * dv;
   // hauling well to the side or back: part of the speed that does not go there is taken off (you turn, you do not drift)
   const hs = Math.hypot(v.x, v.z), hd = Math.hypot(x, z);

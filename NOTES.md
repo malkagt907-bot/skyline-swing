@@ -1050,3 +1050,12 @@ User on v63 and measurements: docs/VIDEO_ANALYSIS_v64.md. Everything in circleWe
 - Tests: the v57 rules "a pull goes toward the web" and the random play with one-frame body turns now run on v64's pull (tests/pre65.mjs). With a body turning at human speed there are no more accidental pulls than in v64. Distance limit of the skim test 100 → 90 m.
 - Open question for the user: hand left = you go right (now). Or left?
 - Not tested on a headset. Tag checkpoint-before-v65.
+
+## v66 (2026-12-23): the pull works with a normal arm, and you feel it
+- User on v65: "I can't even see it or feel it." Causes and numbers: docs/VIDEO_ANALYSIS_v66.md.
+- A pull = the hand goes 8 cm (aimPullReach) at 1.25 m/s (aimPullYank; was 2.4). Letting go of the trigger during the haul still counts (aimPullLate 0.12 s). Pulls straight back or down also when standing (sideways and up: only in the air). Sideways and upward hauls in the air need hardly more speed than straight ones (aimPullSide 0.3 → 0.1): 501 of 504 count.
+- Stronger: aimPullMin 9, PerYank 1.8, Max 14, both hands x1.25, Gain 6, Slow 18, Up 12. Softened over a longer time (aimPullSoft 0.11, aimPullDown 14): about 2.5 g straight back, never over 4.5 g for one hand.
+- You see, hear and feel it: wind streaks at any speed, a rising whoosh (audio.pull), a buzz in the hand for as long as it carries you.
+- Accidental pulls in random play: 21 of 439 webs (v64: 22 of 468).
+- Lesson: always test input with tests/v66cases.mjs (human arm sizes and speeds), not only with ideal arms.
+- Not tested on a headset. Tag checkpoint-before-v66.

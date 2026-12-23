@@ -200,7 +200,7 @@ function startHaul(s, i, back, both) {
   const { rig, webs, cfg } = s, arm = armVelocity(s, s.hands[i]), d = webDir(s, i, _wd1), al = Math.hypot(arm.x, arm.y, arm.z) || 1;
   const from = -(arm.x * d.x + arm.y * d.y + arm.z * d.z) / al;
   // hauled straight back at a web by a roof edge: onto that roof, as before
-  if (from > 0.8 && featureOn(cfg, 'pullRoof') && roofAim(s, webs[i].visualAnchor, both ? webs[1 - i].visualAnchor : webs[i].visualAnchor, webs[i].normal, both)) return false;
+  if (webs[i].active && from > 0.8 && featureOn(cfg, 'pullRoof') && roofAim(s, webs[i].visualAnchor, both ? webs[1 - i].visualAnchor : webs[i].visualAnchor, webs[i].normal, both)) return false;
   const was = s.handPull && s.handPull.aim360 ? s.handPull : null;
   const p = s.handPull = { aim360: true, hands: both ? [i, 1 - i] : [i], hand: { x: arm.x * 0.03, y: arm.y * 0.03, z: arm.z * 0.03 }, v0: { ...rig.velocity }, peak: back, want: v3(), mid: v3(), given: v3(), t: 0, over: false };
   for (const k of p.hands) webs[k].pullReady = false;
@@ -214,8 +214,7 @@ function startHaul(s, i, back, both) {
 const _wm = v3();
 function aimHaul(s, p) {
   const { cfg, webs, rig } = s; set(_wm, 0, 0, 0); let n = 0, fl = 0, drop = 0, lx = 0, lz = 0;
-  for (const k of p.hands) { if (!webs[k].active) continue; const d = webDir(s, k, _wd1), a = webs[k].visualAnchor; _wm.x += d.x; _wm.y += d.y; _wm.z += d.z; n++; if (webs[k].floor) { fl++; drop += rig.position.y - a.y; lx += a.x - _chest.x; lz += a.z - _chest.z; } }
-  if (!n) return;                                                    // (let go meanwhile: what was asked for stays)
+  for (const k of p.hands) { const d = webDir(s, k, _wd1), a = webs[k].visualAnchor; _wm.x += d.x; _wm.y += d.y; _wm.z += d.z; n++; if (webs[k].floor) { fl++; drop += rig.position.y - a.y; lx += a.x - _chest.x; lz += a.z - _chest.z; } }
   const l = Math.hypot(_wm.x, _wm.y, _wm.z) || 1; _wm.x /= l; _wm.y /= l; _wm.z /= l;
   haulWant(cfg, p.v0, p.hand, p.peak, _wm, s.headFwd, p.hands.length > 1, fl === n ? { drop: drop / n, level: Math.hypot(lx, lz) / n } : null, p.want);
 }
@@ -224,10 +223,10 @@ function followHaul(s, dt) {
   const p = s.handPull, { cfg, webs } = s; if (!p || !p.aim360 || p.over) return;
   let going = false;
   for (let k = 0; k < 2; k++) {
-    const w = webs[k], h = s.hands[k]; if (!w.active || !h.connected) continue;
-    const arm = armVelocity(s, h), e = haulSpeed(cfg, arm, webDir(s, k, _wd1)), mine = p.hands.includes(k);
-    if (!mine) { if (p.t < 0.12 && e >= cfg.truePullYank * 0.7 && w.pullReady) { p.hands.push(k); w.pullReady = false; } else continue; }
-    if (e < cfg.truePullYank * 0.5) continue;
+    const w = webs[k], h = s.hands[k], mine = p.hands.includes(k); if (!h.connected || (!w.active && !mine)) continue;   // v66: letting go in the middle of the haul does not cut it short
+    const arm = armVelocity(s, h), e = haulSpeed(cfg, arm, webDir(s, k, _wd1));
+    if (!mine) { if (p.t < 0.12 && e >= cfg.aimPullYank * 0.7 && w.pullReady) { p.hands.push(k); w.pullReady = false; } else continue; }
+    if (e < cfg.aimPullYank * 0.5) continue;
     going = true; p.peak = Math.max(p.peak, e); p.hand.x += arm.x * dt; p.hand.y += arm.y * dt; p.hand.z += arm.z * dt;
   }
   if (going) aimHaul(s, p);
@@ -1006,10 +1005,12 @@ export function runFrame(s, frameDt) {
     const backs = [0, 0];
     // v31 pullHand: a lighter pull-back counts (pullHandYankMin); v27: zipYankMin
     const trueOn = featureOn(cfg, 'trueWeb'), circleOn = trueOn && featureOn(cfg, 'circleWeb');
-    const yMin = trueOn ? cfg.truePullYank : featureOn(cfg, 'pullHand') ? cfg.pullHandYankMin : cfg.zipYankMin;
+    const aimOn = trueOn && circleOn && featureOn(cfg, 'pullAim360'), yMin = aimOn ? cfg.aimPullYank : trueOn ? cfg.truePullYank : featureOn(cfg, 'pullHand') ? cfg.pullHandYankMin : cfg.zipYankMin;
+    const late = (w) => aimOn && w.haulD > 0 && w.goneT < cfg.aimPullLate;
     for (let i = 0; i < s.webs.length; i++) {
       const w = s.webs[i], h = s.hands[i];
-      if (!w.active) continue;
+      // v66: the trigger let go while the arm is already hauling: the haul still counts (people let go IN the pull)
+      if (w.active) w.goneT = 0; else { w.goneT = (w.goneT || 0) + frameDt; if (!late(w)) { w.haulD = 0; continue; } }
       w.age = (w.age || 0) + frameDt;
       // v63: where you look counts from the first frame (it waited for the arm's zipArmDelay: part of the lag of a cut)
       if (circleOn) { w.lookX = s.headFwd.x; w.lookZ = s.headFwd.z; if (w.ease > 0) w.open = sideOpen(w, _chest, s.rig.velocity, s.world.grid, cfg, s.headFwd); }
@@ -1023,7 +1024,8 @@ export function runFrame(s, frameDt) {
       if (arm && aimPullOn(s)) { const q = h.tracker.velocity; backs[i] = Math.min(haulSpeed(cfg, arm, webDir(s, i, _wd1)), Math.hypot(q.x, q.y, q.z)); }   // v65: a haul any way
       if (trueOn) { w.lookX = s.headFwd.x; w.lookZ = s.headFwd.z; w.drawV = Math.max(0, backs[i]); }
       if (trueOn) {   // v57: one haul = one pull (the hand must come to rest first); only hauling back counts
-        if (backs[i] < cfg.truePullYank * 0.5) w.pullReady = true;
+        if (backs[i] < yMin * 0.5) { w.pullReady = true; w.haulD = 0; } else w.haulD = (w.haulD || 0) + backs[i] * frameDt;
+        if (aimOn && w.haulD < cfg.aimPullReach) backs[i] = Math.min(backs[i], yMin * 0.99);   // v66: the hand must really travel (a twitch is no haul), then an easy arm is enough
         if (!w.pullReady || (s.handPull && !(s.handPull.aim360 && s.handPull.over))) backs[i] = 0;   // (v65: a haul that is only fading out makes room for the next)
       } else if (featureOn(cfg, 'pullSteer') && steerable(s, [i])) {
         const hv = h.tracker.velocity, hs = Math.min(Math.hypot(hv.x, hv.y, hv.z), arm ? Math.hypot(arm.x, arm.y, arm.z) : Infinity);
@@ -1037,11 +1039,11 @@ export function runFrame(s, frameDt) {
       const i = s.zipPending, o = 1 - i;
       s.zipPendingBack = Math.max(s.zipPendingBack, backs[i]);
       s.zipPendingT -= frameDt;
-      if (!s.webs[i].active) s.zipPending = -1;                       // let go meanwhile: no throw
+      if (!s.webs[i].active && !late(s.webs[i])) s.zipPending = -1;                       // let go meanwhile: no throw
       else {
-        if (s.webs[o].active && backs[o] >= yMin) s.zipPendingBoth = true;
+        if ((s.webs[o].active || late(s.webs[o])) && backs[o] >= yMin) s.zipPendingBoth = true;
         if (s.zipPendingBoth) s.zipPendingBack = Math.max(s.zipPendingBack, backs[o]);
-        if (s.zipPendingT <= 0) { doPullBack(s, i, s.zipPendingBack, s.zipPendingBoth && s.webs[o].active); s.zipPending = -1; }
+        if (s.zipPendingT <= 0) { doPullBack(s, i, s.zipPendingBack, s.zipPendingBoth && (s.webs[o].active || late(s.webs[o]))); s.zipPending = -1; }
       }
     } else {
       const a = backs[0] >= yMin, b = backs[1] >= yMin;

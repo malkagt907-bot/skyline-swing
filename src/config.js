@@ -117,11 +117,12 @@ export const CONFIG = {
       circleLookFrom: 30, circleLookFull: 45, circleLookTime: 0.12,
       truePullYank: 2.4, truePullUpMax: 6.6, webReleaseLift: 3.4 },   // a slow arm does nothing, a fast hard haul pulls (4:33–4:53); up speeds fitted to the lighter gravity (same heights)   // circleLook…: degrees you look toward the web's side = you want to go round it; s to move over
     pullAim360: { aimPullWeb: 0.25, aimPullLook: 0.1, aimPullLift: 0.12,   // share of the web's / your eyes' direction (the rest = opposite your hand); a little up
-      aimPullSide: 0.3,                  // a haul across the web must be this much faster than one straight back
-      aimPullMin: 6.5, aimPullPerYank: 1.6, aimPullMax: 11, aimPullTwo: 1.2,   // m/s: small haul … hard haul, both hands ×
-      aimPullTime: 0.28, aimPullSoft: 0.075,   // s: the hand is followed this long; how softly it swells and fades (each of two steps)
-      aimPullTurn: 0.3, aimPullCatch: 14, aimPullCarry: 5, aimPullUp: 9, aimPullDown: 18,   // share of your other speed taken off; m/s: of a fall it stops; never faster up / down
-      aimPullGain: 3, aimPullSlow: 15, aimPullSkim: 14, aimPullPay: 0.5 },   // m/s it may add at speed; it brings you up to this when slow; m above a floor web: skim over it
+      aimPullSide: 0.1,                  // a haul across the web must be this much faster than one straight back
+      aimPullYank: 1.25, aimPullReach: 0.08, aimPullLate: 0.12,   // v66: m/s and m: an easy arm movement of about 30 cm is a pull (needed 2.4 m/s: half of all real hauls did nothing)
+      aimPullMin: 9, aimPullPerYank: 1.8, aimPullMax: 14, aimPullTwo: 1.25,   // m/s: small haul … hard haul, both hands ×
+      aimPullTime: 0.3, aimPullSoft: 0.11,   // s: the hand is followed this long; how softly it swells and fades (each of two steps)
+      aimPullTurn: 0.3, aimPullCatch: 14, aimPullCarry: 5, aimPullUp: 12, aimPullDown: 14,   // share of your other speed taken off; m/s: of a fall it stops; never faster up / down
+      aimPullGain: 6, aimPullSlow: 18, aimPullSkim: 14, aimPullPay: 0.5 },   // m/s it may add at speed; it brings you up to this when slow; m above a floor web: skim over it
     webSwish: { swishSpeed: 260, swishFlyMax: 0.16, swishTime: 0.45, swishSize: 0.45, swishTurns: 2, swishSpin: 22 },   // m/s, s: it flies out this fast; s until it is straight; m wide; turns per 20 m; rad/s
     webShow: { showTip: 0.35, showSpin: 16, showNet: 1, showNetMax: 2.4, showSlap: 0.22, showStrands: 0.6, showWide: 0.9, showTwist: 1.6, showPulse: 0.22, showFade: 0.8 },   // m (net at the tip, on the wall: at least / most), rad/s, s (slap, strands, pulse, fade), m wide, turns per 20 m
     webDetails: { tailLength: 0.55, tailBlow: 0.06, puffTime: 0.28, puffSize: 0.11,   // m, how far your speed blows the tail back, s, m

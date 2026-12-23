@@ -37,7 +37,9 @@ export function createWebDetails(scene, cfg) {
     const p = puffs[i]; p.userData.t = 0; p.position.set(hand.x, hand.y, hand.z);
   }
 
-  function update(dt, webs, hands, vel, eye) {
+  let surge = 0;
+  function update(dt, webs, hands, vel, eye, pull = 0) {
+    surge = Math.max(pull, surge - dt / 0.35);   // v66: a pull shows at any speed: wind streaks rush past for as long as it carries you
     const sp = Math.hypot(vel.x, vel.y, vel.z);
     // tails: hang down, blown back by your speed, following a little late
     const a = tails.geometry.attributes.position.array; let any = false;
@@ -60,8 +62,8 @@ export function createWebDetails(scene, cfg) {
     }
 
     // wind streaks: they stand still in the air, you fly past them
-    const s = Math.max(0, Math.min(1, (sp - cfg.streakFrom) / (cfg.streakFull - cfg.streakFrom)));
-    streaks.visible = s > 0.02;
+    const s = Math.max(surge, Math.min(1, (sp - cfg.streakFrom) / (cfg.streakFull - cfg.streakFrom)));
+    streaks.visible = s > 0.02 && sp > 1;   // (standing still there is no direction to draw them in)
     if (streaks.visible) {
       streaks.material.opacity = s * cfg.streakOpacity;
       dir.set(vel.x, vel.y, vel.z).divideScalar(sp);

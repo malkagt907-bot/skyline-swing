@@ -71,6 +71,8 @@ export function createAudio() {
   const attach = () => { thud(140, 0.12, 0.5); sweep(1500, 500, 0.06, 0.2, 1); };
   const release = () => sweep(900, 2600, 0.12, 0.18, 1.5);
 
+  const pull = () => { sweep(260, 1500, 0.45, 0.9, 1); thud(90, 0.18, 0.5); };   // v66: a haul: a rising whoosh you cannot miss
+
   /**
    * Per frame. speed = your speed (m/s). tensions[i] = how hard web i pulls on you (m/s², 0 = slack or
    * no web).
@@ -90,5 +92,5 @@ export function createAudio() {
     }
   }
 
-  return { start, update, shoot, miss, attach, release };
+  return { start, update, shoot, miss, attach, release, pull };
 }

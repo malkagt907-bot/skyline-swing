@@ -15,12 +15,12 @@ test('your hand decides, wherever the web sits: down = up, up = down, left = rig
     assert.ok(r.down.up > 6 && r.up.up < -4 && r.left.right > 3.5 && r.right.right < -3 && r.back.ahead > 0.8 && r['down back'].up > 6, m);
   }
 });
-test('soft, and hardly any speed for free: no kick over 4 g, at most a few m/s more', () => {
-  for (const o of Object.values(WEBS)) for (const hand of Object.values(HANDS)) { const r = haulTest(CONFIG, { hand, ...o }); assert.ok(r.g < 4.2 && r.now - r.was < 4, J(r)); }
+test('soft, and hardly any speed for free: no kick over 4.5 g, a felt push but no rocket (v66: up to about 6 m/s)', () => {
+  for (const o of Object.values(WEBS)) for (const hand of Object.values(HANDS)) { const r = haulTest(CONFIG, { hand, ...o }); assert.ok(r.g < 4.5 && r.now - r.was < 6.5, J(r)); }
   const a = haulTest(CONFIG, { hand: HANDS.back }), b = haulTest(V64, { hand: HANDS.back }); assert.ok(a.g < b.g * 0.6, J({ a, b }));
 });
 test('a slow hand does nothing, and reaching out to shoot is never a haul', () => {
-  for (const hand of Object.values(HANDS)) assert.equal(haulTest(CONFIG, { hand, speed: 1.6, N: 30 }).pulls, 0);
+  for (const hand of Object.values(HANDS)) assert.equal(haulTest(CONFIG, { hand, speed: 1, N: 40 }).pulls, 0);
   assert.equal(haulSpeed({ aimPullSide: 0.3 }, { x: 0, y: 0, z: -6 }, { x: 0, y: 0, z: -1 }), 0);
 });
 test('over the roofs: a haul down and back about every 2 s keeps you up there (v64: down on the street)', async () => {
