@@ -44,7 +44,7 @@ test('v61 (1:08): two webs, one each side: you get speed and height instead of s
   for (const sp of [4, 14]) for (const pitch of [20, 45]) {
     const s = start(CONFIG, { map: 'arena', x: 0, y: 14, z: -20, sp }); assert.ok(shootWeb(s, 0, -25, pitch) && shootWeb(s, 1, 25, pitch)); let fast = 0, low = 99, side = 0;
     for (let k = 0; k < 108; k++) { runFrame(s, F); fast = Math.max(fast, -s.rig.velocity.z); low = Math.min(low, s.rig.position.y); side = Math.max(side, Math.abs(s.rig.position.x)); }
-    assert.ok(fast > (sp < 10 ? 11 : 16) && low > 11.5 && side < 1, J({ sp, pitch, fast, low, side }));   // v64: from a slow start speed is earned (was 16)
+    assert.ok(fast > (sp < 10 ? 8.5 : 16) && low > 11.5 && side < 1, J({ sp, pitch, fast, low, side }));   // v64, v71: from a slow start speed is earned (was 16, then 11)
   }
 });
 test('v61 cuts: more corners than v60, left = right, no walls', () => {

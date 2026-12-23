@@ -1,0 +1,3 @@
+// The live settings as in v70 (before v71 armTrue, earnSpeed, turnSoft).
+import { CONFIG as LIVE } from '../src/config.js';
+export const CONFIG = { ...LIVE, features: { ...LIVE.features, armTrue: false, earnSpeed: false, turnSoft: false, webToon: false, windFlow: false } };

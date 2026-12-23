@@ -22,7 +22,7 @@ test('only holding a web you look back at turns you round sooner, still soft', (
 });
 test('looking ahead, a web behind you does not get the harder hold or the turn', () => {
   const fly = (cfg) => { const { s } = open(cfg, { yaw: 180, pitch: 10, dist: 30, sp: 18, y: 60, hands: [1] }); for (let k = 0; k < 40; k++) runFrame(s, F); return s.rig.velocity.z; };
-  assert.ok(Math.abs(fly(CONFIG) - fly(V68)) < 0.01);
+  assert.ok(Math.abs(fly(CONFIG) - fly({ ...CONFIG, features: { ...CONFIG.features, turnBack: false } })) < 0.01);   // (v71: only this switch off, so later changes do not count)
 });
 // (v70 made pulls softer and small arms count later on purpose: this guards the v69 values, tests/v70.test.js the new ones)
 test('a normal pull is not later than in v68 and presses less', () => {

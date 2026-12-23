@@ -22,6 +22,8 @@ import { BUILD } from './version.js';
 import { modeLabel } from './physics/features.js';
 import { createDesktopMode } from './debug/desktopMode.js';
 import { createAudio } from './audio.js';
+import { createWind } from './render/wind.js';
+import { freshHead, frameSeconds } from './xrFrame.js';
 
 // --- Renderer ---
 const renderer = new THREE.WebGLRenderer({ antialias: CONFIG.antialias, powerPreference: 'high-performance' });
@@ -69,7 +71,8 @@ const xrInput = setupXR(renderer, rigGroup, handsBySide, {
 });
 const handViews = createHandViews(scene, rigGroup, hands);
 const webViews = createWebViews(scene);
-const details = featureOn(CONFIG, 'webDetails') ? createWebDetails(scene, CONFIG.featureValues.webDetails) : null;   // v60
+const details = featureOn(CONFIG, 'webDetails') ? createWebDetails(scene, CONFIG.featureValues.webDetails, featureOn(CONFIG, 'webToon') ? CONFIG.featureValues.webToon : null, featureOn(CONFIG, 'windFlow')) : null;   // v60
+const wind = featureOn(CONFIG, 'windFlow') ? createWind(scene, CONFIG.featureValues.windFlow) : null;   // v71
 const desktop = createDesktopMode(renderer.domElement, camera, rig, hands);
 
 // Gorilla body = torso only (no legs): the tracking space is lowered by bodyLower so your hands,
@@ -160,9 +163,11 @@ function updateWebs(frameDt) {
 const clock = new THREE.Clock();
 const _headFwd = new THREE.Vector3();
 
-renderer.setAnimationLoop(() => {
-  const frameDt = Math.min(clock.getDelta(), 0.1);
-  const inXR = renderer.xr.isPresenting;
+const _xrTime = { last: 0 };
+renderer.setAnimationLoop((time, frame) => {
+  const inXR = renderer.xr.isPresenting, measured = Math.min(clock.getDelta(), 0.1), fresh = featureOn(CONFIG, 'armTrue');
+  const frameDt = inXR && fresh ? frameSeconds(_xrTime, frame, time, measured) : (_xrTime.last = 0, measured);
+  if (inXR && fresh) freshHead(frame, renderer.xr.getReferenceSpace(), camera);   // v71: hands and head of the same moment
 
   // 1) Input → shared hand state
   let actions = { respawn: false, toggleHud: false };
@@ -240,10 +245,11 @@ renderer.setAnimationLoop(() => {
   const eye = { x: rp.x + sim.headLocal.x, y: rp.y + sim.headLocal.y, z: rp.z + sim.headLocal.z };
   webViews.update(frameDt, webs, handWorld, targets, eye);
   if (details) details.update(frameDt, webs, handWorld, rig.velocity, eye, sim.handPull && !sim.handPull.quiet ? 1 : 0);
+  if (wind) wind.update(frameDt, rig.velocity, eye, sim.handPull && !sim.handPull.quiet ? 1 : 0);
   hud.update(frameDt, physicsMs, renderer.info, inXR, hudExtra);
 
   renderer.render(scene, camera);
 });
 
 // Debug handle for the browser console (e.g. window.game.rig.position)
-window.game = { CONFIG, rig, hands, webs, world, renderer, scene, sim, desktop, details };
+window.game = { CONFIG, rig, hands, webs, world, renderer, scene, sim, desktop, details, wind, camera };

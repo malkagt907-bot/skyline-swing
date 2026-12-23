@@ -14,6 +14,7 @@ import { raycast } from './collision.js';
 import { featureOn, effectiveConfig, gorillaConfig } from './features.js';
 import { truePull, middleAccel } from './trueWeb.js';
 import { haulSpeed, haulWant, haulStep, haulShare } from './handAim.js';
+import { createMomentum, momentumStep } from './momentum.js';
 import { sideOpen } from './circleWeb.js';
 import { placePivot, clampSwingLength, slackWeb, releaseWeb, carryOn, nextWeb, turnMeant } from './web.js';
 
@@ -183,11 +184,23 @@ function bodyMotion(s, dt) {
   const e = b.q.length >= s.hands[0].tracker.frames ? b.q.shift() : {};
   e.w = d / dt; e.x = (h.x - b.x) / dt; e.y = (h.y - b.y) / dt; e.z = (h.z - b.z) / dt; b.q.push(e);
   b.yaw = yaw; b.x = h.x; b.y = h.y; b.z = h.z; b.w = b.vx = b.vy = b.vz = 0;
+  if (s.cfg.aimPullFrames && featureOn(s.cfg, 'circleWeb')) for (let i = 0; i < 2; i++) {   // v71 armTrue: the hand as your body sees it (turned back by your own turn), so turning round is never an arm movement
+    const g = s.hands[i], a = (b.arms || (b.arms = [{ n: 0, q: [] }, { n: 0, q: [] }]))[i], y = yaw == null ? a.y || 0 : yaw, c = Math.cos(y), n = Math.sin(y), x = g.gripPos.x - h.x, z = g.gripPos.z - h.z, r = x * c + z * n, f = x * n - z * c, u = g.gripPos.y - h.y;
+    if (!g.connected) { a.n = 0; a.q.length = 0; continue; }
+    if (a.n) { const o = a.q.length >= s.cfg.aimPullFrames ? a.q.shift() : {}; o.r = (r - a.r) / dt; o.f = (f - a.f) / dt; o.u = (u - a.u) / dt; a.q.push(o); }
+    a.n = 1; a.r = r; a.f = f; a.u = u; a.y = y;
+  }
   for (const k of b.q) { b.w += k.w / b.q.length; b.vx += k.x / b.q.length; b.vy += k.y / b.q.length; b.vz += k.z / b.q.length; }
 }
 /** The hand's velocity without what turning / moving your body gives it (what your arm itself does). */
 const _arm = v3();
 function armVelocity(s, hand) {
+  if (s.cfg.aimPullFrames && s.body.arms) {
+    const a = s.body.arms[hand === s.hands[1] ? 1 : 0], c = Math.cos(a.y || 0), n = Math.sin(a.y || 0), m = a.q.length || 1; let r = 0, f = 0, u = 0;
+    for (const o of a.q) { r += o.r / m; f += o.f / m; u += o.u / m; }
+    const l = Math.hypot(r, f, u), k = l > s.cfg.handVelocityCap ? s.cfg.handVelocityCap / l : 1;
+    return set(_arm, (r * c + f * n) * k, u * k, (r * n - f * c) * k);
+  }
   const b = s.body, v = hand.tracker.velocity, rx = hand.gripPos.x - s.headLocal.x, rz = hand.gripPos.z - s.headLocal.z;
   return set(_arm, v.x - b.vx + b.w * rz, v.y - b.vy, v.z - b.vz - b.w * rx);
 }
@@ -934,11 +947,13 @@ function doZip(s, i, back, both) {
 
 /** v49: forget every push in progress (respawn): a pull, throw, jump or climb no longer carries on at the spawn. */
 export function resetMotion(s) {
+  s.momentum = null; s.body = null;
   s.zip = s.swingPull = s.handPull = s.pullTurn = s.climbOver = s.zipArrive = s.roofPull = null; set(s.easeBuf, 0, 0, 0); s.easeA = 0;
   s.zipPending = -1; s.zipGhostT = 0; s.webMode = false; s.ppk[0] = s.ppk[1] = 0;
   s.rig.boostLeft = 0; s.rig.liftLeft = 0; s.rig.webPulling = false;
 }
 
+const _on = [false, false], set2 = (w) => { _on[0] = w[0].active; _on[1] = w[1].active; return _on; };
 export function physicsStep(s, dt) {
   const { rig, hands, webs, world, cfg } = s;
   // Floor friction (and the heavier falling gravity) are off while a web holds or pulls you.
@@ -980,6 +995,7 @@ export function physicsStep(s, dt) {
     if (s.zipArrive.t <= 0) s.zipArrive = null;
     else brakeIntoWall(rig, _chest, s.zipArrive.wx, s.zipArrive.wz, cfg.zipWallTouchSpeed, cfg.swingWallMargin, cfg.zipWallBrake, world.grid, dt);
   }
+  if (featureOn(cfg, 'earnSpeed') && featureOn(cfg, 'circleWeb') && s.webMode) momentumStep(s.momentum || (s.momentum = createMomentum()), rig.velocity, set2(webs), rig.grounded, !!s.handPull, cfg, dt); else if (s.momentum) s.momentum = null;   // v71
   book(s, 'pull');
   // release boost (webReleaseBoost), spread evenly over webReleaseBoostTime along your travel
   if (rig.boostLeft > 0) {

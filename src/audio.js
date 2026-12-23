@@ -82,8 +82,10 @@ export function createAudio() {
     master.gain.value = CONFIG.audioVolume;
     const t = ctx.currentTime;
     const w = Math.min(1, Math.max(0, (speed - 3) / 25));
-    windGain.gain.setTargetAtTime(0.35 * w * w, t, 0.1);
-    windFilter.frequency.setTargetAtTime(250 + 1500 * w, t, 0.1);
+    // v71 windFlow: it starts softly at a jog, rises steadily with your speed and flutters in gusts, faster the faster you are
+    const flow = CONFIG.features?.windFlow && !CONFIG.v27Mode, gust = flow ? 1 + 0.22 * Math.sin(t * (3 + 5 * w)) * Math.sin(t * 1.7) + 0.1 * Math.sin(t * 13) * w : 1;
+    windGain.gain.setTargetAtTime(flow ? 0.5 * w ** 1.5 * gust : 0.35 * w * w, t, 0.1);
+    windFilter.frequency.setTargetAtTime((250 + (flow ? 1900 : 1500) * w) * (flow ? 0.9 + 0.1 * gust : 1), t, 0.1);
     for (let i = 0; i < 2; i++) {
       // just hanging (the rope holding your weight, ~14 m/s² with swing gravity) stays silent; pulls and catches sing
       const k = Math.min(1, Math.max(0, (tensions[i] - 16) / 44));

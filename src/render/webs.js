@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { MAX_WRAPS } from '../physics/ropeWrap.js';
 import { createWebShot } from './webShot.js';
+import { webMaterial, webStrip, layStrip, NET_LIFT } from './webLook.js';
 
 const SEG = 28;                       // samples on the free (swinging) part of the rope
 const MAXP = SEG + 1 + MAX_WRAPS + 1;  // + every wrap corner + the anchor
@@ -17,16 +18,17 @@ const MISS_TIME = 0.18;
 const DROP_SEG = 10;                  // v30: points on a let-go (falling) web
 
 export function createWebViews(scene) {
+  const toon = CONFIG.features?.webToon && !CONFIG.v27Mode ? CONFIG.featureValues.webToon : null;   // v71: round, braided, shaded webs
   const make = () => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAXP * 2 * 3), 3));
     const idx = [];
     for (let k = 0; k < MAXP - 1; k++) { const a = 2 * k; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     geo.setIndex(idx);
-    const line = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xf0f0f0, side: THREE.DoubleSide }));
+    const line = toon ? webStrip(scene, MAXP, webMaterial(toon, toon.toonPitch)) : new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xf0f0f0, side: THREE.DoubleSide }));
     line.frustumCulled = false; line.visible = false;
     line.userData.pts = new Float32Array(MAXP * 3);
-    scene.add(line);
+    if (!toon) scene.add(line);
 
     const splat = new THREE.Mesh(new THREE.IcosahedronGeometry(0.18, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }));
     splat.visible = false;
@@ -38,9 +40,9 @@ export function createWebViews(scene) {
 
     const missGeo = new THREE.BufferGeometry();
     missGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
-    const miss = new THREE.Line(missGeo, new THREE.LineBasicMaterial({ color: 0xbbbbbb }));
+    const miss = toon ? webStrip(scene, 2, webMaterial(toon)) : new THREE.Line(missGeo, new THREE.LineBasicMaterial({ color: 0xbbbbbb }));
     miss.frustumCulled = false; miss.visible = false;
-    scene.add(miss);
+    if (!toon) scene.add(miss);
 
     // v30: a web let go by a pull falls away and fades (its stuck end stays, the free end drops)
     const dropGeo = new THREE.BufferGeometry();
@@ -49,16 +51,16 @@ export function createWebViews(scene) {
     drop.frustumCulled = false; drop.visible = false;
     scene.add(drop);
     // v68 pullSharp: the web that comes off your hand in a pull: the same ribbon, it whips loose toward the wall, thins and fades
-    const off = new THREE.Mesh(geo.clone(), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
+    const off = toon ? webStrip(scene, MAXP, webMaterial(toon, toon.toonPitch)) : new THREE.Mesh(geo.clone(), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
     off.frustumCulled = false; off.visible = false; off.userData.pts = new Float32Array(MAXP * 3);
-    scene.add(off);
+    if (!toon) scene.add(off);
     return { off, offT: 1, offTime: 1, line, splat, reticle, miss, age: 0, missT: 0, missDir: new THREE.Vector3(),
       drop, dropT: 1, dropTime: 1, dropA: new THREE.Vector3(), dropH: new THREE.Vector3() };
   };
   const views = [make(), make()];
   // v64 webShow: net, strands and pulse (webShot.js)
   const S0 = CONFIG.featureValues.webSwish;
-  const show = CONFIG.features?.webShow && CONFIG.features?.webSwish && !CONFIG.v27Mode ? createWebShot(scene, { ...CONFIG.featureValues.webShow, showFly: (d) => Math.min(S0.swishFlyMax, d / S0.swishSpeed) }) : null;
+  const show = CONFIG.features?.webShow && CONFIG.features?.webSwish && !CONFIG.v27Mode ? createWebShot(scene, { ...CONFIG.featureValues.webShow, showFly: (d) => Math.min(S0.swishFlyMax, d / S0.swishSpeed) }, toon) : null;
 
   /** v30: the web of hand i was let go by a pull: it falls from `hand` and fades over `time` s. */
   function showDrop(i, anchor, hand, time = 0.7) {
@@ -105,7 +107,7 @@ export function createWebViews(scene) {
         const out = S ? Math.min(1, v.age / Math.min(S.swishFlyMax, d / S.swishSpeed)) : 1, curl = S && v.age < S.swishTime ? Math.min(S.swishSize, d * 0.03) * (1 - v.age / S.swishTime) ** 2 : 0;
         const hl = Math.hypot(dx, dz) || 1, sx = -dz / hl, sz = dx / hl, ux = -dx * dy / hl / d, uy = hl / d, uz = -dz * dy / hl / d;   // sideways / up, across the web
         v.splat.visible = out >= 1 && !show;
-        if (show) show.held(i, w, h, dx, dy, dz, d, v.age, out, Math.hypot(ax - eye.x, ay - eye.y, az - eye.z));
+        if (show) show.held(i, w, h, dx, dy, dz, d, v.age, out, Math.hypot(ax - eye.x, ay - eye.y, az - eye.z), eye);
         let n = 0;
         for (let k = 0; k <= SEG; k++, n++) {
           const t = k / SEG * out, a = curl > 0 ? S.swishTurns * 6.283 * t * d / 20 - v.age * S.swishSpin : 0, c = curl > 0 ? curl * Math.min(1, t * d / 2) * (out < 1 ? 1 : Math.min(1, (1 - t) * 6)) : 0, p = Math.sin(a) * c, q = Math.cos(a) * c;
@@ -116,9 +118,13 @@ export function createWebViews(scene) {
           const q = k >= 0 ? w.wraps[k].p : w.visualAnchor;
           pts[3 * n] = q.x; pts[3 * n + 1] = q.y; pts[3 * n + 2] = q.z;
         }
+        if (toon && show && show.views[i].stuck) {   // v71: the web ends in the knot of the star, not behind it
+          const s = show.views[i].size * NET_LIFT + 0.04, m = nw ? n - 1 : 0;
+          for (let k = m; k < n; k++) { const f = nw ? s : s * (k / (n - 1)) ** 2; pts[3 * k] += w.normal.x * f; pts[3 * k + 1] += w.normal.y * f; pts[3 * k + 2] += w.normal.z * f; }
+        }
         const tight = w.taut ? 1 : 0;
         ribbon(v.line, pts, n, eye, honest ? W_THIN : W_SLACK + (W_TIGHT - W_SLACK) * tight, show ? show.pulseAt(v.age, d) : -1);
-        v.line.material.color.copy(C_SLACK).lerp(C_TIGHT, tight);
+        if (!toon) v.line.material.color.copy(C_SLACK).lerp(C_TIGHT, tight);
         v.splat.position.set(ax, ay, az);
       } else if (show) show.free(i, dt);
 
@@ -137,8 +143,8 @@ export function createWebViews(scene) {
         const f = Math.max(0, v.missT / MISS_TIME);
         const L = CONFIG.webMaxRange * 0.5 * Math.sin(f * Math.PI);
         const p = v.miss.geometry.attributes.position;
-        p.setXYZ(0, h.x, h.y, h.z);
-        p.setXYZ(1, h.x + v.missDir.x * L, h.y + v.missDir.y * L, h.z + v.missDir.z * L);
+        if (!toon) { p.setXYZ(0, h.x, h.y, h.z); p.setXYZ(1, h.x + v.missDir.x * L, h.y + v.missDir.y * L, h.z + v.missDir.z * L); }
+        if (toon) { const q = v.miss.userData.pts; q[0] = h.x; q[1] = h.y; q[2] = h.z; q[3] = h.x + v.missDir.x * L; q[4] = h.y + v.missDir.y * L; q[5] = h.z + v.missDir.z * L; layStrip(v.miss, q, 2, eye, (k, e) => toon.toonTail * Math.max(1, e * 0.07)); }
         p.needsUpdate = true;
         v.miss.visible = true;
       } else v.miss.visible = false;
@@ -154,8 +160,8 @@ export function createWebViews(scene) {
           const t = k / SEG, q = from + (1 - from) * t, a = t * 9 - f * 7, c = wave * (1 - t) * (1 - t), p = Math.sin(a) * c, u = Math.cos(a) * c - c;
           pts[3 * k] = H.x + dx * q + sx * p + ux * u; pts[3 * k + 1] = H.y + dy * q + uy * u; pts[3 * k + 2] = H.z + dz * q + sz * p + uz * u;
         }
-        ribbon(v.off, pts, SEG + 1, eye, W_THIN * 3 * (1 - 0.7 * f));   // thicker for this moment, so you see it go
-        v.off.material.opacity = 1 - f * f;
+        ribbon(v.off, pts, SEG + 1, eye, W_THIN * (toon ? 1.6 : 3) * (1 - 0.7 * f));   // thicker for this moment, so you see it go
+        if (toon) v.off.material.uniforms.opacity.value = 1 - f * f; else v.off.material.opacity = 1 - f * f;
         v.offT += dt;
       }
 
@@ -177,6 +183,7 @@ export function createWebViews(scene) {
 
   /** Fill a camera-facing strip through pts[0..n-1] (width wd); unused quads collapse to nothing. */
   function ribbon(mesh, pts, n, eye, wd, pulse = -1) {   // pulse 0…1: a thicker bead there (v64)
+    if (toon) return layStrip(mesh, pts, n, eye, (j, e) => toon.toonWide * wd / W_THIN * Math.max(1, e * 0.04) * (pulse >= 0 ? 1 + 2 * Math.exp(-(((j / (n - 1) - pulse) / 0.05) ** 2)) : 1));
     const p = mesh.geometry.attributes.position, a = p.array, hw = wd / 2;
     for (let k = 0; k < MAXP; k++) {
       const j = Math.min(k, n - 1), i0 = Math.max(0, j - 1), i1 = Math.min(n - 1, j + 1);
