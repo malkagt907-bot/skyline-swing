@@ -91,6 +91,8 @@ export const CONFIG = {
                          //   the web and your eyes bend it only a little; it turns your speed instead of adding it (off = v57–v64: toward the web)
     pullStrong: true,    // v67 (user: "too weak", no full control back / down / up): pullAim360 with the strength measured in the user's own BattleGlide
                          //   video (after a pull he climbs at 14–24 m/s, ours gave 5): harder hauls, hauling against your flight really takes you back
+    pullSharp: true,     // v68 (user: the pull is delayed and lazy, the web must fade away when you pull): the whole push at once, as in the video
+                         //   (there his path turns within ~0.1 s, ours took ~0.5 s), and the web comes off your hand in the pull
     webSwish: true,      // v61: visual only: a web flies out as a curl, then pulls straight
     webShow: true,       // v64: visual only: a net flies at the tip and slaps onto the wall as a spider web, twisting strands, a pulse runs back to your hand
     webDetails: true,    // v60: visual only: web tail under the hand, puff at the shot, a let-go web falls, wind streaks at speed
@@ -131,6 +133,10 @@ export const CONFIG = {
       aimPullGain: 7, aimPullClimb: 20, aimPullSlow: 22,                          // m/s it may add to your speed along the ground / in all when you climb (then speed goes into height); from slow up to this
       aimPullTurn: 0.8, aimPullBrake: 0.7,                                        // share of your speed to the side / against the haul it takes off = you go where you haul
       aimPullTime: 0.4, aimPullSoft: 0.12, aimPullPress: 7, aimPullPay: 1.2 },    // s the hand is followed; s softness; g: a bigger change takes longer; s your web pays out
+    pullSharp: { aimPullHit: 12, aimPullEase: 0.02, aimPullTail: 0.05,         // g the push presses at most, s until it is there, s it fades out over
+      aimPullReach: 0.06,  aimPullTime: 0.3,                                      // m the hand must travel, s it is followed
+      aimPullOff: 0.12, aimPullFade: 0.2, aimPullStand: 0.14,                     // m of haul after which the web comes off, s it fades, s the pull from standing takes
+      aimPullStandMore: 1.3, aimPullStandUp: 0.5 },                               // standing: the push does what the web went on doing (share more along, share up)
     webSwish: { swishSpeed: 260, swishFlyMax: 0.16, swishTime: 0.45, swishSize: 0.45, swishTurns: 2, swishSpin: 22 },   // m/s, s: it flies out this fast; s until it is straight; m wide; turns per 20 m; rad/s
     webShow: { showTip: 0.35, showSpin: 16, showNet: 1, showNetMax: 2.4, showSlap: 0.22, showStrands: 0.6, showWide: 0.9, showTwist: 1.6, showPulse: 0.22, showFade: 0.8 },   // m (net at the tip, on the wall: at least / most), rad/s, s (slap, strands, pulse, fade), m wide, turns per 20 m
     webDetails: { tailLength: 0.55, tailBlow: 0.06, puffTime: 0.28, puffSize: 0.11,   // m, how far your speed blows the tail back, s, m

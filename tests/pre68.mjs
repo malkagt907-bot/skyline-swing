@@ -1,0 +1,3 @@
+// The live settings as in v67: the slow swelling pull that keeps the web (before v68 pullSharp).
+import { CONFIG as LIVE } from '../src/config.js';
+export const CONFIG = { ...LIVE, features: { ...LIVE.features, pullSharp: false } };

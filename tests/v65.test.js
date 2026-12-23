@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+import { CONFIG as V67 } from './pre68.mjs';
 import { CONFIG as V64 } from './pre65.mjs';
 import { CONFIG as V66 } from './pre67.mjs';
 import { haulTest, overRoofs, HANDS, WEBS } from './v65cases.mjs';
@@ -28,6 +29,7 @@ test('over the roofs: a haul down and back about every 2 s keeps you up there (v
   for (const every of [1.2, 1.6, 2]) { const r = await overRoofs(CONFIG, { every }), o = await overRoofs(V64, { every }); assert.ok(r.low > 25 && r.sp > 14, J({ every, r })); if (every > 1.5) assert.ok(o.low < 15, J({ every, o })); }
 });
 test('turning your body at a human speed does not make more accidental pulls than before', () => {
-  let a = 0, b = 0; for (let i = 0; i < 24; i++) { const o = { slew: 450, map: i % 2 ? 'city' : 'arena' }; a += play(CONFIG, i, o).n.accident; b += play(V64, i, o).n.accident; }
-  assert.ok(a <= b + 3, J({ a, b }));
+  // v68: counted per web shot (the web comes off in a pull, so the hand shoots nearly twice as many in the same time)
+  let a = 0, b = 0, wa = 0, wb = 0; for (let i = 0; i < 24; i++) { const o = { slew: 450, map: i % 2 ? 'city' : 'arena' }, p = play(CONFIG, i, o).n, q = play(V64, i, o).n; a += p.accident; b += q.accident; wa += p.webs; wb += q.webs; }
+  assert.ok(a / wa <= b / wb + 0.02, J({ a, wa, b, wb }));
 });

@@ -48,7 +48,11 @@ export function createWebViews(scene) {
     const drop = new THREE.Line(dropGeo, new THREE.LineBasicMaterial({ color: 0xf0f0f0, transparent: true, opacity: 1 }));
     drop.frustumCulled = false; drop.visible = false;
     scene.add(drop);
-    return { line, splat, reticle, miss, age: 0, missT: 0, missDir: new THREE.Vector3(),
+    // v68 pullSharp: the web that comes off your hand in a pull: the same ribbon, it whips loose toward the wall, thins and fades
+    const off = new THREE.Mesh(geo.clone(), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
+    off.frustumCulled = false; off.visible = false; off.userData.pts = new Float32Array(MAXP * 3);
+    scene.add(off);
+    return { off, offT: 1, offTime: 1, line, splat, reticle, miss, age: 0, missT: 0, missDir: new THREE.Vector3(),
       drop, dropT: 1, dropTime: 1, dropA: new THREE.Vector3(), dropH: new THREE.Vector3() };
   };
   const views = [make(), make()];
@@ -60,6 +64,12 @@ export function createWebViews(scene) {
   function showDrop(i, anchor, hand, time = 0.7) {
     const v = views[i];
     v.dropT = 0; v.dropTime = time;
+    v.dropA.set(anchor.x, anchor.y, anchor.z); v.dropH.set(hand.x, hand.y, hand.z);
+  }
+
+  /** v68: the web of hand i came off it in a pull: it whips loose from `hand` and fades within `time` s. */
+  function showOff(i, anchor, hand, time) {
+    const v = views[i]; v.offT = 0; v.offTime = time;
     v.dropA.set(anchor.x, anchor.y, anchor.z); v.dropH.set(hand.x, hand.y, hand.z);
   }
 
@@ -133,6 +143,22 @@ export function createWebViews(scene) {
         v.miss.visible = true;
       } else v.miss.visible = false;
 
+      // v68: the web that came off your hand in a pull
+      v.off.visible = v.offT < v.offTime;
+      if (v.off.visible) {
+        const f = v.offT / v.offTime, A = v.dropA, H = v.dropH;
+        if (f < 0.4) H.set(h.x, h.y, h.z);   // it slips off the hand, then you fly away from it
+        const dx = A.x - H.x, dy = A.y - H.y, dz = A.z - H.z, d = Math.hypot(dx, dy, dz) || 1, hl = Math.hypot(dx, dz) || 1;
+        const sx = -dz / hl, sz = dx / hl, ux = -dx * dy / hl / d, uy = hl / d, uz = -dz * dy / hl / d, from = 0.05 + 0.45 * f * f, wave = Math.min(0.5, d * 0.03) * Math.min(1, f * 3), pts = v.off.userData.pts;
+        for (let k = 0; k <= SEG; k++) {   // k = 0: the loose end, SEG: on the wall
+          const t = k / SEG, q = from + (1 - from) * t, a = t * 9 - f * 7, c = wave * (1 - t) * (1 - t), p = Math.sin(a) * c, u = Math.cos(a) * c - c;
+          pts[3 * k] = H.x + dx * q + sx * p + ux * u; pts[3 * k + 1] = H.y + dy * q + uy * u; pts[3 * k + 2] = H.z + dz * q + sz * p + uz * u;
+        }
+        ribbon(v.off, pts, SEG + 1, eye, W_THIN * 3 * (1 - 0.7 * f));   // thicker for this moment, so you see it go
+        v.off.material.opacity = 1 - f * f;
+        v.offT += dt;
+      }
+
       // Dropped web (v30): free end falls under gravity, the strand sags and fades out
       if (v.dropT < v.dropTime) {
         v.dropT += dt;
@@ -168,5 +194,5 @@ export function createWebViews(scene) {
     p.needsUpdate = true;
   }
 
-  return { update, showMiss, showDrop };
+  return { update, showMiss, showDrop, showOff };
 }

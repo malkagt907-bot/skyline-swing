@@ -54,6 +54,13 @@ export function haulWant(cfg, v, hand, peak, web, look, two, floor, out) {
 
 /** One physics step of a haul in progress p = { want, mid, given, t, over }: two soft steps in a row = it swells and fades, never a kick. */
 export function haulStep(p, v, cfg, dt) {
+  // v68 pullSharp: the push is there at once (aimPullHit g within aimPullEase s) and over in about 0.1 s, like the video (half of it came after 0.3 s: lazy)
+  if (cfg.aimPullHit) {
+    const w = p.want, x = (w.x - p.given.x) / cfg.aimPullTail, y = (w.y - p.given.y) / cfg.aimPullTail, z = (w.z - p.given.z) / cfg.aimPullTail, l = Math.hypot(x, y, z), m = Math.min(1, cfg.aimPullHit * 9.81 / (l || 1)), e = Math.min(1, dt / cfg.aimPullEase);
+    p.mid.x += (x * m - p.mid.x) * e; p.mid.y += (y * m - p.mid.y) * e; p.mid.z += (z * m - p.mid.z) * e;   // here: the acceleration
+    for (const a of ['x', 'y', 'z']) { const d = p.mid[a] * dt; p.given[a] += d; v[a] += d; }
+    p.t += dt; return (p.over && l * cfg.aimPullTail < 0.15) || p.t > cfg.aimPullTime + 0.6;
+  }
   // v67: a big change of speed takes longer instead of pressing harder than aimPullPress (two soft steps peak at 0.37 × change / tau)
   const w = p.want, tau = cfg.aimPullPress ? Math.max(cfg.aimPullSoft, 0.37 * Math.hypot(w.x, w.y, w.z) / (cfg.aimPullPress * 9.81)) : cfg.aimPullSoft;
   p.tau = Math.max(p.tau || 0, tau); const k = Math.min(1, dt / p.tau); let left = 0;

@@ -1067,3 +1067,13 @@ User on v66: better, but too weak and not 100 % control (back, down, up). Measur
 - Off = v66 (tests/pre67.mjs). Probe tests/v67cases.mjs, tests/v67.test.js. Too strong / weak: aimPullMin, aimPullMax, aimPullTwo; climb: aimPullUp, aimPullClimb.
 - Swings, cuts and circles unchanged (same numbers as v66 in the swing probe). Many hard two-hand hauls in a row take you very high (about 100 m in 8 s), as in the video.
 - Known: standing on the ground pulls are as in v66 (only back / down count). Hand left = you go right is still an assumption. Not tested on a headset.
+
+## v68 (2026-12-23): the pull is instant and sharp, and the web lets go
+User on v67: good, but the pull is "in hard delay", "lazy", not sharp; when you pull, the web must fade away and not stay connected, like the video.
+- Root cause: the push went through two lags in a row (haulStep) AND through the old v54 pullEase store. Half of it came 0.42 s after the arm started, when the arm (0.28 s) was already done.
+- Switch **pullSharp**: haulStep presses at once (aimPullHit 12 g, there after aimPullEase 0.02 s, fading out over aimPullTail 0.05 s); pullEase is skipped for these pulls; no waiting for the second hand (it joins later); aimPullReach 0.08 → 0.06 m.
+- The web comes off the hand after aimPullOff 0.12 m of haul (hauledOff in step.js; dropEvent + dropPull) and is drawn curling loose and fading in aimPullFade 0.2 s (webs.js showOff). A twitch or a held swing keeps its web. The trigger must be pressed again for a new web.
+- Pull from standing: the web is gone after it, so aimPullStandMore / aimPullStandUp put into the push what the web went on giving (about the same distance and height as v67).
+- Two hands: half after 0.42 → 0.21 s, 90 % after 0.64 → 0.31 s. One hand: 0.38 → 0.19 s. Strength about as v67 (climb 12.8 → 13.7 m/s, a bit higher because it comes sooner). Swings unchanged (bot 20.5 m/s).
+- Price: it presses up to about 13–15 g for a moment (was 4.7). If it feels too hard: aimPullHit 8 (half after 0.27 s). Accidental pulls: about 4 % of webs, as in v67, but an accident now costs the web.
+- Checked in Node and in the desktop browser only, not on a headset. Tests: tests/v68.test.js, probe tests/v68cases.mjs (delays), v67 pull tests/pre68.mjs. docs/VIDEO_ANALYSIS_v68.md. Tag checkpoint-before-v68.

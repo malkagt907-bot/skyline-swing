@@ -195,7 +195,7 @@ renderer.setAnimationLoop(() => {
   if (!inXR && desktop.noclip) { rig.velocity.x = rig.velocity.y = rig.velocity.z = 0; }
   else runFrame(sim, frameDt);
   if (sim.zipEvent >= 0) {   // a web throw happened (pull-back): a firm buzz on the hand(s), the release sound
-    for (let i = 0; i < 2; i++) if (sim.zipEvent === 2 || sim.zipEvent === i) xrInput.pulse(hands[i].side, sim.zipKind === 'swing' ? 0.5 : 0.8, sim.zipKind === 'swing' ? 50 : 70);
+    for (let i = 0; i < 2; i++) if (sim.zipEvent === 2 || sim.zipEvent === i) xrInput.pulse(hands[i].side, sim.zipKind === 'swing' ? (sim.cfg.aimPullHit ? 1 : 0.5) : 0.8, sim.zipKind === 'swing' ? 50 : 70);
     if (sim.handPull && sim.handPull.aim360) audio.pull(); else audio.release();
   }
   if (sim.handPull && sim.handPull.aim360 && (pullBuzzT -= frameDt) <= 0) {   // v66: you feel the pull in your hand for as long as it carries you
@@ -206,7 +206,7 @@ renderer.setAnimationLoop(() => {
     xrInput.pulse(hands[i].side, 0.5, 35); audio.shoot(); audio.attach();
   }
   if (sim.dropEvent >= 0) {   // v30 pullHand: the let-go web falls away and fades (from where it was stuck to your hand)
-    for (let i = 0; i < 2; i++) if (sim.dropEvent === 2 || sim.dropEvent === i) webViews.showDrop(i, sim.dropped[i], handWorld[i], sim.cfg.pullDropTime);
+    for (let i = 0; i < 2; i++) if (sim.dropEvent === 2 || sim.dropEvent === i) { if (sim.dropPull) webViews.showOff(i, sim.dropped[i], handWorld[i], sim.cfg.aimPullFade); else webViews.showDrop(i, sim.dropped[i], handWorld[i], sim.cfg.pullDropTime); }
   }
   const physicsMs = performance.now() - t0;
   if (rig.position.y < CONFIG.fallRespawnY) respawn();

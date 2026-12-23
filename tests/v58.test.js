@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+import { CONFIG as V67 } from './pre68.mjs';
 import { CONFIG as V60 } from './pre61.mjs';   // v61 circleWeb changed these rules on purpose (tests/v61.test.js); v60's web stays as the way back
 import { lean, nearer, skim, draw, fastHauls, roofSteps } from './v58cases.mjs';
 import { spam, turn } from './v57cases.mjs';
@@ -23,8 +24,8 @@ test('crossing open ground with pulls: you skim over it instead of dragging alon
 test('standing on a web: drawing the hand back walks you in, and it never lifts you', () => {
   const r = draw(CONFIG); assert.ok(r.moved > 0.25 && r.moved < 0.6 && r.y < 0.05, JSON.stringify(r)); assert.equal(r.idle, 0);
 });
-test('haul after haul: every one is a pull and the web stays on', () => {
-  const r = fastHauls(CONFIG, 0.3); assert.ok(r.pulls >= r.made - 1 && r.on, JSON.stringify(r));
+test('haul after haul: every one is a pull and the web stays on [v67 pull: since v68 the web comes off in a pull]', () => {
+  const r = fastHauls(V67, 0.3); assert.ok(r.pulls >= r.made - 1 && r.on, JSON.stringify(r));
 });
 test('spamming webs and pulls never launches you [v60 web]', () => {
   for (const hands of [[1], [0, 1]]) for (const pitch of [30, 45, 60]) for (const every of [0.35, 0.5, 0.8, 1.3]) { const r = spam(V60, { hands, pitch, every }); assert.ok(r.up < 14, JSON.stringify(r)); }
