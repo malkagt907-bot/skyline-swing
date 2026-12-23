@@ -835,3 +835,214 @@ Why my earlier 360 test missed it: it measured only the end heading, never wheth
   76 of 228 cuts still fail.
 - Tried and dropped: swing direction following the turn (stuck 14/300), raised swing point (back-pulls 3 → 24+, 4.6 g).
 - tests/v41 and v42: their "before" configs now also turn swingAim off (they compare old behaviour). Not tested in a headset.
+
+## v49 (2026-12-20) — bug hunt: 5 movement bugs (switch swingClose + plain fixes)
+User (Quest, v48): "really improved / really good, still some tiny bugs: relook at the code and the movement, search and fix". New probe: `node tests/playFuzz.mjs`
+(random play: both hands, old web still held, every direction, pulls, jumps; city grid + test map). Its "stuck" ignores a planted hand.
+1. Pull against the way you fly flipped your speed round in ONE step (17 up → 17 down, 86 g): sign error in the v43 pullAim speed-keeping (− al → − |al|).
+2. Web on a wall a few metres away = hidden 1.5–4 m rope: dead at once, whip (up to 33 g at 27 m/s). swingClose: at least swingMinLength 10 m
+   (cut/drift 6 m, or v²/45 at speed), lengthened the way you aimed, not into the street; only above 5 m/s; not a wall straight ahead.
+3. Web behind you stopped your body in one frame while the speed still ran: the rope now gives up to swingBackGive 6 m while it brakes.
+4. Grip did nothing on a loose web, and above 6 m/s reeled to the hidden swing point. Now always to the real web spot (after 2.5 s: 48 / 19.6 m away → 3.6 m).
+5. Respawn did not cancel a pull / jump in progress (resetMotion).
+- Measured with swingClose off → on (1200 random runs, ~16 000 webs): dead at once 1002 → ~600, one-frame body stops 457 → ~80, jolts > 10 g 63 → 35,
+  loose falls 209 → 136. Unchanged: straight swing bot, corner stress 5/300, look-back turns 87/147. Cuts 152 → 156 of 228.
+- Not better: street touches 263 → ~285, stuck 44 → ~53 (1200 runs), webs behind you while falling sink ~0.6 m more. 72 of 228 cuts still fail.
+- v41 / v48 tests: their "before" configs also turn swingClose off. Not tested in a headset.
+
+## v50 (2026-12-20) — a held web holds you, 360 pull (switches swingHold, pull360)
+Videos "bug fixx1/2" (v49): hold a web → rope sags, takes you back, you drop to the street with the web still on; a pull on it is tiny. User: huge bug;
+pull 360 like the swing; web shorter (not much) + more stretch; rope may pass through buildings. Probe `node tests/v50cases.mjs`.
+1. CAUSE: v40 swingThrough made a web DEAD for good after its first swing (804 of 828 held webs). swingHold (web.js carryOn): the swing point moves ahead on
+   your way for the next swing (tight, no jump); swung above your web: it takes you again as you come down, softly; 30 m past the spot you hang and settle,
+   then drift slowly to the building (never up). Low over the street the arc stays clear. The release push only comes when YOU let go (web.owed).
+2. Rope: no bending round buildings (ropeMaxWraps 0), longest 34 m (40), stretches ≤ 2.5 m with even braking (swingGive). Cfg ropeStretch was tried: jerky
+   (stiffer the more it stretches: jolts 636 → 1682), so not used.
+3. CAUSE pull: always kept ≥ 0.3 forward + "to mid-street" rules; speed turned in ~2 frames (up to 85 g). pull360: looking ≥ 10–25° toward the web's side
+   (or back) = straight to the web; looking ahead = forward as before; speed turned by a bounded force (pullTurnAccel 70).
+- v49 → v50: 5 s holds ending on the street 359 → 0 of 828; test map 329 → 1 of 672 (the v41 probe hid this: it skipped dead webs). Pull off the web
+  by: 90° 12 → 3, 120° 23 → 4, 150° 37 → 5, 180° 77 → 5; peak 85 → 20 g. Random play (800 runs): loose falls 90 → 9, street 176 → 155, speed 10 → 10.7.
+  Jolts: speed-based count 1.6 × HIGHER, but from real body motion (new "felt" count) 1650 → 1369: v49 stopped the body in one frame.
+  Straight swing over 98 runs the same (median 4.4 g, 20.3 m/s). Corner stress 5/300, look-back 87/147 same. Cuts 156 → ~150 of 228.
+- Old tests changed because the behaviour changed on purpose: rope through buildings (v35), pull turn time (v38), no lift while still holding (v40 ×1.3),
+  one-run peak g → typical peak over 49 runs (v30 → v50 test). Not tested in a headset.
+
+## v51 (2026-12-20) — no more hanging in mid-air, stay in the middle, faster + cleaner pull (hangSwing, middleLook, pullQuick, pullReal)
+Quest video 15:58 on v50. User: "the bug still exists, a new bug, really hard to be in the middle and just fly around; the pull is kind of okay, a bit delayed".
+Video: 0–2 s and 16–19 s hanging dead still in mid-air, the web going sideways to a far tower (HUD 0.1 m/s).
+1. Hang = my v50 bug: carryOn stopped 30 m past the web with the swing point straight above you. hangSwing: looking AHEAD it carries you on (to 45 m);
+   looking AT your web (within 60°) you swing back over to it; a swing that died restarts. First try (always swing back) dragged you back in 150 of 828
+   holds → rejected (the user hates that), so the look decides.
+2. middleLook: drifting 3–10 m/s at a wall, looking along the street, webbing that wall: the swing line is your look, swing point a bit out from the wall.
+3. pullQuick: in the air no 40 ms wait unless the other web hand is also moving back (on a roof the wait stays: two-hand pulls overshot by 6 m without it).
+4. pullReal (found with random play, NOT from the video): turning fast (> ~220°/s) swung your hands round = counted as a pull, web let go. Now the turn /
+   body move is taken out of the hand speed, and BOTH the raw and the arm speed must be a pull.
+- v50 → v51: hang > 1 s in 10 s holds 240 → 8 of 276 (looking at the web 14); dragged back looking ahead 0, street 0 of 828. Drift 4 m/s at a wall: hits
+  88 → 16 of 106, 7 m/s: 106 → 37. Pull: half the push 181 → 139 ms. Corner stuck 5 → 1 of 300, look-back 87 → 112 of 147, cuts 156, swing bot same.
+  Random play turning 300°/s: jolts > 10 g 1002 → 91. Street touches in random play not better (175 → 196, about noise). Probe tests/v51cases.mjs; playFuzz has `slew`.
+
+## v52 (2026-12-20) — rope stays tight, pull about half as strong (ropeTight, pullSoft)
+User on v51: "you did not fix the glitches: the rope glitch is destroying; pulling is too hard, too much boost, going up like crazy, too sharp". (No new
+video; the 15:58 one was watched again: the held web sags and hangs sideways.)
+1. ropeTight: a web you keep holding could not get shorter than 8 m (saggy, you dropped, then a catch) and went dead near the height of your web. Now the
+   rope follows you in (swingHoldMin 3) and takes you again sooner (swingHoldLift 7, swingHoldUp 4). A FRESH web keeps the 12 m floor (ropeTightMin):
+   6–9 m brought back "the swing takes you back" (9 → 28–31 in the v42/v43 tests).
+2. pullSoft: web ABOVE you in the air (pullSoftAbove): push 6–8.5 m/s, two hands × 1.25, ≤ 42 m/s² (was 8.5–12.5, × 1.45, 85), and your swing speed is
+   turned onto a flatter line (pullTurnUp 0.6): it was turned straight up. Roof / ground pulls and webs level or below (pullSoftBelow): strength kept, a bit
+   less sharp — weaker ones missed the lower roof. Roof climbs: full strength.
+- v51 → v52: held web loose > 1 s 81 → 8 of 414 (the rest: you are above your own web), share of air time 6.2 → 1.6 %. Dead in cuts 36 → 0.
+  Pull at a web 30° up: boost 11.7 → 6.7 m/s, height 10.4 → 4.1 m, 18 → 11 g; two hands 50° up: highest 33 → 17.5 m. Same start time (56 ms), half the push
+  at ~167 ms (139). Swing bot, cuts, corners same. Old pull-strength tests run with pullSoft off. Probe tests/v52cases.mjs.
+
+## v53 (2026-12-20) — the web no longer eats your speed / swings you back (swingCarry)
+User on v52: "the web glitch is still up ... destroying the Spider-Man feeling and just getting you back".
+- Why earlier checks missed it: the swing bot lets go at the perfect moment, and "back" only counted > 5 m backward. New probe
+  tests/v53cases.mjs plays like a person (random hold times, alternating hands, looking down the street) and measures forward speed.
+- Cause (older than v50: same with swingHold/hangSwing/ropeTight off): after you passed the swing point the rope pulled you up and BACK
+  until forward speed was < 3 m/s (18 → 3); only then the next swing started. Corner-type webs (web.turn) had the same.
+- Switch swingCarry: looking where you fly, the web passes you on to the next swing once it is 35° past the swing point (45° while you look
+  to the side = sharp turns), keeping the speed you have (nothing added). Low over the street (feet 10 m → 22 m) it lifts you first (up to 60°).
+  Looking ahead you are never turned round any more (hangReach only counts when you look at your web); stopped at a wall, the next swing goes
+  where you look. Looking back / at your web still swings you there.
+- v52 → v53, 120 flights each: time crawling 23.5 → 0.8 % (normal holds), 22.9 → 1.6 % (long), 7.8 → 0.1 % (quick); average forward speed
+  10.4 → 13.5, 9.6 → 11.7, 14.6 → 17.9 m/s; street falls 11 → 3, 4 → 0, 11 → 9. One web 5 s: drag-back 0 of 828. Corner stress stuck 1 → 0 of 300.
+- Costs: sharp turns 156 → 150 of 228; climb along a wall 5.5 → 4.9 m (v40 test limit 1.3 → 1.2); random play: forces felt a bit more often (faster).
+- Bot unchanged (20.3 m/s, min 16.2). To tune: swingCarryAngle (bigger = higher, slower swings). Older before/after tests have swingCarry off in "before".
+
+## v54 (2026-12-20) — honest held webs, look-steered swings, roof pulls, soft pulls
+User on v53 (video 21:06): web glitch still there, drift not working, pull at the top of a building only gets closer, 360 not smooth, pull sharp.
+**Causes (probe tests/v54cases.mjs):** (1) since v50 a held web whose swing ended moved only its HIDDEN swing point ahead (`carryOn`): the drawn web stayed behind and stretched (91 % of 828 holds, median 18 m). Every fix v50–v53 worked around this. (2) The look was read only in the frame of the shot. (3) Pulls climbed only within 9 m of a wall: one pull near a roof edge got onto the roof 0 of 72. (4) The pull hit at full force at once (11.4 g median).
+**Switches:** `webNext` (held web over → shoots on to the next REAL wall spot toward the look; none: above 16 m you fly on free, lower the real rope holds you; looking at your web still swings you to it), `swingSteer` (looking to the web's side turns flight and swing point continuously, ≤ 2.4 g, never speeds up), `pullRoof` (planned arc onto the roof, ≤ 28 m away, ≤ 1.3 m over the edge), `pullEase` (same push, swells and fades, ≤ 48 m/s²).
+**v53 → v54:** web stretched > 4 m 91 → 7 %; drifts 194 → 284 of 456; roof pulls one hand 0 → 56, two hands 6 → 64 of 72; pull 11.4 → 5.6 g, jerk halved, starts 56 → 83 ms; look-back 128 → 143 of 147; jolts > 10 g in random play 103 → 33; bot 20.3 m/s (min 16.2).
+**Costs:** very long holds (2.5–5 s) crawl 4.2 % of the time (1.6 %); 5 s holds: 16 of 828 swung back, 3 on the street (mostly at the open end of the test street; v53 0 / 0); lone tower, 6 s hold: 23 of 300 end hanging at its wall (0); drifts depend on the look: looking 60° into the turn 134 of 152 (v53 72), looking only 0–30° while already at the corner mostly go straight on (6 of 88).
+Older before/after tests run on tests/pre54.mjs (v53 settings); live settings: tests/v54.test.js. An auto-shot web never uses swingCorner (it whipped you round corners unasked).
+
+## v55 (2026-12-21) — looking at a building only aims; run along walls
+User sent a video of BattleGlide next to our v54 (docs/VIDEO_ANALYSIS_v55_user_battleglide.md; no voice was recorded). In ours the webs dragged them into the walls.
+**Cause (probe tests/v55cases.mjs, flies with the head turning to each web):** swingTurn / swingCorner / swingSteer read a head turned to AIM as "turn this way". All three off: 152 → 12 wall hits, but no drifting.
+**Switches:** `turnOpen` — a turn needs an open street where you look (45 m free) or a head turn ≥ 42°; your look also steers you back out of a turn. `wallFlow` — on a web, flying at a wall at an angle (< 65°) you run along it, turn only, no speed added.
+**v54 → v55 (120 flights, ~1300 s):** wall hits 152 → 8, near a wall 18.5 → 1.1 %, slow 17.1 → 2.7 %, on the street 32 → 15, forward 11.9 → 14.5 m/s. Head turned fully to the web: 234 → 49. 200 fresh flights not used for tuning: 272 → 30. Stuck at corners 23 → 2 of 300. Bot unchanged (22.3–23.6 m/s).
+**Price:** drifts 284 → 234 of 456 and cuts 146 → 112 of 228: a small glance (~30°) no longer turns you, that is the same head turn as aiming. Knobs: `turnOpenLook` lower = turns easier but more walls; `turnOpenDist`.
+Not fixed: hard jolts (> 6 g) at the bottom of fast swings (1099 → 659 frames). Old v54 tests run on tests/pre55.mjs. Tag checkpoint-before-v55.
+
+## v56 (2026-12-21) — a web takes you at once (webGrab)
+User on v55: "you did not change nothing". Right: v55 only changed big head turns. Its probe had FROZEN hands and mostly the narrower test street.
+**New probe tests/v56cases.mjs** flies like their video: moving arms, head 8–22° toward the web the whole hold, real arena map; measures what the web does to you.
+**Cause:** since v40 (swingTakeUp) the rope only shortened while you flew toward the swing point: no force for 1.08 s after a shot, dead 78 % of the hold, then a 5–12 m rope whipped you round.
+**webGrab:** flying toward the swing point the web contracts and pulls (14 m/s², swelling in over 0.18 s), bends your path at any speed, adds speed only below 16–23 m/s; the swing point of a far web keeps 18 m ahead until the real spot (grabSlide); press limited to 28 m/s² (rope pays out), more only to keep you off the street.
+**v55 → v56 (100 flights, 1400 s):** wait 1094 → 72 ms, dead 78 → 11 %, over 4 g 10.4 → 1.1 %, jolts 439 → 41, forward 14.3 → 18.9 m/s, street 21 → 2, walls 10 → 1. Holds of 2–5 s: 11.7 → 17 m/s, walls 19 → 1. Drifts 234 → 251, cuts 112 → 124, look back 143 → 140 of 147.
+Knobs: `grabPull` (stronger / weaker web), `grabSpeed` (top speed it pulls you to), `grabMaxPress` (softer / harder swing), `grabRamp`.
+Known: tapping webs very quickly (0.4–1.2 s holds) goes low: 65 street touches in 1400 s (49 in v55). Tag checkpoint-before-v56.
+
+## v57 (2026-12-21) — ONE honest web (switch `trueWeb`, src/physics/trueWeb.js)
+
+User (narrated video, docs/VIDEO_ANALYSIS_v57_narrated.md): webs shot by themselves, the pull is a rocket, the web pulls back.
+Root cause: v30–v56 swung you round a HIDDEN point moved by ~10 rules that fought each other. Replaced, not patched again.
+- attachTrue / applyTrue: the web stays where it stuck until you let go. Always pulls (17 m/s², swells in 0.15 s, no speed added above
+  12–19 m/s), bends into the circle softly, presses ≤ 28 m/s². What needs more stretches the web.
+- A web AHEAD (< ~42° off your flight) swings you along your line only. A web BESIDE you (> ~78°) takes you round the real spot = a cut.
+- Past a web ahead it gives more (10 m/s²) and turns speed upward instead of braking (trueNoBrake).
+- Standing = tether. Moving on the street > 4 m/s with a high web = it lifts you.
+- truePull: toward the web(s), a little up, 6–10 m/s, web kept, up speed ≤ 8.5 from pulls, total ≤ 25. Off to the side: half the other speed goes.
+- Roof pulls (v54) kept: only ≤ 15 m up, and swinging along a wall you must face it.
+- Off with trueWeb on: webNext, swingCarry, swingHold, swingSteer, swingThrough, pivotHome, webGrab. Grip reel unchanged.
+
+Measured (computer only), v56 → v57:
+- flown like the user: speed 18.9 → 19.2 m/s, wait 72 → 41 ms, dead 11 → 2 %, jerks 3370 → 805, wall hits 1 → 10 and street touches 2 → 11 in 23 min
+- web 90° to the side: turned 9° → 83° after 1.2 s, left = right. Cuts 112 → 128 of 228
+- pull spam: up 21–30 → 9–14 m/s (slow two-hand hauls with fresh webs up to 18)
+- random play: accidents 158 → 30, dead webs 36 → 0
+Price: held 2–5 s speed 17 → 15.3 m/s (a real rope takes you back), more webs behind you pull you back (the user wants the web, not the eyes, to decide).
+Roof pulls one hand 56 → 40 of 72 (no 14 m rockets). Drifts of the v54 probe 234 → 216 of 456.
+Tests of v42 / v49 / v56 now run on tests/pre57.mjs (= v56). Probes: tests/v57cases.mjs, tests/v56cases.mjs (new option skill = lets go in time).
+Knobs: truePull (stronger web), truePullMin/Max (pull), truePastPress (higher = swings you back sooner), trueCutFrom/Full, trueCenter.
+
+## v58 (2026-12-22) — the v57 web gone over again (user: "redo it … will need to be better"; v57 was not playtested)
+
+Same switch (`trueWeb`), same module; no new rules on top. Backup of v57: tag checkpoint-before-v58. Probe: `node tests/v58cases.mjs [config]`.
+Weak spots found in v57 and what changed:
+- "On rails": webs up to 50° to the side gave no side pull at all, two webs ignored which one was nearer. Now 12 % of the side pull stays
+  (trueMiddle 0.88), one smooth scale instead of an ahead / beside switch, the nearer of two webs pulls more (pairShare by 1/distance).
+- Low over the street the web only slowed the sinking, so you slid along the floor. Now a high web picks you up again (trueLiftUnder 5 m), and the
+  street guard also works after you have passed the web (trueHoldSlope).
+- Webs on the floor hauled you down into it. Now they barely pull down (trueFloorDown / trueFloorPress); a pull at them flies you just over the
+  spot (trueSkim*), slow = lands on it.
+- A web 1–3 m away stopped a 15 m/s climb dead (28 m/s² on a tiny rope). Short webs give way (trueTiny 9 m, trueTinyPress 0.2).
+- "Going up crazy": the speed-keeping step had no force limit (18 m/s up from a tiny web): trueKeepMax 20. Held webs lifted you like an elevator
+  at 6–7 m/s: trueUpMax 10 → 6.
+- Holding on too long: trueNoBrake 0.7 → 0.9, truePastPress 10 → 8.
+- Standing: drawing the hand back walks you in along the web (13:38). No buzz while you just stand (15:14).
+- Pull 6–10 → 6.5–10.5 m/s, top speed from pulls 25 → 23.
+Computer flights like the user's (v57 → v58): forward 19.2 → 20.2 m/s, wall bumps 9 → 6, street touches 7 → 3, hard jerks 33 → 8; holding 2–5 s:
+15.6 → 18.3 m/s, bumps 18 → 9; fast tapping 6.9 → 17.7 m/s; cuts 128 → 164 of 228; drifts 216 → 252 of 456; two-hand park crossing on the floor
+49 → 14 % of the time.
+Tried and dropped: holding fully until you climb (more bumps, slower); hands sliding longer after a pull (no effect).
+Known: steep pulls (60° up) add less than in v57 (6 → 4.5 m/s); drifts end at a wall 42 → 54 times; random play 30 → 42 "accidents" (street touches fewer);
+one bot start of 12 hits a wall (15.9 m/s average); fast tapping touches the street often (120 in 14 min). Not tested on a headset.
+
+## v59 — look at your web and it swings you round; smoother, faster (12-22)
+
+Video: docs/VIDEO_ANALYSIS_v59.md. User on v58: "much better", but cuts pull them off, too slow, not smooth, pulled down without sense.
+All inside the switch `trueWeb` (src/physics/trueWeb.js). Checkpoint tag: checkpoint-before-v59. Probe: `node tests/v59cases.mjs`.
+
+- **Look at a web you fly away from = it swings you round to it** (lookAt, trueLook*, trueRound*). It turns the speed, it does not eat it. v58: round after ~3.7–4.8 s, nearly stopped (5 m/s), web up to 120 m. Now ~2 s, never under 9 m/s. Looking on ahead: unchanged, it never turns you back.
+- **Smooth** (trueSmooth 0.03 s): the web's force swells and fades. Worst jump of the force in a cut 2.65 g → 0.66 g; jerks in 100 flights 1123 → 562. It reacts 3× quicker near the street.
+- **Faster** (trueFull 12 → 15, trueSpeed 19 → 22): 19.9 → 21.5 m/s, wall bumps the same (12 in 100 flights).
+- **Pulled down**: a web below you pulls down at 0.4 of before (trueDown), a web level with you carries part of your weight (trueLevel 0.6).
+- Price: cuts that succeed 164 → 160 of 228 (faster ones); accidents in random two-handed play 42 → 49; swing bot with a bad run (flies out over the roofs, nothing to web) 2 → 3 of 35 starts.
+
+Tried and thrown out: a limit on how far a web stretches (threw you up, 20 → 17 m/s); full cut near a street corner (bumps 3 → 28); full cut from the head's turn (150 instead of 160 cuts, more bumps); stronger pull of far webs in a cut (no effect); softer grab trueRamp / truePress (108–140 cuts); trueSpeed 24 (tapping fast launched you at 16 m/s up, a roof 20 m off was missed).
+A frame at 72 fps holds 1 or 2 physics steps, so force per frame seems to jump 2-2-1. Measure smoothness at 120 fps.
+
+## v60 — a real swing: drop, sweep, rise (12-22)
+
+Video notes: docs/VIDEO_ANALYSIS_v60_swing_shape.md. User on v59: "nothing has been changed", rewatch every video, webs + swing + gravity like the video.
+All inside the switch `trueWeb` (src/physics/trueWeb.js), plus the visual switch `webDetails`. Checkpoint tag: checkpoint-before-v60. Probe: `node tests/v60cases.mjs`
+(it measures the SHAPE: how far you fall and rise per swing; use it with v56cases, which only sees speed and bumps).
+
+- **You drop in**: up high the web holds only trueHang 0.4 of its pull and none of your weight (trueDrop); from trueSweepFrom 30 to trueSweepFull 13 m above the street
+  it takes over, so you sweep along low and fast. Moving slowly, in a cut, or on a web level with / below you it holds as before.
+- **You rise**: past a web above you it goes on turning you up (trueSwingPress 32 m/s², ~3 g), until you climb at trueClimbFrom … trueClimbFull. Then it lets you fly on.
+- **One web = one swing**: over the top it is done and only trails (web.done); it bears a little weight (trueAfter), never hauls you back.
+- **Street**: a high web scoops you up before the street also when you fall past it slowly; one shot while you fall takes you forward out of the fall.
+- **Bugs found**: past a web it could speed your fall up to 22 m/s² ("pulling me down"); a 9 m web could lift you like an elevator at 16 m/s
+  (speed was given back twice); the swing up threw you sideways into the wall.
+- **Look back at your web**: trueRoundUp 0.8 → 1.2, trueRound 30 → 38: comes round in under 3 s in 80 of 80 cases (v59: 50).
+- Pull only touched a little: truePullUpMax 8.5 → 7.8.
+- **webDetails** (src/render/webDetails.js): web tail under the hand, puff at the shot, a let-go web falls away, wind streaks at the edge of the view from 17 m/s. Max +4 draw calls.
+
+v59 → v60 on a web held 1.5–3 s: rise 5.3 → 12.8 m, fall 4.9 → 7.5 m, fastest up 4.8 → 9.7 m/s, rises over 10 m 13 → 74 %.
+Price: forward 21.5 → 19.3 m/s, wall bumps 4 → 11 per 60 flights, street 13 → 5. Letting go while rising: 20.7 m/s, bumps 3 → 6, street 10 → 2, rise 13.7 m.
+Holding a web 2–5 s is worse than before (20 → 14.7 m/s, bumps 6 → 25): the swing goes over the top and drifts off your line. Cuts 160 → 150 of 228.
+Swing bot 20.1 → 23.9 m/s on average, one bad start of 35 (9.9 m/s).
+Old test limits changed on purpose (they described the flat swing): v57 whip / jerks, v58 bumps, v59 slowest point, drop, cuts. Computer only, not tested on a headset.
+
+## v61 (2026-12-22): the web in the air is a real rope (switch circleWeb), web curl (switch webSwish)
+- Feedback on v60 (narrated video): circles and cuts do not work, "too sensitive", "like a robot", two webs sink. Notes: docs/VIDEO_ANALYSIS_v61.md.
+- Root cause: about 15 stacked helpers pushed the player in directions the web does not point, and the web switched itself off after half a circle.
+- circleWeb replaces trueWeb's AIR rules only (tether on the ground, cut share and pulls stay). Rule: every web force is along the web. Never add a sideways, lift or turn helper to it; tune the circle* values.
+- circleCatch is the main trade: higher = bigger circles, lower = straighter flight when you hold on too long.
+- circleLift: without it a web could not lift you off the street (short swings touched it 14 times in 40 flights, now 0).
+- Pull needs a faster arm (truePullYank 1.8 → 2.4). Spamming pulls can still send you up at about 18–20 m/s (v60: about 12). Pull work comes later (user).
+- Old tests on v60's rules use tests/pre61.mjs. pre54–pre57 must switch circleWeb off too, or its gravity leaks in.
+- Rollback: circleWeb: false = v60's web. Tag checkpoint-before-v61. Probe tests/v61cases.mjs.
+
+## v62 (2026-12-22): slower, stretchier, easier circles and cuts (values of circleWeb, no new switch)
+- Feedback on v61: better, but too fast, speed comes too quickly, cuts not good, circles should be easier, web should stretch more.
+- Changes and numbers: docs/VIDEO_ANALYSIS_v62.md. Probe tests/v62cases.mjs (humanCuts = sloppy cuts, circleNeeds). v61's values: tests/pre62.mjs.
+- circleWind: the rope winds in on the way up and in cuts. It is still a pull along the web only.
+- applyCircle allocates nothing per step any more (possible cause of small hitches; not measured on the Quest).
+- Rollback: put back the values in tests/pre62.mjs. Tag checkpoint-before-v62.
+
+## v63 (2026-12-22): look at your web without hitting its wall, sharper cuts, more circles (circleWeb, no new switch)
+
+- Causes and changes: docs/VIDEO_ANALYSIS_v63.md. Probe tests/v63cases.mjs (lookCircles = you look at the web while you swing, real streets). v62's values: tests/pre63.mjs.
+- Rule kept: every web force is only along the web. New: `sideOpen` (is there a street to turn into?), `cornerSpot` (a side web sticks at the corner), `circleCut…` values that count for cuts only.
+- Look at the web while holding: wall touched 68 → 20 of 224, hard hits 28 → 6. Looking only half-way to it still touches 68 (v62: 96): that also looks like "turn into this street".
+- Circles in the street (6.5 s hold): 101 → 138 of 144. Cuts: 170 → 204 of 228, sloppy cuts 73 → 84 %, 109 % speed kept (86). In the game's own 22 m street (streetCuts): 215 → 236 of 267, turned 15° after 0.21 s instead of 0.38.
+- Pitfall found in the running game: a web exactly AT the corner made street cuts worse than v62 (158 of 267), because you swing past a narrow side street. `cornerSpot` measures the side street and sticks so far before the corner that the curve ends in its middle. Check cuts in the arena street as well as in the v48 crossing.
+- Price: cuts press harder (hardest tenth 4.2 → 6 g) and jerk more in random play (400 → 659 of ~4700 webs); hanging still 99 → 131, pulled backwards 372 → 304. An arm pull on a web exactly beside you adds 3.9 m/s toward it (5.2). Webs only 30–45° to the side still cut badly (18 of 54). Circles still take about 5 s for a long web.
+- Rollback: tag checkpoint-before-v63.
+
+## Monkey on v63 (branch claude/player-model-e4fb05, test link only)
+- Merged v63 (f074623). Physics and world untouched. v63 webSwish + webDetails kept: the curl starts at the fist, the loose tail hangs from the web end under the fist. webShootTime is only used when webSwish is off.

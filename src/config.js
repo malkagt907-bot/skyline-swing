@@ -23,6 +23,8 @@ export const CONFIG = {
                          //   little (it aimed flat or down into the ground before)
     streetStart: true,   // v38 (bug video): low in the street and moving even slowly, a web held high on a wall lifts you into a
                          //   swing along the street (before: below 3 m/s nothing happened, you stayed on the floor)
+    swingClose: true,    // v49 (bug hunt): a web on a wall only a few metres away no longer gives a hidden 1.5-4 m rope (jerk, dead
+                         //   rope, stuck): the swing point sits farther out the same way you aimed
     swingAim: true,      // v48 (user: 360 — rope there but dead, pulled me down; cut rope too long): look + hand decide the turn,
                          //   a turning swing never goes dead, the rope length fits (not tiny beside a wall, short in a cut)
     swingCorner: true,   // v47 (user: drift round a building — BattleGlide free play): web the wall beside you near its corner = swing round it
@@ -54,10 +56,64 @@ export const CONFIG = {
                          //   catches you — tight from the start, no slack drop and no catch behind you that pulls you back
     swingEase: true,     // v39 (user: smoother swing / camera): the swing's curve builds up over the last moment of the rope taking
                          //   you in, instead of snapping from straight to a full turn in one frame (speed unchanged)
+    pull360: true,       // v50 (user: the pull only goes forward/back, glitchy): LOOK toward your web and pull = you go there, any side or
+                         //   back, like the swing (looking ahead past a side web: forward as before); your speed turns over ~0.3 s, no snap
+    swingHold: true,     // v50 (Quest videos "bug fixx1/2"): a web you keep holding keeps holding YOU. Before, it went dead after one
+                         //   swing (804 of 828 held webs: drawn, no force) and you fell to the street. Also: rope passes
+                         //   through buildings, a bit shorter, a little stretch
+    hangSwing: true,     // v51 (Quest video 2026-12-20: hanging dead still in mid-air on a web that goes sideways): a web you keep holding never
+                         //   runs out — past it you swing back toward it, to and fro like on a real rope (v50 stopped you in the air)
+    middleLook: true,    // v51 (user: hard to stay in the middle): drifting slowly at a wall, look down the street + web that wall = you
+                         //   swing down the street (before: into the wall, 88–106 of 106)
+    pullQuick: true,     // v51 (user: the pull is delayed): in the air no waiting for the other hand unless that hand is really pulling too
+    pullReal: true,      // v51 (probe: turning your body swung your hands round and fired a pull on ~half of all webs): only your ARM pulls —
+                         //   the part of the hand's motion that comes from turning / moving your body does not count
+    ropeTight: true,     // v52 (user: the rope glitch): a web you hold stays tight — the rope follows you in all the way (it stopped at 8 m:
+                         //   saggy, you dropped, then a catch) and takes you again sooner at the top of a swing
+    pullSoft: true,      // v52 (user: pull too hard, too much boost, up like crazy, too sharp): softer, longer push, less up
+    swingCarry: true,    // v53 (user: the web just gets you back): after you swung through, the rope pulled you up and BACK until your speed was
+                         //   gone (18 → 3 m/s). Looking ahead it now passes you on into the next swing while you still have your speed
+    webNext: true,       // v54 (Quest video 2026-12-20 21:06: held web stretched ~18 m, an invisible hook carried you away from it): a held web
+                         //   whose swing is over shoots on to the next REAL building spot where you look; none there = it stays a rope to where it sticks
+    turnOpen: true,      // v55 (user's video 2026-12-21: webs drag me into the wall): looking AT a building = aiming, looking into an open street = turning
+    wallFlow: true,      // v55 (same video: face on the wall, speed gone): on a web you run along a wall you fly at, instead of into it
+    webGrab: true,       // v56 (user: "you did not change nothing"): a web takes you at once and carries you the whole swing (was dead 1.1 s, then a whip)
+    trueWeb: true,       // v57 (user's narrated video 2026-12-21): ONE honest web: sticks where you shot it until you let go, always tight,
+                         //   gentle pulls that keep the web. Replaces the hidden swing points of v30–v56 (off = v56 exactly)
+    swingSteer: true,    // v54 (user: drift isn't working, 360 not smooth): looking to the web's side turns the swing that way all the time
+    pullRoof: true,      // v54 (user: a pull at the top of a building only gets me closer): it carries you onto that roof
+    pullEase: true,      // v54 (user: the pull is still sharp): same push, but it swells and fades instead of hitting at once
     pullClimb: true,     // v36 (BattleGlide free-play video): a pull at a web high on a WALL near you carries you up the wall
                          //   to the web spot, and over the roof edge onto the roof when it is just above (repeat = climb)
+    circleWeb: true,     // v61 (user's video 2026-12-22 16:17: circle motion, no direction for no reason, not robotic): in the air the web is a
+                         //   real springy rope: every force runs along the web you see. Replaces trueWeb's air rules (off = v60 exactly)
+    webSwish: true,      // v61: visual only: a web flies out as a curl, then pulls straight
+    webDetails: true,    // v60: visual only: web tail under the hand, puff at the shot, a let-go web falls, wind streaks at speed
   },
   featureValues: {
+    circleWeb: { gravity: -9.81, airMaxSpeed: 21,          // m/s²: the same weight on a web as on your hands (was 13.5 from the shot until you landed)
+      circlePull: 18, circleRamp: 0.3,    // m/s²: the web pulls you in this hard, s to swell to it
+      circleFull: 15, circleSpeed: 22, circleBear: 1, circleBearAt: 3,   // m/s: it adds speed fully below / not at all above; falling this fast it still bears this share
+      circleUp: 6,                         // m/s: it never hauls you up faster than this
+      circleNear: 5, circleShortest: 6, circleTurn: 28, circleWide: 22,    // m: the pull fades from 2 × this to this near the spot; the rope never gets shorter than this by itself
+      circleReel: 2.5, circleReelTo: 9,    // m/s it winds in while it carries you (a swing gets its speed from that), down to this many m
+      circleWind: 5, circleWindTo: 7, circleWindCut: 1,   // m/s it winds in while you swing up (easier to get over the top), down to this many m
+      circleCorner: 12, circleCornerFrom: 50, circleCornerBack: 1,   // m: a web shot this many degrees or more to your side sticks at the building's corner when that is this near
+      circleCutRamp: 0.06, circleCutPull: 46, circleCutTurn: 55, circleCutFast: 1, circleCutStiff: 50, circleCutPass: 0.4, circleCutNear: 3, circleCutPress: 48, circleCutAhead: 1.5, circleCutSmooth: 0.03,
+      // ^ the same values for a cut (a web you go round): it bites sooner, harder, in a tighter bend. Fast: 1 = a web beside you pulls fully at any speed. Pass: it never drags you closer past its spot than this share of the bend you need. Press: how hard it may hold you in the bend. Ahead: higher = the full pull only once the web is more beside you. circleCornerBack: 1 = it sticks so far before the corner that your curve ends in the middle of the side street
+      circleStiff: 25, circleDamp: 7,      // how springy: a hard swing (3 g) stretches it more than a metre (v61: half a metre)
+      circlePress: 38, circleCatch: 14,    // m/s²: more than this stretches it further instead; flying straight away from it it slows you this hard
+      circleRoom: 8, circleLowFrom: 10, circleLowPress: 36, circleLowSlope: 0.4,   // m above the street it swings you through; how hard it may press for that
+      circleLift: 6, circleLiftBy: 10, circleLiftMost: 30,   // m above the street: under this it lifts you (fades out by twice that), m/s² upward, at most this hard
+      circleSmooth: 0.06,                  // s: every change of the pull is spread over this
+      circleOpenTime: 0.6, circleOpenMin: 4, circleOpenMax: 12, circleOpenWide: 20, circleBeside: 9, circleLookBack: 0.2, circleLookWeb: 14, circleBackTime: 0.4,   // it goes sideways to a web only where a street opens on that side: within this many s (m at least / most) ahead, this many m free; a web right beside you keeps at least this long a rope
+      circleMiddle: 1,                     // share of 'beside your line' taken out for a web AHEAD (you stay mid-street)
+      circleLookFrom: 30, circleLookFull: 45, circleLookTime: 0.12,
+      truePullYank: 2.4, truePullUpMax: 6.6, webReleaseLift: 3.4 },   // a slow arm does nothing, a fast hard haul pulls (4:33–4:53); up speeds fitted to the lighter gravity (same heights)   // circleLook…: degrees you look toward the web's side = you want to go round it; s to move over
+    webSwish: { swishSpeed: 260, swishFlyMax: 0.16, swishTime: 0.45, swishSize: 0.45, swishTurns: 2, swishSpin: 22 },   // m/s, s: it flies out this fast; s until it is straight; m wide; turns per 20 m; rad/s
+    webDetails: { tailLength: 0.55, tailBlow: 0.06, puffTime: 0.28, puffSize: 0.11,   // m, how far your speed blows the tail back, s, m
+      streakCount: 26, streakFrom: 17, streakFull: 28, streakOpacity: 0.28,   // m/s: streaks start / are fully there; how visible at most
+      streakLength: 0.07, streakReach: 14, streakNear: 2.2, streakFar: 5 },   // s of your flight long; m: ahead / behind, how far off your eyes at least / most (never in the middle)
     gorilla1210: { gravity: -9.81, maxSpeed: 32, overspeedDrag: 1.5, terminalVelocity: 0, airMaxSpeed: 0,
       headRadius: 0.18, pushMultiplier: 1.5, maxPushSpeed: 10, handGhostSpeed: 0 },
     swingNatural: { ropeStretch: 0, swingMinHeight: 0, swingWallBrake: 0, airMaxSpeed: 30,
@@ -119,8 +175,51 @@ export const CONFIG = {
     swingEase: { swingEaseAngle: 10 },  // v39: degrees — the last part of the approach where the swing's turn ramps in
     swingThrough: { swingThroughSpeed: 3,   // v39: m/s — past the swing point, forward speed below this = the swing is over, the web lets go
       swingThroughPast: 1.5 },           // m: …only once you are at least this far ahead of the swing point (went through the bottom)
+    swingHold: { swingCutSide: 9,         // m: cuts / drifts swing a bit tighter (v48: 10.5), fewer walls
+      ropeMaxWraps: 0,        // v50: the rope goes straight through buildings (bending round edges stuck and dropped you)
+      swingMaxLength: 34,                // m: longest swing rope (v34: 40; user: "shorter, but not that much")
+      ropeCatchDecel: 35,                // m/s²: …this evenly (v34: 30)
+      swingGive: 2.5,                    // m: a web stretches up to this much while it catches you (even braking; ropeStretch was jerky)
+      swingHoldUp: 5,                    // m: the web must stick at least this much above you to hold you again
+      swingHoldLift: 4,                  // m: …counting this much above the real spot (swung up level with your web: it takes you sooner)
+      swingHoldUpMax: 14,                // m: the next swing point is at most this high above you
+      swingHoldAhead: 1,                 // × that height: how far ahead the next swing point goes (1 = 45°)
+      swingHoldReach: 30,                // m: how far past the web spot holding carries you on; then you hang and settle
+      swingHoldMin: 8,                   // m: rising toward the next swing point the rope follows you in to this (tight, no drop)
+      swingHoldGive: 8,                  // m: taking you again out of a fall, the rope gives at most this while it brakes you
+      swingHoldDecel: 45,                // m/s²: …and waits until the web is at least speed²/this above you (a longer, softer swing)
+      swingHoldLow: 14,                  // m above the street: lower than this it takes you at once
+      swingHoldRest: 0.8,                // s hanging nearly still before the swing point drifts to the real web spot…
+      swingHoldDrift: 3,                 // m/s: …this slowly (to the building, where your hands can push off)
+      swingHoldRise: 1 },                // m/s: a loose web takes you again once you rise slower than this
+    hangSwing: { hangReach: 45,          // v51: m — looking ahead, holding carries you on up to this far past the web spot…
+      hangLookCos: 0.5,                  // …looking at your web (within 60°, level) you swing to it instead
+      hangMinAhead: 6,                   // m: less than this left to carry you on = time to swing back
+      hangWallNear: 6,                   // m: the to-and-fro swing stays at least this far out from the web's wall…
+      hangWallFar: 11,                   // m: …and at most this far (a web on a tower far ahead swings you over to it)
+      hangMinDist: 3,                    // m: closer than this to under the web = really hanging under it (still is right there)
+      hangSpeed: 2.5,                    // m/s: slower than this with the swing point above you = the swing died…
+      hangTime: 0.1,                     // s: …for this long: start the swing back
+      hangOver: 0.35 },                  // …"above you" = its level distance is under this × its height
+    middleLook: { middleLookMax: 10,     // v51: m/s — only below this speed…
+      middleLookAngle: 40,               // degrees: …looking at least this far off the way you drift…
+      middleLookOut: 0.6,                // s: the swing point goes this × your speed out from that wall (brakes the drift)
+      middleLookInto: 0.5 },             // cos: …and drifting this much INTO the web's wall
+    pullQuick: { pullQuickJoin: 0.2 },   // v51: m/s — the other web hand moving back at least this fast = wait for it (two-hand pull), else go at once
+    pull360: { pullLookFrom: 10,         // v50: degrees — looking this far off your travel toward the web's side starts turning the pull to the web…
+      pullLookRamp: 15,                  // …and by this many degrees more it goes fully to the web
+      pullTurnAccel: 70,                // m/s²: your speed is turned onto the pull at most this hard…
+      pullTurnTime: 0.6,                // s: …for at most this long
+      pullTurnRamp: 0.05,                // s: soft start of that turn
+      pullFollowMaxAccel: 85,            // m/s²: the arm's push at most this hard (v39: 98)
+      pullTurnShare: 0.9 },              // how much of your sideways speed is turned
     streetStart: { streetStartMinSpeed: 0.5,   // v38: m/s — moving faster than this low in the street = a high web lifts you
       streetStartAbove: 2 },             // v38: …when the web is at least this much higher than the swing's lowest point
+    swingClose: { swingMinLength: 10,    // v49: m — a swing rope shot while moving is at least this long…
+      swingMinLengthTurn: 6,             // m: …in a cut / drift (shorter = sharper)…
+      swingMinLengthDecel: 45,           // m/s²: …and long enough for your speed that the swing presses you less than this (~4.5 g)
+      swingBackGive: 6,                  // m: a web behind you gives while it stops you (no one-frame stop)
+      swingMinLengthSpeed: 5 },          // m/s: …when you move faster than this (slower: the rope goes to the real spot)
     swingAim: { swingAimMinLook: 10,     // v48: degrees — looking at least this much to the web's side, your hand's aim counts in the turn too
       swingAimLook: 30,        // v48: degrees — looking at least this much toward a web beside/behind you = on purpose
       swingAimCorner: 2,                 // m: a cut needs the corner within (your distance to that wall + this) past the web spot
@@ -134,6 +233,98 @@ export const CONFIG = {
     swingTurn: { swingTurnLook: 30,    // v38: degrees — looking more than this off your travel (toward the web's side) starts a turn…
       swingTurnRamp: 15,                 // …and by this many degrees more the swing point is fully the real web spot (45° = full turn)
       swingTurnCorner: 8 },              // m: a side-wall web turns you only if that wall ends within this far past the spot (a corner)
+    ropeTight: { swingHoldMin: 3, swingHoldLift: 7, swingHoldUp: 4, ropeTightMin: 12 },   // v52: m — shortest rope while held; the next swing point up to this far above the web; needs this much height
+    pullSoft: {                          // v52: the push is softer and longer, by where the web is
+      pullSoftAbove: {                   // in the air, web above you ("up like crazy"): about half of v51
+        pullHandMin: 6, pullHandMax: 8.5, pullHandPerYank: 1.5, pullHandTwoScale: 1.25,   // m/s of push (v34 8.5–12.5, two hands × 1.45)
+        pullHandTime: 0.3, pullFollowGain: 24, pullFollowMaxAccel: 42,   // m/s²: ≤ 42 (was 85)…
+        pullFollowTail: 0.2, pullFollowTailAccel: 40, pullTurnAccel: 48, pullTurnTime: 0.9,
+        pullTurnUp: 0.6 },               // …and your swing speed is turned toward the pull this much flatter (kept, not shot straight up)
+      pullSoftBelow: {                   // from a roof / the ground, or web level with / below you: enough to land on it, less sharp
+        pullFollowMaxAccel: 75, pullFollowTail: 0.13, pullFollowTailAccel: 65, pullTurnAccel: 60, pullTurnTime: 0.7 } },
+    swingCarry: { swingCarryAngle: 35,   // v53: degrees past the swing point (along your flight, or behind your look) where the web stops holding you back
+      swingCarryTurnAngle: 45,           // degrees: the same while you look to the side (a sharp turn needs the web longer)
+      swingCarryLowAngle: 60, swingCarryLow: 10, swingCarryHigh: 22,   // low over the street (feet 10 m) the swing lifts you first, up to 60°; from 22 m up it keeps your speed
+      swingCarryStraight: 0.8,           // cos: look within ~37° of the way the swing started = going straight
+      swingCarryLook: 0.5,               // cos: only while you look along your flight (within 60°)
+      swingCarrySpeed: 5,                // m/s: …and fly at least this fast
+      swingCarrySlow: 6 },               // m/s: slower than this with the swing point behind your look = the swing is over, on to the next
+    webNext: { webNextMin: 8, webNextMax: 45,   // v54: m — how far away the next real web spot may be…
+      webNextHigh: 18,                   // m: …best about this much above you (a full swing, clear of the street)
+      webNextUp: 5,                      // m: …at least this much above you…
+      webNextAhead: 4,                   // m: …and this much ahead
+      webNextLow: 16,                    // m over the street: no spot = higher you fly on free, lower the rope you hold still holds you
+      webNextRetry: 0.1 },               // s between looks for a spot while there is none
+    turnOpen: { turnOpenDist: 45,        // v55: m free along your look (level) = a street you can turn into
+      turnOpenSide: 1,                   // m: …this wide to each side
+      turnOpenCorner: 42,                // degrees off your flight: the same for a web shot right at a building's corner
+      turnOpenLook: 42 },                // degrees off your flight: looking this far to the side is a turn anyway (aiming needs less)
+    wallFlow: { wallFlowGap: 1.5,        // v55: m kept off the wall you run along
+      wallFlowTime: 1,                   // s ahead it looks for walls
+      wallFlowFrom: 6, wallFlowAccel: 30, // m/s²: starts once this much turning is needed … never harder than this
+      wallFlowHeadOn: 65,                // degrees: flying straighter at a wall than this = you want to go to it
+      wallFlowMinSpeed: 5, wallFlowFree: false },
+    webGrab: { grabPull: 14,             // v56: m/s² — how hard a web pulls you in while you fly toward its swing point
+      grabRamp: 0.18,                    // s: …swelling in over this
+      grabFull: 16, grabSpeed: 23,       // m/s: adds full speed up to the first, none from the second
+      grabKeep: 18,                      // m: a far web's swing point stays this far ahead of you until it is at the real spot
+      grabNear: 6,                       // m: fades when the swing point is nearer than this
+      grabMinUp: 0.1,                    // the swing point must be at least this much above you (sine)
+      swingEaseAngle: 25,                // degrees: the bend into the swing swells in over this (v39: 10)
+      grabMaxPress: 28,                  // m/s²: a swing never presses you harder than this (~2.9 g)…
+      grabLowPress: 60, grabLowRoom: 1.5, grabLowFrom: 14 }, // …except to keep you off the street: up to this, stopping the fall this many m above it
+    trueWeb: {
+      truePull: 18, trueRamp: 0.15,      // v57: m/s² the web pulls you in with from the start, s to swell to it
+      trueFull: 20, trueSpeed: 27,       // m/s: it adds speed fully below / not at all above
+      trueRunSpeed: 4, trueRunLift: 4,   // m/s: moving on the street faster than this with a high web = it lifts you off, up to this fast
+      trueUpMax: 7,                      // m/s: the web never hauls you up faster than this
+      trueNear: 4,                       // m: the pull fades from 2 × this to this near the spot
+      truePress: 28,                     // m/s²: a swing never presses you harder (~2.9 g); more stretches the web = a wider circle
+      trueSwingPress: 32, trueClimbFrom: 0.45, trueClimbFull: 0.62, trueTopSpeed: 3, trueAfter: 0.2, trueRoundHang: 0.9,   // v60: past a web above you: m/s² it goes on turning you up with, fading as you climb this steeply (sin of the climb)
+      trueHang: 0.4, trueDrop: 0,       // v60: up high the web holds you up with only this share of its pull / carries this much of your weight: you drop into the swing…
+      trueSweepFrom: 30, trueSweepFull: 13,   // …m above the street: from here down it holds more, from here on fully: you sweep along low and fast
+      truePastPress: 2, trueBehind: 0.7, trueNoBrake: 1,               // m/s²: …fading to this as a web you shot ahead gets behind you (cos): it carries you on instead of braking you
+      trueTiny: 9, trueTinyPress: 0.2,   // m, share: a web shorter than this presses less, down to this share
+      trueKeepMax: 20,                   // m/s²: …at most this hard
+      trueKeep: 0.95,                    // of the speed a stretch or catch takes out, this much goes on as swing speed
+      trueCarry: 0.8,                    // a web above and ahead carries this much of your weight while you fall
+      trueLookFrom: 60, trueLookFull: 30, trueRound: 38, trueRoundSide: 0.6, trueRoundUp: 1.2, trueRoundKeep: 0.7,   // v59: look within this many degrees of a web you fly away from = it swings you round to it: m/s² of pure turn, how much sideways / up it goes round, share of the braking left out meanwhile
+      trueSmooth: 0.03, trueDown: 0.33, trueLevel: 0.6,                 // v59: s: every force of the web swells and fades over this
+      trueLowPress: 60, trueLowFrom: 14, trueLowRoom: 3, trueHoldSlope: 0.25, trueLiftUnder: 5,   // …except to keep you off the street
+      trueEase: 25,                      // degrees: the bend into the circle swells in over this
+      trueMiddle: 0.88,                  // sideways share of a web AHEAD taken out (easier mid-street); 0 = pure rope into the wall, 1 = on rails
+      trueFloorDown: 0.1, trueFloorPress: 3,   // webs on the floor / a roof below: this share of the down pull, at most this hard (m/s²)
+      trueSkimSpeed: 8, trueSkimOver: 4, trueLandOver: 1.2, trueSkimMax: 12,   // pulls at them: faster than this (m/s) fly over the spot this high (m), slower land on it; most up / down change (m/s)
+      trueDrawMin: 0.12, trueDrawMax: 4,   // m/s: standing, the hand drawn back this fast walks you in along the web
+      trueCutFrom: 42, trueCutFull: 78,  // degrees off your flight: a web farther to the side than this starts / fully is a cut
+      trueLineSpeed: 4,                  // m/s: slower than this your look is the line
+      trueSlack: 0.3,                    // m: standing, how far you can move away from the web
+      truePair: 0.6,                     // two webs: each pulls this much
+      trueCenter: 2.5, trueCenterGain: 0.5, trueCenterDamp: 0, trueCenterReach: 25, trueCenterSpeed: 6,   // m/s²: the help toward the middle, per m off it
+      truePullYank: 1.8,                 // m/s: the hand hauled back at least this fast = a pull
+      truePullMin: 6.5, truePullPerYank: 1.3, truePullMax: 10.5, truePullTwo: 1.3,   // m/s it gives: small haul … hard haul, both hands ×
+      truePullTime: 0.28,                // s it swells and fades over
+      truePullLift: 0.15, truePullHop: 0.35, truePullArm: 0.25,   // a little up; from the ground at least this up; your arm steers it
+      truePullTurn: 0.5,                 // a web to the side / behind: this share of your other speed is taken off
+      truePullCatch: 6,                  // m/s: of a fall it stops
+      trueRoofSpeed: 6, trueRoofUp: 15,   // onto-the-roof pulls: not while swinging along the wall faster than this (m/s) unless you face it, nor for roofs higher above you than this (m)
+      truePullUpMax: 7.8, truePullSpeed: 23,
+      webReleaseBoost: 1, webReleaseLift: 4 },   // m/s: never up faster / faster than this from pulls (spam cannot launch you)
+    swingSteer: { steerFrom: 15,         // v54: degrees — looking this far off your flight toward the web's side starts turning the swing…
+      steerRamp: 30,                     // …fully by this many degrees more
+      steerAccel: 24,                    // m/s²: sideways, at most (2.4 g: 90° at 14 m/s in ~0.9 s)
+      steerEase: 0.15,                   // s: the turn swells and fades over about this
+      steerClear: 8,                     // m: no turning into a wall nearer than this
+      steerMinSpeed: 4 },                // m/s
+    pullRoof: { pullRoofSearch: 6,       // v54: m — web at most this far under the roof edge…
+      pullRoofReach: 28,                 // m: …on a wall this near
+      pullRoofClear: 1.3,                // m: your feet pass this much over the roof
+      pullRoofIn: 1.8,                   // m: land this far in from the edge
+      pullRoofMax: 26, pullRoofMaxTwo: 30,   // m/s: most speed change, one / two hands (more needed = the normal pull)
+      pullRoofAccel: 48, pullRoofRamp: 0.12, pullRoofTime: 0.8 },   // m/s² at most, s to swell to it, s at most
+    pullEase: { pullEaseTau: 0.09,       // v54: s — the push reaches you spread over about this
+      pullEaseMax: 48,                   // m/s²: …at most this hard (two hands too)…
+      pullEaseSlew: 900 },               // m/s³: …and never swells faster than this
     pullFollow: { pullFollowGain: 34,  // v39 sharper (v38 26): m/s² of push per 1 m/s the hand still moves back (a 0.4 m haul ≈ 10 m/s)
       pullFollowMaxAccel: 98,            // m/s²: never harder than this (10 g; two hands × pullHandTwoScale)
       pullFollowStopSpeed: 0.6,          // m/s: the arm slower than this along the pull = stopped…

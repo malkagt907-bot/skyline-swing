@@ -7,9 +7,10 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { MAX_WRAPS } from '../physics/ropeWrap.js';
 
-const SEG = 12;                       // samples on the free (swinging) part of the rope
+const SEG = 28;                       // samples on the free (swinging) part of the rope
 const HAND_PTS = 5;                   // the web inside the fist: loose end (3), middle of the fist, where it leaves the fist
 const MAXP = HAND_PTS + SEG + 1 + MAX_WRAPS + 1;  // + every wrap corner + the anchor
+const W_THIN = 0.007;                 // v57 (user: "thin, not heavy and fat")
 const W_SLACK = 0.028, W_TIGHT = 0.018; // ribbon width (m)
 const C_SLACK = new THREE.Color(0xd8d8d8), C_TIGHT = new THREE.Color(0xffffff);
 const MISS_TIME = 0.18;
@@ -77,10 +78,9 @@ export function createWebViews(scene) {
       const v = views[i], w = webs[i], hold = holds && holds[i].on ? holds[i].pts : null;
       let h = handWorld[i];
       v.age = w.active ? v.age + dt : 0;
-      const grow = CONFIG.webShootTime > 0 ? Math.min(1, v.age / CONFIG.webShootTime) : 1;   // the web flies to the wall
 
       // Rope
-      v.line.visible = w.active; v.splat.visible = w.active && grow >= 1;
+      v.line.visible = v.splat.visible = w.active;
       if (w.active) {
         if (hold) { _h.x = hold[12]; _h.y = hold[13]; _h.z = hold[14]; h = _h; }
         const ax = w.visualAnchor.x, ay = w.visualAnchor.y, az = w.visualAnchor.z;
@@ -88,24 +88,32 @@ export function createWebViews(scene) {
         const nw = w.nWraps || 0, end = nw > 0 ? w.wraps[nw - 1].p : w.visualAnchor;
         const dx = end.x - h.x, dy = end.y - h.y, dz = end.z - h.z;
         const d = Math.hypot(dx, dy, dz);
-        const sag = w.taut ? 0 : Math.min(4, Math.max(0, w.length - d) * CONFIG.webSag + 0.05 * d * CONFIG.webSag);
+        const honest = CONFIG.features?.trueWeb && !CONFIG.v27Mode;   // v57: always a thin straight line
+        const sag = honest || w.taut ? 0 : Math.min(4, Math.max(0, w.length - d) * CONFIG.webSag + 0.05 * d * CONFIG.webSag);
         const pts = v.line.userData.pts;
+        // v61 webSwish (user 7:04 "they got like the swish thing … when it's attaching it's keeping things straight"): it flies out
+        // as a curl and pulls straight. Only drawn: the web holds you from the first moment.
+        const S = CONFIG.features?.webSwish && !CONFIG.v27Mode ? CONFIG.featureValues.webSwish : null;
+        const fly = S ? Math.min(S.swishFlyMax, d / S.swishSpeed) : CONFIG.webShootTime;   // s until it reaches the wall
+        const out = fly > 0 ? Math.min(1, v.age / fly) : 1, curl = S && v.age < S.swishTime ? Math.min(S.swishSize, d * 0.03) * (1 - v.age / S.swishTime) ** 2 : 0;
+        const hl = Math.hypot(dx, dz) || 1, sx = -dz / hl, sz = dx / hl, ux = -dx * dy / hl / d, uy = hl / d, uz = -dz * dy / hl / d;   // sideways / up, across the web
+        v.splat.visible = out >= 1;
         let n = 0;
         if (hold) for (; n < HAND_PTS; n++) { pts[3 * n] = hold[3 * n]; pts[3 * n + 1] = hold[3 * n + 1]; pts[3 * n + 2] = hold[3 * n + 2]; }
         for (let k = hold ? 1 : 0; k <= SEG; k++, n++) {
-          const t = k / SEG * grow;
-          pts[3 * n] = h.x + dx * t; pts[3 * n + 1] = h.y + dy * t - sag * 4 * t * (1 - t); pts[3 * n + 2] = h.z + dz * t;
+          const t = k / SEG * out, a = curl > 0 ? S.swishTurns * 6.283 * t * d / 20 - v.age * S.swishSpin : 0, c = curl > 0 ? curl * Math.min(1, t * d / 2) * (out < 1 ? 1 : Math.min(1, (1 - t) * 6)) : 0, p = Math.sin(a) * c, q = Math.cos(a) * c;
+          pts[3 * n] = h.x + dx * t + sx * p + ux * q; pts[3 * n + 1] = h.y + dy * t - sag * 4 * t * (1 - t) + uy * q; pts[3 * n + 2] = h.z + dz * t + sz * p + uz * q;
         }
         // still part, lying against the buildings: corner → corner → web spot
-        for (let k = nw - 2; k >= -1 && grow >= 1; k--, n++) {
+        for (let k = nw - 2; k >= -1 && out >= 1; k--, n++) {
           const q = k >= 0 ? w.wraps[k].p : w.visualAnchor;
           pts[3 * n] = q.x; pts[3 * n + 1] = q.y; pts[3 * n + 2] = q.z;
         }
         const tight = w.taut ? 1 : 0;
-        ribbon(v.line, pts, n, eye, W_SLACK + (W_TIGHT - W_SLACK) * tight, hold ? HAND_PTS : 0);
+        ribbon(v.line, pts, n, eye, honest ? W_THIN : W_SLACK + (W_TIGHT - W_SLACK) * tight, hold && !honest ? HAND_PTS : 0);
         v.line.material.color.copy(C_SLACK).lerp(C_TIGHT, tight);
         v.splat.position.set(ax, ay, az);
-        v.splat.scale.setScalar(1 + 0.9 * Math.max(0, 1 - (v.age - CONFIG.webShootTime) / 0.12));   // splats out, then settles
+        v.splat.scale.setScalar(1 + 0.9 * Math.max(0, 1 - (v.age - fly) / 0.12));   // splats out, then settles
       }
 
       // Aim reticle (only when this hand has no web)

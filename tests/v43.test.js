@@ -2,7 +2,7 @@
 // Grip reel. Each has its own switch (CONFIG.features).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { CONFIG } from './pre54.mjs';
 import { steer } from './v40cases.mjs';
 import { run, cases } from './v41cases.mjs';
 import { jump, reel } from './v43cases.mjs';

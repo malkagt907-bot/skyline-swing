@@ -1,11 +1,11 @@
 // v42 (user 2026-12-16): switching direction mid-swing (swingSwitch) + the last stray-web back yanks (ropeBackCatchMinSpeed).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { CONFIG } from './pre57.mjs';
 import { turn, cases } from './v42cases.mjs';
 import { run, cases as slackCases } from './v41cases.mjs';
 
-const OFF = { ...CONFIG, features: { ...CONFIG.features, swingSwitch: false, swingAim: false } };
+const OFF = { ...CONFIG, features: { ...CONFIG.features, swingSwitch: false, swingAim: false, swingHold: false } };
 function count(cfg) {
   let n = 0, turned = 0, street = 0;
   for (const c of cases()) { if (Math.abs(c.ang) < 120) continue; const r = turn(cfg, c); if (!r) continue;
