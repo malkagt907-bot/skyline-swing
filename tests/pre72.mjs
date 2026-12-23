@@ -1,0 +1,3 @@
+// The live settings as in v71 (before v72 swingFast, swingCenter, pullLead, webComic).
+import { CONFIG as LIVE } from '../src/config.js';
+export const CONFIG = { ...LIVE, features: { ...LIVE.features, swingFast: false, swingCenter: false, pullLead: false, webComic: false } };

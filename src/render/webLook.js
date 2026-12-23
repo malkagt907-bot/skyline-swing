@@ -11,14 +11,20 @@ const VERT = /* glsl */`
     #include <fog_vertex>
   }`;
 const FRAG = /* glsl */`
-  uniform vec3 lit; uniform vec3 shade; uniform float opacity; uniform float pitch;
+  uniform vec3 lit; uniform vec3 shade; uniform float opacity; uniform float pitch; uniform float comic;
   varying vec2 vT;
   #include <fog_pars_fragment>
   // one round thread, its middle at c, r thick: rgb = how light, a = how much of the pixel it covers
   vec2 thread1(float x, float c, float r, float px) { float d = (x - c) / r, e = max(px / r, 0.02); float z = sqrt(max(0.0, 1.0 - d * d)); return vec2(clamp(0.05 + 0.95 * z - 0.3 * d, 0.0, 1.0), 1.0 - smoothstep(1.0 - e, 1.0 + e, abs(d))); }
   void main() {
     float px = fwidth(vT.x); vec2 o;
-    if (pitch > 0.0) {                   // the braided cord
+    if (comic > 0.0) {                   // v72 webComic: a cord of real spider web: two edge threads that wave in and out, one in the middle, fine threads hanging between them
+      float y = vT.y / comic, w = 0.78 + 0.06 * cos(2.7 * y) + 0.03 * cos(6.1 * y), v = 2.0 * y + 0.16 * sin(2.1 * y) + 0.8 * sqrt(abs(vT.x)), fv = fwidth(v), far = max(smoothstep(0.35, 0.8, fv), smoothstep(0.22, 0.5, px));
+      vec2 a = thread1(vT.x, w, 0.19, px), b = thread1(vT.x, -w, 0.19, px), m = thread1(vT.x, 0.0, 0.14, px);
+      float dv = abs(fract(v) - 0.5) / 0.13, ev = max(fv / 0.13, 0.05); vec2 c = vec2(0.35 + 0.5 * sqrt(max(0.0, 1.0 - dv * dv)), (1.0 - smoothstep(1.0 - ev, 1.0 + ev, dv)) * step(abs(vT.x), w));
+      o = c; o = vec2(mix(o.x, m.x, m.y), o.y + m.y * (1.0 - o.y)); o = vec2(mix(o.x, a.x, a.y), o.y + a.y * (1.0 - o.y)); o = vec2(mix(o.x, b.x, b.y), o.y + b.y * (1.0 - o.y));
+      vec2 solid = thread1(vT.x, 0.0, 0.8, px); solid.x = mix(solid.x, 1.0, 0.45); o = mix(o, solid, far);   // too far away to see threads: one clean bright line (no flicker)
+    } else if (pitch > 0.0) {            // the braided cord
       float f = 6.2832 * vT.y / pitch, far = smoothstep(0.6, 2.2, fwidth(f)), s = 0.7 * sin(f);
       vec2 core = thread1(vT.x, 0.0, clamp(px * 0.9, 0.32, 0.9), px), a = thread1(vT.x, s, 0.19, px), b = thread1(vT.x, -s, 0.19, px);
       a.y = mix(a.y, 0.22, far) ; b.y = mix(b.y, 0.22, far); a.x = mix(a.x, 0.75, far); b.x = mix(b.x, 0.75, far);
@@ -31,10 +37,14 @@ const FRAG = /* glsl */`
     #include <fog_fragment>
   }`;
 
+/** How wide a cord is drawn, e metres from your eyes (never thinner than you can see). */
+export const cordWide = (cfg, e) => cfg.toonWide * Math.max(1, e * 0.04);
+/** How big the star on the wall is: v72 webComic: so many cord widths, so that both always belong together; before: grown with the distance on its own. */
+export const netSize = (cfg, e) => cfg.comicNet ? Math.min(cfg.toonNetMax, cfg.comicNet * cordWide(cfg, e)) : Math.min(cfg.toonNetMax, Math.max(cfg.toonNet, e * 0.07));
 /** pitch: metres for one turn of the braid; 0 = a single round thread. */
 export function webMaterial(cfg, pitch = 0) {
   return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true,
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), lit: { value: new THREE.Color(cfg.toonLight) }, shade: { value: new THREE.Color(cfg.toonShade) }, opacity: { value: 1 }, pitch: { value: pitch } } });
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), lit: { value: new THREE.Color(cfg.toonLight) }, shade: { value: new THREE.Color(cfg.toonShade) }, opacity: { value: 1 }, pitch: { value: pitch }, comic: { value: pitch > 0 ? cfg.comicPitch || 0 : 0 } } });
 }
 
 /** A strip for up to `most` points, `parts` separate threads in one mesh. */
@@ -61,7 +71,7 @@ export function layStrip(mesh, pts, n, eye, wide, part = 0) {
 /** How far the star's middle stands off the wall, as a share of its size: the web ends in it. */
 export const NET_LIFT = 0.3;
 /** The web star on the wall, about 1 m in radius in the XY plane, its middle raised toward +Z: round spokes that taper outward, threads hanging in soft curves between them, a small knot in the middle. */
-export function toonNet(seed, spokes = 9, rings = 4) {
+export function toonNet(seed, spokes = 9, rings = 4, thick = 1) {
   let r = seed; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, pos = [], th = [], idx = [], lift = (x, y) => NET_LIFT * Math.max(0, 1 - Math.hypot(x, y)) ** 2;
   const line = (p, w0, w1) => {          // p: [x, y] points; one strip, w0 → w1 thick
     const o = pos.length / 3, n = p.length;
@@ -72,9 +82,9 @@ export function toonNet(seed, spokes = 9, rings = 4) {
   for (let q = 1; q <= rings; q++) for (let k = 0; k < spokes; k++) {
     const [a, la] = sp[k], [b0, lb] = sp[(k + 1) % spokes], b = k === spokes - 1 ? b0 + Math.PI * 2 : b0, f = (q - 0.15) / (rings + 0.4), p = [];
     for (let e = 0; e <= 6; e++) { const t = e / 6, m = a + (b - a) * t, d = f * (la + (lb - la) * t) * (1 - 0.24 * 4 * t * (1 - t)); p.push([Math.cos(m) * d, Math.sin(m) * d]); }
-    line(p, 0.02, 0.02);
+    line(p, 0.02 * thick, 0.02 * thick);
   }
-  for (const [a, l] of sp) line([0, 0.3, 0.65, 1].map((t) => [Math.cos(a) * l * t, Math.sin(a) * l * t]), 0.04, 0.016);
+  for (const [a, l] of sp) line([0, 0.3, 0.65, 1].map((t) => [Math.cos(a) * l * t, Math.sin(a) * l * t]), 0.04, 0.016 * thick);
   line([[-0.085, 0], [0, 0], [0.085, 0]], 0.085, 0.085);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('thread', new THREE.Float32BufferAttribute(th, 2)); g.setIndex(idx); return g;
 }

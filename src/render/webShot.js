@@ -6,7 +6,7 @@
 // Everything is allocated once: 2 draw calls per hand.
 
 import * as THREE from 'three';
-import { webMaterial, webStrip, layStrip, toonNet } from './webLook.js';
+import { webMaterial, webStrip, layStrip, toonNet, netSize } from './webLook.js';
 
 const SEG = 24, SPOKES = 9, RINGS = 4;
 
@@ -31,7 +31,7 @@ function netGeometry(seed) {
 export function createWebShot(scene, cfg, toon = null) {   // toon: v71 webToon values = round shaded threads
   const Z = new THREE.Vector3(0, 0, 1), dir = new THREE.Vector3(), spin = new THREE.Quaternion();
   const make = (k) => {
-    const net = toon ? new THREE.Mesh(toonNet(7919 + 104729 * k), webMaterial(toon)) : new THREE.Mesh(netGeometry(7919 + 104729 * k), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    const net = toon ? new THREE.Mesh(toon.comicNet ? toonNet(7919 + 104729 * k, 8, 3, 1.35) : toonNet(7919 + 104729 * k), webMaterial(toon)) : new THREE.Mesh(netGeometry(7919 + 104729 * k), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
     net.visible = false; net.frustumCulled = false; scene.add(net);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SEG * 2 * 2 * 3), 3));
     const strands = toon ? webStrip(scene, SEG + 1, webMaterial(toon), 2) : new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false }));
@@ -54,7 +54,7 @@ export function createWebShot(scene, cfg, toon = null) {   // toon: v71 webToon 
       v.net.quaternion.setFromUnitVectors(Z, dir).multiply(spin.setFromAxisAngle(Z, v.turn));
       v.net.scale.setScalar(cfg.showTip * (0.25 + 0.75 * out) * Math.max(1, d * out * 0.09));
     } else {                                             // on the wall: slaps flat, a little too big, then settles
-      if (!v.stuck) { v.stuck = true; v.size = toon ? Math.min(toon.toonNetMax, Math.max(toon.toonNet, eyeD * 0.07)) : Math.min(cfg.showNetMax, Math.max(cfg.showNet, eyeD * 0.07)); }
+      if (!v.stuck) { v.stuck = true; v.size = toon ? netSize(toon, eyeD) : Math.min(cfg.showNetMax, Math.max(cfg.showNet, eyeD * 0.07)); }
       dir.set(w.normal.x, w.normal.y, w.normal.z); if (dir.lengthSq() < 0.5) dir.set(0, 1, 0);
       const t = Math.min(1, flew / cfg.showSlap), grow = 1 - (1 - t) ** 3 + 0.35 * Math.sin(t * Math.PI) * (1 - t * 0.5);
       v.net.position.set(a.x + dir.x * 0.04, a.y + dir.y * 0.04, a.z + dir.z * 0.04);

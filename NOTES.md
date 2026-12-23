@@ -1113,3 +1113,15 @@ User: "the delay is still up a bit … up, down, left, right, 360"; "when rotati
 - **Wind** (switch `windFlow`, `src/render/wind.js`): 64 soft curved ribbons from 6 m/s on, more, longer and brighter up to 25 m/s; fades out in the middle of the view; the wind sound rises from a jog on and gusts.
 - Checks: tests/v71cases.mjs, tests/v71.test.js, v70 values tests/pre71.mjs. Old probes that expect full speed from the first web use pre71 or were lowered (v61 two webs from 4 m/s: 11 → 8.5).
 - Most useful values to try: earnStep (speed per web), windBright, toonWide.
+
+## v72 (2026-12-23) — faster and simpler swing, the middle of the street, quicker pull, net cord
+
+User on v71: "a lot better"; wants a clearer, slightly firmer movement, a swing that is faster and builds momentum, easier to get in the middle, a new web look with a smaller matching star on the wall, a pull with less delay and more control. Tag checkpoint-before-v72.
+
+- swingFast (values of circleWeb / earnSpeed): person-like flying 18.2 → 20.2 m/s, swing bot 19.2 → 22.1. From standing 10.2 / 13.9 / 15.1 / 15.6 m/s per web (was 9.4 / 12 / 14.1 / 14.7). v61's 23 m/s was "too fast": stay below. Cuts keep their own old speed (circleCutSpeed, circleCutFull). A web is firmer (stiffness 25 → 32).
+- swingCenter (circleWeb.js midOffset + applyCircle): the point the rope hangs from moves softly over the middle of the street (walls on both sides, at most 40 m apart, web ahead). It still pulls only along itself. The sideways drift counts against it, otherwise you swing past the middle into the other wall (first try did). Starting about 6.5 m from the middle: at the last of 5 webs about 0.5 m away (was 4.8).
+- pullLead: half the push 175 → 160 ms, 90 % 264 → 229 ms after the arm starts, average of 10 directions; the first push still at 75 ms: that is the arm itself (about 7 cm of way). The hand decides 94 % (was 80): direction error 40 → 34° (worst tenth 57 → 49). Price: up to 14.7 g (was 11.3). If the user says "too hard": aimPullHit 10.8 → 10.
+- Tried without effect or bad, do not repeat: predicting the hand, counting the web's pull in the limit, a straight curve instead of the S-curve, starting without the 3-frame hand check (77 pulls by themselves in 334 webs).
+- webComic (values over webToon): a cord of net (two waving edge threads, a middle one, fine threads hanging between them), one clean line far away. The star is 11 cord widths (0.5 to 1.1 m, was 0.85 to 2.4), with thicker threads, so both match.
+- Price: street cuts 244 → 238 of 267, hard wall hits when looking at the web in a circle 6 → 10 of 224. One bot start of 35 (start 27 m, steep aim) ends above the roofs, where its webs find only sky.
+- Probe tests/v72cases.mjs, v71 values tests/pre72.mjs. Six older tests check v71's own values now. Tested on the computer only.

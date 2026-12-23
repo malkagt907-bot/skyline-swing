@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+import { CONFIG as AT71 } from './pre72.mjs';   // v72 changed these on purpose (faster, sooner, firmer): its own limits are in v72.test.js
 import { CONFIG as V63 } from './pre64.mjs';
 import { chain, rounds } from './v64cases.mjs';
 import { streetCuts } from './v63cases.mjs';
@@ -17,7 +18,7 @@ test('v64: a circle goes as far as your speed carries it: slow = a part, fast = 
   assert.ok(a[0] < 120 && a[2] < 140 && a[6] >= 340 && b[0] > 300, m);
 });
 test('v64 cuts in the street: letting go late no longer takes you back', () => {
-  const a = streetCuts(CONFIG), l = streetCuts(CONFIG, 0.3), p = streetCuts(V63, 0.3), m = J({ a, l, p });
+  const a = streetCuts(AT71), l = streetCuts(AT71, 0.3), p = streetCuts(V63, 0.3), m = J({ a, l, p });
   assert.ok(a.ok >= 240 && l.ok >= 235 && (l.back || 0) < (p.back || 0) / 2 && l.ok > p.ok + 80, m);
 });
 test('v64: normal flying keeps its speed and stays off the street', () => {

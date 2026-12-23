@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { MAX_WRAPS } from '../physics/ropeWrap.js';
 import { createWebShot } from './webShot.js';
-import { webMaterial, webStrip, layStrip, NET_LIFT } from './webLook.js';
+import { cordWide, webMaterial, webStrip, layStrip, NET_LIFT } from './webLook.js';
 
 const SEG = 28;                       // samples on the free (swinging) part of the rope
 const MAXP = SEG + 1 + MAX_WRAPS + 1;  // + every wrap corner + the anchor
@@ -18,7 +18,7 @@ const MISS_TIME = 0.18;
 const DROP_SEG = 10;                  // v30: points on a let-go (falling) web
 
 export function createWebViews(scene) {
-  const toon = CONFIG.features?.webToon && !CONFIG.v27Mode ? CONFIG.featureValues.webToon : null;   // v71: round, braided, shaded webs
+  const toon = CONFIG.features?.webToon && !CONFIG.v27Mode ? { ...CONFIG.featureValues.webToon, ...(CONFIG.features.webComic ? CONFIG.featureValues.webComic : null) } : null;   // v71: round, braided, shaded webs
   const make = () => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAXP * 2 * 3), 3));
@@ -183,7 +183,7 @@ export function createWebViews(scene) {
 
   /** Fill a camera-facing strip through pts[0..n-1] (width wd); unused quads collapse to nothing. */
   function ribbon(mesh, pts, n, eye, wd, pulse = -1) {   // pulse 0…1: a thicker bead there (v64)
-    if (toon) return layStrip(mesh, pts, n, eye, (j, e) => toon.toonWide * wd / W_THIN * Math.max(1, e * 0.04) * (pulse >= 0 ? 1 + 2 * Math.exp(-(((j / (n - 1) - pulse) / 0.05) ** 2)) : 1));
+    if (toon) return layStrip(mesh, pts, n, eye, (j, e) => cordWide(toon, e) * wd / W_THIN * (toon.comicNet ? Math.min(1, 0.35 + j * 0.33) : 1) * (pulse >= 0 ? 1 + 2 * Math.exp(-(((j / (n - 1) - pulse) / 0.05) ** 2)) : 1));
     const p = mesh.geometry.attributes.position, a = p.array, hw = wd / 2;
     for (let k = 0; k < MAXP; k++) {
       const j = Math.min(k, n - 1), i0 = Math.max(0, j - 1), i1 = Math.min(n - 1, j + 1);

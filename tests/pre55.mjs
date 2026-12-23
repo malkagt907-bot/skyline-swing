@@ -1,3 +1,3 @@
 // The live settings WITHOUT the v55 switches (= v54), for tests that check what older versions brought.
 import { CONFIG as LIVE } from '../src/config.js';
-export const CONFIG = { ...LIVE, features: { ...LIVE.features, turnOpen: false, wallFlow: false, webGrab: false, trueWeb: false, circleWeb: false } };
+export const CONFIG = { ...LIVE, features: { ...LIVE.features, turnOpen: false, wallFlow: false, webGrab: false, trueWeb: false, circleWeb: false, swingFast: false, swingCenter: false, pullLead: false } };

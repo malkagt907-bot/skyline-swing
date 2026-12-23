@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+import { CONFIG as AT71 } from './pre72.mjs';   // v72 changed these on purpose (faster, sooner, firmer): its own limits are in v72.test.js
 import { CONFIG as V62 } from './pre63.mjs';
 import { CONFIG as V63 } from './pre64.mjs';   // v64: circles are earned; this counts them on v63's own values
 import { lookCircle, lookCircles, streetCuts } from './v63cases.mjs';
@@ -14,7 +15,7 @@ import { effectiveConfig } from '../src/physics/features.js';
 const J = JSON.stringify;
 
 test('v63 bug: looking at your web while you circle does not pull you into its wall', () => {
-  const a = lookCircles(CONFIG, 1), b = lookCircles(V62, 1), m = J({ a, b });
+  const a = lookCircles(AT71, 1), b = lookCircles(V62, 1), m = J({ a, b });
   assert.ok(a.wall <= 26 && a.wall < b.wall * 0.45 && a.hard <= 8, m);   // (v64: how many go all the way round now depends on your speed)
 });
 test('v63: a street circle closes: same speed, web up ahead on a side wall, head still or turned to the web', () => {
@@ -33,7 +34,7 @@ test('v63 cuts: more of them work, sooner with a web beside you, more speed kept
   }
 });
 test('v63 cuts in the game\'s own street: more work than in v62, much sooner', () => {
-  const a = streetCuts(CONFIG), b = streetCuts(V62); assert.ok(a.ok >= b.ok + 12 && a.wall <= b.wall && a.lag <= b.lag - 0.1, J({ a, b }));
+  const a = streetCuts(AT71), b = streetCuts(V62); assert.ok(a.ok >= b.ok + 12 && a.wall <= b.wall && a.lag <= b.lag - 0.1, J({ a, b }));
 });
 test('v63: a side web sticks at the corner; one shot ahead, or far from any corner, stays where you aimed', () => {
   const cfg = effectiveConfig(CONFIG), grid = createGrid([{ min: { x: 8, y: 0, z: -30 }, max: { x: 30, y: 60, z: 40 } }], 8), n = { x: -1, y: 0, z: 0 }, v = { x: 0, y: 0, z: -15 };

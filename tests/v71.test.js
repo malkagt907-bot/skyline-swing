@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+import { CONFIG as AT71 } from './pre72.mjs';   // v72 changed these on purpose (faster, sooner, firmer): its own limits are in v72.test.js
 import { CONFIG as V70 } from './pre71.mjs';
 import { lags, turning, WAYS } from './v71cases.mjs';
 import { chain } from './v64cases.mjs';
@@ -13,7 +14,7 @@ import { freshHead, frameSeconds } from '../src/xrFrame.js';
 const J = JSON.stringify;
 
 test('a pull is there sooner than in v70 in every direction, not harder', () => {
-  const a = lags(CONFIG), b = lags(V70);
+  const a = lags(AT71), b = lags(V70);
   for (const k of Object.keys(WAYS)) assert.ok(a[k].start < b[k].start && a[k].t50 < b[k].t50 && a[k].t90 <= b[k].t90 && a[k].g <= b[k].g + 0.3, k + J([a[k], b[k]]));
   assert.ok(a.left.t50 === a.right.t50 && a['left up'].t50 === a['right up'].t50 && a['left down'].t50 === a['right down'].t50);
 });
@@ -26,9 +27,9 @@ test('from standing still every web adds some speed: the first is not full speed
   assert.ok(f[0] < 10.5 && o[0] > 14 && f[1] > f[0] + 1.5 && f[2] > f[1] + 1 && f.at(-1) > 14.5, m);
 });
 test('speed you already have is kept, and one pull from slow is not full speed either', () => {
-  const a = chain(CONFIG, { sp: 12 }).fwd, b = chain(V70, { sp: 12 }).fwd; assert.ok(a.every((v, k) => v > b[k] - 1.2), J({ a, b }));
-  const p = oneHaul(CONFIG, { sp: 2, dir: DIRS.back }), q = oneHaul(V70, { sp: 2, dir: DIRS.back }); assert.ok(p.fwd < 15 && q.fwd > 18, J({ p, q }));
-  const fast = oneHaul(CONFIG, { sp: 18, dir: DIRS.back }), was = oneHaul(V70, { sp: 18, dir: DIRS.back }); assert.ok(Math.abs(fast.fwd - was.fwd) < 1, J({ fast, was }));
+  const a = chain(AT71, { sp: 12 }).fwd, b = chain(V70, { sp: 12 }).fwd; assert.ok(a.every((v, k) => v > b[k] - 1.2), J({ a, b }));
+  const p = oneHaul(AT71, { sp: 2, dir: DIRS.back }), q = oneHaul(V70, { sp: 2, dir: DIRS.back }); assert.ok(p.fwd < 15 && q.fwd > 18, J({ p, q }));
+  const fast = oneHaul(AT71, { sp: 18, dir: DIRS.back }), was = oneHaul(V70, { sp: 18, dir: DIRS.back }); assert.ok(Math.abs(fast.fwd - was.fwd) < 1, J({ fast, was }));
 });
 test('earned speed (rules): a quick tap earns less, up / down is untouched, standing makes you start again', () => {
   const cfg = effectiveConfig(CONFIG), run = (since, y = -8) => { const m = createMomentum(), v = { x: 0, y, z: -20 }; m.since = since; for (let k = 0; k < 240; k++) momentumStep(m, v, [true, false], false, false, cfg, 1 / 120); return { h: -v.z, y: v.y, m }; };

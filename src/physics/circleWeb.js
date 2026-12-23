@@ -62,6 +62,22 @@ export function cornerSpot(anchor, normal, point, vel, grid, cfg) {
   set(_c, anchor.x + fx * on, anchor.y, anchor.z + fz * on); return _c;
 }
 
+/**
+ * v72 swingCenter (user: "simple to get in the middle"): how far (m, + = right of your line) the middle of the street is from you. The nearest walls
+ * on both sides, here and a little ahead; null where one side is open or the street is too wide. The rope then swings over that middle, not over
+ * the line you happen to be on (near a wall you used to stay near that wall for ever).
+ */
+export function midOffset(point, lx, lz, grid, cfg) {
+  if (!grid || !(lx || lz)) return null;
+  let l = Infinity, r = Infinity;
+  for (let k = 0; k < 3; k++) {
+    set(_o, point.x + lx * 6 * k, point.y, point.z + lz * 6 * k);
+    set(_s, -lz, 0, lx); if (raycast(grid, _o, _s, cfg.circleCenterWide, null, _h)) r = Math.min(r, _h.t);
+    set(_s, lz, 0, -lx); if (raycast(grid, _o, _s, cfg.circleCenterWide, null, _h)) l = Math.min(l, _h.t);
+  }
+  return l + r <= cfg.circleCenterWide ? (r - l) / 2 : null;
+}
+
 /** Shot: the rope goes to the real spot; for a web AHEAD the pull starts eased toward your line (you stay mid-street), a web to the side is a cut. */
 export function attachCircle(web, point, cfg, vel = null, grid = null) {
   const a = web.visualAnchor;
@@ -71,6 +87,10 @@ export function attachCircle(web, point, cfg, vel = null, grid = null) {
   web.open = !(vel && Math.hypot(vel.x, vel.z) > cfg.trueLineSpeed) || sideOpen(web, point, vel, grid, cfg);
   if (web.corner) { web.open = true; web.cut = 1; } else if (!web.open) web.cut = 0;
   web.ease = web.lineX || web.lineZ ? cfg.circleMiddle * (1 - web.cut) : 0;
+  web.mid = null;
+  if (cfg.circleCenter && web.ease > 0) {   // v72: remember where the middle of this street is (applyCircle swings you over it)
+    const m = midOffset(point, web.lineX, web.lineZ, grid, cfg); if (m !== null) web.mid = m - point.x * web.lineZ + point.z * web.lineX;
+  }
   const ol = Math.hypot(web.offX, web.offZ), h2 = al * al + (a.y - point.y) ** 2, near = Math.min(Math.sqrt(h2 + ol * ol), cfg.circleBeside);
   if (!web.open && h2 < near * near) web.ease = Math.min(web.ease, 1 - Math.sqrt(near * near - h2) / ol);   // (right beside you: never a tiny rope)
   web.ease0 = web.ease;
@@ -91,7 +111,16 @@ export function applyCircle(web, rig, point, cfg, dt, share = 1) {
   }
   // v63: your eyes only brushed past a side street and you still fly along yours: the pull slides back to your line.
   if (!web.open && web.ease < web.ease0 && v.x * web.lineX + v.z * web.lineZ > 0.8 * Math.hypot(v.x, v.z)) web.ease = Math.min(web.ease0, web.ease + dt / cfg.circleBackTime);
-  if (web.ease !== e0) {
+  // v72 swingCenter: the rope swings over the middle of the street, less far the faster you already drift there, so that you settle in the middle
+  // instead of swinging across it. (Only where the rope hangs moves, softly; it still pulls along itself and nothing else.)
+  let moved = web.ease !== e0;
+  if (web.mid !== null && web.mid !== undefined && web.ease > 0) {
+    const px = -web.lineZ, pz = web.lineX, me = point.x * px + point.z * pz, spot = a.x * px + a.z * pz, off = web.mid - me, k = off * (spot - me) > 0 ? cfg.circleCenter : cfg.circleCenterNear;
+    let to = me + Math.max(-cfg.circleCenterMost, Math.min(cfg.circleCenterMost, off * k - (v.x * px + v.z * pz) * cfg.circleCenterCalm));
+    to = spot > web.mid ? Math.min(to, spot - 1) : Math.max(to, spot + 1);                  // never past the wall it sticks on
+    const f = Math.min(1, dt / cfg.circleCenterTime), now = web.offX * px + web.offZ * pz, d = (to - spot - now) * f; web.offX += px * d; web.offZ += pz * d; moved = true;
+  }
+  if (moved) {
     {
       const L0 = Math.hypot(web.anchor.x - point.x, web.anchor.y - point.y, web.anchor.z - point.z);
       web.anchor.x = a.x + web.offX * web.ease; web.anchor.z = a.z + web.offZ * web.ease;
@@ -110,8 +139,9 @@ export function applyCircle(web, rig, point, cfg, dt, share = 1) {
   const cap = web.got + cfg.circleEarn, now = Math.sqrt(Math.max(0, sp * sp - 2 * cfg.gravity * (point.y - web.gotY)));
   const side = web.lineX || web.lineZ ? 1 - web.ease / cfg.circleMiddle : 0, s = smooth(web.grabT / (cfg.circleRamp + (cfg.circleCutRamp - cfg.circleRamp) * side));   // side: 1 = a cut (you go round the real spot), 0 = a swing down your street, or hardly moving when you shot
   const left = Math.max(side, smooth((cap - Math.max(now, web.gotY > point.y ? 0 : sp)) / cfg.circleEarnFade)), earned = smooth((web.best - cfg.circleWindFrom) / (cfg.circleWindFull - cfg.circleWindFrom));
+  const fast = cfg.circleCutSpeed ? cfg.circleSpeed + (cfg.circleCutSpeed - cfg.circleSpeed) * side : cfg.circleSpeed, full = cfg.circleCutSpeed ? cfg.circleFull + (cfg.circleCutFull - cfg.circleFull) * side : cfg.circleFull;   // v72: a cut keeps its own: faster into the bend = past the corner
   // 1. It pulls you in, less and less as you get fast or near, and never hauls you up like a lift.
-  const bear = n.y > 0 ? cfg.circleBear * smooth(-v.y / cfg.circleBearAt) * (vIn > 0 ? left + (1 - left) * (cfg.circleBearLeft + (1 - cfg.circleBearLeft) * (1 - smooth((point.y - web.lowY - cfg.circleBearLow / 2) / (cfg.circleBearLow / 2)))) : 1) : 0, slow = bear + (1 - bear) * left * smooth((cfg.circleSpeed - sp) / (cfg.circleSpeed - cfg.circleFull)), up = n.y > 0 ? 1 - n.y * smooth((v.y - cfg.circleUp + 3) / 3) : web.floor ? cfg.trueFloorDown : 1 + n.y;
+  const bear = n.y > 0 ? cfg.circleBear * smooth(-v.y / cfg.circleBearAt) * (vIn > 0 ? left + (1 - left) * (cfg.circleBearLeft + (1 - cfg.circleBearLeft) * (1 - smooth((point.y - web.lowY - cfg.circleBearLow / 2) / (cfg.circleBearLow / 2)))) : 1) : 0, slow = bear + (1 - bear) * left * smooth((fast - sp) / (fast - full)), up = n.y > 0 ? 1 - n.y * smooth((v.y - cfg.circleUp + 3) / 3) : web.floor ? cfg.trueFloorDown : 1 + n.y;
   // v63: in a cut the pull only has to fade with your speed as far as it points AHEAD (it would add speed). A web beside you turns you, at any speed.
   // (and only that part gets the stronger circleCutPull: a web still ahead would speed you up so much that you cannot make the bend)
   const beside = cfg.circleCutFast * side * smooth(1 - cfg.circleCutAhead * Math.abs(vIn) / (sp + 0.1)), quick = slow + (1 - slow) * beside, stiff = cfg.circleStiff + (cfg.circleCutStiff - cfg.circleStiff) * side;
