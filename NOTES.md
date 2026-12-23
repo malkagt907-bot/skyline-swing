@@ -1059,3 +1059,11 @@ User on v63 and measurements: docs/VIDEO_ANALYSIS_v64.md. Everything in circleWe
 - Accidental pulls in random play: 21 of 439 webs (v64: 22 of 468).
 - Lesson: always test input with tests/v66cases.mjs (human arm sizes and speeds), not only with ideal arms.
 - Not tested on a headset. Tag checkpoint-before-v66.
+
+## v67 (2026-12-23): strong pulls that take you where you haul
+User on v66: better, but too weak and not 100 % control (back, down, up). Measured in the user's BattleGlide videos (docs/VIDEO_ANALYSIS_v67.md): he climbs at 14–24 m/s after a pull, ours gave 5–7.
+- Switch `pullStrong` (values over pullAim360, src/physics/handAim.js). Two hands × 1.6, climb first and speed along the ground second, hand decides ~80 % (web 12 %, eyes 8 %), hauled against your flight = you go back, hauling down at a web far below you counts, a level haul holds your height.
+- A bigger change takes longer instead of pressing harder (aimPullPress). Letting go in / after a pull adds nothing on top (web.js releaseKick): the same haul always gives the same result.
+- Off = v66 (tests/pre67.mjs). Probe tests/v67cases.mjs, tests/v67.test.js. Too strong / weak: aimPullMin, aimPullMax, aimPullTwo; climb: aimPullUp, aimPullClimb.
+- Swings, cuts and circles unchanged (same numbers as v66 in the swing probe). Many hard two-hand hauls in a row take you very high (about 100 m in 8 s), as in the video.
+- Known: standing on the ground pulls are as in v66 (only back / down count). Hand left = you go right is still an assumption. Not tested on a headset.

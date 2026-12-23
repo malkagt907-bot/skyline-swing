@@ -340,6 +340,7 @@ export function releaseWeb(web, vel = null, cfg = null, rig = null) {
   detachWeb(web);
 }
 function releaseKick(web, vel, cfg, rig) {
+  if (cfg && cfg.aimPullFree && web.payT > 0) return;   // v67: your haul already is the push: letting go adds nothing on top (it added 5 m/s or not, by chance)
   if (vel && cfg && web.active && ((web.taut && !web.spent) || web.owed)) {
     web.owed = false;
     const sp = len(vel);

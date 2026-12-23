@@ -1,0 +1,3 @@
+// The live settings as in v66: the weaker pull (before v67 pullStrong).
+import { CONFIG as LIVE } from '../src/config.js';
+export const CONFIG = { ...LIVE, features: { ...LIVE.features, pullStrong: false } };

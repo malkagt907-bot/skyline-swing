@@ -89,6 +89,8 @@ export const CONFIG = {
                          //   real springy rope: every force runs along the web you see. Replaces trueWeb's air rules (off = v60 exactly)
     pullAim360: true,    // v65 (user's BattleGlide video 2026-12-23): in the air the pull goes where your HAND hauls (down = up, up = down, left = right),
                          //   the web and your eyes bend it only a little; it turns your speed instead of adding it (off = v57–v64: toward the web)
+    pullStrong: true,    // v67 (user: "too weak", no full control back / down / up): pullAim360 with the strength measured in the user's own BattleGlide
+                         //   video (after a pull he climbs at 14–24 m/s, ours gave 5): harder hauls, hauling against your flight really takes you back
     webSwish: true,      // v61: visual only: a web flies out as a curl, then pulls straight
     webShow: true,       // v64: visual only: a net flies at the tip and slaps onto the wall as a spider web, twisting strands, a pulse runs back to your hand
     webDetails: true,    // v60: visual only: web tail under the hand, puff at the shot, a let-go web falls, wind streaks at speed
@@ -123,6 +125,12 @@ export const CONFIG = {
       aimPullTime: 0.3, aimPullSoft: 0.11,   // s: the hand is followed this long; how softly it swells and fades (each of two steps)
       aimPullTurn: 0.3, aimPullCatch: 14, aimPullCarry: 5, aimPullUp: 12, aimPullDown: 14,   // share of your other speed taken off; m/s: of a fall it stops; never faster up / down
       aimPullGain: 6, aimPullSlow: 18, aimPullSkim: 14, aimPullPay: 0.5 },   // m/s it may add at speed; it brings you up to this when slow; m above a floor web: skim over it
+    pullStrong: { aimPullMin: 13, aimPullPerYank: 3.2, aimPullMax: 24, aimPullTwo: 1.6,   // m/s: small haul … hard haul (your arm decides how much), both hands ×
+      aimPullFree: 1, aimPullWeb: 0.12, aimPullLook: 0.08, aimPullLift: 0.25,     // your hand decides nearly alone; hauling down = up also with the web far below you
+      aimPullUp: 34, aimPullDown: 24, aimPullCatch: 20, aimPullCarry: 7,          // m/s: never faster up / down; of a fall it stops; for your weight while it lasts
+      aimPullGain: 7, aimPullClimb: 20, aimPullSlow: 22,                          // m/s it may add to your speed along the ground / in all when you climb (then speed goes into height); from slow up to this
+      aimPullTurn: 0.8, aimPullBrake: 0.7,                                        // share of your speed to the side / against the haul it takes off = you go where you haul
+      aimPullTime: 0.4, aimPullSoft: 0.12, aimPullPress: 7, aimPullPay: 1.2 },    // s the hand is followed; s softness; g: a bigger change takes longer; s your web pays out
     webSwish: { swishSpeed: 260, swishFlyMax: 0.16, swishTime: 0.45, swishSize: 0.45, swishTurns: 2, swishSpin: 22 },   // m/s, s: it flies out this fast; s until it is straight; m wide; turns per 20 m; rad/s
     webShow: { showTip: 0.35, showSpin: 16, showNet: 1, showNetMax: 2.4, showSlap: 0.22, showStrands: 0.6, showWide: 0.9, showTwist: 1.6, showPulse: 0.22, showFade: 0.8 },   // m (net at the tip, on the wall: at least / most), rad/s, s (slap, strands, pulse, fade), m wide, turns per 20 m
     webDetails: { tailLength: 0.55, tailBlow: 0.06, puffTime: 0.28, puffSize: 0.11,   // m, how far your speed blows the tail back, s, m

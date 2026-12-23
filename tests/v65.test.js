@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
 import { CONFIG as V64 } from './pre65.mjs';
+import { CONFIG as V66 } from './pre67.mjs';
 import { haulTest, overRoofs, HANDS, WEBS } from './v65cases.mjs';
 import { play } from './playFuzz.mjs';
 import { haulSpeed } from '../src/physics/handAim.js';
@@ -16,8 +17,8 @@ test('your hand decides, wherever the web sits: down = up, up = down, left = rig
   }
 });
 test('soft, and hardly any speed for free: no kick over 4.5 g, a felt push but no rocket (v66: up to about 6 m/s)', () => {
-  for (const o of Object.values(WEBS)) for (const hand of Object.values(HANDS)) { const r = haulTest(CONFIG, { hand, ...o }); assert.ok(r.g < 4.5 && r.now - r.was < 6.5, J(r)); }
-  const a = haulTest(CONFIG, { hand: HANDS.back }), b = haulTest(V64, { hand: HANDS.back }); assert.ok(a.g < b.g * 0.6, J({ a, b }));
+  for (const o of Object.values(WEBS)) for (const hand of Object.values(HANDS)) { const r = haulTest(V66, { hand, ...o }); assert.ok(r.g < 4.5 && r.now - r.was < 6.5, J(r)); }   // (v67 is stronger on purpose: v67.test.js)
+  const a = haulTest(V66, { hand: HANDS.back }), b = haulTest(V64, { hand: HANDS.back }); assert.ok(a.g < b.g * 0.6, J({ a, b }));
 });
 test('a slow hand does nothing, and reaching out to shoot is never a haul', () => {
   for (const hand of Object.values(HANDS)) assert.equal(haulTest(CONFIG, { hand, speed: 1, N: 40 }).pulls, 0);
