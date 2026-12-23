@@ -1,0 +1,3 @@
+// The live settings as in v64: the pull goes to the web (before v65 pullAim360: where your hand hauls).
+import { CONFIG as LIVE } from '../src/config.js';
+export const CONFIG = { ...LIVE, features: { ...LIVE.features, pullAim360: false } };

@@ -18,7 +18,7 @@ test('two webs: the nearer one takes you to its side [v60 web]', () => {
   assert.ok(nearer(V60, 12, 35) < -0.3 && nearer(V60, 35, 12) > 0.3);
 });
 test('crossing open ground with pulls: you skim over it instead of dragging along the floor', () => {
-  for (const y of [3, 8, 14]) for (const hands of [[0, 1], [1]]) { const r = skim(CONFIG, { y, hands }); assert.ok(r.groundPct <= 20 && r.dist > 100, JSON.stringify(r)); }
+  for (const y of [3, 8, 14]) for (const hands of [[0, 1], [1]]) { const r = skim(CONFIG, { y, hands }); assert.ok(r.groundPct <= 20 && r.dist > 90 /* (100 before v65: a pull adds hardly any speed now) */, JSON.stringify(r)); }
 });
 test('standing on a web: drawing the hand back walks you in, and it never lifts you', () => {
   const r = draw(CONFIG); assert.ok(r.moved > 0.25 && r.moved < 0.6 && r.y < 0.05, JSON.stringify(r)); assert.equal(r.idle, 0);

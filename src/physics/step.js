@@ -13,6 +13,7 @@ import { updateWrap } from './ropeWrap.js';
 import { raycast } from './collision.js';
 import { featureOn, effectiveConfig, gorillaConfig } from './features.js';
 import { truePull, middleAccel } from './trueWeb.js';
+import { haulSpeed, haulWant, haulStep } from './handAim.js';
 import { sideOpen } from './circleWeb.js';
 import { placePivot, clampSwingLength, slackWeb, releaseWeb, carryOn, nextWeb, turnMeant } from './web.js';
 
@@ -191,8 +192,51 @@ function armVelocity(s, hand) {
   return set(_arm, v.x - b.vx + b.w * rz, v.y - b.vy, v.z - b.vz - b.w * rx);
 }
 
+/** v65 pullAim360: in the air the pull goes where your hand hauls (handAim.js). */
+const aimPullOn = (s) => featureOn(s.cfg, 'pullAim360') && featureOn(s.cfg, 'circleWeb') && !s.rig.grounded;
+const _wd1 = v3();
+function webDir(s, k, out) { const q = s.webs[k].visualAnchor, x = q.x - _chest.x, y = q.y - _chest.y, z = q.z - _chest.z, l = Math.hypot(x, y, z) || 1; return set(out, x / l, y / l, z / l); }
+function startHaul(s, i, back, both) {
+  const { rig, webs, cfg } = s, arm = armVelocity(s, s.hands[i]), d = webDir(s, i, _wd1), al = Math.hypot(arm.x, arm.y, arm.z) || 1;
+  const from = -(arm.x * d.x + arm.y * d.y + arm.z * d.z) / al;
+  // hauled straight back at a web by a roof edge: onto that roof, as before
+  if (from > 0.8 && featureOn(cfg, 'pullRoof') && roofAim(s, webs[i].visualAnchor, both ? webs[1 - i].visualAnchor : webs[i].visualAnchor, webs[i].normal, both)) return false;
+  const was = s.handPull && s.handPull.aim360 ? s.handPull : null;
+  const p = s.handPull = { aim360: true, hands: both ? [i, 1 - i] : [i], hand: { x: arm.x * 0.03, y: arm.y * 0.03, z: arm.z * 0.03 }, v0: { ...rig.velocity }, peak: back, want: v3(), mid: v3(), given: v3(), t: 0, over: false };
+  for (const k of p.hands) webs[k].pullReady = false;
+  if (was) for (const a of ['x', 'y', 'z']) p.mid[a] = was.mid[a] - was.given[a];   // goes on from the one before without a jerk
+  aimHaul(s, p);
+  s.zipGhostT = Math.max(s.zipGhostT, cfg.aimPullTime + 0.2);
+  s.zipEvent = both ? 2 : i; s.zipKind = 'swing';
+  return true;
+}
+/** Where this haul takes you, from everything the hand has done so far. */
+const _wm = v3();
+function aimHaul(s, p) {
+  const { cfg, webs, rig } = s; set(_wm, 0, 0, 0); let n = 0, fl = 0, drop = 0, lx = 0, lz = 0;
+  for (const k of p.hands) { if (!webs[k].active) continue; const d = webDir(s, k, _wd1), a = webs[k].visualAnchor; _wm.x += d.x; _wm.y += d.y; _wm.z += d.z; n++; if (webs[k].floor) { fl++; drop += rig.position.y - a.y; lx += a.x - _chest.x; lz += a.z - _chest.z; } }
+  if (!n) return;                                                    // (let go meanwhile: what was asked for stays)
+  const l = Math.hypot(_wm.x, _wm.y, _wm.z) || 1; _wm.x /= l; _wm.y /= l; _wm.z /= l;
+  haulWant(cfg, p.v0, p.hand, p.peak, _wm, s.headFwd, p.hands.length > 1, fl === n ? { drop: drop / n, level: Math.hypot(lx, lz) / n } : null, p.want);
+}
+/** Each frame: follow the hand while it still hauls (the other hand may join). */
+function followHaul(s, dt) {
+  const p = s.handPull, { cfg, webs } = s; if (!p || !p.aim360 || p.over) return;
+  let going = false;
+  for (let k = 0; k < 2; k++) {
+    const w = webs[k], h = s.hands[k]; if (!w.active || !h.connected) continue;
+    const arm = armVelocity(s, h), e = haulSpeed(cfg, arm, webDir(s, k, _wd1)), mine = p.hands.includes(k);
+    if (!mine) { if (p.t < 0.12 && e >= cfg.truePullYank * 0.7 && w.pullReady) { p.hands.push(k); w.pullReady = false; } else continue; }
+    if (e < cfg.truePullYank * 0.5) continue;
+    going = true; p.peak = Math.max(p.peak, e); p.hand.x += arm.x * dt; p.hand.y += arm.y * dt; p.hand.z += arm.z * dt;
+  }
+  if (going) aimHaul(s, p);
+  if (!going || p.t >= cfg.aimPullTime) p.over = true;
+}
+
 /** v57 trueWeb: haul the web hand back = a push toward the web, the web stays on (at a roof edge: onto that roof, as v54). */
 function doTruePull(s, i, back, both) {
+  if (aimPullOn(s) && startHaul(s, i, back, both)) return;
   const { rig, webs, cfg } = s, ks = both ? [i, 1 - i] : [i], a = webs[i].visualAnchor, b = both ? webs[1 - i].visualAnchor : a;
   for (const k of ks) webs[k].pullReady = false;
   const roof = featureOn(cfg, 'pullRoof') ? roofAim(s, a, b, webs[i].normal, both) : null;
@@ -620,6 +664,12 @@ function followRate(s, frameDt) {
 /** One physics step of the hand pull: smooth sine bump over T, total dv, along the fixed direction. */
 function handPullStep(s, dt) {
   const p = s.handPull, v = s.rig.velocity;
+  if (p.aim360) {
+    if (haulStep(p, v, s.cfg, dt)) s.handPull = null;
+    // the web never works against your own haul: it pays out while you pull yourself away from it
+    for (const k of p.hands) if (s.webs[k].active) { s.webs[k].payX = p.want.x; s.webs[k].payY = p.want.y; s.webs[k].payZ = p.want.z; s.webs[k].payT = s.cfg.aimPullPay; }
+    return;
+  }
   if (p.reaim) p.airT = s.rig.grounded ? 0 : (p.airT || 0) + dt;
   if (p.reaim && p.airT >= s.cfg.pullWhereAirTime) {   // v44 pullWhere: really off the roof — the rest of the push goes at the spot
     const q = p.reaim, r = s.rig.position, cx = r.x + s.headLocal.x, cy = r.y + s.headLocal.y - s.cfg.chestOffset, cz = r.z + s.headLocal.z;
@@ -970,10 +1020,11 @@ export function runFrame(s, frameDt) {
       if (arm) backs[i] = Math.min(backs[i], yankBack(w, _chest, arm, _rel, cfg));
       // v40 pullSteer: in the air and moving, a quick yank of the web hand in ANY direction is a pull (it steers
       // the push) — before, only a pull AWAY from the web counted, so pulling up or toward the web's side did nothing
+      if (arm && aimPullOn(s)) { const q = h.tracker.velocity; backs[i] = Math.min(haulSpeed(cfg, arm, webDir(s, i, _wd1)), Math.hypot(q.x, q.y, q.z)); }   // v65: a haul any way
       if (trueOn) { w.lookX = s.headFwd.x; w.lookZ = s.headFwd.z; w.drawV = Math.max(0, backs[i]); }
       if (trueOn) {   // v57: one haul = one pull (the hand must come to rest first); only hauling back counts
         if (backs[i] < cfg.truePullYank * 0.5) w.pullReady = true;
-        if (!w.pullReady || s.handPull) backs[i] = 0;
+        if (!w.pullReady || (s.handPull && !(s.handPull.aim360 && s.handPull.over))) backs[i] = 0;   // (v65: a haul that is only fading out makes room for the next)
       } else if (featureOn(cfg, 'pullSteer') && steerable(s, [i])) {
         const hv = h.tracker.velocity, hs = Math.min(Math.hypot(hv.x, hv.y, hv.z), arm ? Math.hypot(arm.x, arm.y, arm.z) : Infinity);
         if (hs >= cfg.pullSteerYank) backs[i] = Math.max(backs[i], hs);
@@ -1002,7 +1053,7 @@ export function runFrame(s, frameDt) {
         if (s.zipPendingT <= 0) { doPullBack(s, i, s.zipPendingBack, s.zipPendingBoth); s.zipPending = -1; } }
     }
   }
-  followRate(s, frameDt);
+  followRate(s, frameDt); followHaul(s, frameDt);
   if (s.zipGhostT > 0) s.zipGhostT -= frameDt;
   // While a web pulls you, your hands slide over floors and walls instead of stopping you (a
   // touching Gorilla hand sets your speed — it used to cancel the pull every frame). Same just after a throw.

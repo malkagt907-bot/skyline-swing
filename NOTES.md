@@ -1037,3 +1037,16 @@ User on v63 and measurements: docs/VIDEO_ANALYSIS_v64.md. Everything in circleWe
 - **Web shot (`webShow`, src/render/webShot.js):** small net at the tip, two twisting strands, a web star on the wall that fades after you let go, a pulse back to the hand. All allocated once, at most 2 extra draw calls per hand.
 - **Price:** slower first web; random play touches the street 49 instead of 36 times in 300 runs; person-like flight 19.4 → 18.7 m/s. Bot 21.7 m/s.
 - Tests: tests/v64cases.mjs (chain, rounds), tests/v64.test.js; v63 values: tests/pre64.mjs. Changed on purpose: v61 two webs from a slow start (16 → 11 m/s), v62 circle need, v63 circle counts (now on v63's values), cut press limit 6.5 → 7.2 g.
+
+## v65 (2026-12-23): the pull goes where your hand hauls (switch pullAim360)
+- Source: docs/VIDEO_ANALYSIS_v65.md. User: "our pull is bad, just do a new pull … 360 … not sharp up, sharp down".
+- src/physics/handAim.js (pure): direction = opposite your hand, bent a little by the web (aimPullWeb 0.25) and your eyes (aimPullLook 0.1). In the air only; standing pulls, pulls onto a roof edge, swings, cuts and circles are unchanged.
+- It turns your speed: at most aimPullGain 3 m/s more, slow players come up to aimPullSlow 15. It follows the hand 0.28 s and swells and fades (aimPullSoft).
+- A haul down stops your fall and carries your weight (aimPullCatch 14, aimPullCarry 5): without that, hauls over the roofs lost 30 m in 8 s.
+- The web pays out for aimPullPay 0.5 s when you haul away from it (circleWeb.js), so that it does not tug you back.
+- Measured (tests/v65cases.mjs): straight back 17.2 → 18.8 m/s (v64: 22), 1.9 g (v64: 4.8). Hand down +8 m/s up. Hand up 5–6 m/s down. Left / right 3–6 m/s across. Over the roofs with a haul every 2 s: height kept (v64: down on the street).
+- Bot 19.6 m/s average, minimum 17.8.
+- Price: crossing open ground with pulls from low down is slower (93 instead of 125 m), because pulls hardly add speed. Spamming two webs and hauls can throw you up at 19 m/s (v64: 17).
+- Tests: the v57 rules "a pull goes toward the web" and the random play with one-frame body turns now run on v64's pull (tests/pre65.mjs). With a body turning at human speed there are no more accidental pulls than in v64. Distance limit of the skim test 100 → 90 m.
+- Open question for the user: hand left = you go right (now). Or left?
+- Not tested on a headset. Tag checkpoint-before-v65.

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
 import { CONFIG as V60 } from './pre61.mjs';   // v61 circleWeb changed these rules on purpose (tests/v61.test.js); v60's web stays as the way back
+import { CONFIG as V64 } from './pre65.mjs';   // v65: in the air your hand decides where a pull goes, not the web (tests/v65.test.js)
 import { CONFIG as V56 } from './pre57.mjs';
 import { flyLike } from './v56cases.mjs';
 import { spam, onePull, turn, tether, jumpOn, two } from './v57cases.mjs';
@@ -33,9 +34,9 @@ test('spamming the pull is not a rocket (23:07): climbs far slower than v56, nev
   for (const hands of [[1], [0, 1]]) for (const every of [0.35, 0.5]) { const a = spam(V60, { hands, every }), b = spam(V56, { hands, every }), m = J({ a, b }); assert.ok(a.pulls >= 5 && a.up < 15 && a.up < b.up * 0.75 && a.fast < 27 && a.made === 0, m); }
 });
 test('a pull goes toward the web, keeps the web, medium strong, soft; a slow draw-back is no pull (7:19)', () => {
-  for (const o of [{}, { pitch: 60 }, { pitch: 0 }, { pitch: -30 }, { hands: [0, 1] }, { dist: 60 }, { y: 0, floor: 0, sp: 0 }]) { const r = onePull(CONFIG, o), m = J({ o, r }); assert.ok(r.pulls === 1 && r.on && r.off <= 28 && r.dv > 4 && r.dv < 10.5 && r.g < 8, m); }
-  assert.equal(onePull(CONFIG, { haul: 1.3, N: 30 }).pulls, 0);
-  const l = onePull(CONFIG, { yaw: -90, pitch: 15, hands: [0] }), r = onePull(CONFIG, { yaw: 90, pitch: 15 }); assert.ok(l.to > 3.5 &&   /* (5 before v63: the web itself now turns you toward it sooner, so the arm adds less) */ Math.abs(l.to - r.to) < 0.2, J({ l, r }));
+  for (const o of [{}, { pitch: 60 }, { pitch: 0 }, { pitch: -30 }, { hands: [0, 1] }, { dist: 60 }, { y: 0, floor: 0, sp: 0 }]) { const r = onePull(V64, o), m = J({ o, r }); assert.ok(r.pulls === 1 && r.on && r.off <= 28 && r.dv > 4 && r.dv < 10.5 && r.g < 8, m); }
+  assert.equal(onePull(V64, { haul: 1.3, N: 30 }).pulls, 0);
+  const l = onePull(V64, { yaw: -90, pitch: 15, hands: [0] }), r = onePull(V64, { yaw: 90, pitch: 15 }); assert.ok(l.to > 3.5 &&   /* (5 before v63: the web itself now turns you toward it sooner, so the arm adds less) */ Math.abs(l.to - r.to) < 0.2, J({ l, r }));
 });
 test('360 (17:20): the web decides where you go, not your eyes; left = right; nearer = sharper [v60 web]', () => {
   const t = (yaw, o = {}) => turn(V60, { yaw, ...o }).deg;
@@ -51,6 +52,6 @@ test('standing (13:38): the web holds you like a tether, never drags you by itse
 test('two webs: the middle; pulls at a roof edge still put you on the roof [v60 web]', () => {
   const v = two(V60); assert.ok(Math.abs(v[0]) < 0.5 && v[2] < -10, J(v)); const r = roofPulls(V60, 1); assert.ok(r.roof >= 38 && r.gMax < 9, J({ roof: r.roof, g: r.gMax }));
 });
-test('random two-handed play in every direction: no dead webs, far fewer accidents than v56, never inside a building', () => {
-  const a = hunt(CONFIG, 40).tot, b = hunt(V56, 40).tot, m = J({ a, b }); assert.ok(a.deadEarly === 0 && a.looseFall === 0 && a.inside === 0 && a.nan === 0 && a.jumpPos === 0, m); assert.ok(a.accident < b.accident * 0.5, m);
+test('random two-handed play in every direction (the pull to the web; body turns in one frame): no dead webs, far fewer accidents than v56, never inside a building', () => {
+  const a = hunt(V64, 40).tot, b = hunt(V56, 40).tot, m = J({ a, b }); assert.ok(a.deadEarly === 0 && a.looseFall === 0 && a.inside === 0 && a.nan === 0 && a.jumpPos === 0, m); assert.ok(a.accident < b.accident * 0.5, m);
 });

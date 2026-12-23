@@ -65,7 +65,7 @@ export function cornerSpot(anchor, normal, point, vel, grid, cfg) {
 /** Shot: the rope goes to the real spot; for a web AHEAD the pull starts eased toward your line (you stay mid-street), a web to the side is a cut. */
 export function attachCircle(web, point, cfg, vel = null, grid = null) {
   const a = web.visualAnchor;
-  web.pullT = 0; web.look = 0; web.gotY = null; web.got = 0; web.best = 0;
+  web.pullT = 0; web.look = 0; web.gotY = null; web.got = 0; web.best = 0; web.payT = 0;
   const x = point.x - a.x, z = point.z - a.z, al = x * web.lineX + z * web.lineZ;
   web.offX = x - web.lineX * al; web.offZ = z - web.lineZ * al;      // how far beside your line the real spot is
   web.open = !(vel && Math.hypot(vel.x, vel.z) > cfg.trueLineSpeed) || sideOpen(web, point, vel, grid, cfg);
@@ -159,6 +159,11 @@ export function applyCircle(web, rig, point, cfg, dt, share = 1) {
   // 4. Low over the street a web above you takes your weight and picks you up, still only along itself.
   const low = web.floor ? 0 : (1 - smooth((point.y - web.lowY - cfg.circleLift) / cfg.circleLift)) * smooth((cfg.circleUp - v.y) / 3) * smooth(n.y / 0.2);
   if (low > 0) T = Math.max(T, low * Math.min(cfg.circleLiftMost, (cfg.circleLiftBy - cfg.gravity) / Math.max(n.y, 0.2)));
+  // v65: you haul yourself somewhere else than to the web: it pays out for that long instead of tugging you back.
+  if (web.payT > 0) {
+    web.payT -= dt; const pl = Math.hypot(web.payX, web.payY, web.payZ) || 1, to = (web.payX * n.x + web.payY * n.y + web.payZ * n.z) / pl;
+    const pay = smooth((0.6 - to) / 0.6) * smooth(web.payT / (0.4 * cfg.aimPullPay)); if (pay > 0) { T *= 1 - pay; web.length = Math.max(web.length, web.length + (d - web.length) * pay); }
+  }
   // The pull swells and fades: nothing hits at once.
   web.pullT += (T * s - web.pullT) * Math.min(1, dt / (web.urgent ? cfg.circleSmooth / 2 : cfg.circleSmooth + (cfg.circleCutSmooth - cfg.circleSmooth) * side));
   web.tension = web.pullT;
