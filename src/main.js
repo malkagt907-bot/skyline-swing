@@ -198,7 +198,7 @@ renderer.setAnimationLoop(() => {
     for (let i = 0; i < 2; i++) if (sim.zipEvent === 2 || sim.zipEvent === i) xrInput.pulse(hands[i].side, sim.zipKind === 'swing' ? (sim.cfg.aimPullHit ? 1 : 0.5) : 0.8, sim.zipKind === 'swing' ? 50 : 70);
     if (sim.handPull && sim.handPull.aim360) audio.pull(); else audio.release();
   }
-  if (sim.handPull && sim.handPull.aim360 && (pullBuzzT -= frameDt) <= 0) {   // v66: you feel the pull in your hand for as long as it carries you
+  if (sim.handPull && sim.handPull.aim360 && !sim.handPull.quiet && (pullBuzzT -= frameDt) <= 0) {   // v66: you feel the pull in your hand for as long as it carries you
     pullBuzzT = 0.05; for (const i of sim.handPull.hands) xrInput.pulse(hands[i].side, 0.8, 60);
   }
   if (sim.nextEvent >= 0) {   // v54 webNext: the web you hold shot on to the next building: the old line falls away, a new shot
@@ -239,7 +239,7 @@ renderer.setAnimationLoop(() => {
   handViews.update(handWorld);
   const eye = { x: rp.x + sim.headLocal.x, y: rp.y + sim.headLocal.y, z: rp.z + sim.headLocal.z };
   webViews.update(frameDt, webs, handWorld, targets, eye);
-  if (details) details.update(frameDt, webs, handWorld, rig.velocity, eye, sim.handPull ? 1 : 0);
+  if (details) details.update(frameDt, webs, handWorld, rig.velocity, eye, sim.handPull && !sim.handPull.quiet ? 1 : 0);
   hud.update(frameDt, physicsMs, renderer.info, inXR, hudExtra);
 
   renderer.render(scene, camera);

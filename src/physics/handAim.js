@@ -17,7 +17,7 @@ export function haulSpeed(cfg, arm, web) {
  * The whole change of speed (m/s) one haul asks for. v = your velocity when it began, hand = how far the hand has moved since, peak = its
  * hardest speed (haulSpeed), web / look = unit directions, floor = { drop, level } to a web on a roof or the street, or null. Into out.
  */
-export function haulWant(cfg, v, hand, peak, web, look, two, floor, out) {
+export function haulWant(cfg, v, hand, peak, web, look, two, floor, out, came = null) {   // came = { x, z }: your velocity when the web was shot
   const l = Math.hypot(hand.x, hand.y, hand.z) || 1, hx = -hand.x / l, hy = -hand.y / l, hz = -hand.z / l, c = hx * web.x + hy * web.y + hz * web.z;
   const h = 1 - cfg.aimPullWeb - cfg.aimPullLook;
   // v67 (aimPullFree): a web below you (or eyes looking down) never takes away height when your hand hauls down = up
@@ -35,6 +35,16 @@ export function haulWant(cfg, v, hand, peak, web, look, two, floor, out) {
     // v67: hauled against the way you fly: that speed is stopped too, so that you really go back (v66 only slowed you down)
     if (a < 0 && cfg.aimPullBrake) { const b = -a * cfg.aimPullBrake * hd; dx += ux * b; dz += uz * b; }
   }
+  // v69 turnBack: a web behind you, your eyes on that side too: you want to go BACK. Whichever way the hand hauls, you fly back with
+  // about the speed you came with (a haul down only threw you up while you drifted on; one hand barely stopped you).
+  const c0 = came || v, cs = Math.hypot(c0.x, c0.z);   // (the web has slowed you since: what you came with counts)
+  if (cfg.aimPullBack && cs > 3) {
+    const wh = Math.hypot(web.x, web.z), lh = Math.hypot(look.x, look.z);
+    if (wh > 0.1 && lh > 0.1) {
+      const ux = web.x / wh, uz = web.z / wh, sw = smooth((-(ux * c0.x + uz * c0.z) / cs - 0.2) / 0.5) * smooth((-(look.x * c0.x + look.z * c0.z) / lh / cs - 0.1) / 0.5) * smooth(wh / 0.4);
+      const more = sw * Math.max(0, cs * cfg.aimPullBack - ((v.x + dx) * ux + (v.z + dz) * uz)); dx += ux * more; dz += uz * more;
+    }
+  }
   if (y > 0) dy += (cfg.aimPullCarry + Math.min(cfg.aimPullCatch, Math.max(0, -v.y))) * (cfg.aimPullFree ? smooth((hy + 0.5) / 0.6) : smooth((hy + 0.1) / 0.5));   // it stops your fall first, and carries your weight while it lasts
   // straight at a web close under you on a roof / the street: you skim just over the spot, or land on it when slow
   if (floor && c > 0.75 && floor.drop > -0.5 && floor.drop < cfg.aimPullSkim && floor.level > floor.drop * 0.7) {
@@ -43,7 +53,7 @@ export function haulWant(cfg, v, hand, peak, web, look, two, floor, out) {
   }
   dy = Math.max(Math.min(dy, Math.max(0, cfg.aimPullUp - v.y)), Math.min(0, -cfg.aimPullDown - v.y));
   // hardly any speed for free: it may only bring a slow player up to aimPullSlow (and a fall it stops does not come out as speed forward)
-  const h1 = Math.hypot(v.x + dx, v.z + dz), hm = Math.max(hs + cfg.aimPullGain, cfg.aimPullSlow);
+  const h1 = Math.hypot(v.x + dx, v.z + dz), hm = Math.max(hs + cfg.aimPullGain, cfg.aimPullBack ? cs * cfg.aimPullBack : 0, cfg.aimPullSlow);
   if (h1 > hm) { dx = (v.x + dx) * hm / h1 - v.x; dz = (v.z + dz) * hm / h1 - v.z; }
   const nx = v.x + dx, ny = v.y + dy, nz = v.z + dz, s1 = Math.hypot(nx, ny, nz), most = Math.max(Math.hypot(v.x, v.y, v.z) + (cfg.aimPullFree && y > 0 ? cfg.aimPullClimb : cfg.aimPullGain), cfg.aimPullSlow);
   // v67: over that, height goes before speed: you give some speed for the climb, and get it back when you fall (as in the video)
@@ -52,11 +62,14 @@ export function haulWant(cfg, v, hand, peak, web, look, two, floor, out) {
   return out;
 }
 
+/** v69 pullFlow: how much of the push the hand has asked for by now, 0…1: it grows with the way the hand has come (aimPullFull m), and a slow hand asks for nothing. */
+export function haulShare(cfg, way, peak) { return smooth((way - cfg.aimPullReach) / (cfg.aimPullFull - cfg.aimPullReach)) * smooth((peak - cfg.aimPullFrom) / cfg.aimPullFromTo); }
+
 /** One physics step of a haul in progress p = { want, mid, given, t, over }: two soft steps in a row = it swells and fades, never a kick. */
 export function haulStep(p, v, cfg, dt) {
   // v68 pullSharp: the push is there at once (aimPullHit g within aimPullEase s) and over in about 0.1 s, like the video (half of it came after 0.3 s: lazy)
   if (cfg.aimPullHit) {
-    const w = p.want, x = (w.x - p.given.x) / cfg.aimPullTail, y = (w.y - p.given.y) / cfg.aimPullTail, z = (w.z - p.given.z) / cfg.aimPullTail, l = Math.hypot(x, y, z), m = Math.min(1, cfg.aimPullHit * 9.81 / (l || 1)), e = Math.min(1, dt / cfg.aimPullEase);
+    const w = p.want, x = (w.x - p.given.x) / cfg.aimPullTail, y = (w.y - p.given.y) / cfg.aimPullTail, z = (w.z - p.given.z) / cfg.aimPullTail, l = Math.hypot(x, y, z), hit = cfg.aimPullHit * (cfg.aimPullBig ? Math.max(1, Math.min(cfg.aimPullBigMost, Math.hypot(w.x, w.y, w.z) / cfg.aimPullBig)) : 1), m = Math.min(1, hit * 9.81 / (l || 1)), e = Math.min(1, dt / cfg.aimPullEase);
     p.mid.x += (x * m - p.mid.x) * e; p.mid.y += (y * m - p.mid.y) * e; p.mid.z += (z * m - p.mid.z) * e;   // here: the acceleration
     for (const a of ['x', 'y', 'z']) { const d = p.mid[a] * dt; p.given[a] += d; v[a] += d; }
     p.t += dt; return (p.over && l * cfg.aimPullTail < 0.15) || p.t > cfg.aimPullTime + 0.6;

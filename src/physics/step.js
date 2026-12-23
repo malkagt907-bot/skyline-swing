@@ -13,7 +13,7 @@ import { updateWrap } from './ropeWrap.js';
 import { raycast } from './collision.js';
 import { featureOn, effectiveConfig, gorillaConfig } from './features.js';
 import { truePull, middleAccel } from './trueWeb.js';
-import { haulSpeed, haulWant, haulStep } from './handAim.js';
+import { haulSpeed, haulWant, haulStep, haulShare } from './handAim.js';
 import { sideOpen } from './circleWeb.js';
 import { placePivot, clampSwingLength, slackWeb, releaseWeb, carryOn, nextWeb, turnMeant } from './web.js';
 
@@ -205,18 +205,25 @@ function startHaul(s, i, back, both) {
   const p = s.handPull = { aim360: true, hands: both ? [i, 1 - i] : [i], hand: { x: arm.x * 0.03, y: arm.y * 0.03, z: arm.z * 0.03 }, v0: { ...rig.velocity }, peak: back, offHands: [], want: v3(), mid: v3(), given: v3(), t: 0, over: false };
   for (const k of p.hands) webs[k].pullReady = false;
   if (was) for (const a of ['x', 'y', 'z']) p.mid[a] = cfg.aimPullHit ? was.mid[a] : was.mid[a] - was.given[a];   // goes on from the one before without a jerk
+  // v69: what the haul before still had to give is not lost: the new one starts from there
+  if (cfg.aimPullFull && was) { p.rest = { x: was.want.x - was.given.x, y: was.want.y - was.given.y, z: was.want.z - was.given.z }; p.v0.x += p.rest.x; p.v0.y += p.rest.y; p.v0.z += p.rest.z; }
+  if (cfg.aimPullFull) p.quiet = true;   // v69 pullFlow: it starts with the first cm of the hand; felt and heard (and the web goes loose) once it is a real haul (followHaul)
   aimHaul(s, p);
-  s.zipGhostT = Math.max(s.zipGhostT, cfg.aimPullTime + 0.2);
-  s.zipEvent = both ? 2 : i; s.zipKind = 'swing';
+  if (!p.quiet) realHaul(s, p);
   return true;
 }
+function realHaul(s, p) { p.quiet = false; s.zipGhostT = Math.max(s.zipGhostT, s.cfg.aimPullTime + 0.2); s.zipEvent = p.hands.length > 1 ? 2 : p.hands[0]; s.zipKind = 'swing'; }
 /** Where this haul takes you, from everything the hand has done so far. */
-const _wm = v3();
+const _wm = v3(), _came = v3();
 function aimHaul(s, p) {
   const { cfg, webs, rig } = s; set(_wm, 0, 0, 0); let n = 0, fl = 0, drop = 0, lx = 0, lz = 0;
   for (const k of p.hands) { const d = webDir(s, k, _wd1), a = webs[k].visualAnchor; _wm.x += d.x; _wm.y += d.y; _wm.z += d.z; n++; if (webs[k].floor) { fl++; drop += rig.position.y - a.y; lx += a.x - _chest.x; lz += a.z - _chest.z; } }
   const l = Math.hypot(_wm.x, _wm.y, _wm.z) || 1; _wm.x /= l; _wm.y /= l; _wm.z /= l;
-  haulWant(cfg, p.v0, p.hand, p.peak, _wm, s.headFwd, p.hands.length > 1, fl === n ? { drop: drop / n, level: Math.hypot(lx, lz) / n } : null, p.want);
+  haulWant(cfg, p.v0, p.hand, p.peak, _wm, s.headFwd, p.hands.length > 1, fl === n ? { drop: drop / n, level: Math.hypot(lx, lz) / n } : null, p.want, cfg.aimPullBack && webs[p.hands[0]].age < cfg.aimPullBackFor ? set(_came, webs[p.hands[0]].cameX, 0, webs[p.hands[0]].cameZ) : null);
+  if (cfg.aimPullFull) {
+    const q = haulShare(cfg, Math.hypot(p.hand.x, p.hand.y, p.hand.z) / p.hands.length, p.peak); scale(p.want, p.want, q); if (p.rest) { p.want.x += p.rest.x; p.want.y += p.rest.y; p.want.z += p.rest.z; }
+    if (p.quiet && q > cfg.aimPullReal) realHaul(s, p);
+  }
 }
 /** Each frame: follow the hand while it still hauls (the other hand may join). */
 function followHaul(s, dt) {
@@ -231,11 +238,13 @@ function followHaul(s, dt) {
   }
   if (going) aimHaul(s, p);
   if (!going || p.t >= cfg.aimPullTime) p.over = true;
+  if (p.over && p.quiet) for (const k of p.hands) { webs[k].pullReady = true; webs[k].haulD = 0; }   // it never became a haul: the next one counts
 }
 /** v68 pullSharp (user: "when you're pulling, the web needs to fade away, not be connected"): as soon as the hand has really hauled
  *  (aimPullOff m, a twitch does not cost you your web), the web comes off it and fades. */
 function hauledOff(s) {
   const p = s.handPull, { cfg, webs } = s; if (!p || !p.offHands || !cfg.aimPullHit) return;
+  if (p.quiet) return;
   if (p.aim360 ? Math.hypot(p.hand.x, p.hand.y, p.hand.z) / p.hands.length < cfg.aimPullOff : p.t < 0.04) return;
   const off = (p.aim360 ? p.hands : p.offHands).filter((k) => webs[k].active && !webs[k].hauledOff);
   for (const k of off) { copy(s.dropped[k], webs[k].visualAnchor); detachWeb(webs[k]); webs[k].hauledOff = true; }
@@ -680,7 +689,7 @@ function handPullStep(s, dt) {
   if (p.aim360) {
     if (haulStep(p, v, s.cfg, dt)) s.handPull = null;
     // the web never works against your own haul: it pays out while you pull yourself away from it
-    for (const k of p.hands) if (s.webs[k].active) { s.webs[k].payX = p.want.x; s.webs[k].payY = p.want.y; s.webs[k].payZ = p.want.z; s.webs[k].payT = s.cfg.aimPullPay; }
+    if (!p.quiet) for (const k of p.hands) if (s.webs[k].active) { s.webs[k].payX = p.want.x; s.webs[k].payY = p.want.y; s.webs[k].payZ = p.want.z; s.webs[k].payT = s.cfg.aimPullPay; }
     return;
   }
   if (p.reaim) p.airT = s.rig.grounded ? 0 : (p.airT || 0) + dt;
@@ -1020,7 +1029,7 @@ export function runFrame(s, frameDt) {
     const backs = [0, 0];
     // v31 pullHand: a lighter pull-back counts (pullHandYankMin); v27: zipYankMin
     const trueOn = featureOn(cfg, 'trueWeb'), circleOn = trueOn && featureOn(cfg, 'circleWeb');
-    const aimOn = trueOn && circleOn && featureOn(cfg, 'pullAim360'), yMin = aimOn ? cfg.aimPullYank : trueOn ? cfg.truePullYank : featureOn(cfg, 'pullHand') ? cfg.pullHandYankMin : cfg.zipYankMin;
+    const aimOn = trueOn && circleOn && featureOn(cfg, 'pullAim360'), yMin = aimOn ? (cfg.aimPullFull ? cfg.aimPullFrom : cfg.aimPullYank) : trueOn ? cfg.truePullYank : featureOn(cfg, 'pullHand') ? cfg.pullHandYankMin : cfg.zipYankMin;
     const late = (w) => aimOn && w.haulD > 0 && w.goneT < cfg.aimPullLate;
     for (let i = 0; i < s.webs.length; i++) {
       const w = s.webs[i], h = s.hands[i];
@@ -1029,7 +1038,7 @@ export function runFrame(s, frameDt) {
       w.age = (w.age || 0) + frameDt;
       // v63: where you look counts from the first frame (it waited for the arm's zipArmDelay: part of the lag of a cut)
       if (circleOn) { w.lookX = s.headFwd.x; w.lookZ = s.headFwd.z; if (w.ease > 0) w.open = sideOpen(w, _chest, s.rig.velocity, s.world.grid, cfg, s.headFwd); }
-      if (!h.connected || w.age < cfg.zipArmDelay) continue;
+      if (!h.connected || w.age < (aimOn && cfg.aimPullArm ? cfg.aimPullArm : cfg.zipArmDelay)) continue;
       set(_rel, h.gripPos.x - s.headLocal.x, h.gripPos.y - (s.headLocal.y - cfg.chestOffset), h.gripPos.z - s.headLocal.z);
       backs[i] = yankBack(w, _chest, h.tracker.velocity, _rel, cfg);
       const arm = featureOn(cfg, 'pullReal') ? armVelocity(s, h) : null;
@@ -1037,11 +1046,18 @@ export function runFrame(s, frameDt) {
       // v40 pullSteer: in the air and moving, a quick yank of the web hand in ANY direction is a pull (it steers
       // the push) — before, only a pull AWAY from the web counted, so pulling up or toward the web's side did nothing
       if (arm && aimPullOn(s)) { const q = h.tracker.velocity; backs[i] = Math.min(haulSpeed(cfg, arm, webDir(s, i, _wd1)), Math.hypot(q.x, q.y, q.z)); }   // v65: a haul any way
+      // v69: just after a shot only a clear, quick haul away from the web counts, but at once. An arm still swinging out from the shot is no haul: it must come to rest (or turn round) first.
+      if (aimOn && arm && cfg.aimPullArm && w.age < cfg.zipArmDelay) {
+        const d = webDir(s, i, _wd1), to = (arm.x * d.x + arm.y * d.y + arm.z * d.z) / Math.max(backs[i], 0.1);
+        if (to > 0.1 && backs[i] >= cfg.aimPullYank) w.swungOut = true;
+        if (to > -0.4 || backs[i] < cfg.aimPullSure) backs[i] = 0;
+      }
+      if (w.swungOut) { if (haulSpeed(cfg, arm, webDir(s, i, _wd1)) < cfg.aimPullYank || w.age > 0.5) w.swungOut = false; else backs[i] = 0; }
       if (trueOn) { w.lookX = s.headFwd.x; w.lookZ = s.headFwd.z; w.drawV = Math.max(0, backs[i]); }
       if (trueOn) {   // v57: one haul = one pull (the hand must come to rest first); only hauling back counts
-        if (backs[i] < yMin * 0.5) { w.pullReady = true; w.haulD = 0; } else w.haulD = (w.haulD || 0) + backs[i] * frameDt;
+        if (backs[i] < (aimOn ? cfg.aimPullYank : yMin) * 0.5) { w.pullReady = true; w.haulD = 0; } else w.haulD = (w.haulD || 0) + backs[i] * frameDt;
         if (aimOn && w.haulD < cfg.aimPullReach) backs[i] = Math.min(backs[i], yMin * 0.99);   // v66: the hand must really travel (a twitch is no haul), then an easy arm is enough
-        if (!w.pullReady || (s.handPull && !(s.handPull.aim360 && s.handPull.over))) backs[i] = 0;   // (v65: a haul that is only fading out makes room for the next)
+        if (!w.pullReady || (s.handPull && !(s.handPull.aim360 && (s.handPull.over || (cfg.aimPullFull && s.handPull.t >= 0.12 && !s.handPull.hands.includes(i)))))) backs[i] = 0;   // (v65: a haul that is only fading out makes room for the next; v69: the other hand need not wait for the first one's haul to end)
       } else if (featureOn(cfg, 'pullSteer') && steerable(s, [i])) {
         const hv = h.tracker.velocity, hs = Math.min(Math.hypot(hv.x, hv.y, hv.z), arm ? Math.hypot(arm.x, arm.y, arm.z) : Infinity);
         if (hs >= cfg.pullSteerYank) backs[i] = Math.max(backs[i], hs);

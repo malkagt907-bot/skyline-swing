@@ -1077,3 +1077,15 @@ User on v67: good, but the pull is "in hard delay", "lazy", not sharp; when you 
 - Two hands: half after 0.42 → 0.21 s, 90 % after 0.64 → 0.31 s. One hand: 0.38 → 0.19 s. Strength about as v67 (climb 12.8 → 13.7 m/s, a bit higher because it comes sooner). Swings unchanged (bot 20.5 m/s).
 - Price: it presses up to about 13–15 g for a moment (was 4.7). If it feels too hard: aimPullHit 8 (half after 0.27 s). Accidental pulls: about 4 % of webs, as in v67, but an accident now costs the web.
 - Checked in Node and in the desktop browser only, not on a headset. Tests: tests/v68.test.js, probe tests/v68cases.mjs (delays), v67 pull tests/pre68.mjs. docs/VIDEO_ANALYSIS_v68.md. Tag checkpoint-before-v68.
+
+## v69 (2026-12-23): the push grows with the hand, and switching back works
+
+User on v68: better; the pull is still delayed, mostly when switching back with a web behind; a bit too hard; get the motion of the video. See docs/VIDEO_ANALYSIS_v69.md.
+
+- Switch `pullFlow`: the haul starts quietly and asks for more push as the hand travels (`haulShare`, all of it after 15 cm); you feel / hear it and the web comes off only once it is a real haul (30 %). Softer: 9 g, up to × 1.3 for big changes. The other hand need not wait for the first one's haul to end, and what the first still had to give is kept.
+- Just after a shot (first 0.12 s) only a quick haul away from the web counts. An arm still swinging out from the shot is no haul.
+- Switch `turnBack`: eyes and web behind you against your flight = any haul takes you back with at least 85 % of the speed you had when you shot. A web you look back at holds harder (circleCatchBack 16 m/s², only along the rope).
+- Measured in simulation, v68 → v69: normal haul with one hand 13.2 → 10.9 g (half of the push after 200 ms, was 186), with two hands 13.2 → 12.7 g (214 ms, same); one-hand switch-back 8.7 → 16.2 m/s back after 0.7 s; hauling down now turns you back (15.8 m/s); only holding stops you after 0.60 instead of 0.86 s, high web 0.67 instead of 1.14 s; other hand 0.15 s later is felt after 125 instead of 167 ms. Swing bot 20.4 m/s (v68 20.5).
+- NOT gained: an ordinary single pull does not start measurably sooner than in v68 (first push 89 ms after the arm starts, half after about 200 ms).
+- Tried and dropped: reading the arm from the newest 1–2 frames (14 ms sooner, but 0 → 84–88 accidental pulls in 40 relaxed flights). A lower limit just after the shot (0.05 s, any haul): 32 accidental pulls.
+- Probes: tests/v69cases.mjs (switchBack, otherHand); v68 = tests/pre69.mjs. Not tested on a headset. Hand left = you go right is still an assumption.

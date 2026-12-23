@@ -21,7 +21,7 @@ export function cutShare(cfg, point, anchor, fx, fz) {
 
 /** A fresh web. Height and distance are the real spot's; only sideways the pull is eased toward your line (easier to stay mid-street). */
 export function attachTrue(web, anchor, point, cfg, vel, look, normal) {
-  web.lookX = look ? look.x : 0; web.lookZ = look ? look.z : 0; web.grabT = 0; web.fx = web.fy = web.fz = 0; web.pullReady = true; web.hauledOff = false; web.haulD = 0; web.drawV = 0; web.lineX = web.lineZ = 0; web.climbed = web.done = false; web.floor = !!normal && normal.y > 0.5;
+  web.lookX = look ? look.x : 0; web.lookZ = look ? look.z : 0; web.grabT = 0; web.fx = web.fy = web.fz = 0; web.pullReady = true; web.hauledOff = web.swungOut = false; web.cameX = vel ? vel.x : 0; web.cameZ = vel ? vel.z : 0; web.haulD = 0; web.drawV = 0; web.lineX = web.lineZ = 0; web.climbed = web.done = false; web.floor = !!normal && normal.y > 0.5;
   const hv = vel ? Math.hypot(vel.x, vel.z) : 0, ll = look ? Math.hypot(look.x, look.z) : 0;
   let fx = 0, fz = 0;
   if (hv > cfg.trueLineSpeed) { fx = vel.x / hv; fz = vel.z / hv; } else if (ll > 0.1) { fx = look.x / ll; fz = look.z / ll; }

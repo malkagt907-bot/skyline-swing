@@ -130,8 +130,10 @@ export function applyCircle(web, rig, point, cfg, dt, share = 1) {
     if (!web.floor && (v.y > 0 || side > 0) && web.length > Math.max(cfg.circleWindTo, least)) web.length -= cfg.circleWind * share * Math.max(smooth(v.y / 6) * earned, cfg.circleWindCut * side) * smooth(web.pullT / 10) * dt;
     const hold = stiff * stretch - cfg.circleDamp * vIn;
     if (hold > T) T = hold;
+    // v69 turnBack: you look at the web you fly away from = you want back: it holds you harder (still only along itself).
+    const lh = Math.hypot(web.lookX, web.lookZ), nh = Math.hypot(n.x, n.z), back = cfg.circleCatchBack && vIn < 0 && lh > 0.3 && nh > 0.1 ? cfg.circleCatchBack * smooth(((web.lookX * n.x + web.lookZ * n.z) / lh / nh - 0.5) / 0.4) : 0;
     // It holds a circle firmly, but flying straight away from it it gives: it slows you softly instead of yanking you back.
-    const press = Math.min(cfg.circlePress + (cfg.circleCutPress - cfg.circlePress) * side, Math.max(0, (sp * sp - vIn * vIn) / d - cfg.gravity * n.y) + cfg.circleCatch);
+    const press = Math.min(cfg.circlePress + (cfg.circleCutPress - cfg.circlePress) * side, Math.max(0, (sp * sp - vIn * vIn) / d - cfg.gravity * n.y) + cfg.circleCatch + back);
     if (T > press) { T = press; web.length = Math.max(web.length, d - T / stiff); }   // (it gives for good: no slingshot back)
   }
   // v64 (user on v63: "less taking you back"): you are round the corner: the web pays out and lets you fly down the side street, also when
