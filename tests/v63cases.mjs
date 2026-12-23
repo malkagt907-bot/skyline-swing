@@ -27,12 +27,12 @@ export function lookCircles(cfg, look = 1) {
   o.round = r.sort((a, b) => a - b)[r.length >> 1]; return o;
 }
 /** Cuts at a real corner of the game's own street (22 m wide), web shot `before` m ahead of it; let go at 75° round. ok = 60–110° round, no wall. */
-export function streetCuts(cfg, trace = null) {
+export function streetCuts(cfg, late = 0) {   // late: s you let go too late
   const o = { n: 0, ok: 0, wall: 0, bad: [] }, lag = [];
   for (const before of [3, 5, 7, 9, 11, 13]) for (const yaw of [-85, -70, -55, 55, 70, 85]) for (const sp of [10, 14, 18]) for (const x of [-2, 0, 2]) {
     const s = start(cfg, { map: 'arena', x, y: 20, z: -65 + before, sp, vy: -2, look: 0 }), i = yaw > 0 ? 1 : 0; if (!shootWeb(s, i, yaw, 28)) continue; const w = s.webs[i]; if (Math.abs(w.visualAnchor.x) < 5 || w.visualAnchor.z < -66) continue;
-    let hit = 0, t15 = 0, off = 0, a = 0; for (let k = 0; k < 216 && !(off && k > off + 40); k++) { runFrame(s, F); const v = s.rig.velocity; a = Math.atan2(v.x, -v.z) / R * Math.sign(yaw); if (!t15 && a > 15) t15 = k * F; if (w.active && a > 75) { releaseWeb(w, v, s.cfg, s.rig); off = k; } if (s.wallTouch) hit++; }
-    o.n++; const ok = a > 60 && a < 110 && hit <= 2; if (ok) { o.ok++; lag.push(t15); } else { if (hit > 2) o.wall++; o.bad.push(`${before}/${yaw}/${sp}/${x}:${Math.round(a)}`); }
+    let hit = 0, t15 = 0, off = 0, a = 0, at = 0; for (let k = 0; k < 216 && !(off && k > off + 40); k++) { runFrame(s, F); const v = s.rig.velocity; a = Math.atan2(v.x, -v.z) / R * Math.sign(yaw); if (!t15 && a > 15) t15 = k * F; if (!at && a > 75) at = k; if (w.active && at && k >= at + late / F) { releaseWeb(w, v, s.cfg, s.rig); off = k; } if (s.wallTouch) hit++; }
+    o.n++; if (Math.abs(a) > 120) o.back = (o.back || 0) + 1; const ok = a > 60 && a < 110 && hit <= 2; if (ok) { o.ok++; lag.push(t15); } else { if (hit > 2) o.wall++; o.bad.push(`${before}/${yaw}/${sp}/${x}:${Math.round(a)}`); }
   }
   o.lag = +lag.sort((a, b) => a - b)[lag.length >> 1]?.toFixed(2); return o;
 }

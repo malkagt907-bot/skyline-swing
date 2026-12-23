@@ -202,6 +202,7 @@ function doTruePull(s, i, back, both) {
   const f = ks.every((k) => webs[k].floor) ? { drop: rig.position.y - (a.y + b.y) / 2, level: Math.hypot((a.x + b.x) / 2 - _chest.x, (a.z + b.z) / 2 - _chest.z) } : null;
   const P = truePull(cfg, rig.velocity, dirs, arm, back, rig.grounded, f && f.drop > -0.5 ? f : null);
   if (!P) return;
+  for (const k of ks) if (webs[k].gotY != null) webs[k].got += P.dv * cfg.circleEarnPull;   // v64: speed you make with your own arm is earned: the web keeps carrying it
   s.handPull = { x: P.x, y: P.y, z: P.z, dv: P.dv, t: 0, T: cfg.truePullTime, carry: rig.grounded, front: false, c: cfg };
   s.zipGhostT = Math.max(s.zipGhostT, cfg.truePullTime + 0.1);
   s.zipEvent = both ? 2 : i; s.zipKind = 'swing';

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { MAX_WRAPS } from '../physics/ropeWrap.js';
+import { createWebShot } from './webShot.js';
 
 const SEG = 28;                       // samples on the free (swinging) part of the rope
 const MAXP = SEG + 1 + MAX_WRAPS + 1;  // + every wrap corner + the anchor
@@ -51,6 +52,9 @@ export function createWebViews(scene) {
       drop, dropT: 1, dropTime: 1, dropA: new THREE.Vector3(), dropH: new THREE.Vector3() };
   };
   const views = [make(), make()];
+  // v64 webShow: net, strands and pulse (webShot.js)
+  const S0 = CONFIG.featureValues.webSwish;
+  const show = CONFIG.features?.webShow && CONFIG.features?.webSwish && !CONFIG.v27Mode ? createWebShot(scene, { ...CONFIG.featureValues.webShow, showFly: (d) => Math.min(S0.swishFlyMax, d / S0.swishSpeed) }) : null;
 
   /** v30: the web of hand i was let go by a pull: it falls from `hand` and fades over `time` s. */
   function showDrop(i, anchor, hand, time = 0.7) {
@@ -90,7 +94,8 @@ export function createWebViews(scene) {
         const S = CONFIG.features?.webSwish && !CONFIG.v27Mode ? CONFIG.featureValues.webSwish : null;
         const out = S ? Math.min(1, v.age / Math.min(S.swishFlyMax, d / S.swishSpeed)) : 1, curl = S && v.age < S.swishTime ? Math.min(S.swishSize, d * 0.03) * (1 - v.age / S.swishTime) ** 2 : 0;
         const hl = Math.hypot(dx, dz) || 1, sx = -dz / hl, sz = dx / hl, ux = -dx * dy / hl / d, uy = hl / d, uz = -dz * dy / hl / d;   // sideways / up, across the web
-        v.splat.visible = out >= 1;
+        v.splat.visible = out >= 1 && !show;
+        if (show) show.held(i, w, h, dx, dy, dz, d, v.age, out, Math.hypot(ax - eye.x, ay - eye.y, az - eye.z));
         let n = 0;
         for (let k = 0; k <= SEG; k++, n++) {
           const t = k / SEG * out, a = curl > 0 ? S.swishTurns * 6.283 * t * d / 20 - v.age * S.swishSpin : 0, c = curl > 0 ? curl * Math.min(1, t * d / 2) * (out < 1 ? 1 : Math.min(1, (1 - t) * 6)) : 0, p = Math.sin(a) * c, q = Math.cos(a) * c;
@@ -102,10 +107,10 @@ export function createWebViews(scene) {
           pts[3 * n] = q.x; pts[3 * n + 1] = q.y; pts[3 * n + 2] = q.z;
         }
         const tight = w.taut ? 1 : 0;
-        ribbon(v.line, pts, n, eye, honest ? W_THIN : W_SLACK + (W_TIGHT - W_SLACK) * tight);
+        ribbon(v.line, pts, n, eye, honest ? W_THIN : W_SLACK + (W_TIGHT - W_SLACK) * tight, show ? show.pulseAt(v.age, d) : -1);
         v.line.material.color.copy(C_SLACK).lerp(C_TIGHT, tight);
         v.splat.position.set(ax, ay, az);
-      }
+      } else if (show) show.free(i, dt);
 
       // Aim reticle (only when this hand has no web)
       const tg = targets[i];
@@ -145,7 +150,7 @@ export function createWebViews(scene) {
   }
 
   /** Fill a camera-facing strip through pts[0..n-1] (width wd); unused quads collapse to nothing. */
-  function ribbon(mesh, pts, n, eye, wd) {
+  function ribbon(mesh, pts, n, eye, wd, pulse = -1) {   // pulse 0…1: a thicker bead there (v64)
     const p = mesh.geometry.attributes.position, a = p.array, hw = wd / 2;
     for (let k = 0; k < MAXP; k++) {
       const j = Math.min(k, n - 1), i0 = Math.max(0, j - 1), i1 = Math.min(n - 1, j + 1);
@@ -155,7 +160,7 @@ export function createWebViews(scene) {
       let sx = ty * ez - tz * ey, sy = tz * ex - tx * ez, sz = tx * ey - ty * ex;
       const sl = Math.hypot(sx, sy, sz) || 1;
       // a little wider far away, so a 60 m web stays visible (about 1.5 px minimum)
-      const f = hw * Math.max(1, Math.hypot(ex, ey, ez) * 0.04) / sl;
+      const f = hw * Math.max(1, Math.hypot(ex, ey, ez) * 0.04) * (pulse >= 0 ? 1 + 4 * Math.exp(-(((j / (n - 1) - pulse) / 0.05) ** 2)) : 1) / sl;
       sx *= f; sy *= f; sz *= f;
       a[6 * k] = x - sx; a[6 * k + 1] = y - sy; a[6 * k + 2] = z - sz;
       a[6 * k + 3] = x + sx; a[6 * k + 4] = y + sy; a[6 * k + 5] = z + sz;

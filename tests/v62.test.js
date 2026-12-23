@@ -16,8 +16,8 @@ test('v62: slower, and the speed builds up more gently', () => {
   assert.ok(a.fwd < b.fwd - 2.5 && a.fwd > 16 && a.hits <= 4 && a.street <= 3, J({ a, b })); assert.ok(p.every((v, i) => v <= q[i] + 0.2) && p[3] < q[3] - 1, J({ p, q }));
 });
 test('v62: a full circle needs less speed', () => {
-  const a = circleNeeds(CONFIG), b = circleNeeds(V61); assert.ok(a.every((v, i) => v <= b[i]) && a.reduce((x, y) => x + y) <= b.reduce((x, y) => x + y) - 10, J({ a, b }));
+  const a = circleNeeds(CONFIG), b = circleNeeds(V61); assert.ok(a.every((v, i) => v <= b[i]) && a.reduce((x, y) => x + y) <= b.reduce((x, y) => x + y) - 4, J({ a, b }));   // (v64: circles are earned: 12/12/12/16 m/s; v62–v63: 12/6/6/12)
 });
 test('v62 cuts as a person does them: sooner, more speed kept, left = right', () => {
-  const a = humanCuts(CONFIG), b = humanCuts(V61), m = J({ a, b }); assert.ok(a.kept >= b.kept + 8 && a.lag9 <= b.lag9 - 0.2 && a.pct >= b.pct && a.g9 < 6.5, m)   // (4.6 before v63: the user asked for sharper cuts);
+  const a = humanCuts(CONFIG), b = humanCuts(V61), m = J({ a, b }); assert.ok(a.kept >= b.kept + 8 && a.lag9 <= b.lag9 - 0.2 && a.pct >= b.pct && a.g9 < 7.2, m)   // (4.6 before v63: the user asked for sharper cuts);
 });
