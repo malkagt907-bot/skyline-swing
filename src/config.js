@@ -94,7 +94,7 @@ export const CONFIG = {
     pullSharp: true,     // v68 (user: the pull is delayed and lazy, the web must fade away when you pull): the whole push at once, as in the video
                          //   (there his path turns within ~0.1 s, ours took ~0.5 s), and the web comes off your hand in the pull
     pullFlow: true,      // v69 (user: still delayed, and too hard): the push starts with the first cm of your hand and grows with it (BattleGlide), instead of waiting and then hitting
-    turnBack: true,      // v69 (user: a web behind me to switch back is not good): eyes and web behind you = the pull really takes you back, a held web stops you sooner
+    turnBack: true, pullSteady: true,      // v69 (user: a web behind me to switch back is not good): eyes and web behind you = the pull really takes you back, a held web stops you sooner
     webSwish: true,      // v61: visual only: a web flies out as a curl, then pulls straight
     webShow: true,       // v64: visual only: a net flies at the tip and slaps onto the wall as a spider web, twisting strands, a pulse runs back to your hand
     webDetails: true,    // v60: visual only: web tail under the hand, puff at the shot, a let-go web falls, wind streaks at speed
@@ -142,6 +142,9 @@ export const CONFIG = {
     pullFlow: { aimPullFrom: 1, aimPullFromTo: 0.4, aimPullReach: 0.02, aimPullFull: 0.15, aimPullReal: 0.3, aimPullArm: 0.03, aimPullSure: 3,   // m/s: slower does nothing, full this much above; m: it starts, all of it is asked for; share from which you feel / hear it; s after the shot a clear haul counts, faster than this m/s
       aimPullHit: 9, aimPullBig: 20, aimPullBigMost: 1.3, aimPullEase: 0.025, aimPullTail: 0.05 },                         // g it presses; a change of more than this many m/s presses more (at most × aimPullBigMost) = it takes no longer
     turnBack: { aimPullBack: 0.85, aimPullBackFor: 1.2, circleCatchBack: 16 },   // share of the speed you came with that you fly back with, s after the shot that counts; m/s² a web you look back at holds you harder
+    pullSteady: { aimPullLevel: 0.5, aimPullPlunge: 0.85,                       // hand rising by this share (sin): 30° = still level … 58° = you haul yourself down
+      aimPullEasy: 1.15, aimPullQuick: 1.5, aimPullEasyFrom: 0.14, aimPullEasyFull: 0.32, aimPullReach: 0.01, aimPullFull: 0.22, aimPullReal: 0.2,   // m/s: an easy arm … a quick one; m an easy arm must come before it counts / for all of the push; the same for a quick one
+      aimPullMin: 11, aimPullPerYank: 2.8, aimPullMax: 21, aimPullHit: 8.5, aimPullTail: 0.04, aimPullTwo: 1.45, aimPullTime: 0.45, aimPullSkimFor: 1.3 },   // m/s: small … hard haul (was 13 / 3.2 / 24); g; both hands × (was 1.6); s the hand is followed; s you stay over the floor you pulled at
     webSwish: { swishSpeed: 260, swishFlyMax: 0.16, swishTime: 0.45, swishSize: 0.45, swishTurns: 2, swishSpin: 22 },   // m/s, s: it flies out this fast; s until it is straight; m wide; turns per 20 m; rad/s
     webShow: { showTip: 0.35, showSpin: 16, showNet: 1, showNetMax: 2.4, showSlap: 0.22, showStrands: 0.6, showWide: 0.9, showTwist: 1.6, showPulse: 0.22, showFade: 0.8 },   // m (net at the tip, on the wall: at least / most), rad/s, s (slap, strands, pulse, fade), m wide, turns per 20 m
     webDetails: { tailLength: 0.55, tailBlow: 0.06, puffTime: 0.28, puffSize: 0.11,   // m, how far your speed blows the tail back, s, m

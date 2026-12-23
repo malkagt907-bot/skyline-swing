@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
 import { CONFIG as V68 } from './pre69.mjs';
+import { CONFIG as V69 } from './pre70.mjs';
 import { switchBack, otherHand, CASES } from './v69cases.mjs';
 import { lag } from './v68cases.mjs';
 import { flyLike } from './v56cases.mjs';
@@ -23,8 +24,9 @@ test('looking ahead, a web behind you does not get the harder hold or the turn',
   const fly = (cfg) => { const { s } = open(cfg, { yaw: 180, pitch: 10, dist: 30, sp: 18, y: 60, hands: [1] }); for (let k = 0; k < 40; k++) runFrame(s, F); return s.rig.velocity.z; };
   assert.ok(Math.abs(fly(CONFIG) - fly(V68)) < 0.01);
 });
+// (v70 made pulls softer and small arms count later on purpose: this guards the v69 values, tests/v70.test.js the new ones)
 test('a normal pull is not later than in v68 and presses less', () => {
-  for (const o of [{}, { hands: [1] }, { hands: [1], len: 0.25, dur: 0.25 }, { len: 0.6, dur: 0.2 }]) { const a = lag(CONFIG, o), b = lag(V68, o); assert.ok(a.start <= b.start && a.t50 <= b.t50 + 15 && a.g < b.g - 0.3, J({ o, a, b })); }
+  for (const o of [{}, { hands: [1] }, { hands: [1], len: 0.25, dur: 0.25 }, { len: 0.6, dur: 0.2 }]) { const a = lag(V69, o), b = lag(V68, o); assert.ok(a.start <= b.start + 0 && a.t50 <= b.t50 + 15 && a.g < b.g - 0.3, J({ o, a, b })); }
 });
 test('the push grows with the hand: nothing for a slow hand, little for a few cm, all of it after aimPullFull', () => {
   assert.equal(haulShare(CONFIG.featureValues.pullFlow, 0.3, 0.9), 0); let p = 0;

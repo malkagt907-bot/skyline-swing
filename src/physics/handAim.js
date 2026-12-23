@@ -18,7 +18,9 @@ export function haulSpeed(cfg, arm, web) {
  * hardest speed (haulSpeed), web / look = unit directions, floor = { drop, level } to a web on a roof or the street, or null. Into out.
  */
 export function haulWant(cfg, v, hand, peak, web, look, two, floor, out, came = null) {   // came = { x, z }: your velocity when the web was shot
-  const l = Math.hypot(hand.x, hand.y, hand.z) || 1, hx = -hand.x / l, hy = -hand.y / l, hz = -hand.z / l, c = hx * web.x + hy * web.y + hz * web.z;
+  const l = Math.hypot(hand.x, hand.y, hand.z) || 1, hx = -hand.x / l, hz = -hand.z / l, c0y = -hand.y / l;
+  // v70 pullSteady: an arm pulling back rises a little by itself. Only a hand hauled clearly UP takes you down (17° up threw you down at 15 m/s: "I pulled and fell to the floor")
+  const hy = cfg.aimPullLevel && c0y < 0 ? c0y * smooth((-c0y - cfg.aimPullLevel) / (cfg.aimPullPlunge - cfg.aimPullLevel)) : c0y, c = hx * web.x + hy * web.y + hz * web.z;
   const h = 1 - cfg.aimPullWeb - cfg.aimPullLook;
   // v67 (aimPullFree): a web below you (or eyes looking down) never takes away height when your hand hauls down = up
   const up = cfg.aimPullFree ? smooth(hy / 0.3) : 0, wy = web.y < 0 ? web.y * (1 - up) : web.y, ly = look.y < 0 ? look.y * (1 - up) : look.y;
@@ -48,7 +50,7 @@ export function haulWant(cfg, v, hand, peak, web, look, two, floor, out, came = 
   if (y > 0) dy += (cfg.aimPullCarry + Math.min(cfg.aimPullCatch, Math.max(0, -v.y))) * (cfg.aimPullFree ? smooth((hy + 0.5) / 0.6) : smooth((hy + 0.1) / 0.5));   // it stops your fall first, and carries your weight while it lasts
   // straight at a web close under you on a roof / the street: you skim just over the spot, or land on it when slow
   if (floor && c > 0.75 && floor.drop > -0.5 && floor.drop < cfg.aimPullSkim && floor.level > floor.drop * 0.7) {
-    const go = Math.hypot(v.x + dx, v.z + dz), t = Math.max(0.35, Math.min(1, floor.level / Math.max(go, 1))), over = hs > cfg.trueSkimSpeed ? cfg.trueSkimOver : cfg.trueLandOver;
+    const go = Math.hypot(v.x + dx, v.z + dz), skim = hs > cfg.trueSkimSpeed, t = Math.max(skim && cfg.aimPullSkimFor ? cfg.aimPullSkimFor : 0.35, Math.min(1, floor.level / Math.max(go, 1))), over = skim ? cfg.trueSkimOver : cfg.trueLandOver;   // v70: fast = you stay up for aimPullSkimFor s (it flew you into the street at the spot)
     dy = Math.max(-cfg.trueSkimMax, Math.min(cfg.trueSkimMax, (over - floor.drop) / t - cfg.gravity * t / 2 - v.y));
   }
   dy = Math.max(Math.min(dy, Math.max(0, cfg.aimPullUp - v.y)), Math.min(0, -cfg.aimPullDown - v.y));
@@ -63,7 +65,11 @@ export function haulWant(cfg, v, hand, peak, web, look, two, floor, out, came = 
 }
 
 /** v69 pullFlow: how much of the push the hand has asked for by now, 0…1: it grows with the way the hand has come (aimPullFull m), and a slow hand asks for nothing. */
-export function haulShare(cfg, way, peak) { return smooth((way - cfg.aimPullReach) / (cfg.aimPullFull - cfg.aimPullReach)) * smooth((peak - cfg.aimPullFrom) / cfg.aimPullFromTo); }
+export function haulShare(cfg, way, peak) {
+  // v70 pullSteady: an easy arm must travel further before it counts (every small move was a pull); a quick one counts as soon as before
+  const q = cfg.aimPullEasyFrom ? 1 - smooth((peak - cfg.aimPullEasy) / (cfg.aimPullQuick - cfg.aimPullEasy)) : 0, from = cfg.aimPullReach + q * ((cfg.aimPullEasyFrom || 0) - cfg.aimPullReach), full = cfg.aimPullFull + q * ((cfg.aimPullEasyFull || 0) - cfg.aimPullFull);
+  return smooth((way - from) / (full - from)) * smooth((peak - cfg.aimPullFrom) / cfg.aimPullFromTo);
+}
 
 /** One physics step of a haul in progress p = { want, mid, given, t, over }: two soft steps in a row = it swells and fades, never a kick. */
 export function haulStep(p, v, cfg, dt) {

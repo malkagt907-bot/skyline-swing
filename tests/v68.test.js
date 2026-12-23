@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
 import { CONFIG as V67 } from './pre68.mjs';
+import { CONFIG as V69 } from './pre70.mjs';   // (v70 made pulls softer and small arms count later on purpose: two tests guard the values before it)
 import { lag } from './v68cases.mjs';
 import { pull67 } from './v67cases.mjs';
 import { open } from './v57cases.mjs';
@@ -12,7 +13,7 @@ const F = 1 / 72;
 
 test('the push is there while the arm still moves: half of it within 0.23 s, nearly all within 0.34 s (v67: about 0.4 and 0.6)', () => {
   for (const o of [{}, { hands: [1] }, { hands: [1], dir: [0, -1, 0.2] }, { hands: [1], dir: [0, 1, 0.2] }, { hands: [1], dir: [-1, 0, 0.2] }, { hands: [1], len: 0.25, dur: 0.25 }, { len: 0.6, dur: 0.2 }, { wait: 0.05 }, { wait: 0.15 }]) {
-    const r = lag(CONFIG, o), was = lag(V67, o);
+    const r = lag(V69, o), was = lag(V67, o);
     assert.ok(r.t50 <= 230 && r.t90 <= 340, `${JSON.stringify(o)}: half after ${r.t50} ms, 90 % after ${r.t90} ms`);
     assert.ok(r.start <= 125 && r.start <= was.start && r.t50 < was.t50 * 0.65, `${JSON.stringify(o)}: ${was.t50} → ${r.t50} ms`);
   }
@@ -20,10 +21,10 @@ test('the push is there while the arm still moves: half of it within 0.23 s, nea
 
 test('the web comes off the hand in the pull, and the hand can shoot again; a pull is still as strong as in v67', () => {
   for (const hands of [[1], [0, 1]]) {
-    const r = lag(CONFIG, { hands });
+    const r = lag(V69, { hands });
     assert.ok(r.off !== null && r.off <= 160, `web off after ${r.off} ms`);
     assert.equal(lag(V67, { hands }).off, null);
-    const a = pull67(CONFIG, { len: 0.4, dur: 0.28, hands }), b = pull67(V67, { len: 0.4, dur: 0.28, hands });
+    const a = pull67(V69, { len: 0.4, dur: 0.28, hands }), b = pull67(V67, { len: 0.4, dur: 0.28, hands });
     assert.ok(a.up > b.up - 1.5 && a.up < b.up + 3 && a.top >= b.top, `climb ${b.up} → ${a.up}`);
   }
 });

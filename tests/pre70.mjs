@@ -1,0 +1,3 @@
+// The live settings as in v69 (before v70 pullSteady).
+import { CONFIG as LIVE } from '../src/config.js';
+export const CONFIG = { ...LIVE, features: { ...LIVE.features, pullSteady: false } };

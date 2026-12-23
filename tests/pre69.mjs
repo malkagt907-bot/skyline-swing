@@ -1,3 +1,3 @@
 // The live settings as in v68: the push waits for a threshold and hits at once; no turnBack (before v69 pullFlow, turnBack).
 import { CONFIG as LIVE } from '../src/config.js';
-export const CONFIG = { ...LIVE, features: { ...LIVE.features, pullFlow: false, turnBack: false } };
+export const CONFIG = { ...LIVE, features: { ...LIVE.features, pullFlow: false, turnBack: false, pullSteady: false } };

@@ -1089,3 +1089,16 @@ User on v68: better; the pull is still delayed, mostly when switching back with 
 - NOT gained: an ordinary single pull does not start measurably sooner than in v68 (first push 89 ms after the arm starts, half after about 200 ms).
 - Tried and dropped: reading the arm from the newest 1–2 frames (14 ms sooner, but 0 → 84–88 accidental pulls in 40 relaxed flights). A lower limit just after the shot (0.05 s, any haul): 32 accidental pulls.
 - Probes: tests/v69cases.mjs (switchBack, otherHand); v68 = tests/pre69.mjs. Not tested on a headset. Hand left = you go right is still an assumption.
+
+## v70 (2026-12-23): no more "pulled and fell to the floor", small hand moves are no pull, softer
+
+User on v69: better; the pull still a bit delayed and too hard; reacts to every small hand move, needs more space to take the hand back; bug: pulled the web and fell to the floor.
+
+- Switch `pullSteady`. Root cause 1 of the fall: a hand hauled up = you go down (v65), and it began at a hand rising only ~17°, which an arm pulling back does by itself: straight back = 5 m up, 17° rising = 13 m DOWN (−15 m/s, faster than falling). Now up to 30° counts as level, and 58° and more is a real haul up = down (aimPullLevel / aimPullPlunge). Random pulls that throw you down: 68 of 504 → 0 of 503.
+- Root cause 2: a fast haul at a web on the street aimed you at a point 2 m over the spot, and you went on falling into the street behind it. Now you stay up for aimPullSkimFor 1.3 s.
+- Small moves: an easy arm must travel 14 cm before it counts at all and 32 cm for all of the push; a quick arm 1 / 22 cm. A 13 cm flick was a full pull and took the web; now moves under about 16–20 cm do nothing and the web stays.
+- Softer: aimPullMin / PerYank / Max 11 / 2.8 / 21 (13 / 3.2 / 24), both hands × 1.45 (1.6), 8.5 g (9). One hand 10.9 → 9.5 g, two hands 12.7 → 11.4 g.
+- Delay NOT shorter: starts 89 ms after the arm, half of the push after about 214 ms, as v69. A small 25 cm arm counts later on purpose (about 45 ms).
+- Price: climbs are lower (11 instead of 14 m/s up after a two-hand haul down).
+- Swings, cuts and circles unchanged. Bot 20.3 m/s (20.4). Random play (tests/playFuzz.mjs): no NaN, no body inside buildings, no position jumps.
+- Probes: tests/v70cases.mjs (oneHaul, fallHunt); v69 = tests/pre70.mjs. Two v68 tests and one v69 test now guard the v69 values. Not tested on a headset.
