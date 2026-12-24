@@ -3,10 +3,13 @@
 // loudness; CITY_LEVELS only sets how loud each KIND is in the world.
 import { materialSound, monkeyVoice, LOOPS } from './citySoundMap.js';
 
+const VEHICLES = ['car', 'bus', 'train', 'boat'];
+
 export const CITY_LEVELS = {
   voice: 0.75,          // monkeys talking: clear, never shouting
   hit: 0.6,             // hand on a surface
-  vehicle: 0.35,        // engines (loops)
+  vehicle: 0.8,         // engines (loops): car, bus, train, boat are picked out by name
+  vehicleFar: 40,       // m: engines carry further than other things
   place: 0.3,           // building site, fountain, waves (loops)
   horn: 0.4,
   near: 2, far: 22,     // m: full volume up to `near`, silent from `far`
@@ -59,8 +62,9 @@ export function createCitySounds(ctx, out, L = CITY_LEVELS) {
     return true;
   }
   /** A sound that keeps going (car, fountain...). Call every frame or so with its distance; id = that one object. */
-  function loop(id, name, distance, volume = L.place) {
-    const v = volume * nearness(distance, L.near, L.far);
+  function loop(id, name, distance, volume, far) {
+    const engine = VEHICLES.includes(name);
+    const v = (volume ?? (engine ? L.vehicle : L.place)) * nearness(distance, L.near, far ?? (engine ? L.vehicleFar : L.far));
     let l = loops.get(id);
     if (!l && v > 0.001) {
       l = {}; loops.set(id, l);
