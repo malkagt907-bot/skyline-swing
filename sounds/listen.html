@@ -18,6 +18,28 @@ h3{margin:20px 0 6px}small{display:block;color:#555}input{width:100%}
 <input id="speed" type="range" min="0" max="25" value="0">
 <h3></h3><button data-p="mute">Sound on / off</button>
 </div>
+<h2>Big city sounds (not in the game yet)</h2>
+<small>Loops keep playing until you click them again.</small>
+<div id="city"></div>
+<script>
+const CITY = [
+  ['Hand hits', 'glass:Glass, brick:Brick / stone, metal:Metal, wood:Wood, leaves:Tree leaves, grass:Grass, sand:Sand, splash:Water splash, carbody:Car roof'],
+  ['Traffic', 'car*:Car driving, horn:Car horn, train*:Train, boat*:Boat, shiphorn:Ship horn'],
+  ['Monkeys', 'monkeyhi:Hello, monkeyoi:Bumped, monkeyhoot:Happy hoot, monkeys*:Crowd'],
+  ['Places', 'building*:Building site, fountain*:Fountain, waves*:Beach, portal:Teleport'],
+];
+let n = 12;
+for (const [title, list] of CITY) {
+  const h = document.createElement('h3'); h.textContent = title; document.getElementById('city').append(h);
+  for (const item of list.split(', ')) {
+    const [id, label] = item.split(':'), loop = id.endsWith('*'), name = id.replace('*', '');
+    const a = new Audio('city/' + name + (loop ? '.ogg' : '.mp3')); a.loop = loop;
+    const b = document.createElement('button'); b.textContent = ++n + '. ' + label + (loop ? ' (loop)' : '');
+    b.onclick = () => { if (loop && !a.paused) { a.pause(); b.style.background = ''; } else { a.currentTime = 0; a.play(); if (loop) b.style.background = '#9fd36a'; } };
+    document.getElementById('city').append(b);
+  }
+}
+</script>
 <script type="module">
 import { createAudio } from '../src/audio.js';
 const audio = createAudio(), $ = (id) => document.getElementById(id), tens = [0, 0];

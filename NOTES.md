@@ -1151,3 +1151,5 @@ User on v72: "getting better, close to the end"; cutting pushed them forward, st
 - testCity (src/world/testCity.js, cityView.js): 36 blocks, five avenues, five cross streets, plaza, 110 m tower, alleys, bridges and the old playground; about 50 draw calls, 21k triangles. Only a movement test map. Older tests and ?mode=v27 keep the old street.
 - Left: at 2 m/s about half of the cuts still go wrong. Webs under 45° with the eyes straight ahead stay swings on purpose. Switching back at once is a bit slower (424 ms, was 355).
 - Probe tests/v73cases.mjs, v72 values tests/pre73.mjs. Four older tests check v72's own values now. Tested on the computer only.
+
+- 2026-12-24 big city set: sounds/city/ (22 ElevenLabs sounds: hand hits per material, traffic, monkeys, places). NOT wired into the game: the big city is only on claude/city-map-ad8d20. Listen: sounds/listen.html. Raw takes in sounds/takes3/ (not committed).
