@@ -1161,3 +1161,6 @@ Sound (5): monkeys talk. Each NPC type has a name and two spoken lines (ElevenLa
 names and lookup in src/citySoundMap.js (MONKEY_NAMES, monkeyVoice). Grass redone as a 0.3 s touch. Short dry hand taps
 (sounds/city/tap_*.mp3: stone, wood, metal, glass, dirt) as a second choice next to the longer hits; Gorilla Tag was only
 the idea (short simple taps), none of its audio is used. Nothing of this is wired into the city yet.
+
+Sound (6): Lulu has a new voice (take B). All sounds/city files brought to one loudness. src/citySounds.js plays them
+(createCitySounds(ctx, out): hit, monkey, loop, once); how loud each kind is: CITY_LEVELS there. audio.bus() gives ctx + master.

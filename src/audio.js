@@ -169,5 +169,8 @@ export function createAudio() {
     }
   }
 
-  return { start, update, shoot, miss, attach, release, pull, drop, slap, jump, respawn, setOn, isOn: () => on };
+  /** For other sound players (citySounds.js): same context and master volume. null before the first press. */
+  const bus = () => (ctx ? { ctx, out: master } : null);
+
+  return { start, update, shoot, miss, attach, release, pull, drop, slap, jump, respawn, setOn, isOn: () => on, bus };
 }
