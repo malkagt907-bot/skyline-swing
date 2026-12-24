@@ -22,3 +22,15 @@ export const jobSound = { hammer: 'hammer', bricks: 'brick', jackhammer: 'jackha
 export const carSound = (type = '') => (/bus/.test(type) ? 'bus' : 'car');
 /** Files that loop (.ogg); every other name is a one-shot .mp3. */
 export const LOOPS = ['car', 'bus', 'train', 'boat', 'monkeys', 'building', 'jackhammer', 'welder', 'excavator', 'fountain', 'waterfall', 'waves', 'portalhum'];
+
+/** One sound per material name from the map's materialAt() (src/city/materials.js on the map branch). Use this first;
+ *  surfaceSound / groundSound above are the fallback where there is no material. */
+export const MATERIAL_SOUND = {
+  brick: 'brick', stone: 'stone', plaster: 'plaster', concrete: 'concrete', glass: 'glass', roof: 'roof', rooftile: 'rooftile',
+  metal: 'metal', sheetmetal: 'sheetmetal', wood: 'wood', crate: 'crate', bark: 'bark',
+  leaves: 'leaves', grass: 'grass', dirt: 'dirt', sand: 'sand', rock: 'rock',
+  asphalt: 'asphalt', sidewalk: 'pavement', paving: 'paving',
+  cloth: 'cloth', rope: 'rope', sign: 'sign', plastic: 'plastic', rubber: 'rubber', car: 'carbody',
+  carpet: 'carpet', trampoline: 'trampoline', monkey: 'monkeyoi',
+};
+export const materialSound = (name) => MATERIAL_SOUND[name] || 'brick';
