@@ -581,12 +581,20 @@ export const CONFIG = {
     shotStart: 0.13,        // s: the recording starts with silence; play from here
     shotLength: 0.5,        // s: how much of it to play
     shotPitchSpread: 0.05,  // each shot a tiny bit higher or lower, so it never sounds copy-pasted
-    windVolume: 0.8,        // wind at full speed
-    windFromSpeed: 3,       // m/s: silent below this
-    windFullSpeed: 22,      // m/s: loudest from here
-    windDullHz: 700,        // muffled and soft when slow...
-    windBrightHz: 7000,     // ...opens up when fast
-    windSmooth: 0.15,       // s: how quickly the wind follows your speed
+    wind: {                 // audioWind.js
+      from: 4, full: 24,      // m/s: silent below the first, loudest from the second
+      body: 0.75,             // loudness of the wind recording at full speed, per ear
+      curve: 1.6,             // above 1 = stays gentle at middle speed, swells when fast
+      rumble: 0.22,           // low buffeting in your ears at full speed
+      air: 0.07, airFrom: 13, // high thin rush and the speed it starts
+      bodyHz: [450, 6500],    // muffled when slow → open when fast
+      rumbleHz: [70, 190],
+      airHz: [2600, 4800],
+      rate: [0.85, 1.15],     // the recording plays higher the faster you are
+      gust: 0.28,             // 0 = steady, more = gustier
+      spread: 0.8,            // 0 = in the middle, 1 = hard left and right
+      smooth: 0.18,           // s: how quickly the wind follows your speed
+    },
     windLoop: { seconds: 6, grain: 0.35, level: 0.12, minShare: 0.2 },  // how the recording becomes a steady loop
     fx: { stick: 0.6, release: 0.3, pull: 0.7, drop: 0.25, tap: 0.25, slap: 0.45, land: 0.7, jump: 0.55, respawn: 0.45 },  // loudness of each sound
     stickDelay: 0.09,       // s: the web sticks just after the shot

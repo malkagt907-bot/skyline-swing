@@ -5,19 +5,20 @@
 //  city   = calm jungle-city background loop
 //  miss   = the web shot, quieter and higher
 //  rope   = a creaking rope per web that gets louder and higher with rope tension (pulls, catches)
-//  wind   = the user's wind recording (sounds/wind.mp3) made into a steady loop (audioLoop.js);
-//           your speed sets how loud and how bright it is
+//  wind   = three layers (audioWind.js): ear rumble, the user's wind recording (sounds/wind.mp3, made
+//           into a steady loop by audioLoop.js) left and right, and a high air rush when very fast
 // Tunables: CONFIG.audio. The browser only allows sound after a click/press, so start() is called on
 // the first press and on entering VR. Everything is created once; per frame only a few gain/frequency
 // values move (no garbage).
 
 import { CONFIG } from './config.js';
 import { makeSteadyLoop } from './audioLoop.js';
+import { createWind } from './audioWind.js';
 
 export function createAudio() {
-  let ctx = null, master = null, noise = null, windGain = null, windFilter = null;
+  let ctx = null, master = null, noise = null, wind = null;
   const rope = [];
-  let shot = null, windReady = false;
+  let shot = null;
   const A = CONFIG.audio;
   // download the files right away; they can only be decoded once sound is allowed (start)
   const load = (name) => (globalThis.fetch ? fetch(new URL(`../sounds/${name}`, import.meta.url))
@@ -48,10 +49,6 @@ export function createAudio() {
     try { ctx = new AC(); } catch { ctx = null; return; }
     master = ctx.createGain(); master.gain.value = volume(); master.connect(ctx.destination);
     noise = noiseBuffer(ctx);
-    // wind (silent until the recording is ready; if it can't load, filtered noise instead)
-    windFilter = ctx.createBiquadFilter(); windFilter.type = 'lowpass'; windFilter.Q.value = 0.5; windFilter.frequency.value = A.windDullHz;
-    windGain = ctx.createGain(); windGain.gain.value = 0;
-    windFilter.connect(windGain); windGain.connect(master);
     loadSounds();
     // rope hum, one per web
     for (let i = 0; i < 2; i++) {
@@ -73,9 +70,7 @@ export function createAudio() {
         loop = ctx.createBuffer(1, d.length, w.sampleRate); loop.getChannelData(0).set(d);
       }
     } catch { loop = null; }
-    const s = ctx.createBufferSource();
-    s.buffer = loop || noise; s.loop = true; s.connect(windFilter); s.start();
-    windReady = true;
+    wind = createWind(ctx, master, loop || noise, noise, A.wind);   // silent until you move fast
     FX.forEach(async (n, i) => { try { fx[n] = await decode(fxFiles[i]); } catch { /* synth stands in */ } });
     try {
       const b = await decode(cityFile);
@@ -163,11 +158,7 @@ export function createAudio() {
     if (!ctx) return;
     master.gain.value = volume();
     const t = ctx.currentTime;
-    const w = Math.min(1, Math.max(0, (speed - A.windFromSpeed) / (A.windFullSpeed - A.windFromSpeed)));
-    // v71 windFlow: it flutters in gusts, faster the faster you are
-    const flow = CONFIG.features?.windFlow && !CONFIG.v27Mode, gust = flow ? 1 + 0.22 * Math.sin(t * (3 + 5 * w)) * Math.sin(t * 1.7) + 0.1 * Math.sin(t * 13) * w : 1;
-    windGain.gain.setTargetAtTime(windReady ? A.windVolume * w * Math.sqrt(w) * gust : 0, t, A.windSmooth);
-    windFilter.frequency.setTargetAtTime((A.windDullHz + (A.windBrightHz - A.windDullHz) * w) * (flow ? 0.9 + 0.1 * gust : 1), t, A.windSmooth);
+    if (wind) wind(speed);
     for (let i = 0; i < 2; i++) {
       // just hanging (the rope holding your weight, ~14 m/s² with swing gravity) stays silent; pulls and catches sing
       const k = Math.min(1, Math.max(0, (tensions[i] - 16) / 44));
