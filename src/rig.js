@@ -13,6 +13,7 @@ export function createHand(side, smoothingFrames) {
     aimOrigin: v3(),       // world-space target-ray origin (for webs)
     aimDir: v3(0, 0, -1),  // world-space target-ray direction (unit)
     trigger: 0, grip: 0,   // analog 0..1
+    thumb: 0, indexTouch: 0,   // for the drawn fingers only: thumb on A/B (X/Y) 0 / touching / pressed 1; finger resting on Trigger
     triggerDown: false, gripDown: false,
     triggerPressed: false, triggerReleased: false, // one-frame edges
     primaryPressed: false,   // A / X (one-frame edge)

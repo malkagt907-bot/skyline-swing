@@ -238,7 +238,7 @@ export function createPlayerModel(scene, hands) {
       _q.premultiply(_qm);                                         // model-space hand rotation
       const live = CONFIG.handAnim.on && a.hand.setFingers, an = a.anim, web = live && fx ? fx.webs[i] : null, gr = live && fx ? fx.grabs[i] : null;
       if (live) {
-        _inp.trigger = h.trigger; _inp.grip = h.grip; _inp.web = !!(web && web.active); _inp.grab = !!(gr && gr.on);
+        _inp.trigger = h.trigger; _inp.grip = h.grip; _inp.thumb = h.thumb; _inp.indexTouch = h.indexTouch; _inp.web = !!(web && web.active); _inp.grab = !!(gr && gr.on);
         _inp.tension = _inp.web ? THREE.MathUtils.clamp((web.tension - 10) / 40, 0, 1) : 0;
         stepHandAnim(an, _inp, CONFIG, wallPose, dt);
         // recoil: the hand flips up

@@ -1046,3 +1046,4 @@ Old test limits changed on purpose (they described the flat swing): v57 whip / j
 
 ## Monkey on v63 (branch claude/player-model-e4fb05, test link only)
 - Merged v63 (f074623). Physics and world untouched. v63 webSwish + webDetails kept: the curl starts at the fist, the loose tail hangs from the web end under the fist. webShootTime is only used when webSwish is off.
+- Finger controls (v63-monkey31, render only): Grip = middle + pinky, Trigger = pointer, thumb touching/pressing A/B (X/Y) = thumb; Grip + finger resting on Trigger + thumb off = like (no web). Pointer is fully shut at Trigger 0.45, a web fires at 0.5. A web in the hand or a wall grab wins. A on the ground still respawns, so the thumb reacts to touch.

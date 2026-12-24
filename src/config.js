@@ -544,6 +544,8 @@ export const CONFIG = {
     on: true,
     speed: 55,               // how snappy every finger move is (bigger = faster)
     shootTime: 0.09,         // s: web-shooting pose before the hand closes on the web
+    missTime: 0.25,          // s: how long the shooting pose stays when the web hits nothing
+    thumbUp: [-0.65, -0.12, -0.12], restCurl: 0.2,   // rad: thumb in a "like"; how much the pointer bends when it only rests on Trigger (Grip not held)
     kick: 0.6,               // recoil of the hand when you shoot (0 = none)
     kickRot: 0.45, kickBack: 0.03,   // recoil: rad the hand flips up / m it jumps back, × kick
     webTurn: 0.35,           // rad: the fist turns at most this much to line up with the web (0 = exactly your controller)

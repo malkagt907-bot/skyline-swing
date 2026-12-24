@@ -3,7 +3,8 @@
 //   Trigger → web-shooting pose (index + pinky out, middle in) with a kick; when the web sticks, the fingers
 //             close round it one after another and hold it; letting go flicks them open
 //   Grip on a wall → the hand lands flat on it and the fingertips dig in
-//   Grip in the air → fist
+//   Finger controls (free hand, like Gorilla Tag): Grip = middle + pinky, Trigger = pointer, thumb on A / X = thumb.
+//             So Grip + Trigger with the thumb off the buttons = thumbs up; Grip alone with the thumb down = pointing
 // Every joint is a small spring, so moves snap, overshoot a tiny bit and settle. RENDER ONLY.
 // Fingers in order: index, middle, pinky, thumb; 3 joints each (rad), plus a sideways spread per finger.
 
@@ -30,21 +31,24 @@ const random = (a) => (a.rnd = (a.rnd * 16807) % 2147483647) / 2147483647;
 
 const _goal = new Float32Array(12), _gs = new Float32Array(4);
 
-/** inp = { trigger, grip, web (attached), tension 0..1, grab (Grip holds a surface) }, wallCurl = 12 joint
+/** inp = { trigger, grip, thumb 0..1 (on A / X), indexTouch 0..1 (finger resting on Trigger), web (attached), tension 0..1, grab (Grip holds a surface) }, wallCurl = 12 joint
  *  angles for the flat-on-a-wall hand. Writes a.c / a.s (joints, spread), a.hold (0..1 fist closed on the web),
  *  a.wall (0..1 hand placed on the wall), a.kick (0..~1 recoil). */
 export function stepHandAnim(a, inp, cfg, wallCurl, dt) {
   const P = cfg.handAnim, open = cfg._open || (cfg._open = flat(cfg.handOpen)), fist = cfg._fist || (cfg._fist = flat(cfg.handClosed));
   const shoot = P._s || (P._s = flat(P.shoot)), hold = P._h || (P._h = flat(P.hold)), wide = P._w || (P._w = flat(P.spread));
   a.t += dt; a.shootAge += dt; a.freeAge += dt; a.grabAge += dt; a.twitchAge += dt;
-  const trig = inp.trigger > 0.5;
-  if (trig && !a.trig && !inp.grab) { a.shootAge = 0; a.spent = false; a.kickV += P.kick * 60; }
+  const trig = inp.trigger > 0.5, g = clamp01(inp.grip), th = clamp01(inp.thumb || 0);
+  if (trig && !a.trig && !inp.grab) {
+    a.shootAge = 0; a.spent = g > 0.5 && !inp.web;            // closing a fist / thumbs up that shot nothing: no shooting pose
+    if (!a.spent) a.kickV += P.kick * 60;
+  }
   if (a.web && !inp.web) { a.freeAge = 0; a.spent = true; }   // the web is gone: open, also while Trigger is still held
   if (inp.grab && !a.grab) a.grabAge = 0;
   a.trig = trig; a.web = inp.web; a.grab = inp.grab;
 
   // 1) relaxed, with life
-  const calm = 1 - clamp01(inp.grip * 2 + inp.trigger * 2);
+  const calm = 1 - clamp01(inp.grip * 2 + inp.trigger * 2 + th * 2);
   a.twitchIn -= dt;
   if (a.twitchIn < 0) { a.twitchIn = P.twitchEvery * (0.5 + random(a)); a.twitchF = Math.floor(random(a) * 4); a.twitchAge = 0; }
   const tw = a.twitchAge < 0.5 ? Math.sin(a.twitchAge / 0.5 * Math.PI) ** 2 : 0;
@@ -53,14 +57,19 @@ export function stepHandAnim(a, inp, cfg, wallCurl, dt) {
     for (let j = 0; j < 3; j++) { const k = f * 3 + j; _goal[k] = open[k] + calm * w * (j === 0 ? 1 : 0.7); }
     _gs[f] = 0;
   }
-  // 2) Grip in the air: fist
-  const g = clamp01(inp.grip);
-  for (let k = 0; k < 12; k++) _goal[k] += (fist[k] - _goal[k]) * g;
+  // 2) finger controls. The pointer is all the way closed just before the web fires (Trigger half way), and with
+  //    Grip held it is enough to rest the finger on Trigger: thumbs up without shooting
+  const touch = clamp01(inp.indexTouch || 0), point = Math.max(clamp01(inp.trigger / 0.45), touch * (P.restCurl + (1 - P.restCurl) * g));
+  for (let j = 0; j < 3; j++) {
+    _goal[j] += (fist[j] - _goal[j]) * point;
+    _goal[3 + j] += (fist[3 + j] - _goal[3 + j]) * g; _goal[6 + j] += (fist[6 + j] - _goal[6 + j]) * g;
+    _goal[9 + j] += (P.thumbUp[j] - _goal[9 + j]) * g; _goal[9 + j] += (fist[9 + j] - _goal[9 + j]) * th;
+  }
   // 3) letting go of a web: fingers flick wide open, then relax
   const flick = (1 - ease((a.freeAge - 0.1) / 0.2)) * (1 - g);
   if (flick > 0) mix(wide, SPLAY_OPEN, flick);
-  // 4) Trigger: the finger starts to move as you press; then the web-shooting pose
-  const aim = a.spent ? 0 : inp.web ? 1 : trig ? 1 : 0.5 * clamp01(inp.trigger * 2) * (1 - g);
+  // 4) the web-shooting pose; nothing hit: shown for a moment, then the pointer follows Trigger again
+  const aim = a.spent ? 0 : inp.web ? 1 : trig ? 1 - ease((a.shootAge - P.missTime) / 0.12) : 0;
   if (aim > 0) mix(shoot, SPLAY_SHOOT, aim);
   // 5) the web is stuck: close round it, finger by finger; squeeze harder the harder it pulls
   let closed = 0;
