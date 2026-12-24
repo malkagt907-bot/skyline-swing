@@ -102,11 +102,13 @@ function respawn() {
   resetGorillaState(sim.gorilla);
   webs.forEach(detachWeb);
   resetMotion(sim);   // a pull, jump, release boost / lift in progress does not carry over
+  audio?.respawn();
 }
 
 // --- Sound (browsers only allow it after a press) ---
 const audio = createAudio();
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => audio.start(), { capture: true });
+addEventListener('keydown', (e) => { if (e.code === 'KeyM') audio.setOn(!audio.isOn()); });   // sound on/off
 const _tens = [0, 0]; let pullBuzzT = 0;
 renderer.xr.addEventListener('sessionstart', () => { audio.start(); });
 renderer.xr.addEventListener('sessionstart', () => { standEye = 0; respawn(); document.body.classList.add('in-vr'); });
@@ -159,7 +161,7 @@ function updateWebs(frameDt) {
     }
   }
   for (let i = 0; i < 2; i++) _tens[i] = webs[i].active ? webs[i].tension : 0;
-  audio.update(len(rig.velocity), _tens);
+  audio.update(len(rig.velocity), _tens, rig.grounded, rig.velocity.y);
 }
 
 // --- Loop ---
@@ -209,6 +211,8 @@ renderer.setAnimationLoop((time, frame) => {
   if (sim.handPull && sim.handPull.aim360 && !sim.handPull.quiet && (pullBuzzT -= frameDt) <= 0) {   // v66: you feel the pull in your hand for as long as it carries you
     pullBuzzT = 0.05; for (const i of sim.handPull.hands) xrInput.pulse(hands[i].side, 0.8, 60);
   }
+  if (sim.jumpEvent) audio.jump();
+  if (sim.dropEvent >= 0) audio.drop();
   if (sim.nextEvent >= 0) {   // v54 webNext: the web you hold shot on to the next building: the old line falls away, a new shot
     const i = sim.nextEvent; webViews.showDrop(i, sim.nextFrom, handWorld[i], sim.cfg.pullDropTime);
     xrInput.pulse(hands[i].side, 0.5, 35); audio.shoot(); audio.attach();
@@ -228,6 +232,7 @@ renderer.setAnimationLoop((time, frame) => {
     const now = clock.elapsedTime;
     if (h.contact && !wasContact[i] && now - lastTap[i] > CONFIG.tapCooldown) {
       xrInput.pulse(h.side, Math.min(1, 0.15 + h.hitSpeed / 4), 25);
+      audio.slap(h.hitSpeed);
       lastTap[i] = now;
     }
     wasContact[i] = h.contact;

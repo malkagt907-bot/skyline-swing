@@ -1,0 +1,38 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Skyline Swing - sounds in the game</title>
+<style>
+body{font:18px sans-serif;background:#ffe9b8;color:#222;padding:20px;max-width:620px}
+button{font:inherit;padding:10px 16px;margin:4px 8px 4px 0;cursor:pointer}
+h3{margin:20px 0 6px}small{display:block;color:#555}input{width:100%}
+</style></head><body>
+<h2>Sounds in the game now</h2>
+<button id="on">Turn sound on</button>
+<div id="all" hidden>
+<small>The jungle-city background plays the whole time.</small>
+<h3>Web</h3>
+<button data-p="shot">1. Shoot + stick</button><button data-p="miss">2. Miss</button><button data-p="release">3. Let go</button><button data-p="pull">4. Pull</button><button data-p="drop">5. Web falls away</button>
+<h3>Body</h3>
+<button data-p="tap">6. Soft hand tap</button><button data-p="slap">7. Hard hand slap</button><button data-p="land">8. Landing</button><button data-p="jump">9. Swing jump</button><button data-p="respawn">10. Respawn</button>
+<h3>11. Rope creak: how hard the web pulls <span id="pv">0</span></h3>
+<input id="pull" type="range" min="0" max="60" value="0">
+<h3>12. Wind: your speed <span id="sv">0</span> m/s</h3>
+<input id="speed" type="range" min="0" max="25" value="0">
+<h3></h3><button data-p="mute">Sound on / off</button>
+</div>
+<script type="module">
+import { createAudio } from '../src/audio.js';
+const audio = createAudio(), $ = (id) => document.getElementById(id), tens = [0, 0];
+const P = {
+  shot: () => { audio.shoot(); audio.attach(); }, miss: audio.miss, release: audio.release, pull: audio.pull, drop: audio.drop,
+  tap: () => audio.slap(0.6), slap: () => audio.slap(3), jump: audio.jump, respawn: audio.respawn,
+  land: () => { audio.update(0, tens, false, -14); audio.update(0, tens, true, 0); },
+  mute: () => audio.setOn(!audio.isOn()),
+};
+document.querySelectorAll('[data-p]').forEach((b) => { b.onclick = () => P[b.dataset.p](); });
+$('on').onclick = () => { audio.start(); setTimeout(() => { $('all').hidden = false; $('on').hidden = true; }, 900); };
+setInterval(() => {
+  const v = +$('speed').value; tens[0] = +$('pull').value;
+  $('sv').textContent = v; $('pv').textContent = tens[0];
+  audio.update(v, tens, true, 0);
+}, 50);
+</script>
+</body></html>

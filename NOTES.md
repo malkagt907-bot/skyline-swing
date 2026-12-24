@@ -619,18 +619,17 @@ off; Gorilla = "the version we started work on the webs" = approved 12-10, commi
   (share 1 − (1 − u)², strongest at once) over 0.25 s (sine bump over 0.35 s): half the push at 142 ms (was 314).
 - Tests +2; 171 pass. Tag checkpoint-before-v35. Open: user says it "doesn't feel like Spider-Man" — asked what.
 
-## Sound (branch claude/sound-f3a035, not merged)
+## Sound (branch claude/sound-f3a035, not merged; main v73 merged in 2026-12-24)
 
-- User's own ElevenLabs recordings: `sounds/web-shot.mp3` (web shot + quieter/higher on a miss; only
-  0.13–0.63 s of the file has sound) and `sounds/wind.mp3` (speed wind).
-- The wind recording is gusty, so `src/audioLoop.js` (pure, tested) rebuilds it at load time into a
-  steady 6 s loop: only your speed changes loudness (from 3 m/s, full at 22) and brightness.
-- If a file can't load, the old synth sound is used. All tunables: `CONFIG.audio`.
-- Touched: src/audio.js, src/audioLoop.js (new), src/config.js (audio block, replaces audioVolume),
-  server.js (.mp3 type). No physics, rig, xr or main.js changes.
-- Still synth: web stick thud, release, rope hum. Not done yet: hand slap, pull whoosh, web drop,
-  city ambience, sound on/off setting.
-- Before publishing: `node tools/stamp.mjs vN` (also adds audioLoop.js to the import map).
+- User's recordings: sounds/web-shot.mp3, sounds/wind.mp3 (made into a steady loop by src/audioLoop.js; keeps main's v71 gust flutter).
+- ElevenLabs (flow "Skyline Swing sounds") in sounds/fx/: stick, release, pull, drop, slap (also the soft tap: quieter, higher), land, jump,
+  respawn (.mp3), rope creak and jungle-city background (.ogg loops). Trimmed and peak-normalised with ffmpeg. Raw takes stay in
+  sounds/takes/ (not committed). Picked by loudness / length only: nobody has listened yet. Soft-tap takes came out silent.
+- Loudness etc.: CONFIG.audio. Sound on/off: audio.setOn(), M key on desktop, kept in localStorage 'skyline.sound' (no VR button yet).
+- src/main.js touched (sound calls only): M key, respawn, update(speed, tensions, grounded, vy) for landing, jumpEvent, dropEvent,
+  hand-hit slap. server.js: .ogg/.mp3 types. No physics, rig or xr changes.
+- Listen: http://localhost:8092/sounds/listen.html
+- Before publishing: node tools/stamp.mjs vN
 
 ## v36 (2026-12-14) — 23-min BattleGlide free-play video: wall climb with pulls (switch pullClimb)
 - Video notes: docs/VIDEO_ANALYSIS_freeplay.md (webs mostly short tugs: median 0.6 s; tower climbs by tug after
