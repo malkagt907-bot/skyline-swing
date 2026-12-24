@@ -556,6 +556,24 @@ export const CONFIG = {
     spread: { index: [-0.08, 0.06, 0.05], middle: [-0.05, 0.06, 0.05], pinky: [-0.08, 0.06, 0.05], thumb: [-0.3, 0, 0] },
     wallBend: [0.6, 0.45], wallTilt: 0.22,      // Grip on a wall: bend of the 2 outer finger joints; heel of the hand lifted (rad)
   },
+  // Talking (your microphone moves the monkey's mouth; only measured in the headset, never recorded or sent)
+  voice: {
+    on: true,
+    echoCancel: true,        // so that the game's own sounds don't move the mouth
+    minDb: -56,              // dB: quieter than this is never talking (lower = more sensitive)
+    overNoise: 9,            // dB louder than the room = talking (lower = more sensitive)
+    maxNoise: -38,           // dB: the room can't count as louder than this
+    startTime: 0.03, holdTime: 0.18,   // s: this long above = talking / this long quiet = stopped
+    openTime: 0.025, closeTime: 0.06,  // s: how fast the mouth follows your voice
+    whisper: 14, shout: 11,  // dB below / above your normal talking = whisper / full shout
+  },
+  face: {
+    speed: 60,               // how snappy the mouth moves
+    jaw: 0.42,               // rad the lower jaw drops at a full shout
+    jawQuiet: 0.25, jawNormal: 0.62,   // share of that: quiet / normal talking
+    smile: 0.8, smileStay: 1.5,        // how much it smiles while you talk normally; s until the smile is gone after
+    eyesWide: 0.16, eyesHappy: 0.2, eyesShy: 0.22,   // eyes: bigger when you shout, squeezed when happy / whispering
+  },
   life: { breath: 1, wind: 1 },  // small life: breathing, wind in shirt + fur (0 = off, 2 = double)
   webShootTime: 0.08,        // s: the web is seen flying to the wall (picture only, it holds at once); 0 = instantly there
   pawWristBend: [-0.035, 0.016], // m: the wrist skin bends softly between here (all paw) and here (all forearm)

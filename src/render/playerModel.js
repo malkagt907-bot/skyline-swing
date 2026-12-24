@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CONFIG } from '../config.js';
 import { solveArm, followYaw } from './armIK.js';
+import { createFace, stepFace } from './faceAnim.js';
 import { createHandAnim, stepHandAnim, wallCurls, WALL_POINT } from './handAnim.js';
 import { buildPaw, rigPaw, buildSmoothPaw, buildSculptHand } from './paw.js';
 
@@ -73,6 +74,57 @@ const BODY_WIND = `{
   float hair = smoothstep(0.93, 1.0, position.y);
   transformed += hair * uWindA * (uWindD * 0.06 + vec3(sin(uWindT * 0.8), 0.0, cos(uWindT * 0.63)) * 0.018);
 }`;
+// The face (mirror body only). The file has a real mouth groove with a dark inside; the lower jaw turns down around a
+// hinge below the ears, the mouth corners and the upper lip move, and the inside (dark, teeth, tongue) is painted by the
+// place on the REST face, so it stays sharp when the groove stretches. No extra meshes, no CPU work per vertex.
+//   d = height above the middle of the mouth line (m); the line dips a little at both sides
+const _mouth = { value: new THREE.Vector4() }, _jaw = { value: 0 };   // jaw, smile, lip lift, round
+const MOUTH_LINE = `float mouthD(vec3 p) { float a = (abs(p.x) - 0.05) / 0.018; return p.y - 0.6515 + 0.004 * exp(-a * a); }\n`;
+const FACE_MOVE = `{
+  float d = mouthD(position), ax = abs(position.x), sx = sign(position.x);
+  float front = smoothstep(0.14, 0.25, position.z);
+  float low = 1.0 - smoothstep(-0.0035, 0.0035, d);
+  float th = uJaw * uMouth.x * low * front;
+  vec2 r = position.yz - vec2(0.66, 0.12);
+  transformed.yz += vec2(r.x * cos(th) - r.y * sin(th), r.x * sin(th) + r.y * cos(th)) - r;
+  float inside = exp(-d * d / 6e-6) * smoothstep(0.192, 0.2, position.z) * (1.0 - smoothstep(0.07, 0.078, ax));
+  transformed.z -= inside * 0.03 * uMouth.x;
+  float qx = (ax - 0.072) / 0.026, qy = d / 0.026;
+  float corner = exp(-qx * qx - qy * qy) * smoothstep(0.14, 0.2, position.z);
+  transformed += corner * (uMouth.y * vec3(sx * 0.009, 0.026, -0.004) + uMouth.w * vec3(-sx * 0.03, -0.002, 0.014));
+  float lips = exp(-d * d / 4e-4) * smoothstep(0.22, 0.27, position.z);
+  transformed.z += lips * 0.012 * uMouth.w;
+  transformed.y += smoothstep(0.0, 0.004, d) * (1.0 - smoothstep(0.004, 0.03, d)) * front * (1.0 - smoothstep(0.03, 0.07, ax)) * 0.007 * uMouth.z;
+  vRest = position; vFace = transformed;
+}`;
+const FACE_PAINT = `{
+  float d = mouthD(vRest), ax = abs(vRest.x);
+  float open = smoothstep(0.03, 0.12, uMouth.x);
+  float mouth = open * smoothstep(-0.0042, -0.0036, d) * (1.0 - smoothstep(0.0034, 0.0042, d)) * step(0.196, vRest.z) * (1.0 - smoothstep(0.074, 0.077, ax));
+  vec3 c = vec3(0.045, 0.008, 0.01);
+  // teeth hang from the upper lip, the tongue lies on the lower lip (measured on the moved face: clean edges)
+  float a = (ax - 0.05) / 0.018, line = 0.6515 - 0.004 * exp(-a * a), x = abs(vFace.x);
+  float th = uJaw * uMouth.x, gap = 0.15 * sin(th);
+  float tooth = line + 0.0035 + 0.007 * uMouth.z - min(0.011, 0.3 * gap) * (1.0 - smoothstep(0.03, 0.06, x));
+  float bottom = line - 0.0035 - gap, w = 0.036 * (1.0 - 0.3 * uMouth.w);
+  vec2 q = vec2(x / w, (vFace.y - bottom) / (0.42 * gap + 1e-4));
+  float tongue = 1.0 - smoothstep(0.95, 1.0, length(q));
+  c = mix(c, vec3(0.62, 0.13, 0.14) * (1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.003, x))) * (0.75 + 0.35 * clamp(q.y, 0.0, 1.0)), tongue);
+  float teeth = smoothstep(-0.0004, 0.0004, vFace.y - tooth) * (1.0 - smoothstep(0.05, 0.053, x)) * smoothstep(0.12, 0.3, uMouth.x);
+  c = mix(c, vec3(0.86, 0.82, 0.72), teeth);
+  diffuseColor.rgb = mix(diffuseColor.rgb, c, mouth);
+}`;
+function addFace(mat) {
+  const wind = mat.onBeforeCompile, key = mat.customProgramCacheKey;
+  mat.onBeforeCompile = (sh) => {
+    wind.call(mat, sh);
+    sh.uniforms.uMouth = _mouth; sh.uniforms.uJaw = _jaw;
+    sh.vertexShader = 'uniform vec4 uMouth;\nuniform float uJaw;\nvarying vec3 vRest, vFace;\n' + MOUTH_LINE + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + FACE_MOVE);
+    sh.fragmentShader = 'uniform vec4 uMouth;\nuniform float uJaw;\nvarying vec3 vRest, vFace;\n' + MOUTH_LINE + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + FACE_PAINT);
+  };
+  mat.customProgramCacheKey = () => key.call(mat) + '+face';
+  return mat;
+}
 const HAND_WIND = `{
   float q = sin(uWindT * 1.3 + position.x * 90.0 + position.z * 70.0);
   transformed += sway * uWindA * (normal * (0.002 + 0.0025 * q) + uWindD * 0.006);
@@ -91,6 +143,7 @@ export function createPlayerModel(scene, hands) {
   const arms = [];                         // [left, right]
   let yaw = 0, ready = false;
   let headBone = null, shoulderBones = null;                    // turns with your real head; the neck bends smoothly to follow
+  const face = createFace();               // mouth + eyes, moved by your voice
   const eyes = [];                         // { mesh, pos } for blinking
   let effort = 0, breathT = 0;             // breathing: faster and deeper after moving fast
   const webHolds = [0, 1].map(() => ({ on: false, pts: new Float32Array(15) }));   // the web inside each fist (world), read by webs.js
@@ -120,7 +173,9 @@ export function createPlayerModel(scene, hands) {
     // blend softly, so the neck bends with your head and the shoulder muscles move with your arms
     // (same texture, no gap, no seam).
     const bodyMat = CONFIG.life.wind ? addWind(new THREE.MeshLambertMaterial({ map }), _windDir, BODY_WIND) : mat;
-    const full = skinNeck(bodyGeo, bodyMat);
+    let faceMat = bodyMat;
+    if (CONFIG.voice.on) { faceMat = new THREE.MeshLambertMaterial({ map }); if (CONFIG.life.wind) addWind(faceMat, _windDir, BODY_WIND); addFace(faceMat); }
+    const full = skinNeck(bodyGeo, faceMat);
     full.layers.set(MIRROR_LAYER);
     root.add(full);
     headBone = full.skeleton.bones[1];
@@ -210,7 +265,12 @@ export function createPlayerModel(scene, hands) {
     blinkT += dt;
     if (blinkT > nextBlink) { blinkT = 0; nextBlink = blinkDouble ? 0.25 : CONFIG.playerBlinkEvery * (0.5 + Math.random()); blinkDouble = !blinkDouble && Math.random() < 0.2; }
     const shut = blinkT < 0.15 ? Math.sin(blinkT / 0.15 * Math.PI) : 0;
-    for (const e of eyes) e.mesh.scale.y = 1 - 0.96 * shut;
+    if (CONFIG.voice.on) {
+      stepFace(face, fx ? fx.voice : null, CONFIG.face, dt);
+      _mouth.value.set(face.jaw, face.smile, face.lift, face.round); _jaw.value = CONFIG.face.jaw;
+    }
+    const big = Math.max(1, face.eyes);
+    for (const e of eyes) e.mesh.scale.set(big, face.eyes * (1 - 0.96 * shut), 1);
 
     // small life: breathing (chest + shoulders) and the wind
     const speed = fx ? Math.hypot(fx.vel.x, fx.vel.y, fx.vel.z) : 0;

@@ -25,6 +25,7 @@ import { BUILD } from './version.js';
 import { modeLabel } from './physics/features.js';
 import { createDesktopMode } from './debug/desktopMode.js';
 import { createAudio } from './audio.js';
+import { createMic } from './voice/mic.js';
 
 // --- Renderer ---
 const renderer = new THREE.WebGLRenderer({ antialias: CONFIG.antialias, powerPreference: 'high-performance' });
@@ -116,6 +117,7 @@ function hudExtra() {
   let t = `${modeLabel(CONFIG)}\nspeed ${len(rig.velocity).toFixed(1)} m/s · eye ${(renderer.xr.isPresenting ? standEye - bodyLower : CONFIG.desktopEyeHeight).toFixed(2)} m`;
   const L = sim.ledger;
   if (L) { const g = (x) => (x / 9.8).toFixed(1); t += `\nweb ${g(L.web)} pull ${g(L.pull)} rel ${g(L.rel)}\nhand ${g(L.hand)} hit ${g(L.hit)} grav ${g(L.grav)}`; }
+  if (mic) t += `\nmic ${mic.state === 'on' ? (mic.voice.talking ? (mic.voice.loud > 0.75 ? 'LOUD' : mic.voice.loud < 0.2 ? 'quiet' : 'talking') : 'on, silent') : mic.state}`;
   return t;
 }
 
@@ -128,9 +130,10 @@ function respawn() {
 
 // --- Sound (browsers only allow it after a press) ---
 const audio = createAudio();
-for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => audio.start(), { capture: true });
+const mic = player && CONFIG.voice.on ? createMic(CONFIG.voice) : null;   // your voice moves the monkey's mouth
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { audio.start(); mic?.wake(); }, { capture: true });
 const _tens = [0, 0];
-renderer.xr.addEventListener('sessionstart', () => { audio.start(); });
+renderer.xr.addEventListener('sessionstart', () => { audio.start(); mic?.wake(); });
 renderer.xr.addEventListener('sessionstart', () => { standEye = 0; respawn(); document.body.classList.add('in-vr'); });
 renderer.xr.addEventListener('sessionend', () => {
   document.body.classList.remove('in-vr');
@@ -263,6 +266,7 @@ renderer.setAnimationLoop(() => {
   }
   handViews.update(handWorld);
   const eye = { x: rp.x + sim.headLocal.x, y: rp.y + sim.headLocal.y, z: rp.z + sim.headLocal.z };
+  if (mic) handFx.voice = mic.update(frameDt);
   if (player) { camera.getWorldQuaternion(headQuat); updateGrabs(); player.update(frameDt, eye, sim.headFwd, headQuat, handWorld, inXR, handFx); }
   const holds = player && player.ready && CONFIG.handAnim.on ? player.webHolds : null;
   webViews.update(frameDt, webs, handWorld, targets, eye, holds);
@@ -276,4 +280,4 @@ renderer.setAnimationLoop(() => {
 });
 
 // Debug handle for the browser console (e.g. window.game.rig.position)
-window.game = { CONFIG, rig, hands, webs, world, renderer, scene, sim, desktop, player, camera, details };
+window.game = { mic, CONFIG, rig, hands, webs, world, renderer, scene, sim, desktop, player, camera, details };
