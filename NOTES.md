@@ -1156,3 +1156,8 @@ User on v72: "getting better, close to the end"; cutting pushed them forward, st
 - 2026-12-24 (2): 12 more from the city-map chat's list (34 in sounds/city/). What plays what: src/citySoundMap.js. Wiring needs the city in the game; positions are polled (w.data.traffic.cars, trains.cars, boatAt, npcs.list/workers, teleports). Real glass vs brick needs a new material field on the map side (ask the user). Raw takes: sounds/takes4/.
 - 2026-12-24 (3): one sound per map material (29 names). Map branch claude/city-map-ad8d20 has materialAt() in src/city/materials.js (window/wall/door on one building); call once per new touch. materialSound() in src/citySoundMap.js. Raw takes: sounds/takes5/.
 - 2026-12-24 (4): wind is now src/audioWind.js (ear rumble + the user's recording left and right + high air rush from 13 m/s, random gusts, silent under 4, full at 24; tunables CONFIG.audio.wind). Short hand hits redone longer and more distinct (13 files, raw takes sounds/takes6/). Listening page plays through WebAudio and shows what is playing.
+
+Sound (5): monkeys talk. Each NPC type has a name and two spoken lines (ElevenLabs voices), files sounds/city/voice_*.mp3,
+names and lookup in src/citySoundMap.js (MONKEY_NAMES, monkeyVoice). Grass redone as a 0.3 s touch. Short dry hand taps
+(sounds/city/tap_*.mp3: stone, wood, metal, glass, dirt) as a second choice next to the longer hits; Gorilla Tag was only
+the idea (short simple taps), none of its audio is used. Nothing of this is wired into the city yet.

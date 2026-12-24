@@ -34,3 +34,11 @@ export const MATERIAL_SOUND = {
   carpet: 'carpet', trampoline: 'trampoline', monkey: 'monkeyoi',
 };
 export const materialSound = (name) => MATERIAL_SOUND[name] || 'brick';
+
+/** Who each monkey is, by NPC type on the map (npc.name there is the type). Voice files: voice_<name>_hi / _bump. */
+export const MONKEY_NAMES = {
+  dad_green: 'marco', mom_red: 'rosa', kid_cap: 'benny', girl_bow: 'lulu', grandpa: 'gus', grandma: 'mabel',
+  hippie: 'sunny', hipster: 'theo', tourist: 'frankie', baller: 'dex', runner: 'zoe', builder: 'hank',
+};
+/** Voice line of a monkey. kind: 'hi' (greets you) | 'bump' (you flew into them). */
+export const monkeyVoice = (type, kind = 'hi') => 'voice_' + (MONKEY_NAMES[type] || 'marco') + '_' + (kind === 'bump' ? 'bump' : 'hi');
