@@ -23,7 +23,7 @@ export function createAudio() {
   const load = (name) => (globalThis.fetch ? fetch(new URL(`../sounds/${name}`, import.meta.url))
     .then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) : Promise.resolve(null));
   const shotFile = load('web-shot.mp3'), windFile = load('wind.mp3');
-  const FX = ['stick', 'release', 'pull', 'drop', 'slap', 'land', 'jump', 'respawn'];
+  const FX = ['stick', 'release', 'pull', 'drop', 'tap', 'slap', 'land', 'jump', 'respawn'];
   const fxFiles = FX.map((n) => load(`fx/${n}.mp3`)), fx = {};
   const ropeFile = load('fx/rope.ogg'), cityFile = load('fx/city.ogg');
   let on = true, wasGrounded = true, lastVy = 0;
@@ -138,7 +138,8 @@ export function createAudio() {
   /** A hand hits a surface: a light tap when gentle, a full slap when hard. speed = m/s. */
   const slap = (speed) => {
     const k = Math.min(1, speed / A.slapFull);
-    play('slap', A.fx.slap * (0.25 + 0.75 * k), 1.3 - 0.3 * k);
+    if (k < 0.5) play('tap', A.fx.tap * (0.5 + k), 1);
+    else play('slap', A.fx.slap * k, 1);
   };
   const jump = () => { play('jump', A.fx.jump); };
   const respawn = () => { wasGrounded = true; lastVy = 0; play('respawn', A.fx.respawn); };

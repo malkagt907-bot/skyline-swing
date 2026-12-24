@@ -588,7 +588,7 @@ export const CONFIG = {
     windBrightHz: 7000,     // ...opens up when fast
     windSmooth: 0.15,       // s: how quickly the wind follows your speed
     windLoop: { seconds: 6, grain: 0.35, level: 0.12, minShare: 0.2 },  // how the recording becomes a steady loop
-    fx: { stick: 0.6, release: 0.3, pull: 0.7, drop: 0.25, slap: 0.45, land: 0.7, jump: 0.55, respawn: 0.45 },  // loudness of each sound
+    fx: { stick: 0.6, release: 0.3, pull: 0.7, drop: 0.25, tap: 0.25, slap: 0.45, land: 0.7, jump: 0.55, respawn: 0.45 },  // loudness of each sound
     stickDelay: 0.09,       // s: the web sticks just after the shot
     slapFull: 3,            // m/s: a hand hit this fast is a full slap
     landFrom: 4,            // m/s falling: softer landings are silent

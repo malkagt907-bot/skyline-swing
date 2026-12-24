@@ -622,9 +622,10 @@ off; Gorilla = "the version we started work on the webs" = approved 12-10, commi
 ## Sound (branch claude/sound-f3a035, not merged; main v73 merged in 2026-12-24)
 
 - User's recordings: sounds/web-shot.mp3, sounds/wind.mp3 (made into a steady loop by src/audioLoop.js; keeps main's v71 gust flutter).
-- ElevenLabs (flow "Skyline Swing sounds") in sounds/fx/: stick, release, pull, drop, slap (also the soft tap: quieter, higher), land, jump,
+- ElevenLabs (flow "Skyline Swing sounds") in sounds/fx/: stick, release, pull, drop, tap, slap, land, jump,
   respawn (.mp3), rope creak and jungle-city background (.ogg loops). Trimmed and peak-normalised with ffmpeg. Raw takes stay in
-  sounds/takes/ (not committed). Picked by loudness / length only: nobody has listened yet. Soft-tap takes came out silent.
+  sounds/takes/ and takes2/ (not committed).
+  2026-12-24: user asked for more realistic sounds and a different swing jump; all fx/ files remade from realistic "foley" prompts. Picked by loudness / length only: nobody has listened yet. 
 - Loudness etc.: CONFIG.audio. Sound on/off: audio.setOn(), M key on desktop, kept in localStorage 'skyline.sound' (no VR button yet).
 - src/main.js touched (sound calls only): M key, respawn, update(speed, tensions, grounded, vy) for landing, jumpEvent, dropEvent,
   hand-hit slap. server.js: .ogg/.mp3 types. No physics, rig or xr changes.
