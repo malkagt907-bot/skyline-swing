@@ -1,0 +1,24 @@
+// Which file in sounds/city/ belongs to what in the big city (branch claude/city-map-ad8d20). PURE, not wired into the game yet.
+// The city has no material field: a box only has a `tag` (model or builder name), and windows are painted on,
+// so a tower is one sound for glass and wall alike.
+const BY_TAG = [
+  [/^houses:|seawall|pillar|chimney|fountain|floor|step|helipad|rock/, 'brick'],
+  [/^towers:/, 'glass'],
+  [/car|taxi|bus|van_|truck|jeep|scooter/, 'carbody'],
+  [/steel|rail|bridge(?!_long)|lamp|traffic_light|ac_unit|vent|antenna|solar|dumpster|trash|hydrant|mailbox|fence|monkey_bars|crane|train/, 'metal'],
+  [/trampoline/, 'trampoline'],
+  [/parasol|clothes_line/, 'cloth'],
+  [/lawn/, 'grass'],
+  [/^(tree_|climb_)|palm|pine|willow/, 'wood'],
+  [/bench|water_tower|crate|picnic_table|pergola|rope_bridge_long|boardwalk|post|lobby/, 'wood'],
+];
+/** Sound for a hand hit on a solid box. */
+export const surfaceSound = (tag = '') => (BY_TAG.find(([re]) => re.test(tag)) || [null, 'brick'])[1];
+/** Sound for a hand hit on open ground (no box there). kind: 'beach' | 'water' | 'grass' | 'road' | 'paving'. */
+export const groundSound = (kind) => ({ beach: 'sand', water: 'splash', grass: 'grass', road: 'pavement', paving: 'pavement' })[kind] || 'pavement';
+/** Loop for a builder's job (w.data.npcs.workers[].job). 'hammer' and 'bricks' are one-shots timed to the work. */
+export const jobSound = { hammer: 'hammer', bricks: 'brick', jackhammer: 'jackhammer', welder: 'welder', excavator: 'excavator' };
+/** Engine loop for a car type. */
+export const carSound = (type = '') => (/bus/.test(type) ? 'bus' : 'car');
+/** Files that loop (.ogg); every other name is a one-shot .mp3. */
+export const LOOPS = ['car', 'bus', 'train', 'boat', 'monkeys', 'building', 'jackhammer', 'welder', 'excavator', 'fountain', 'waterfall', 'waves', 'portalhum'];

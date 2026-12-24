@@ -1153,3 +1153,4 @@ User on v72: "getting better, close to the end"; cutting pushed them forward, st
 - Probe tests/v73cases.mjs, v72 values tests/pre73.mjs. Four older tests check v72's own values now. Tested on the computer only.
 
 - 2026-12-24 big city set: sounds/city/ (22 ElevenLabs sounds: hand hits per material, traffic, monkeys, places). NOT wired into the game: the big city is only on claude/city-map-ad8d20. Listen: sounds/listen.html. Raw takes in sounds/takes3/ (not committed).
+- 2026-12-24 (2): 12 more from the city-map chat's list (34 in sounds/city/). What plays what: src/citySoundMap.js. Wiring needs the city in the game; positions are polled (w.data.traffic.cars, trains.cars, boatAt, npcs.list/workers, teleports). Real glass vs brick needs a new material field on the map side (ask the user). Raw takes: sounds/takes4/.
