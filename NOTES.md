@@ -1125,3 +1125,16 @@ User on v71: "a lot better"; wants a clearer, slightly firmer movement, a swing 
 - webComic (values over webToon): a cord of net (two waving edge threads, a middle one, fine threads hanging between them), one clean line far away. The star is 11 cord widths (0.5 to 1.1 m, was 0.85 to 2.4), with thicker threads, so both match.
 - Price: street cuts 244 → 238 of 267, hard wall hits when looking at the web in a circle 6 → 10 of 224. One bot start of 35 (start 27 m, steep aim) ends above the roofs, where its webs find only sky.
 - Probe tests/v72cases.mjs, v71 values tests/pre72.mjs. Six older tests check v71's own values now. Tested on the computer only.
+
+## v73 (2026-12-24) — cuts take you into the side street, quicker start, softer pull, a test city
+
+User on v72: "getting better, close to the end"; cutting pushed them forward, starting too slow, the pull "too much hard", wants a bigger test map with streets to cut in. Tag checkpoint-before-v73.
+
+- Root cause of "pushed me forward": a web shot into a side street sticks on the far house of that street, the wall that faces you. That counted as a swing straight on and pulled ahead for over a second; below 4 m/s your eyes were not asked either.
+- cutTurn (circleWeb.js sideStreet, cornerSpot): eyes at least 30° that way, or a web at least 48° to the side = a turn: the rope hangs over the middle of that side street and pulls until you fly down it. When slow, a web near a corner hangs just past the corner, so that you do not hit the wall 0.3 m short of it. In the test city, eyes on the side street, of 96 cuts per speed: 45 / 67 / 84 / 85 / 83 work at 2 / 5 / 8 / 12 / 17 m/s; old street 238 → 244 of 267.
+- Pitfall: a web on the wall beside you must not count (your own street looked like a "side street"; centring went 0.4 → 1.8 m). And eyes at 20° is too little: person-like flying hit walls 37 times instead of 0.
+- quickStart: first webs from standing 11 / 15.6 / 16.2 m/s (was 10.2 / 13.9 / 15.1); a web shot while slow takes hold in 0.15 s. With speed it stays 0.3 s: shorter spoils the circles.
+- pullGentle: air pulls at most 11.9 g (was 14.7), standing pulls about 30 % softer; start still at 75 ms, 90 % of the push after 265 ms (was 229). Two hands lift you 10.7 m (was 12.5).
+- testCity (src/world/testCity.js, cityView.js): 36 blocks, five avenues, five cross streets, plaza, 110 m tower, alleys, bridges and the old playground; about 50 draw calls, 21k triangles. Only a movement test map. Older tests and ?mode=v27 keep the old street.
+- Left: at 2 m/s about half of the cuts still go wrong. Webs under 45° with the eyes straight ahead stay swings on purpose. Switching back at once is a bit slower (424 ms, was 355).
+- Probe tests/v73cases.mjs, v72 values tests/pre73.mjs. Four older tests check v72's own values now. Tested on the computer only.

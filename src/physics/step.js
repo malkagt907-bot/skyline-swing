@@ -1053,7 +1053,7 @@ export function runFrame(s, frameDt) {
       if (w.active) w.goneT = 0; else { w.goneT = (w.goneT || 0) + frameDt; if (!late(w)) { w.haulD = 0; continue; } }
       w.age = (w.age || 0) + frameDt;
       // v63: where you look counts from the first frame (it waited for the arm's zipArmDelay: part of the lag of a cut)
-      if (circleOn) { w.lookX = s.headFwd.x; w.lookZ = s.headFwd.z; if (w.ease > 0) w.open = sideOpen(w, _chest, s.rig.velocity, s.world.grid, cfg, s.headFwd); }
+      if (circleOn) { w.lookX = s.headFwd.x; w.lookZ = s.headFwd.z; if (w.ease > 0 && !w.turn) w.open = sideOpen(w, _chest, s.rig.velocity, s.world.grid, cfg, s.headFwd); }
       if (!h.connected || w.age < (aimOn && cfg.aimPullArm ? cfg.aimPullArm : cfg.zipArmDelay)) continue;
       set(_rel, h.gripPos.x - s.headLocal.x, h.gripPos.y - (s.headLocal.y - cfg.chestOffset), h.gripPos.z - s.headLocal.z);
       backs[i] = yankBack(w, _chest, h.tracker.velocity, _rel, cfg);

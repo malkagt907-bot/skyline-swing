@@ -94,7 +94,7 @@ export const CONFIG = {
     pullSharp: true,     // v68 (user: the pull is delayed and lazy, the web must fade away when you pull): the whole push at once, as in the video
                          //   (there his path turns within ~0.1 s, ours took ~0.5 s), and the web comes off your hand in the pull
     pullFlow: true,      // v69 (user: still delayed, and too hard): the push starts with the first cm of your hand and grows with it (BattleGlide), instead of waiting and then hitting
-    turnBack: true, pullSteady: true, armTrue: true, earnSpeed: true, turnSoft: true, swingFast: true, swingCenter: true, pullLead: true, webToon: true, webComic: true, windFlow: true,      // v69 (user: a web behind me to switch back is not good): eyes and web behind you = the pull really takes you back, a held web stops you sooner
+    turnBack: true, pullSteady: true, armTrue: true, earnSpeed: true, turnSoft: true, swingFast: true, swingCenter: true, pullLead: true, cutTurn: true, quickStart: true, pullGentle: true, testCity: true, webToon: true, webComic: true, windFlow: true,      // v69 (user: a web behind me to switch back is not good): eyes and web behind you = the pull really takes you back, a held web stops you sooner
     webSwish: true,      // v61: visual only: a web flies out as a curl, then pulls straight
     webShow: true,       // v64: visual only: a net flies at the tip and slaps onto the wall as a spider web, twisting strands, a pulse runs back to your hand
     webDetails: true,    // v60: visual only: web tail under the hand, puff at the shot, a let-go web falls, wind streaks at speed
@@ -155,6 +155,14 @@ export const CONFIG = {
     swingCenter: { circleCenter: 1, circleCenterNear: 0.7, circleCenterMost: 7, circleCenterWide: 40, circleCenterCalm: 1.6, circleCenterTime: 0.15 },
     pullLead: { aimPullHit: 10.8, aimPullBigMost: 1.05, aimPullEase: 0.006,   // v72 (user: "a bit delayed … more control"): g: a steady push at once instead of a slow one with a peak (was 8.5, up to × 1.3)
       aimPullWeb: 0.04, aimPullLook: 0.02, aimPullLift: 0.12, aimPullMin: 9.5, aimPullPerYank: 3.5 },   // your hand decides 94 % (was 80); small haul … hard haul further apart
+    // v73 (user: "trying to cut and it pushed me forward"): a web into a side street turns you into it. Degrees you look / shoot that way for it to count, the web at least; m beside you at least; m the side street is wide (least, most), m to its corner at most;
+    // m/s² it pulls until you fly down it; s your speed straight on counts against; m clear of the near corner; m the rope may hang beside its spot; m to a corner that still counts while you hardly move
+    cutTurn: { turnEyes: 30, turnWeb: 48, turnWebLeast: 20, turnSide: 5, turnNarrow: 7, turnWide: 36, turnFar: 22, turnPull: 34, turnCalm: 0.8, turnClear: 1.5, turnMost: 16, turnCorner: 9, turnFrom: 30, turnPast: 2, turnSlow: 11, turnAlong: 70 },
+    // v73 (user: "starting too slow"): m/s your first web counts from; s until a web you shoot while slow pulls fully (was 5 / 0.3): the first half second felt dead
+    quickStart: { earnFirst: 6, quickRamp: 0.15 },
+    // v73 (user: "the pull is too much hard"): g; m/s a small haul, more per m/s of arm, at most; two hands ×; s the pull from standing takes (0.14)
+    pullGentle: { aimPullHit: 8.5, aimPullBigMost: 1.05, aimPullMin: 9, aimPullPerYank: 3.2, aimPullMax: 20, aimPullTwo: 1.4, aimPullStand: 0.2 },
+    testCity: { cityFogNear: 60, cityFogFar: 300 },   // v73: m: you see further than on the old street (25 / 110), so that you can choose where to go
     webToon: { toonLight: 0xffffff, toonShade: 0x6f93c6, toonWide: 0.036, toonPitch: 0.24, toonTail: 0.008, toonNet: 0.85, toonNetMax: 2.4 },   // web look: lit / shaded side; m the braid is wide in all (the cord in it a third), m per turn of the braid, m thick the loose end; m size of the star on the wall
     webComic: { toonWide: 0.046, toonShade: 0x7d9bcb, comicPitch: 0.15, comicNet: 11, toonNetMax: 1.1 },   // v72: m the net cord is wide; m per wave of its edge threads (two rows of fine threads each); the star on the wall = this many cord widths, m at most
     windFlow: { windCount: 64, windFrom: 6, windFull: 25, windEase: 0.18, windPull: 0.45, windReach: 16, windNear: 1.7, windFar: 5.5, windLength: 6.5, windWidth: 0.03, windBright: 0.62, windTint: 0xbfe4ff },   // ribbons at full speed; m/s the first … all; s to follow; extra in a pull; m ahead / behind, nearest / farthest from your line; m long, wide; 0–1 how clear

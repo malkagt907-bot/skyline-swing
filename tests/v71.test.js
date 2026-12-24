@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+import { CONFIG as AT72 } from './pre73.mjs';   // v73 changed these on purpose (softer pull, quicker start): its own limits are in v73.test.js
 import { CONFIG as AT71 } from './pre72.mjs';   // v72 changed these on purpose (faster, sooner, firmer): its own limits are in v72.test.js
 import { CONFIG as V70 } from './pre71.mjs';
 import { lags, turning, WAYS } from './v71cases.mjs';
@@ -23,7 +24,7 @@ test('faster pulls bring no pulls you did not ask for; small hand moves still do
   for (const [len, dur] of [[0.1, 0.15], [0.13, 0.15], [0.2, 0.35]]) assert.equal(oneHaul(CONFIG, { len, dur, dir: DIRS['back, bit down'] }).ev, 0);
 });
 test('from standing still every web adds some speed: the first is not full speed, then you get there', () => {
-  const f = chain(CONFIG, { sp: 0 }).fwd, o = chain(V70, { sp: 0 }).fwd, m = J({ f, o });
+  const f = chain(AT72, { sp: 0 }).fwd, o = chain(V70, { sp: 0 }).fwd, m = J({ f, o });
   assert.ok(f[0] < 10.5 && o[0] > 14 && f[1] > f[0] + 1.5 && f[2] > f[1] + 1 && f.at(-1) > 14.5, m);
 });
 test('speed you already have is kept, and one pull from slow is not full speed either', () => {

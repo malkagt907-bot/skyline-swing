@@ -13,6 +13,8 @@ import { createSimState, resetMotion, runFrame } from './physics/step.js';
 import { v3, len } from './physics/vec.js';
 import { arenaBoxes } from './world/arenaLayout.js';
 import { buildArena } from './world/arena.js';
+import { cityBoxes } from './world/testCity.js';
+import { buildCity } from './world/cityView.js';
 import { buildSky } from './render/sky.js';
 import { createHandViews } from './render/hands.js';
 import { createWebViews } from './render/webs.js';
@@ -44,8 +46,9 @@ rigGroup.add(camera);
 scene.add(rigGroup);
 
 const sky = buildSky(scene);
-const boxes = arenaBoxes();
-buildArena(scene, boxes);
+const city = featureOn(CONFIG, 'testCity');   // v73: the big test city with streets (off, or ?mode=v27: the old street)
+const boxes = city ? cityBoxes() : arenaBoxes();
+if (city) { buildCity(scene, boxes); scene.fog.near = CONFIG.featureValues.testCity.cityFogNear; scene.fog.far = CONFIG.featureValues.testCity.cityFogFar; } else buildArena(scene, boxes);
 const world = { grid: createGrid(boxes, 8), groundY: 0 };
 const webRaycast = (o, d, m, out) => raycast(world.grid, o, d, m, null, out); // webs stick to buildings, not the floor
 

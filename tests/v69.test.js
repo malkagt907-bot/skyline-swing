@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+import { CONFIG as AT72 } from './pre73.mjs';   // v73 changed these on purpose (softer pull, quicker start): its own limits are in v73.test.js
 import { CONFIG as V68 } from './pre69.mjs';
 import { CONFIG as V69 } from './pre70.mjs';
 import { switchBack, otherHand, CASES } from './v69cases.mjs';
@@ -14,7 +15,7 @@ import { runFrame } from '../src/physics/step.js';
 const J = JSON.stringify, F = 1 / 72;
 
 test('switching back: a web behind you and any haul takes you back, soon and with most of your speed (v68: one hand 8.7 of 18 m/s, hauling down: never)', () => {
-  for (const [k, o] of Object.entries(CASES)) { if (o.wait === null || o.turn === 90) continue; const r = switchBack(CONFIG, o); assert.ok(r.stop !== null && r.stop <= 300 && r.back8 !== null && r.back8 <= 400 && r.sp07 > 12, k + J(r)); }
+  for (const [k, o] of Object.entries(CASES)) { if (o.wait === null || o.turn === 90) continue; const r = switchBack(AT72, o); assert.ok(r.stop !== null && r.stop <= 300 && r.back8 !== null && r.back8 <= 400 && r.sp07 > 12, k + J(r)); }
   assert.equal(switchBack(V68, CASES['haul down']).stop, null);
 });
 test('only holding a web you look back at turns you round sooner, still soft', () => {

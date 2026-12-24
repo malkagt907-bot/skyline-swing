@@ -2,13 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+import { CONFIG as AT72 } from './pre73.mjs';   // v73 changed these on purpose (softer pull, quicker start): its own limits are in v73.test.js
 import { CONFIG as V67 } from './pre68.mjs';
 import { CONFIG as V66 } from './pre67.mjs';
 import { pull67, WAYS } from './v67cases.mjs';
 const J = JSON.stringify, all = [[1], [0, 1]];
 
 test('hauling down really takes you up: one hand 5 m or more, two hands 12 m or more (v66: 0 and 5 m)', () => {
-  const one = pull67(CONFIG, { hands: [1] }), two = pull67(CONFIG), old = pull67(V66), oldOne = pull67(V66, { hands: [1] });
+  const one = pull67(AT72, { hands: [1] }), two = pull67(AT72), old = pull67(V66), oldOne = pull67(V66, { hands: [1] });
   assert.ok(one.top > 5 && two.top > 12 && two.top > old.top * 2 && oldOne.top < 3, J({ one, two, old, oldOne }));
 });
 test('360: up, down, left, right, on ahead and back', () => {
