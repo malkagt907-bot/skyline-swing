@@ -26,28 +26,39 @@
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-        "./src/audio.js": "./src/audio.js?v=v35",
-        "./src/config.js": "./src/config.js?v=v35",
-        "./src/debug/desktopMode.js": "./src/debug/desktopMode.js?v=v35",
-        "./src/main.js": "./src/main.js?v=v35",
-        "./src/physics/collision.js": "./src/physics/collision.js?v=v35",
-        "./src/physics/features.js": "./src/physics/features.js?v=v35",
-        "./src/physics/gorilla.js": "./src/physics/gorilla.js?v=v35",
-        "./src/physics/handTracker.js": "./src/physics/handTracker.js?v=v35",
-        "./src/physics/locomotion.js": "./src/physics/locomotion.js?v=v35",
-        "./src/physics/ropeWrap.js": "./src/physics/ropeWrap.js?v=v35",
-        "./src/physics/step.js": "./src/physics/step.js?v=v35",
-        "./src/physics/vec.js": "./src/physics/vec.js?v=v35",
-        "./src/physics/web.js": "./src/physics/web.js?v=v35",
-        "./src/render/hands.js": "./src/render/hands.js?v=v35",
-        "./src/render/perfHud.js": "./src/render/perfHud.js?v=v35",
-        "./src/render/sky.js": "./src/render/sky.js?v=v35",
-        "./src/render/webs.js": "./src/render/webs.js?v=v35",
-        "./src/rig.js": "./src/rig.js?v=v35",
-        "./src/version.js": "./src/version.js?v=v35",
-        "./src/world/arena.js": "./src/world/arena.js?v=v35",
-        "./src/world/arenaLayout.js": "./src/world/arenaLayout.js?v=v35",
-        "./src/xr.js": "./src/xr.js?v=v35"
+        "./src/audio.js": "./src/audio.js?v=v73",
+        "./src/config.js": "./src/config.js?v=v73",
+        "./src/debug/desktopMode.js": "./src/debug/desktopMode.js?v=v73",
+        "./src/main.js": "./src/main.js?v=v73",
+        "./src/physics/circleWeb.js": "./src/physics/circleWeb.js?v=v73",
+        "./src/physics/collision.js": "./src/physics/collision.js?v=v73",
+        "./src/physics/features.js": "./src/physics/features.js?v=v73",
+        "./src/physics/gorilla.js": "./src/physics/gorilla.js?v=v73",
+        "./src/physics/handAim.js": "./src/physics/handAim.js?v=v73",
+        "./src/physics/handTracker.js": "./src/physics/handTracker.js?v=v73",
+        "./src/physics/locomotion.js": "./src/physics/locomotion.js?v=v73",
+        "./src/physics/momentum.js": "./src/physics/momentum.js?v=v73",
+        "./src/physics/ropeWrap.js": "./src/physics/ropeWrap.js?v=v73",
+        "./src/physics/step.js": "./src/physics/step.js?v=v73",
+        "./src/physics/trueWeb.js": "./src/physics/trueWeb.js?v=v73",
+        "./src/physics/vec.js": "./src/physics/vec.js?v=v73",
+        "./src/physics/web.js": "./src/physics/web.js?v=v73",
+        "./src/render/hands.js": "./src/render/hands.js?v=v73",
+        "./src/render/perfHud.js": "./src/render/perfHud.js?v=v73",
+        "./src/render/sky.js": "./src/render/sky.js?v=v73",
+        "./src/render/webDetails.js": "./src/render/webDetails.js?v=v73",
+        "./src/render/webLook.js": "./src/render/webLook.js?v=v73",
+        "./src/render/webShot.js": "./src/render/webShot.js?v=v73",
+        "./src/render/webs.js": "./src/render/webs.js?v=v73",
+        "./src/render/wind.js": "./src/render/wind.js?v=v73",
+        "./src/rig.js": "./src/rig.js?v=v73",
+        "./src/version.js": "./src/version.js?v=v73",
+        "./src/world/arena.js": "./src/world/arena.js?v=v73",
+        "./src/world/arenaLayout.js": "./src/world/arenaLayout.js?v=v73",
+        "./src/world/cityView.js": "./src/world/cityView.js?v=v73",
+        "./src/world/testCity.js": "./src/world/testCity.js?v=v73",
+        "./src/xr.js": "./src/xr.js?v=v73",
+        "./src/xrFrame.js": "./src/xrFrame.js?v=v73"
       }
     }
   </script>
@@ -55,9 +66,9 @@
 <body>
   <div id="info">
     <h1>Skyline Swing <small>· movement test · <span id="build"></span></small></h1>
-    <div><b>VR:</b> push the floor with your hands to move · <b>Trigger</b> = web · <b>Grip</b> on a wall = hold on · hold trigger = swing · <b>quick pull-back of the web hand</b>: looking AT the web = thrown to it (web lets go) · looking away = push along the swing (web stays) · release trigger = launch ·
+    <div><b>VR:</b> push the floor with your hands to move · <b>Trigger</b> = web · <b>Grip</b> on a wall = hold on · <b>Grip</b> on a web hand = reel in · hold trigger = swing · <b>A/X</b> mid-swing = swing jump · <b>quick pull-back of the web hand</b> = pulled toward the web (the web lets go) · release trigger = launch ·
       <kbd>A</kbd> respawn · <kbd>Y</kbd> HUD</div>
-    <div><b>Desktop:</b> click to capture mouse · <kbd>LMB</kbd>/<kbd>RMB</kbd> web · <kbd>Q</kbd>/<kbd>E</kbd> grip · <kbd>Shift</kbd>+<kbd>G</kbd> pull hands back (= web throw) ·
+    <div><b>Desktop:</b> click to capture mouse · <kbd>LMB</kbd>/<kbd>RMB</kbd> web · <kbd>Q</kbd>/<kbd>E</kbd> grip (on a web = reel) · <kbd>X</kbd> swing jump · <kbd>Shift</kbd>+<kbd>G</kbd> pull hands back (= web pull) ·
       <kbd>J</kbd> jump stroke · <kbd>K</kbd> run stroke · <kbd>F</kbd>/<kbd>V</kbd> <kbd>T</kbd>/<kbd>G</kbd> move hands (<kbd>Shift</kbd> fast) ·
       <kbd>WASD</kbd> walk · <kbd>N</kbd> noclip · <kbd>R</kbd> respawn · <kbd>H</kbd> HUD</div>
     <div class="warn">Before entering VR: clear your play space. You will swing your arms.</div>
@@ -77,6 +88,6 @@
       });
     }
   </script>
-  <script type="module" src="./src/main.js?v=v35"></script>
+  <script type="module" src="./src/main.js?v=v73"></script>
 </body>
 </html>
