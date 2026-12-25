@@ -7,17 +7,21 @@
 //  miss   = the web shot, quieter and higher
 //  rope   = a creaking rope per web that gets louder and higher with rope tension (pulls, catches)
 //  wind   = soft air when slow, a full rush when fast (windReal.js, sounds/wind2/)
+// Volume groups (soundGroups.js): every sound goes through the knob of its group, then the master:
+//  web = everything above from shoot to rope, jump, respawn · touch = slap / tap, landing · wind · city = background
 // Tunables: CONFIG.audio. The browser only allows sound after a click/press, so start() is called on
 // the first press and on entering VR. Everything is created once; per frame only a few gain/frequency
 // values move (no garbage).
 
 import { CONFIG } from './config.js';
 import { createRealWind } from './windReal.js';
+import { SOUND_GROUPS, citySoundGroup } from './soundGroups.js';
 import { createLanding, landingStep } from './audioLanding.js';
 
 export function createAudio() {
   let ctx = null, master = null, noise = null, wind = null;
   const rope = [];
+  const level = Object.fromEntries(SOUND_GROUPS.map((g) => [g, 1])), knob = {};   // volume per group, and its gain node
   let shot = null;
   const A = CONFIG.audio;
   // download the files right away; they can only be decoded once sound is allowed (start)
@@ -30,7 +34,7 @@ export function createAudio() {
   let on = true, air = null;
   const landing = createLanding();
   try { on = globalThis.localStorage?.getItem('skyline.sound') !== 'off'; } catch { /* storage blocked: stay on */ }
-  const volume = () => (on ? A.volume : 0);
+  const volume = () => (on ? A.volume * level.all : 0);
 
   function noiseBuffer(c) {
     const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0);
@@ -49,13 +53,14 @@ export function createAudio() {
     if (!AC) return;
     try { ctx = new AC(); } catch { ctx = null; return; }
     master = ctx.createGain(); master.gain.value = volume(); master.connect(ctx.destination);
+    for (const id of SOUND_GROUPS) if (id !== 'all') { knob[id] = ctx.createGain(); knob[id].gain.value = level[id]; knob[id].connect(master); }
     noise = noiseBuffer(ctx);
     loadSounds();
     // rope hum, one per web
     for (let i = 0; i < 2; i++) {
       const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 9; f.frequency.value = 180;
       const g = ctx.createGain(); g.gain.value = 0;
-      const src = loopNoise(); src.connect(f); f.connect(g); g.connect(master);
+      const src = loopNoise(); src.connect(f); f.connect(g); g.connect(knob.web);
       rope.push({ f, g, src, creak: null });
     }
   }
@@ -65,12 +70,12 @@ export function createAudio() {
     try { shot = await decode(shotFile); } catch { shot = null; }
     try {
       const soft = await decode(softFile), rush = await decode(rushFile);
-      if (soft && rush) wind = createRealWind(ctx, master, soft, rush, A.wind);   // silent until you move
+      if (soft && rush) wind = createRealWind(ctx, knob.wind, soft, rush, A.wind);   // silent until you move
     } catch { /* no wind */ }
     FX.forEach(async (n, i) => { try { fx[n] = await decode(fxFiles[i]); } catch { /* synth stands in */ } });
     try {
       const b = await decode(cityFile);
-      if (b) { const c = ctx.createBufferSource(), g = ctx.createGain(); c.buffer = b; c.loop = true; g.gain.value = A.cityVolume; c.connect(g); g.connect(master); c.start(); }
+      if (b) { const c = ctx.createBufferSource(), g = ctx.createGain(); c.buffer = b; c.loop = true; g.gain.value = A.cityVolume; c.connect(g); g.connect(knob.city); c.start(); }
     } catch { /* no background */ }
     try {
       const b = await decode(ropeFile);
@@ -82,11 +87,11 @@ export function createAudio() {
   }
 
   /** One-shot recording from sounds/fx. false = not loaded (or sound off), so a synth can stand in. */
-  function play(name, vol, rate = 1, delay = 0) {
+  function play(name, vol, rate = 1, delay = 0, group = 'web') {
     if (!ctx || volume() <= 0 || !fx[name]) return false;
     const s = ctx.createBufferSource(), g = ctx.createGain();
     s.buffer = fx[name]; s.playbackRate.value = rate * (0.96 + Math.random() * 0.08);
-    g.gain.value = vol; s.connect(g); g.connect(master); s.start(ctx.currentTime + delay);
+    g.gain.value = vol; s.connect(g); g.connect(knob[group]); s.start(ctx.currentTime + delay);
     return true;
   }
 
@@ -96,7 +101,7 @@ export function createAudio() {
     if (!ctx || volume() <= 0 || !b) return;
     const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime;
     s.buffer = b; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.06);
-    s.connect(g); g.connect(master); s.start(t, skip); air = g;
+    s.connect(g); g.connect(knob.touch); s.start(t, skip); air = g;
   }
   function stopAir() {
     if (!air) return;
@@ -110,7 +115,7 @@ export function createAudio() {
     s.buffer = shot; s.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * A.shotPitchSpread);
     g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + dur * 0.7);
     g.gain.linearRampToValueAtTime(0, t + dur);
-    s.connect(g); g.connect(master);
+    s.connect(g); g.connect(knob.web);
     s.start(t, A.shotStart); s.stop(t + dur + 0.02);
   }
 
@@ -122,7 +127,7 @@ export function createAudio() {
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(master);
+    s.connect(f); f.connect(g); g.connect(knob.web);
     s.start(t, Math.random()); s.stop(t + dur + 0.02);
   }
   /** One-shot low tone (thud). */
@@ -131,7 +136,7 @@ export function createAudio() {
     const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * 0.5, t + dur);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g); g.connect(knob.web); o.start(t); o.stop(t + dur + 0.02);
   }
 
   const shoot = () => { if (!ctx || volume() <= 0) return; if (shot) playShot(A.shotVolume, 1); else sweep(4200, 900, 0.16, 0.5, 3); };
@@ -142,8 +147,8 @@ export function createAudio() {
   /** A hand hits a surface: a light tap when gentle, a full slap when hard. speed = m/s. */
   const slap = (speed) => {
     const k = Math.min(1, speed / A.slapFull);
-    if (k < 0.5) play('tap', A.fx.tap * (0.5 + k), 1);
-    else play('slap', A.fx.slap * k, 1);
+    if (k < 0.5) play('tap', A.fx.tap * (0.5 + k), 1, 0, 'touch');
+    else play('slap', A.fx.slap * k, 1, 0, 'touch');
   };
   const jump = () => { play('jump', A.fx.jump); };
   const respawn = () => { landing.airborne = landing.air = false; landing.down = 0; stopAir(); play('respawn', A.fx.respawn); };
@@ -153,6 +158,22 @@ export function createAudio() {
     try { globalThis.localStorage?.setItem('skyline.sound', on ? 'on' : 'off'); } catch { /* not remembered */ }
     if (master) master.gain.value = volume();
   }
+
+  /**
+   * Volume of one group (soundGroups.js), 0 = silent .. 1 = as loud as the game was made. Also changes sounds
+   * that already play, and may be called before the first press. false = no such group. Nothing is saved here.
+   */
+  function setVolume(group, v) {
+    if (!SOUND_GROUPS.includes(group) || !Number.isFinite(v)) return false;
+    level[group] = Math.min(1, Math.max(0, v));
+    if (group === 'all') { if (master) master.gain.value = volume(); return true; }
+    if (knob[group]) {   // a very short slide, so dragging a slider does not crackle; it ends at exactly this volume
+      const g = knob[group].gain, t = ctx.currentTime;
+      g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(level[group], t + 0.03);
+    }
+    return true;
+  }
+  const getVolume = (group) => level[group];
 
   const pull = () => { if (!play('pull', A.fx.pull)) { sweep(260, 1500, 0.45, 0.9, 1); thud(90, 0.18, 0.5); } };   // v66: a haul: a rising whoosh you cannot miss
 
@@ -164,7 +185,7 @@ export function createAudio() {
     const l = landingStep(landing, grounded, vy, height, tensions[0] > 0 || tensions[1] > 0, A.landGravity, A);
     if (l.stop) stopAir();
     if (l.air) playAir(A.fx.landAir * l.air, l.skip);
-    if (l.tap) play(Math.random() < 0.5 ? 'land-tap1' : 'land-tap2', A.fx.landTap * l.tap);
+    if (l.tap) play(Math.random() < 0.5 ? 'land-tap1' : 'land-tap2', A.fx.landTap * l.tap, 1, 0, 'touch');
     if (!ctx) return;
     master.gain.value = volume();
     const t = ctx.currentTime;
@@ -179,8 +200,11 @@ export function createAudio() {
     }
   }
 
-  /** For other sound players (citySounds.js): same context and master volume. null before the first press. */
-  const bus = () => (ctx ? { ctx, out: master } : null);
+  /**
+   * For other sound players. null before the first press. Connect to group('weapons'), or to city(fileName) for
+   * a file in sounds/city/ (picks its group), so the volume sliders work. out = the master, no group.
+   */
+  const bus = () => (ctx ? { ctx, out: master, group: (id) => knob[id], city: (name) => knob[citySoundGroup(name)] } : null);
 
-  return { start, update, shoot, miss, attach, release, pull, drop, slap, jump, respawn, setOn, isOn: () => on, bus };
+  return { start, update, shoot, miss, attach, release, pull, drop, slap, jump, respawn, setOn, isOn: () => on, setVolume, getVolume, bus };
 }
