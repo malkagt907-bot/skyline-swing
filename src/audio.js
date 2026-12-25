@@ -12,8 +12,8 @@
 import { CONFIG } from './config.js';
 
 export function createAudio() {
-  let ctx = null, master = null, noise = null, windGain = null, windFilter = null;
-  const rope = [];
+  let ctx = null, master = null, webOut = null, windOut = null, noise = null, windGain = null, windFilter = null;
+  const rope = [], level = { web: 1, wind: 1 };
 
   function noiseBuffer(c) {
     const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0);
@@ -32,38 +32,39 @@ export function createAudio() {
     if (!AC) return;
     try { ctx = new AC(); } catch { ctx = null; return; }
     master = ctx.createGain(); master.gain.value = CONFIG.audioVolume; master.connect(ctx.destination);
+    webOut = ctx.createGain(); webOut.gain.value = level.web; webOut.connect(master); windOut = ctx.createGain(); windOut.gain.value = level.wind; windOut.connect(master);   // the menu's volume groups
     noise = noiseBuffer(ctx);
     // wind
     windFilter = ctx.createBiquadFilter(); windFilter.type = 'bandpass'; windFilter.Q.value = 0.7; windFilter.frequency.value = 300;
     windGain = ctx.createGain(); windGain.gain.value = 0;
-    loopNoise().connect(windFilter); windFilter.connect(windGain); windGain.connect(master);
+    loopNoise().connect(windFilter); windFilter.connect(windGain); windGain.connect(windOut);
     // rope hum, one per web
     for (let i = 0; i < 2; i++) {
       const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 9; f.frequency.value = 180;
       const g = ctx.createGain(); g.gain.value = 0;
-      loopNoise().connect(f); f.connect(g); g.connect(master);
+      loopNoise().connect(f); f.connect(g); g.connect(webOut);
       rope.push({ f, g });
     }
   }
 
   /** One-shot: band-passed noise swept from f0 to f1 Hz over `dur` s, peak volume `vol`. */
-  function sweep(f0, f1, dur, vol, q = 2) {
+  function sweep(f0, f1, dur, vol, q = 2, out = webOut) {
     if (!ctx || CONFIG.audioVolume <= 0) return;
     const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = noise; f.type = 'bandpass'; f.Q.value = q;
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(master);
+    s.connect(f); f.connect(g); g.connect(out);
     s.start(t, Math.random()); s.stop(t + dur + 0.02);
   }
   /** One-shot low tone (thud). */
-  function thud(freq, dur, vol) {
+  function thud(freq, dur, vol, out = webOut) {
     if (!ctx || CONFIG.audioVolume <= 0) return;
     const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * 0.5, t + dur);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02);
   }
 
   const shoot = () => sweep(4200, 900, 0.16, 0.5, 3);
@@ -94,5 +95,13 @@ export function createAudio() {
     }
   }
 
-  return { start, update, shoot, miss, attach, release, pull };
+  // The menu: a soft wooden tap, the board opening, the board on the ground
+  const click = () => { thud(420, 0.05, 0.25, master); }, open = () => { sweep(500, 1400, 0.12, 0.12, 1.5, master); }, plank = () => { thud(150, 0.14, 0.5, master); sweep(900, 300, 0.07, 0.25, 1, master); };
+  /** Volume of a group, 0 (silent) … 1: 'all', 'web' or 'wind'. Works on sounds that are already playing. */
+  function setVolume(group, v) {
+    if (group === 'all') { CONFIG.audioVolume = v; if (master) master.gain.value = v; return; }
+    if (!(group in level)) return; level[group] = v; const g = group === 'web' ? webOut : windOut; if (g) g.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
+  }
+
+  return { start, setVolume, click, open, plank, update, shoot, miss, attach, release, pull };
 }

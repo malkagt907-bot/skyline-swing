@@ -20,6 +20,8 @@
 - **Wall pivot assist** (`wallPivotAssist` 0.85): webs that hit a vertical wall use a pivot moved out from the wall toward you; the web is still drawn to the wall point. Without it every swing on side walls ended hanging against the wall at speed 0 (measured live). Set 0 for pure physics.
 - Floor friction is off while a taut web pulls you.
 - Desktop debug: J = jump stroke, K = run stroke (scripted arm motions), console API `game.desktop.look(yawDeg, pitchDeg) / trigger(i, on) / grip(i, on)` because pointer lock is unavailable in some embedded browsers.
+- **Map page:** the picture comes from the collision boxes, so it always fits the world that is loaded. For the island city pass its own picture as `{ image, perMetre, range }` to createMenuBoard (city-map.png: 0.5 points per metre, x -800…800, z -760…1560) and use that range in createMap. Your arrow is its own mesh: flying does not repaint the board.
+- **Menu board** (`src/ui`): open / held = rig-local (it flies along with you, never turns with your head), thrown = world. It only takes the Trigger / Grip of a hand that points at it; a hand with a web on is left alone. The floor under a falling board is searched from 0.6 m above it, else it slips through the ground in one frame.
 
 ## Tuning log
 - M1: ambientIntensity 1.1 → 1.6 (box faces facing away from sunset looked muddy).
@@ -1244,3 +1246,28 @@ User on v79: "played with the player model and it's really good. The only issue 
 - The web look is built from featureValues directly in webs.js, so a new value there must be merged by hand (the first try had no effect; tests/v80.test.js checks it).
 - Still too big or too thin: change toonWide only; the star follows it.
 - Movement unchanged. Tested on the computer only.
+
+## Weapons joined with the menu (2026-12-26, branch claude/menu-control-5c3c0b, not published)
+
+User: "Yes, join them." From claude/weapons-535718 came src/weapons, assets/weapons, docs/WEAPON_SOUNDS.md and the three weapon tests, unchanged except sounds.js (loud(k) for the menu's slider; both hands load their own sounds). Not brought: cosmetics, the gallery / range pages, tools.
+
+- src/weapons/carry.js (pure) and inGame.js (three.js) are new. Values: CONFIG.weapons. Switch: features.weapons (off in ?mode=v27).
+- The 4.9 MB model file is only loaded when the weapons page is opened for the first time, a weapon's sounds when you first take it. With nothing out it costs nothing; a held weapon = 1 to 2 draw calls, shooting about 5 more.
+- Guns point along the hand's pointing line (like the webs), not along the grip: gunTilt changes it. Blades and clubs stand in the fist (grip pose, fistTilt -90°, from the WebXR rules). NOT tried on a headset: the first thing to check there.
+- A swing is measured against your own body, else flying with a bat counted as a swing all the time.
+- Picking up uses the drawn hand (it stops at the floor), not the real one, which is under the floor there.
+- A dropped banana or star must not fly: under throwFrom (1.8 m/s) everything only falls.
+- Weapons lie around for 9 s, then they fade (combat.js, life).
+- The monkey's fist closes round the weapon with a few lines in playerModel.js (fx.holds); a finer pose is up to the player-model chat.
+- Open: monkeys to hit (map branch), two hands on a long gun, the slingshot's pull, peels and floor spots are always drawn at street height.
+- Tested on the computer only.
+
+## v81 (2026-12-26) — the menu and the weapons are in the main game
+
+User: "add the menu and the weapons". Merged claude/menu-control-5c3c0b (362646a, with the weapons inside) into v80. Tag checkpoint-before-v81.
+
+- Every movement value is the same as in v80, nothing in src/physics changed. A hand that points at the board or holds a weapon shoots no web; the other hand does.
+- Switches: features.menu, features.weapons. ?mode=v27 has neither.
+- Checked in the browser: open the board, weapons page, take the AK-47, shoot, web with the other hand meanwhile, drop it, web again with that hand.
+- Not joined yet: the sound chat's volume groups (see its shared notes: 'Everything' is counted differently there, and M is used twice on the keyboard).
+- Tested on the computer only. To check on the Quest: where guns point (gunTilt), how blades sit in the fist (fistTilt), throwing strength (throwGain), a stutter when the weapons page opens the first time (4.9 MB).
