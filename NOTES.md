@@ -1164,3 +1164,7 @@ the idea (short simple taps), none of its audio is used. Nothing of this is wire
 
 Sound (6): Lulu has a new voice (take B). All sounds/city files brought to one loudness. src/citySounds.js plays them
 (createCitySounds(ctx, out): hit, monkey, loop, once); how loud each kind is: CITY_LEVELS there. audio.bus() gives ctx + master.
+
+Sound (7): new hand touch sounds, approved by the user 2026-12-25 ("use them, and in the future we will change them"):
+sounds/hands3/tap_<material>_1..3.mp3 for 11 materials. Method that worked: 6 s takes of repeated touches, best single ones cut
+out at natural length. What failed: 0.5 s "muffled, dry" takes, low-pass filters, a glass ring made in code. The map chat wires them in.
