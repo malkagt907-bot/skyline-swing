@@ -1,17 +1,19 @@
 // Plays the big-city sounds (sounds/city/). Give it the game's AudioContext and a node to play into (the master
-// gain, so volume and sound on/off work), then call hit / monkey / loop / once. Every file is already at the same
+// gain, so volume and sound on/off work) or a function file name => node (one volume per group of sounds), then call hit / monkey / loop / once. Every file is already at the same
 // loudness; CITY_LEVELS only sets how loud each KIND is in the world.
-import { materialSound, monkeyVoice, LOOPS } from './citySoundMap.js';
+import { tapOf, monkeyVoice, LOOPS, TAKES } from './citySoundMap.js';
 
 const VEHICLES = ['car', 'bus', 'train', 'boat'];
 
 export const CITY_LEVELS = {
-  voice: 0.75,          // monkeys talking: clear, never shouting
-  hit: 0.6,             // hand on a surface
-  vehicle: 0.8,         // engines (loops): car, bus, train, boat are picked out by name
-  vehicleFar: 40,       // m: engines carry further than other things
-  place: 0.3,           // building site, fountain, waves (loops)
-  horn: 0.4,
+  voice: 0.45,          // monkeys talking: clear, never shouting
+  hit: 0.5,             // hand or foot on a surface: soft, never a bang
+  water: 0.45,          // your whole body falls into water
+  landAir: 0.5, landTap: 0.8,
+  vehicle: 0.42,        // engines (loops): car, bus, train, boat are picked out by name
+  vehicleFar: 34,       // m: engines carry further than other things
+  place: 0.15,           // building site, fountain, waves (loops)
+  horn: 0.14,
   near: 2, far: 22,     // m: full volume up to `near`, silent from `far`
   hiGap: 25, bumpGap: 3, // s before the same monkey says it again
   maxVoices: 2,         // monkeys talking at once
@@ -24,8 +26,9 @@ export function nearness(d, near = CITY_LEVELS.near, far = CITY_LEVELS.far) {
 }
 
 export function createCitySounds(ctx, out, L = CITY_LEVELS) {
-  const buffers = new Map(), loops = new Map(), said = new Map();
+  const voices = [], buffers = new Map(), loops = new Map(), said = new Map();
   let talking = 0;
+  const to = (name) => (typeof out === 'function' ? out(name) : out);
   const load = (name) => {
     if (!buffers.has(name)) {
       const url = new URL(`../sounds/city/${name}.${LOOPS.includes(name) ? 'ogg' : 'mp3'}`, import.meta.url);
@@ -33,22 +36,30 @@ export function createCitySounds(ctx, out, L = CITY_LEVELS) {
     }
     return buffers.get(name);
   };
-  const source = (buffer, volume, rate, loop) => {
+  const source = (name, buffer, volume, rate, loop) => {
     const s = ctx.createBufferSource(), g = ctx.createGain();
     s.buffer = buffer; s.loop = loop; s.playbackRate.value = rate; g.gain.value = volume;
-    s.connect(g); g.connect(out); s.start();
+    s.connect(g); g.connect(to(name)); s.start();
     return { s, g };
   };
-  /** One-shot by file name. */
-  async function once(name, volume = L.hit, distance = 0, rate = 1) {
+  /** One-shot by file name. pan = -1 left .. 1 right. */
+  async function once(name, volume = L.hit, distance = 0, rate = 1, pan = 0) {
     const v = volume * nearness(distance, L.near, L.far);
     if (v <= 0.001) return null;
     const b = await load(name);
-    return b ? source(b, v, rate, false).s : null;
+    if (!b) return null; const q = source(name, b, v, rate, false); if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); q.g.disconnect(); q.g.connect(p); p.connect(to(name)); } return q.s;
   }
-  /** A hand hits something made of `material` (the map's materialAt()). speed = hand speed in m/s. */
-  const hit = (material, speed = 2, distance = 0) =>
-    once(materialSound(material), L.hit * Math.min(1, 0.35 + speed / 5), distance, 0.95 + Math.random() * 0.1);
+  /** One of the recordings of a sound, never the same one twice in a row. */
+  const last = new Map(), take = (name) => { const n = TAKES[name]; if (!n) return name; let i = 1 + Math.floor(Math.random() * n); if (i === last.get(name)) i = 1 + (i % n); last.set(name, i); return name + i; };
+  /** A hand or foot hits something made of `material` (the map's materialAt()). speed in m/s. The recordings stay as they are: no filter. */
+  const hit = (material, speed = 2, distance = 0, pan = 0, rate = 1) => { const [family, pitch] = tapOf(material), k = Math.min(1, speed / 6); return once(take('tap_' + family + '_'), L.hit * (0.22 + 0.78 * k), distance, pitch * rate, pan); };
+  /** Landing (audioLanding.js decides when): the tiny tap on the touch, the soft air before it. */
+  const landTap = (k = 1) => once(take('land-tap'), L.landTap * k);
+  let air = null;
+  async function landAir(k = 1, skip = 0) { const me = (air = {}), t = ctx.currentTime, name = take('land-air'), b = await load(name), from = skip + ctx.currentTime - t; if (!b || air !== me || from >= b.duration) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.setValueAtTime(0.0001, ctx.currentTime); g.gain.linearRampToValueAtTime(L.landAir * k, ctx.currentTime + 0.06); s.connect(g); g.connect(to(name)); s.start(ctx.currentTime, from); me.g = g; }
+  function stopAir() { if (air && air.g) { air.g.gain.cancelScheduledValues(ctx.currentTime); air.g.gain.setTargetAtTime(0, ctx.currentTime, 0.08); } air = null; }
+  /** Water: a hand = the water touch, your whole body = the splash. */
+  const splash = (speed = 2, big = false, distance = 0, pan = 0) => (big ? once('splash', L.water * Math.min(1, 0.3 + speed / 16), distance, 1, pan) : hit('water', speed, distance, pan));
   /** A monkey speaks. npc = { id, name (its type) }, kind = 'hi' | 'bump'. false = stayed quiet. */
   function monkey(npc, kind = 'hi', distance = 0) {
     const now = ctx.currentTime, key = `${npc.id}:${kind}`;
@@ -56,23 +67,44 @@ export function createCitySounds(ctx, out, L = CITY_LEVELS) {
     if (now < (said.get(key) || 0)) return false;
     said.set(key, now + (kind === 'bump' ? L.bumpGap : L.hiGap));
     talking++;
-    once(monkeyVoice(npc.name, kind), L.voice, distance).then((s) => {
-      if (s) s.onended = () => { talking--; }; else talking--;
+    const name = monkeyVoice(npc.name, kind); load(name).then((b) => {
+      if (!b) { talking--; return; }
+      // voice -> muffle -> loudness -> side -> out, and a soft echo that is heard more from further away
+      const s = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner(), send = ctx.createGain(), wait = ctx.createDelay(0.5), back = ctx.createGain(), end = to(name);
+      s.buffer = b; lp.type = 'lowpass'; wait.delayTime.value = 0.16; back.gain.value = 0.32;
+      s.connect(lp); lp.connect(g); g.connect(p); p.connect(end); p.connect(send); send.connect(wait); wait.connect(back); back.connect(wait); wait.connect(end);
+      const v = { npc, s, lp, g, p, send, env: envelope(b), start: ctx.currentTime, d: distance }; voices.push(v); place(v, distance, 0, true); npc.mouth = 0; s.start();
+      s.onended = () => { talking--; voices.splice(voices.indexOf(v), 1); delete npc.mouth; setTimeout(() => { for (const q of [p, send, wait, back]) q.disconnect(); }, 1500); };
     });
     return true;
   }
+  /** Loudness of a voice file, 30 steps a second, 0..1: the mouth follows it. */
+  function envelope(b) {
+    if (b.env) return b.env; const a = b.getChannelData(0), n = Math.floor(b.sampleRate / 30), e = []; let top = 1e-6;
+    for (let i = 0; i < a.length; i += n) { let q = 0; for (let k = i; k < Math.min(a.length, i + n); k += 4) q += a[k] * a[k]; const r = Math.sqrt(q * 4 / n); e.push(r); top = Math.max(top, r); }
+    return (b.env = e.map((r) => Math.min(1, Math.max(0, r / top * 1.7 - 0.12))));
+  }
+  function place(v, d, pan, now) {
+    const t = ctx.currentTime, set = (q, x) => (now ? q.setValueAtTime(x, t) : q.setTargetAtTime(x, t, 0.08)), k = nearness(d, L.near, L.far);
+    set(v.g.gain, L.voice * k); set(v.lp.frequency, 1200 + 16000 * k); set(v.p.pan, Math.max(-0.8, Math.min(0.8, pan))); set(v.send.gain, 0.10 + 0.35 * (1 - k)); v.d = d;
+  }
+  /** Every picture: voices follow their monkey. where(npc) = { d: metres, pan: -1..1 }. Also opens and closes the mouth (npc.mouth 0..1). */
+  function follow(where) {
+    for (const v of voices) { const w = where(v.npc); place(v, w.d, w.pan); const i = Math.floor((ctx.currentTime - v.start) * 30), a = v.env[i] || 0; v.npc.mouth += (a - v.npc.mouth) * (a > v.npc.mouth ? 0.6 : 0.35); }
+  }
   /** A sound that keeps going (car, fountain...). Call every frame or so with its distance; id = that one object. */
-  function loop(id, name, distance, volume, far) {
+  function loop(id, name, distance, volume, far, rate = 1) {
     const engine = VEHICLES.includes(name);
-    const v = (volume ?? (engine ? L.vehicle : L.place)) * nearness(distance, L.near, far ?? (engine ? L.vehicleFar : L.far));
+    const v = (name === 'bus' ? 0.4 : 1) * (volume ?? (engine ? L.vehicle : L.place)) * nearness(distance, L.near, far ?? (engine ? L.vehicleFar : L.far));
     let l = loops.get(id);
     if (!l && v > 0.001) {
       l = {}; loops.set(id, l);
-      load(name).then((b) => { if (b && loops.get(id) === l) Object.assign(l, source(b, v, 1, true)); });
+      load(name).then((b) => { if (b && loops.get(id) === l) Object.assign(l, source(name, b, 0, rate, true)), l.g.gain.setTargetAtTime(l.want, ctx.currentTime, 0.25); });      // comes up softly
     } else if (l && v <= 0.001) stopLoop(id);
-    else if (l && l.g) l.g.gain.setTargetAtTime(v, ctx.currentTime, 0.1);
+    else if (l && l.g) { l.g.gain.setTargetAtTime(v, ctx.currentTime, 0.12); if (l.s.playbackRate.setTargetAtTime) l.s.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.3); }
+    if (l) l.want = v;
   }
-  function stopLoop(id) { const l = loops.get(id); if (l) { loops.delete(id); l.s?.stop(); } }
+  function stopLoop(id) { const l = loops.get(id); if (!l) return; loops.delete(id); if (!l.s) return; l.g.gain.setTargetAtTime(0, ctx.currentTime, 0.06); l.s.stop(ctx.currentTime + 0.35); }
 
-  return { once, hit, monkey, loop, stopLoop };
+  return { once, hit, landTap, landAir, stopAir, splash, monkey, follow, loop, stopLoop, voices };
 }

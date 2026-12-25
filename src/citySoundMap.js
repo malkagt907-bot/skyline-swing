@@ -35,6 +35,19 @@ export const MATERIAL_SOUND = {
 };
 export const materialSound = (name) => MATERIAL_SOUND[name] || 'brick';
 
+/** Hands and feet: three recordings per family (tap_<family>_1..3.mp3, the set the user approved on 2026-12-25, all equally loud). material → [family, pitch]. */
+export const TAPS = {
+  grass: ['grass', 1], leaves: ['leaves', 1], dirt: ['dirt', 1], sand: ['sand', 1],
+  stone: ['stone', 1], rock: ['stone', 0.92], brick: ['stone', 1.04], concrete: ['stone', 0.96], sidewalk: ['stone', 1], paving: ['stone', 1.05], asphalt: ['stone', 0.9], plaster: ['stone', 1.08], roof: ['dirt', 1.06], rooftile: ['stone', 1.1],
+  wood: ['wood', 1], crate: ['wood', 1.06], bark: ['wood', 0.92], sign: ['wood', 1.1],
+  metal: ['metal', 1], sheetmetal: ['metal', 0.95], car: ['metal', 0.9], glass: ['glass', 1],
+  cloth: ['cloth', 1], carpet: ['cloth', 0.95], rope: ['cloth', 1.08], trampoline: ['cloth', 0.9], rubber: ['plastic', 0.9], plastic: ['plastic', 1], water: ['water', 1],
+};
+export const tapOf = (material) => TAPS[material] || TAPS.stone;
+export const TAP_FAMILIES = [...new Set(Object.values(TAPS).map((t) => t[0]))];
+/** Files with two or three recordings (name + number): how many. */
+export const TAKES = { 'land-air': 2, 'land-tap': 2, ...Object.fromEntries(TAP_FAMILIES.map((f) => ['tap_' + f + '_', 3])) };
+
 /** Who each monkey is, by NPC type on the map (npc.name there is the type). Voice files: voice_<name>_hi / _bump. */
 export const MONKEY_NAMES = {
   dad_green: 'marco', mom_red: 'rosa', kid_cap: 'benny', girl_bow: 'lulu', grandpa: 'gus', grandma: 'mabel',

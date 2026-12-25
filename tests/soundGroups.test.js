@@ -136,3 +136,18 @@ test('every city sound file has the right group', () => {
   assert.ok(files.filter((f) => f.startsWith('voice_')).every((f) => citySoundGroup(f) === 'people'));
   for (const f of ['splash', 'tap_stone_1', 'land-air1', 'carbody', 'trampoline', 'grass']) assert.equal(citySoundGroup(f), 'touch', f);
 });
+
+test('the city sounds follow the volume of their group when they play into the game', async () => {
+  const { createCitySounds } = await import('../src/citySounds.js');
+  const audio = await game(), bus = audio.bus(), real = globalThis.fetch;
+  globalThis.fetch = async (url) => ({ ok: true, arrayBuffer: async () => String(url) });
+  try {
+    const city = createCitySounds(bus.ctx, bus.city);
+    city.hit('grass', 5); city.once('horn', 0.5); city.once('portal', 0.5); city.once('monkeyhoot', 0.5); city.loop('a', 'bus', 2); city.landTap();
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+    for (const [name, group] of [['tap_grass', 'touch'], ['horn', 'cars'], ['portal', 'city'], ['monkeyhoot', 'people'], ['city/bus', 'cars'], ['city/land-tap', 'touch']]) {
+      const s = find(name); assert.ok(loudness(s) > 0, name);
+      audio.setVolume(group, 0); assert.equal(loudness(s), 0, name); audio.setVolume(group, 1); assert.ok(loudness(s) > 0, name);
+    }
+  } finally { globalThis.fetch = real; }
+});
