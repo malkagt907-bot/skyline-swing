@@ -1191,3 +1191,11 @@ User on v76: "the last update for the movement because it's really good". Wants 
 - Pulled webs still come off the hand and fade fast, as before (v68).
 - Values to try: markSize (how big), hangTime (how long webs hang), trembleWide (0 = no shiver).
 - Tests tests/v77.test.js. Tested on the computer only.
+
+## v78 (2026-12-26) — a tiny flat aim
+
+User on v77: the crosshairs are too big; no 3D look, just a tiny aim. Tag checkpoint-before-v78.
+
+- aimMark: a white dot with three short ticks in the hand's color, always facing you, 0.012 of the distance (v77 0.03). It no longer lies on the wall, no thread to the edge, no jump.
+- Kept: it sits on the real landing spot, and a small bar shows the edge the web will catch.
+- Value to try: markSize. Tested on the computer only.

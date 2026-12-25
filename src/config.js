@@ -181,8 +181,8 @@ export const CONFIG = {
     // SpunFrom, SpunFor: degrees round a web beside you from which (and over how many) it is a real circle (wider and gentler than a cut); CutMore: degrees you look further round than you fly = it keeps taking you round
     circleFlow: { circleRound: 0.6, circleRoundSmooth: 0.12, circleTop: 1, circleTopFrom: 0.3, circleFast: 20, circlePress: 46, circleTurn: 33, circleRoundTo: 9, circleRoundLeast: 8, circleSpunFrom: 85, circleSpunFor: 50, circleCutMore: 12 },
     windCalm: { windCount: 34, windFrom: 10, windFull: 28, windPull: 0.12, windNear: 2.4, windLength: 5, windWidth: 0.021, windBright: 0.4, windLoud: 0.26 },   // v74 (user: "the wind effect is really too much"): fewer, thinner, fainter, only at real speed; windLoud = the sound (was 0.5)
-    // v77 (user: "not a green dot … know better where it's gonna land"): color per hand; how big (share of the distance; m at least); how far it turns toward you (0 = flat on the wall, 1 = always facing you); the lit edge is this many × as long; s of the little jump when it catches an edge
-    aimMark: { markLeft: 0xd9ff2e, markRight: 0xff4fe0, markSize: 0.03, markLeast: 0.03, markFace: 0.6, markEdge: 2.4, markPop: 0.18 },
+    // v77 (user: "not a green dot … know better where it's gonna land"): color per hand; how big (half its width, as a share of the distance; v78: a tiny flat aim, was 0.03); the lit edge is this many × as long
+    aimMark: { markLeft: 0xd9ff2e, markRight: 0xff4fe0, markSize: 0.012, markEdge: 2 },
     // v77 (user: "more Spider-Man vibe"): webs you let go stay on the buildings: how many, s, s of fading, m long at most, rad/s they swing; tremble: how far a web shivers when it goes tight (share of its length), rad/s, s
     webHang: { hangCount: 6, hangTime: 6, hangFade: 1.5, hangLong: 14, hangSwing: 1.9, trembleWide: 0.006, trembleSpeed: 55, trembleTime: 0.35 },
     webSwish: { swishSpeed: 260, swishFlyMax: 0.16, swishTime: 0.45, swishSize: 0.45, swishTurns: 2, swishSpin: 22 },   // m/s, s: it flies out this fast; s until it is straight; m wide; turns per 20 m; rad/s
