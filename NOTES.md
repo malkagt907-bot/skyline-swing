@@ -1162,3 +1162,19 @@ User on v74: "getting really good"; wants more of the version 63 swinging ("feel
 - pullKeen: a haul to the side turns you 75° (was 44°), diagonal 34° (14°); down 18 m/s (was 16.5). Press 10–12 g for those only (was 6–9). A haul straight back is as gentle as in v74.
 - Random play: hanging still 71 of 3471 webs (v74 60 of 3662).
 - v74 values tests/pre75.mjs. Eight older checks use them now. Tested on the computer only.
+
+## v76 (2026-12-25) — rounder, smoother circles, speed that stays from web to web
+
+User on v75: movement "really close to the end"; wants more of the circle motion, the momentum build right, the 360 swing smoother and better. Tag checkpoint-before-v76.
+
+- Root cause of the rough circle: high up the web kept hauling inward, so the circle fell in on itself (19 m to 4 m from the web, no pull at all for about 0.6 s) and then caught you again.
+- Root cause of the lost speed: the web took hold only after you were past the nearest point, right at its force limit. It stretched and braked you, so every web ended slower than the one before (18.6 down to 12.5 m/s over 7 webs).
+- circleFlow (circleWeb.js, new switch): the web takes over the bend a little before the nearest point with just the force the circle needs (need, lead). High up it pulls no more than that. It still pulls only along itself.
+- Speed over 7 webs from standing: 18.7 20.4 20.1 20 20 20 20 (v75 18.6 18.5 16.3 15.3 14.2 13.3 12.5). Above circleFast (20 m/s) going round adds no more speed; without that limit you reached 35 m/s and hit the street.
+- Ordinary circles in open air: 27 of 27 full (22), nearest 7.9 m (3.2), biggest change of pull in 0.1 s 2.1 g (2.8), slowest point 15 m/s (10). Holding force up to 4.7 g (was 3.9).
+- 360 to the side: once 85 to 135 degrees round, a cut web becomes a circle web (wider and gentler: 6 to 11 m, 5 g; it wound in to 4.3 m at 6.3 g). Look about 15 degrees or more further into the circle than you fly and it takes you right round, also from a web behind you (150 degrees to the side: 193 to 393 degrees round).
+- Unchanged: cuts (250 of 267, city 55 82 84 86 85 of 96), pulls, the middle of the street (1.3 m). Random play: hanging still 21 of 2305 webs (v75 49 of 2293).
+- Price: person-like flying 20.1 m/s (21.0) and about 4 m higher, because swings rise more.
+- Pitfalls: the extra softness (0.12 s) and the larger smallest circle must not reach cuts (slow cuts 82 to 68 of 96). Limiting the pull straight after the nearest point breaks chains of webs.
+- Most useful values to try: circlePress (how firm), circleRoundSmooth (how soft), circleFast (how much speed).
+- Probe tests/v76cases.mjs, v75 values tests/pre76.mjs. Two older checks use them now. Tested on the computer only.

@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+import { CONFIG as AT75 } from './pre76.mjs';   // v76 keeps your speed from web to web, v63 lost it
 import { CONFIG as V74 } from './pre75.mjs';
 import { CONFIG as V63 } from './pre64.mjs';
 import { chain } from './v64cases.mjs';
@@ -14,7 +15,7 @@ import { haulTest, WEBS, HANDS } from './v65cases.mjs';
 import { fallHunt } from './v70cases.mjs';
 const J = JSON.stringify, turned = (r) => Math.atan2(Math.abs(r.right), r.ahead) * 180 / Math.PI;
 test('v75 swing63: a straight swing is v63\'s, web after web (within 1 m/s: the middle of the street is kept)', () => {
-  for (const o of [{ sp: 0, y: 30 }, { sp: 12 }]) { const a = chain(CONFIG, o).fwd, b = chain(V63, o).fwd; assert.ok(a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1), J({ a, b })); }
+  for (const o of [{ sp: 0, y: 30 }, { sp: 12 }]) { const a = chain(AT75, o).fwd, b = chain(V63, o).fwd; assert.ok(a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1), J({ a, b })); }
 });
 test('v75 swing63: today\'s cuts, circles and clean flying stay', () => {
   const s = streetCuts(CONFIG), t = streetCuts(V74); assert.ok(s.ok >= t.ok - 3 && s.back <= t.back + 3 && s.wall <= 1, J({ s, t }));

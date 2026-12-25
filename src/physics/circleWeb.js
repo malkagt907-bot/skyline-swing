@@ -116,7 +116,7 @@ export function attachCircle(web, point, cfg, vel = null, grid = null, normal = 
   const a = web.visualAnchor, turn = cfg.turnPull && !web.corner && !web.floor ? sideStreet(a, normal, point, { x: web.lookX, z: web.lookZ }, grid, cfg, vel) : null;
   web.turn = !!turn; if (turn) { web.lineX = turn.x; web.lineZ = turn.z; web.cut = 0; web.fwdX = turn.fx; web.fwdZ = turn.fz; web.turnMid = turn.mid; web.turnE1 = turn.e1; web.turnE2 = turn.e2; web.turnWall = turn.wall ? point.x * turn.x + point.z * turn.z + turn.wall : -1e9; }
   if (web.corner && cfg.turnPull && (vel ? Math.hypot(vel.x, vel.z) : 0) < cfg.trueLineSpeed) { web.lineX = web.fwdX; web.lineZ = web.fwdZ; }   // v73: also from standing still the way on is along the wall
-  web.pullT = 0; web.look = 0; web.gotY = null; web.got = 0; web.best = 0; web.payT = 0;
+  web.pullT = 0; web.look = 0; web.gotY = null; web.got = 0; web.best = 0; web.payT = 0; web.spun = 0; web.dir = null;
   const x = point.x - a.x, z = point.z - a.z, al = x * web.lineX + z * web.lineZ;
   web.offX = x - web.lineX * al; web.offZ = z - web.lineZ * al;      // how far beside your line the real spot is
   web.open = !(vel && Math.hypot(vel.x, vel.z) > cfg.trueLineSpeed) || sideOpen(web, point, vel, grid, cfg);
@@ -195,30 +195,40 @@ export function applyCircle(web, rig, point, cfg, dt, share = 1) {
   const fast = cfg.circleCutSpeed ? cfg.circleSpeed + (cfg.circleCutSpeed - cfg.circleSpeed) * side : cfg.circleSpeed, full = cfg.circleCutSpeed ? cfg.circleFull + (cfg.circleCutFull - cfg.circleFull) * side : cfg.circleFull;   // v72: a cut keeps its own: faster into the bend = past the corner
   // 1. It pulls you in, less and less as you get fast or near, and never hauls you up like a lift.
   const bear = n.y > 0 ? cfg.circleBear * smooth(-v.y / cfg.circleBearAt) * (vIn > 0 ? left + (1 - left) * (cfg.circleBearLeft + (1 - cfg.circleBearLeft) * (1 - smooth((point.y - web.lowY - cfg.circleBearLow / 2) / (cfg.circleBearLow / 2)))) : 1) : 0, slow = bear + (1 - bear) * left * smooth((fast - sp) / (fast - full)), up = n.y > 0 ? 1 - n.y * smooth((v.y - cfg.circleUp + 3) / 3) : web.floor ? cfg.trueFloorDown : 1 + n.y;
+  // v76: gone well past a corner you are flying a real circle round this web: from here on it keeps to a comfortable size and press (it wound you in to 6 m at 6 g).
+  if (cfg.circleRound && side > 0) { const h = Math.atan2(v.x, -v.z); if (web.dir !== null) { const q = h - web.dir; web.spun += Math.atan2(Math.sin(q), Math.cos(q)) * 57.3; } web.dir = h; }
+  const wide = cfg.circleRound ? side * (1 - smooth((Math.abs(web.spun) - cfg.circleSpunFrom) / cfg.circleSpunFor)) : side;
   // v63: in a cut the pull only has to fade with your speed as far as it points AHEAD (it would add speed). A web beside you turns you, at any speed.
   // (and only that part gets the stronger circleCutPull: a web still ahead would speed you up so much that you cannot make the bend)
-  const beside = cfg.circleCutFast * side * smooth(1 - cfg.circleCutAhead * Math.abs(vIn) / (sp + 0.1)), quick = slow + (1 - slow) * beside, stiff = cfg.circleStiff + (cfg.circleCutStiff - cfg.circleStiff) * side;
+  const beside = cfg.circleCutFast * wide * smooth(1 - cfg.circleCutAhead * Math.abs(vIn) / (sp + 0.1)), quick = slow + (1 - slow) * beside, stiff = cfg.circleStiff + (cfg.circleCutStiff - cfg.circleStiff) * side;
   const near = cfg.circleNear + (cfg.circleCutNear - cfg.circleNear) * side;
   let T = (cfg.circlePull + (cfg.circleCutPull - cfg.circlePull) * (cfg.circleCutFast ? beside : side)) * share * quick * up * smooth((d - near) / near);
   // 2. The rope: tight at the distance you got to, and it winds in slowly while it carries you.
   //    Flying close past the spot it does not follow you all the way in: a circle too small for your speed would whip you round.
-  const least = Math.max(cfg.circleShortest, Math.min(cfg.circleWide, sp * sp / (cfg.circleTurn + (cfg.circleCutTurn - cfg.circleTurn) * side)));
+  const least = Math.max(cfg.circleRound && !web.turn ? cfg.circleRoundLeast + (cfg.circleShortest - cfg.circleRoundLeast) * wide : cfg.circleShortest, Math.min(cfg.circleWide, sp * sp / (cfg.circleTurn + (cfg.circleCutTurn - cfg.circleTurn) * wide)));
   web.length = Math.max(Math.min(web.length, d), Math.min(web.length, least));
   // v63: a cut web still ahead must not drag you right up to its spot: passing too close you cannot bend round it, it only stops you.
   if (side > 0 && vIn > 0) { const miss = d * Math.sqrt(Math.max(0, 1 - (vIn / (sp + 1e-6)) ** 2)); T *= 1 - side * (1 - smooth((miss - cfg.circleCutPass * least) / (0.5 * least))); }
   // v73 cutTurn: until you fly down the new street it pulls as hard as a cut (at any speed: it turns you), then it is an ordinary swing.
   if (web.turn && n.y > -0.2) T = Math.max(T, cfg.turnPull * share * up * smooth((0.96 - (v.x * web.lineX + v.z * web.lineZ) / (Math.hypot(v.x, v.z) + 0.5)) / 0.5) * smooth(d / 6 - 0.3));
+  // v76 circleFlow (user: "more of the circle motion … momentum build … 360 smoother"). Before: the web took hold only after you were past the nearest point,
+  // at its limit, so every swing ended with a brake, and high in a circle it kept hauling you in until you fell through the middle (19 m to 4 m, no pull for 0.6 s).
+  // Now: it takes over the bend a little before the nearest point (lead, below) with just what your circle needs, and high up it pulls no more than that.
+  const need = Math.max(0, (sp * sp - vIn * vIn) / d - cfg.gravity * n.y);   // what it takes to go round at this distance
+  const calm = cfg.circleRound ? 1 - smooth((sp - cfg.circleFast) / 4) : 1;   // (already this fast: going round adds no more speed)
+  const flow = cfg.circleRound && !web.floor && !web.turn ? 1 - wide : 0;   // (cuts stay as they were)
+  if (flow > 0 && T > need) T += (need - T) * flow * smooth((cfg.circleTopFrom - n.y) / 0.4) * cfg.circleTop;
   const stretch = d - web.length;
   if (stretch >= 0) {
     if (!web.floor && n.y > 0 && web.length > Math.max(cfg.circleReelTo, least)) web.length -= cfg.circleReel * share * slow * smooth(web.pullT / 20) * dt;
     // v62: on the way up it winds in faster, like a climber pulling the rope in: a smaller circle, so you get over the top with less speed.
-    if (!web.floor && (v.y > 0 || side > 0) && web.length > Math.max(cfg.circleWindTo, least)) web.length -= cfg.circleWind * share * Math.max(smooth(v.y / 6) * earned, cfg.circleWindCut * side) * smooth(web.pullT / 10) * dt;
-    const hold = stiff * stretch - cfg.circleDamp * vIn;
+    if (!web.floor && (v.y > 0 || side > 0) && web.length > Math.max(cfg.circleRound && !web.turn ? cfg.circleRoundTo + (cfg.circleWindTo - cfg.circleRoundTo) * wide : cfg.circleWindTo, least)) web.length -= cfg.circleWind * (1 - (1 - calm) * (1 - side)) * share * Math.max(smooth(v.y / 6) * earned, cfg.circleWindCut * side) * smooth(web.pullT / 10) * dt;
+    const lead = flow ? flow * smooth(1 - vIn / ((cfg.circleRound * calm + 0.1 * (1 - calm)) * sp + 0.1)) : 0, hold = stiff * stretch - cfg.circleDamp * (vIn > 0 ? vIn * (1 - lead) : vIn) + need * lead;
     if (hold > T) T = hold;
     // v69 turnBack: you look at the web you fly away from = you want back: it holds you harder (still only along itself).
     const lh = Math.hypot(web.lookX, web.lookZ), nh = Math.hypot(n.x, n.z), back = cfg.circleCatchBack && vIn < 0 && lh > 0.3 && nh > 0.1 ? cfg.circleCatchBack * smooth(((web.lookX * n.x + web.lookZ * n.z) / lh / nh - 0.5) / 0.4) : 0;
     // It holds a circle firmly, but flying straight away from it it gives: it slows you softly instead of yanking you back.
-    const press = Math.min(cfg.circlePress + (cfg.circleCutPress - cfg.circlePress) * side, Math.max(0, (sp * sp - vIn * vIn) / d - cfg.gravity * n.y) + cfg.circleCatch + back);
+    const press = Math.min(cfg.circlePress + (cfg.circleCutPress - cfg.circlePress) * wide, Math.max(0, (sp * sp - vIn * vIn) / d - cfg.gravity * n.y) + cfg.circleCatch + back);
     if (T > press) { T = press; web.length = Math.max(web.length, d - T / stiff); }   // (it gives for good: no slingshot back)
   }
   // v64 (user on v63: "less taking you back"): you are round the corner: the web pays out and lets you fly down the side street, also when
@@ -252,7 +262,8 @@ export function applyCircle(web, rig, point, cfg, dt, share = 1) {
     const pay = smooth((0.6 - to) / 0.6) * smooth(web.payT / (0.4 * cfg.aimPullPay)); if (pay > 0) { T *= 1 - pay; web.length = Math.max(web.length, web.length + (d - web.length) * pay); }
   }
   // The pull swells and fades: nothing hits at once.
-  web.pullT += (T * s - web.pullT) * Math.min(1, dt / (web.urgent ? cfg.circleSmooth / 2 : cfg.circleSmooth + (cfg.circleCutSmooth - cfg.circleSmooth) * side));
+  const soft = web.turn || !cfg.circleRound ? cfg.circleSmooth : cfg.circleRoundSmooth;
+  web.pullT += (T * s - web.pullT) * Math.min(1, dt / (web.urgent ? soft / 2 : soft * (1 - wide) + cfg.circleCutSmooth * wide));
   web.tension = web.pullT;
   v.x += n.x * web.pullT * dt; v.y += n.y * web.pullT * dt; v.z += n.z * web.pullT * dt;
   // v74 cutSharp: a cut TURNS your speed. The web sped you up to 1.6 × on the way into the bend, so you flew wide. What it adds over cutKeep × the speed you came with (cutLeast m/s at least) it takes for itself: only the speed, never the direction.

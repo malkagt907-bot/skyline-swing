@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
 import { CONFIG as V61 } from './pre62.mjs';   // v62 made the swing slower on purpose (tests/v62.test.js)
+import { CONFIG as V75 } from './pre76.mjs';   // v76 carries you round more easily on purpose (a slow shot is checked in tests/v76.test.js)
 import { CONFIG as V60 } from './pre61.mjs';
 import { circle } from './v61cases.mjs';
 import { flyLike } from './v56cases.mjs';
@@ -32,11 +33,11 @@ test('v61: the web only pulls, only along itself, never pushes', () => {
 });
 test('v61 (6:56): with speed the circle goes on far past where v60 let go', () => {
   for (const o of [{ dist: 12, pitch: 40, sp: 16, vy: -4 }, { dist: 22, pitch: 40, sp: 20, vy: -8 }, { dist: 22, pitch: 60, sp: 24, vy: -6 }, { dist: 35, pitch: 35, sp: 26, vy: -10 }]) {
-    const a = circle(CONFIG, o), b = circle(V60, o), m = J({ o, a, b }); assert.ok(a.around > 260 && a.around > b.around * 1.7 && a.g < 4.5, m);
+    const a = circle(CONFIG, o), b = circle(V60, o), m = J({ o, a, b }); assert.ok(a.around > 260 && a.around > b.around * 1.7 && a.g < 4.9, m);
   }
 });
 test('v61 (5:39): too slow = no circle, the rope brings you back down', () => {
-  const p = { x: 0, y: 0, z: 0 }, w = rope({ x: 0, y: 16, z: -1 }, p), c = { ...cfg, circlePull: 0, circleCutPull: 0, circleReel: 0, circleWind: 0 }, rig = { velocity: { x: 0, y: 0, z: -12 }, position: p }; let top = -99, back = false;
+  const p = { x: 0, y: 0, z: 0 }, w = rope({ x: 0, y: 16, z: -1 }, p), c = { ...effectiveConfig(V75), circlePull: 0, circleCutPull: 0, circleReel: 0, circleWind: 0 }, rig = { velocity: { x: 0, y: 0, z: -12 }, position: p }; let top = -99, back = false;
   for (let k = 0; k < 600; k++) { applyCircle(w, rig, p, c, 1 / 120); const v = rig.velocity; v.y += cfg.gravity / 120; p.x += v.x / 120; p.y += v.y / 120; p.z += v.z / 120; top = Math.max(top, p.y); if (v.z > 3) back = true; }
   assert.ok(top < 12 && back, J({ top, back }));
 });
