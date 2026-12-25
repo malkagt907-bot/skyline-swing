@@ -1,8 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { windMix, WIND } from '../src/windReal.js';
+import { existsSync } from 'node:fs';
+import { windMix as mix } from '../src/windReal.js';
+import { CONFIG } from '../src/config.js';
+
+const WIND = CONFIG.audio.wind, windMix = (s) => mix(s, WIND);
 
 test('real wind: silent when slow, grows smoothly, full at top speed', () => {
+  for (const n of ['soft', 'rush']) assert.ok(existsSync(new URL(`../sounds/wind2/wind-${n}.ogg`, import.meta.url)));
   const total = (s) => { const m = windMix(s); return Math.hypot(m.soft, m.rush); };
   assert.equal(total(0), 0); assert.equal(total(WIND.from), 0);
   let last = 0;

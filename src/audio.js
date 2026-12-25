@@ -6,15 +6,13 @@
 //  city   = calm jungle-city background loop
 //  miss   = the web shot, quieter and higher
 //  rope   = a creaking rope per web that gets louder and higher with rope tension (pulls, catches)
-//  wind   = three layers (audioWind.js): ear rumble, the user's wind recording (sounds/wind.mp3, made
-//           into a steady loop by audioLoop.js) left and right, and a high air rush when very fast
+//  wind   = soft air when slow, a full rush when fast (windReal.js, sounds/wind2/)
 // Tunables: CONFIG.audio. The browser only allows sound after a click/press, so start() is called on
 // the first press and on entering VR. Everything is created once; per frame only a few gain/frequency
 // values move (no garbage).
 
 import { CONFIG } from './config.js';
-import { makeSteadyLoop } from './audioLoop.js';
-import { createWind } from './audioWind.js';
+import { createRealWind } from './windReal.js';
 import { createLanding, landingStep } from './audioLanding.js';
 
 export function createAudio() {
@@ -25,7 +23,7 @@ export function createAudio() {
   // download the files right away; they can only be decoded once sound is allowed (start)
   const load = (name) => (globalThis.fetch ? fetch(new URL(`../sounds/${name}`, import.meta.url))
     .then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) : Promise.resolve(null));
-  const shotFile = load('web-shot.mp3'), windFile = load('wind.mp3');
+  const shotFile = load('web-shot.mp3'), softFile = load('wind2/wind-soft.ogg'), rushFile = load('wind2/wind-rush.ogg');
   const FX = ['stick', 'release', 'pull', 'drop', 'tap', 'slap', 'jump', 'respawn', 'land-air1', 'land-air2', 'land-tap1', 'land-tap2'];
   const fxFiles = FX.map((n) => load(`fx/${n}.mp3`)), fx = {};
   const ropeFile = load('fx/rope.ogg'), cityFile = load('fx/city.ogg');
@@ -65,15 +63,10 @@ export function createAudio() {
   async function loadSounds() {
     const decode = async (file) => { const data = await file; return data ? ctx.decodeAudioData(data) : null; };
     try { shot = await decode(shotFile); } catch { shot = null; }
-    let loop = null;
     try {
-      const w = await decode(windFile);
-      if (w) {
-        const d = makeSteadyLoop(w.getChannelData(0), w.sampleRate, A.windLoop);
-        loop = ctx.createBuffer(1, d.length, w.sampleRate); loop.getChannelData(0).set(d);
-      }
-    } catch { loop = null; }
-    wind = createWind(ctx, master, loop || noise, noise, A.wind);   // silent until you move fast
+      const soft = await decode(softFile), rush = await decode(rushFile);
+      if (soft && rush) wind = createRealWind(ctx, master, soft, rush, A.wind);   // silent until you move
+    } catch { /* no wind */ }
     FX.forEach(async (n, i) => { try { fx[n] = await decode(fxFiles[i]); } catch { /* synth stands in */ } });
     try {
       const b = await decode(cityFile);

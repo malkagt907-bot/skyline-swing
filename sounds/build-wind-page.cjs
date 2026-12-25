@@ -1,12 +1,13 @@
 // node sounds/build-wind-page.cjs → sounds/wind-test.html (one file: the new wind next to the wind of v74)
 const fs = require('fs'), p = (f) => __dirname + '/' + f, b64 = (f) => fs.readFileSync(p(f)).toString('base64');
-const engine = fs.readFileSync(p('../src/windReal.js'), 'utf8').replace(/^export /gm, '');
+const cfg = fs.readFileSync(p('../src/config.js'), 'utf8').match(/    wind: (\{[\s\S]*?\n    \})/)[1];
+const engine = `const WIND = ${cfg};\n` + fs.readFileSync(p('../src/windReal.js'), 'utf8').replace(/^export /gm, '');
 fs.writeFileSync(p('wind-test.html'), `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wind: new and today</title>
 <style>body{background:#111;color:#eee;font:18px system-ui;margin:24px;max-width:760px}h1{font-size:28px;margin:0 0 8px}h2{font-size:20px;margin:24px 0 8px}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}button{font:inherit;padding:16px 10px;border:0;border-radius:10px;background:#eee;color:#111;cursor:pointer}
 button.on{background:#4c6}button:focus-visible{outline:3px solid #6bf;outline-offset:2px}#bar{height:14px;background:#333;border-radius:7px;overflow:hidden;margin-top:8px}#fill{height:100%;width:0;background:#4c6}#stop{margin-top:24px;width:100%;background:#444;color:#fff}</style>
 <h1>Wind</h1><div id="now">Press a button. Headphones are best.</div><div id="bar"><div id="fill"></div></div>
-<h2>New wind (real recordings)</h2><div class="row" data-w="new"></div><h2>Today's wind (in the game now)</h2><div class="row" data-w="old"></div><button id="stop">Stop</button>
+<h2>New wind</h2><div class="row" data-w="new"></div><h2>Today's wind (in the game now)</h2><div class="row" data-w="old"></div><button id="stop">Stop</button>
 <script type="module">
 ${engine}
 const FILES = { soft: '${b64('wind2/wind-soft.ogg')}', rush: '${b64('wind2/wind-rush.ogg')}' };
@@ -29,7 +30,7 @@ function oldWind(ctx, out) {
 const bytes = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer;
 async function make(kind, ctx, out) {
   if (kind === 'old') return oldWind(ctx, out);
-  return createRealWind(ctx, out, await ctx.decodeAudioData(bytes(FILES.soft)), await ctx.decodeAudioData(bytes(FILES.rush)));
+  return createRealWind(ctx, out, await ctx.decodeAudioData(bytes(FILES.soft)), await ctx.decodeAudioData(bytes(FILES.rush)), WIND);
 }
 let ctx = null, winds = null, playing = null;
 const $ = (q) => document.querySelector(q);
