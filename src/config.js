@@ -544,6 +544,7 @@ export const CONFIG = {
     on: true,
     speed: 55,               // how snappy every finger move is (bigger = faster)
     shootTime: 0.09,         // s: web-shooting pose before the hand closes on the web
+    thumbRest: 0.15,         // thumb only resting on A/B (X/Y): this share of the fold (user: a really tiny movement); pressing = all the way
     missTime: 0.25,          // s: how long the shooting pose stays when the web hits nothing
     thumbUp: [-0.65, -0.12, -0.12], restCurl: 0.2,   // rad: thumb in a "like"; how much the pointer bends when it only rests on Trigger (Grip not held)
     kick: 0.6,               // recoil of the hand when you shoot (0 = none)

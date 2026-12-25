@@ -54,7 +54,7 @@ export function setupXR(renderer, rigGroup, hands, { onGripConnected } = {}) {
         !!b[BTN_SECONDARY]?.pressed);
       // finger controls (render only): the buttons feel a finger that only rests on them
       const p1 = b[BTN_PRIMARY], p2 = b[BTN_SECONDARY];
-      h.thumb = p1?.pressed || p2?.pressed ? 1 : p1?.touched || p2?.touched ? 0.85 : 0;
+      h.thumb = p1?.pressed || p2?.pressed ? 1 : p1?.touched || p2?.touched ? CONFIG.handAnim.thumbRest : 0;
       h.indexTouch = b[BTN_TRIGGER]?.touched ? 1 : 0;
     }
   }

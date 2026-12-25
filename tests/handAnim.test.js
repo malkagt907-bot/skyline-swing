@@ -60,3 +60,9 @@ test('a web or a wall wins over the finger controls', () => {
   const a = run(createHandAnim(), { trigger: 1, web: true, grip: 1 }, 0.6); for (let f = 0; f < 4; f++) assert.ok(bend(a, f) > (f === 3 ? 1.8 : 3), 'holds the web ' + f);
   const b = run(createHandAnim(), { grip: 1, grab: true, thumb: 1, indexTouch: 1 }, 0.6); for (let k = 0; k < 12; k++) assert.ok(Math.abs(b.c[k] - wall[k]) < 0.02);
 });
+test('thumb resting on the button moves only a tiny bit, pressing it folds it (open hand and like)', () => {
+  for (const base of [{}, { grip: 1, indexTouch: 1 }]) {
+    const at = (thumb) => bend(run(createHandAnim(), { ...base, thumb }, 0.6), 3), off = at(0), rest = at(P.thumbRest), press = at(1);
+    assert.ok(rest - off > 0.08 && rest - off < 0.25 * (press - off), `${off} ${rest} ${press}`); assert.ok(press > 2);
+  }
+});
