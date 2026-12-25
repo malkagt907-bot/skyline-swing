@@ -1175,3 +1175,10 @@ looks straight down, read-only), the tap on the touch; a web that catches you le
 land-tap1/2; loudness CONFIG.audio.fx.landAir / landTap. The old sounds/fx/land.mp3 is no longer played. Rejected before: concrete
 thuds ("like a rock"), bass booms, wind boosted and compressed ("too hard"). Lesson: only turn volume up or down, never squash.
 No swimming sounds, no new splashes (user). Browser test, 20 m fall: air at 1.10 s, touch 2.06 s, tap 2.07 s. Not tried on the headset.
+
+Sound (9): new wind, WAITING for the user's ears, not in the game or the map. src/windReal.js (windMix pure + createRealWind) with two
+seamless stereo loops, sounds/wind2/wind-soft.ogg and wind-rush.ogg (ElevenLabs); the speed fades soft into rush and opens a low-pass.
+Against today's wind on main (v74, noise): 9 m/s +1.8 dB, 15 m/s -0.5, 23 m/s -3 (calmer when fast). Listen: node
+sounds/build-wind-page.cjs makes sounds/wind-test.html (new next to v74, both twice as loud as in the game). Rejected takes: one with a
+whistle at 1.4 kHz, two that swell by themselves. To add it: decode the two files, createRealWind(ctx, master, soft, rush), call it with the speed every frame
+instead of the noise wind. The older src/audioWind.js stays until the user decides.
