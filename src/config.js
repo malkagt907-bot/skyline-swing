@@ -684,7 +684,9 @@ export const CONFIG = {
     handleDrop: 0.075, handleLength: 0.3, handleEasy: 0.045, handleReach: 0.14,   // m: the handle under the board; how near a ray / your hand must be to take it
     openTime: 0.16, throwFrom: 0.9, throwOver: 0.09, throwGain: 1.15,             // s it grows; m/s: faster = a throw, slower = it stays there; s your hand is measured over
     gravity: 9.81, spin: 1.6, spinMost: 7, lie: 0.03, lieTime: 0.25, goneTime: 0.28, fallMost: 1.5,   // how it falls, rad/s per m/s; s it lies there, s it shrinks, s it falls at most
-    dropPush: 0.9, buzz: 0.25 },                                                  // m/s: Y / B again drops it with this little push; how strong a press feels
+    dropPush: 0.9, buzz: 0.25,
+    beamWide: 0.8, beamThin: 0.005, beamTall: 320, beamFar: 450, beamFade: 16, beamGone: 5,   // your mark: m wide (at least this share of the way there), m tall, m it is drawn away at most; m from it where it starts to fade / is gone
+    signUp: 0.1, signSize: 0.12 },                                                  // m/s: Y / B again drops it with this little push; how strong a press feels
   // Test mirror in front of the spawn (?mirror=off in the link hides it). Picture only, you can pass through it.
   mirror: { on: true, x: 0, z: 1.7, width: 1.3, height: 1.7, size: 1024 },
 };

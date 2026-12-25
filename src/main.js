@@ -30,6 +30,9 @@ import { createWind } from './render/wind.js';
 import { freshHead, frameSeconds } from './xrFrame.js';
 import { createMic } from './voice/mic.js';
 import { createMenuBoard } from './ui/menu.js';
+import { createMap, rangeOf } from './ui/mapCore.js';
+import { createWorldPicture } from './ui/mapPicture.js';
+import { createMarkBeam } from './ui/markBeam.js';
 import { loadSettings, saveSettings } from './ui/settings.js';
 
 // --- Renderer ---
@@ -163,9 +166,11 @@ function applySetting(id) {
   if (id === 'numbers') hud.setVisible(settings.numbers);
   else audio.setVolume(id, settings[id]);
 }
+const map = createMap(rangeOf(boxes));   // the map page: made from the buildings that are really here
 const menu = featureOn(CONFIG, 'menu') ? createMenuBoard(scene, hands, CONFIG.menu, settings, {
   click: audio.click, open: audio.open, land: audio.plank, pulse: xrInput.pulse, changed: applySetting, save: (s) => saveSettings(store, s),
-}) : null;
+}, map, () => createWorldPicture(boxes, map.range)) : null;
+const markBeam = menu ? createMarkBeam(scene, CONFIG.menu) : null, _eye = v3();
 if (menu) Object.keys(settings).forEach(applySetting);
 const drawnAt = v3(CONFIG.spawn.x, CONFIG.spawn.y, CONFIG.spawn.z), menuBusy = [false, false], _down = v3(0, -1, 0), _menuRay = {};   // drawnAt: where your body was drawn (the hands' rays start there)
 const _above = v3(), floorUnder = (p) => {   // looked for from a little above: in one picture the board may already be just under the ground
@@ -314,7 +319,8 @@ renderer.setAnimationLoop((time, frame) => {
       handWorld[i].z = rp.z + hands[i].gripPos.z;
     }
   }
-  if (menu) { drawnAt.x = rp.x; drawnAt.y = rp.y; drawnAt.z = rp.z; menu.update(frameDt, drawnAt, floorUnder); }
+  if (menu) { drawnAt.x = rp.x; drawnAt.y = rp.y; drawnAt.z = rp.z; menu.update(frameDt, drawnAt, floorUnder, sim.headLocal, sim.headFwd);
+    _eye.x = drawnAt.x + sim.headLocal.x; _eye.y = drawnAt.y + sim.headLocal.y; _eye.z = drawnAt.z + sim.headLocal.z; markBeam.update(frameDt, map.mark, _eye, world.groundY, menu.state.mode !== 'closed'); }
   handViews.update(handWorld);
   const eye = { x: rp.x + sim.headLocal.x, y: rp.y + sim.headLocal.y, z: rp.z + sim.headLocal.z };
   if (mic) handFx.voice = mic.update(frameDt);
@@ -332,4 +338,4 @@ renderer.setAnimationLoop((time, frame) => {
 });
 
 // Debug handle for the browser console (e.g. window.game.rig.position)
-window.game = { CONFIG, rig, hands, webs, world, renderer, scene, sim, marks, webViews, desktop, details, wind, camera, player, mic, menu, settings };
+window.game = { CONFIG, rig, hands, webs, world, renderer, scene, sim, marks, webViews, desktop, details, wind, camera, player, mic, menu, settings, map, markBeam };
