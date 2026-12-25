@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+import { CONFIG as AT74 } from './pre75.mjs';   // v75 changed these on purpose (v63's whole swing, sharper pulls to the side / down): its own limits are in v75.test.js
 import { CONFIG as V73 } from './pre74.mjs';
 import { cityCuts, startCity } from './v73cases.mjs';
 import { streetCuts, lookCircles } from './v63cases.mjs';
@@ -31,12 +32,12 @@ test('v74: slow cuts work more often, fast ones as often', () => {
   const a = cityCuts(CONFIG, { looks: [1] }), b = cityCuts(V73, { looks: [1] }); assert.ok(a[2].ok > b[2].ok && a[5].ok > b[5].ok + 8 && [8, 12, 17].every((k) => a[k].ok >= b[k].ok - 2), J({ a, b }));
 });
 test('v74 swingClear: the first web takes you along, not yet at full speed; straight swings stay clean', () => {
-  const f = chain(CONFIG, { sp: 0, y: 30 }).fwd; assert.ok(f[0] > 12.5 && f[0] < 15 && f[1] > f[0] + 2, J(f));
-  const p = flyLike(CONFIG, 40, { hold: [0.8, 1.6], gap: [0.1, 0.6] }), m = middles(CONFIG), l = lookCircles(CONFIG, 1);
+  const f = chain(AT74, { sp: 0, y: 30 }).fwd; assert.ok(f[0] > 12.5 && f[0] < 15 && f[1] > f[0] + 2, J(f));
+  const p = flyLike(AT74, 40, { hold: [0.8, 1.6], gap: [0.1, 0.6] }), m = middles(AT74), l = lookCircles(AT74, 1);
   assert.ok(p.fwd > 19 && p.hits <= 2 && p.street <= 4 && p.pulls === 0, J(p)); assert.ok(m.last < 1.2 && m.wall === 0, J(m)); assert.ok(l.round > 140 && l.hard <= 12, J(l));
 });
 test('v74 pullLight: about half as strong, starts as soon, never throws you down', () => {
-  const a = lags(CONFIG), b = lags(V73); for (const k in a) assert.ok(a[k].g < b[k].g - 1.5 && a[k].start <= b[k].start + 1 && a[k].t90 < b[k].t90 + 80, `${k} ${J([a[k], b[k]])}`);
-  const one = pull67(CONFIG, { hands: [1] }), two = pull67(CONFIG), was = pull67(V73); assert.ok(one.top > 3 && two.top > 3.5 && two.top < was.top * 0.6 && two.g < 7, J({ one, two, was }));
-  assert.equal(fallHunt(CONFIG, 200).down, 0);
+  const a = lags(AT74), b = lags(V73); for (const k in a) assert.ok(a[k].g < b[k].g - 1.5 && a[k].start <= b[k].start + 1 && a[k].t90 < b[k].t90 + 80, `${k} ${J([a[k], b[k]])}`);
+  const one = pull67(AT74, { hands: [1] }), two = pull67(AT74), was = pull67(V73); assert.ok(one.top > 3 && two.top > 3.5 && two.top < was.top * 0.6 && two.g < 7, J({ one, two, was }));
+  assert.equal(fallHunt(AT74, 200).down, 0);
 });

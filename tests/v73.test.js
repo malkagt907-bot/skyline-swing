@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+import { CONFIG as AT74 } from './pre75.mjs';   // v75 changed these on purpose (v63's whole swing, sharper pulls to the side / down): its own limits are in v75.test.js
 import { CONFIG as AT73 } from './pre74.mjs';   // v74 changed these on purpose (weaker pull, sharper cuts, quicker first web): its own limits are in v74.test.js
 import { CONFIG as V72 } from './pre73.mjs';
 import { cityBoxes } from '../src/world/testCity.js';
@@ -19,7 +20,7 @@ test('v73 cutTurn: eyes on the side street = you fly into it, at every speed', (
   assert.ok(x >= y + 70 && f < g * 0.6, J({ x, y, f, g }));
 });
 test('v73 cutTurn: who flies straight on still does, in the middle of the street', () => {
-  const p = flyLike(CONFIG, 40, { hold: [0.8, 1.6], gap: [0.1, 0.6] }), m = middles(CONFIG), s = streetCuts(CONFIG);
+  const p = flyLike(AT74, 40, { hold: [0.8, 1.6], gap: [0.1, 0.6] }), m = middles(AT74), s = streetCuts(AT74);
   assert.ok(p.fwd > 19 && p.hits <= 3 && p.street <= 3 && p.pulls === 0, J(p)); assert.ok(m.last < 1 && m.wall === 0, J(m)); assert.ok(s.ok >= 240 && s.wall <= 1, J(s));
 });
 test('v73 quickStart: the first two webs take you along sooner, but not at full speed', () => {

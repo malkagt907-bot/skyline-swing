@@ -27,12 +27,15 @@ export function haulWant(cfg, v, hand, peak, web, look, two, floor, out, came = 
   let x = hx * h + web.x * cfg.aimPullWeb + look.x * cfg.aimPullLook, y = hy * h + wy * cfg.aimPullWeb + ly * cfg.aimPullLook, z = hz * h + web.z * cfg.aimPullWeb + look.z * cfg.aimPullLook;
   if (hy > -0.3) y += cfg.aimPullLift * smooth((hy + 0.3) / 0.3);                       // a little up, unless you haul yourself down
   const n = Math.hypot(x, y, z) || 1; x /= n; y /= n; z /= n;
-  const dv = Math.min(cfg.aimPullMax, cfg.aimPullMin + Math.max(0, peak - cfg.aimPullYank) * cfg.aimPullPerYank) * (two ? cfg.aimPullTwo : 1);
+  // v75 pullKeen: hauled clearly across your way (left / right) or clearly up / down: a sharper push, and to the side you really turn. Straight back stays gentle.
+  const sp0 = Math.hypot(v.x, v.z), kx = sp0 > 3 ? v.x / sp0 : look.x, kz = sp0 > 3 ? v.z / sp0 : look.z, side = cfg.aimPullKeen ? smooth((Math.abs(x * kz - z * kx) - 0.4) / 0.35) : 0, plumb = cfg.aimPullKeen ? smooth((Math.abs(y) - 0.65) / 0.25) : 0;
+  out.keen = Math.max(side, plumb);
+  const dv = (1 + (cfg.aimPullKeen || 0) * side + (cfg.aimPullKeenDown || 0) * (y < 0 ? plumb : 0)) * Math.min(cfg.aimPullMax, cfg.aimPullMin + Math.max(0, peak - cfg.aimPullYank) * cfg.aimPullPerYank) * (two ? cfg.aimPullTwo : 1);
   let dx = x * dv, dy = y * dv, dz = z * dv;
   // hauling well to the side or back: part of the speed that does not go there is taken off (you turn, you do not drift)
   const hs = Math.hypot(v.x, v.z), hd = Math.hypot(x, z);
   if (hs > 3 && hd > 0.2) {
-    const ux = x / hd, uz = z / hd, a = v.x * ux + v.z * uz, k = cfg.aimPullTurn * hd * smooth((0.75 - a / hs) / 0.75);
+    const ux = x / hd, uz = z / hd, a = v.x * ux + v.z * uz, k = (cfg.aimPullTurn + ((cfg.aimPullKeenTurn || cfg.aimPullTurn) - cfg.aimPullTurn) * side) * hd * smooth((0.75 + 0.2 * side - a / hs) / (0.75 - 0.25 * side));
     dx -= (v.x - ux * a) * k; dz -= (v.z - uz * a) * k;
     // v67: hauled against the way you fly: that speed is stopped too, so that you really go back (v66 only slowed you down)
     if (a < 0 && cfg.aimPullBrake) { const b = -a * cfg.aimPullBrake * hd; dx += ux * b; dz += uz * b; }
@@ -75,7 +78,7 @@ export function haulShare(cfg, way, peak) {
 export function haulStep(p, v, cfg, dt) {
   // v68 pullSharp: the push is there at once (aimPullHit g within aimPullEase s) and over in about 0.1 s, like the video (half of it came after 0.3 s: lazy)
   if (cfg.aimPullHit) {
-    const w = p.want, x = (w.x - p.given.x) / cfg.aimPullTail, y = (w.y - p.given.y) / cfg.aimPullTail, z = (w.z - p.given.z) / cfg.aimPullTail, l = Math.hypot(x, y, z), hit = (cfg.aimPullHit + ((cfg.aimPullBackHit || cfg.aimPullHit) - cfg.aimPullHit) * (w.back || 0)) * (cfg.aimPullBig ? Math.max(1, Math.min(cfg.aimPullBigMost, Math.hypot(w.x, w.y, w.z) / cfg.aimPullBig)) : 1), m = Math.min(1, hit * 9.81 / (l || 1)), e = Math.min(1, dt / cfg.aimPullEase);
+    const w = p.want, x = (w.x - p.given.x) / cfg.aimPullTail, y = (w.y - p.given.y) / cfg.aimPullTail, z = (w.z - p.given.z) / cfg.aimPullTail, l = Math.hypot(x, y, z), hit = Math.max(cfg.aimPullHit + ((cfg.aimPullBackHit || cfg.aimPullHit) - cfg.aimPullHit) * (w.back || 0), cfg.aimPullKeen ? cfg.aimPullHit + (cfg.aimPullKeenHit - cfg.aimPullHit) * (w.keen || 0) : 0) * (cfg.aimPullBig ? Math.max(1, Math.min(cfg.aimPullBigMost, Math.hypot(w.x, w.y, w.z) / cfg.aimPullBig)) : 1), m = Math.min(1, hit * 9.81 / (l || 1)), e = Math.min(1, dt / cfg.aimPullEase);
     p.mid.x += (x * m - p.mid.x) * e; p.mid.y += (y * m - p.mid.y) * e; p.mid.z += (z * m - p.mid.z) * e;   // here: the acceleration
     for (const a of ['x', 'y', 'z']) { const d = p.mid[a] * dt; p.given[a] += d; v[a] += d; }
     p.t += dt; return (p.over && l * cfg.aimPullTail < 0.15) || p.t > cfg.aimPullTime + 0.6;

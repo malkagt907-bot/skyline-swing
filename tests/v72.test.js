@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+import { CONFIG as AT74 } from './pre75.mjs';   // v75 changed these on purpose (v63's whole swing, sharper pulls to the side / down): its own limits are in v75.test.js
 import { CONFIG as AT73 } from './pre74.mjs';   // v74 changed these on purpose (weaker pull, sharper cuts, quicker first web): its own limits are in v74.test.js
 import { CONFIG as AT72 } from './pre73.mjs';   // v73 changed these on purpose (softer pull, quicker start): its own limits are in v73.test.js
 import { CONFIG as V71 } from './pre72.mjs';
@@ -17,7 +18,7 @@ test('v72 swingFast: a bit faster, the momentum builds sooner, but it is still e
   const p = chain(AT72, { sp: 0 }).fwd, q = chain(V71, { sp: 0 }).fwd; assert.ok(p[0] < 11 && p[1] > q[1] + 1 && p[6] > q[6] + 1 && p[1] > p[0] + 2, J({ p, q }));
 });
 test('v72 swingCenter: near a wall you get to the middle of the street and stay there', () => {
-  const a = middles(CONFIG), b = middles(V71); assert.ok(a.last < 2 && b.last > 4 && a.two < b.two - 1.2 && a.wall === 0, J({ a, b }));
+  const a = middles(AT74), b = middles(V71); assert.ok(a.last < 2 && b.last > 4 && a.two < b.two - 1.2 && a.wall === 0, J({ a, b }));
 });
 test('v72: cuts and circles still work', () => {
   const a = streetCuts(CONFIG), l = lookCircles(CONFIG, 1); assert.ok(a.ok >= 234 && a.wall <= 2 && a.lag <= 0.25, J(a)); assert.ok(l.wall <= 20 && l.hard <= 12 && l.round > 140, J(l));

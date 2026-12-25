@@ -1150,3 +1150,15 @@ The user played the monkey test link, which still runs v63 movement: "the swingi
 - windCalm: 34 ribbons instead of 64, thinner, fainter, only from 10 m/s; wind and pull sounds about half as loud.
 - Random play: stuck in the air 60 of 3662 webs (44 of 3569 with v73's cuts).
 - Probe scripts: tests/v73cases.mjs, bends() in tests/v74.test.js; v73 values tests/pre74.mjs. Seven older checks use v73's values now. Tested on the computer only.
+
+## v75 (2026-12-25) — v63's whole swing, pulls that turn you sharply
+
+User on v74: "getting really good"; wants more of the version 63 swinging ("feeling amazing, really smooth and good") and a sharper pull left, right and down. Wind sound: sent to the sound chat to upgrade; the user hears it there first, then decides about the map. Tag checkpoint-before-v75.
+
+- Root cause of the difference: in v63 the web pulls evenly through the whole swing. Since v64 its speed allowance ran out half way (tension 18 → 10) and you sank.
+- swing63: allowance off (circleFirst / earnFirst 99), v63's speed range (circleFull 15, circleSpeed 22). A straight swing is v63's again: 17.8, 18.6, 16.4 m/s from standing (v63 18.2, 18.9, 16.7; the small difference comes from keeping the middle of the street). This replaces the earlier wish "momentum must be earned" (v63, v70, v71) at the user's word. Full circles are easier again too.
+- Kept from later versions: cuts (249 of 267, city as v74), the middle of the street (1.1 m). Flying 21.0 m/s, jolts 12 → 6.
+- As in v63, webs held long one after another get slower (18.6 → 12.5 m/s over 7 webs held up to 2.2 s).
+- pullKeen: a haul to the side turns you 75° (was 44°), diagonal 34° (14°); down 18 m/s (was 16.5). Press 10–12 g for those only (was 6–9). A haul straight back is as gentle as in v74.
+- Random play: hanging still 71 of 3471 webs (v74 60 of 3662).
+- v74 values tests/pre75.mjs. Eight older checks use them now. Tested on the computer only.

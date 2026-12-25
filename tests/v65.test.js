@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+import { CONFIG as AT74 } from './pre75.mjs';   // v75 changed these on purpose (v63's whole swing, sharper pulls to the side / down): its own limits are in v75.test.js
 import { CONFIG as V67 } from './pre68.mjs';
 import { CONFIG as V64 } from './pre65.mjs';
 import { CONFIG as V66 } from './pre67.mjs';
@@ -12,7 +13,7 @@ const J = JSON.stringify;
 
 test('your hand decides, wherever the web sits: down = up, up = down, left = right, right = left, back = on ahead', () => {
   for (const [w, o] of Object.entries(WEBS)) {
-    const r = Object.fromEntries(Object.entries(HANDS).map(([k, hand]) => [k, haulTest(CONFIG, { hand, ...o })])), m = w + J(r);
+    const r = Object.fromEntries(Object.entries(HANDS).map(([k, hand]) => [k, haulTest(AT74, { hand, ...o })])), m = w + J(r);
     for (const k in r) assert.equal(r[k].pulls, 1, m);
     assert.ok(r.down.up > 6 && r.up.up < -4 && r.left.right > 3.5 && r.right.right < -3 && r.back.ahead > 0.8 && r['down back'].up > 6, m);
   }
