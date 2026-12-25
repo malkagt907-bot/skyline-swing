@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { MAX_WRAPS } from '../physics/ropeWrap.js';
 import { createWebShot } from './webShot.js';
+import { createAimMark } from './aimMark.js';
+import { createWebHang } from './webHang.js';
 import { cordWide, webMaterial, webStrip, layStrip, NET_LIFT } from './webLook.js';
 
 const SEG = 28;                       // samples on the free (swinging) part of the rope
@@ -62,6 +64,12 @@ export function createWebViews(scene) {
   const S0 = CONFIG.featureValues.webSwish;
   const show = CONFIG.features?.webShow && CONFIG.features?.webSwish && !CONFIG.v27Mode ? createWebShot(scene, { ...CONFIG.featureValues.webShow, showFly: (d) => Math.min(S0.swishFlyMax, d / S0.swishSpeed) }, toon) : null;
 
+  const on = (name) => CONFIG.features?.[name] && !CONFIG.v27Mode;
+  const mark = on('aimMark') ? createAimMark(scene, CONFIG.featureValues.aimMark) : null, H = CONFIG.featureValues.webHang, hang = on('webHang') && toon ? createWebHang(scene, H, toon) : null;   // v77
+  const lastEye = { x: 0, y: 0, z: 0 };
+  /** v77: you let go of web w by yourself: it stays hanging on the building. False: not switched on (the old falling line). */
+  function showHang(w, hand) { if (!hang) return false; hang.drop(w.visualAnchor, w.normal, hand, lastEye); return true; }
+
   /** v30: the web of hand i was let go by a pull: it falls from `hand` and fades over `time` s. */
   function showDrop(i, anchor, hand, time = 0.7) {
     const v = views[i];
@@ -86,6 +94,7 @@ export function createWebViews(scene) {
    * eye = camera world position (to size the reticle).
    */
   function update(dt, webs, handWorld, targets, eye) {
+    lastEye.x = eye.x; lastEye.y = eye.y; lastEye.z = eye.z; if (hang) hang.update(dt, eye); let edge = -1;
     for (let i = 0; i < 2; i++) {
       const v = views[i], w = webs[i], h = handWorld[i];
 
@@ -108,9 +117,12 @@ export function createWebViews(scene) {
         const hl = Math.hypot(dx, dz) || 1, sx = -dz / hl, sz = dx / hl, ux = -dx * dy / hl / d, uy = hl / d, uz = -dz * dy / hl / d;   // sideways / up, across the web
         v.splat.visible = out >= 1 && !show;
         if (show) show.held(i, w, h, dx, dy, dz, d, v.age, out, Math.hypot(ax - eye.x, ay - eye.y, az - eye.z), eye);
+        // v77: a web that goes tight shivers for a moment, like a plucked string
+        if (hang) { v.felt = v.felt ?? 0; if (w.tension > v.felt + 12) { v.shiver = Math.min(1, (w.tension - v.felt) / 30); v.shiverT = 0; } v.felt += (w.tension - v.felt) * Math.min(1, dt * 5); v.shiverT = (v.shiverT ?? 9) + dt; }
+        const shake = hang && v.shiverT < H.trembleTime * 3 ? d * H.trembleWide * v.shiver * Math.exp(-v.shiverT / H.trembleTime) * Math.sin(v.shiverT * H.trembleSpeed) : 0;
         let n = 0;
         for (let k = 0; k <= SEG; k++, n++) {
-          const t = k / SEG * out, a = curl > 0 ? S.swishTurns * 6.283 * t * d / 20 - v.age * S.swishSpin : 0, c = curl > 0 ? curl * Math.min(1, t * d / 2) * (out < 1 ? 1 : Math.min(1, (1 - t) * 6)) : 0, p = Math.sin(a) * c, q = Math.cos(a) * c;
+          const t = k / SEG * out, a = curl > 0 ? S.swishTurns * 6.283 * t * d / 20 - v.age * S.swishSpin : 0, c = curl > 0 ? curl * Math.min(1, t * d / 2) * (out < 1 ? 1 : Math.min(1, (1 - t) * 6)) : 0, p = Math.sin(a) * c + shake * Math.sin(Math.PI * t), q = Math.cos(a) * c;
           pts[3 * n] = h.x + dx * t + sx * p + ux * q; pts[3 * n + 1] = h.y + dy * t - sag * 4 * t * (1 - t) + uy * q; pts[3 * n + 2] = h.z + dz * t + sz * p + uz * q;
         }
         // still part, lying against the buildings: corner → corner → web spot
@@ -126,11 +138,12 @@ export function createWebViews(scene) {
         ribbon(v.line, pts, n, eye, honest ? W_THIN : W_SLACK + (W_TIGHT - W_SLACK) * tight, show ? show.pulseAt(v.age, d) : -1);
         if (!toon) v.line.material.color.copy(C_SLACK).lerp(C_TIGHT, tight);
         v.splat.position.set(ax, ay, az);
-      } else if (show) show.free(i, dt);
+      } else { v.felt = 0; v.shiverT = 9; if (show) { if (hang && v.hung) { show.views[i].net.visible = false; v.hung = false; } show.free(i, dt); } }
 
       // Aim reticle (only when this hand has no web)
       const tg = targets[i];
-      v.reticle.visible = !w.active && !!tg;
+      if (mark && mark.update(i, dt, w.active ? null : tg, eye)) edge = i;
+      v.reticle.visible = !mark && !w.active && !!tg;
       if (v.reticle.visible) {
         v.reticle.position.set(tg.point.x, tg.point.y, tg.point.z);
         const de = Math.hypot(tg.point.x - eye.x, tg.point.y - eye.y, tg.point.z - eye.z);
@@ -179,6 +192,7 @@ export function createWebViews(scene) {
         v.drop.visible = f < 1;
       } else v.drop.visible = false;
     }
+    return edge;   // v77: the hand whose mark just caught a building's edge (a light tick in that hand), -1 = none
   }
 
   /** Fill a camera-facing strip through pts[0..n-1] (width wd); unused quads collapse to nothing. */
@@ -201,5 +215,5 @@ export function createWebViews(scene) {
     p.needsUpdate = true;
   }
 
-  return { update, showMiss, showDrop, showOff };
+  return { update, showMiss, showDrop, showOff, showHang: (i, w, hand) => { const ok = showHang(w, hand); views[i].hung = ok; return ok; }, mark, hang };
 }

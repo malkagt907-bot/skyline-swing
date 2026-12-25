@@ -8,6 +8,7 @@ const AIM_LEN = 3;
 const COL_IDLE = new THREE.Color(0xffffff), COL_TRIGGER = new THREE.Color(0xff8a3d), COL_GRIP = new THREE.Color(0x4dd2ff);
 
 export function createHandViews(scene, rigGroup, hands) {
+  const M = CONFIG.features?.aimMark && !CONFIG.v27Mode ? CONFIG.featureValues.aimMark : null, own = M ? [new THREE.Color(M.markLeft), new THREE.Color(M.markRight)] : null;   // v77: each hand's aim line has the color of its mark
   const views = hands.map(() => {
     const sphere = new THREE.Mesh(
       new THREE.IcosahedronGeometry(CONFIG.handRadius, 1),
@@ -33,7 +34,7 @@ export function createHandViews(scene, rigGroup, hands) {
       p.setXYZ(0, h.aimOrigin.x, h.aimOrigin.y, h.aimOrigin.z);
       p.setXYZ(1, h.aimOrigin.x + h.aimDir.x * AIM_LEN, h.aimOrigin.y + h.aimDir.y * AIM_LEN, h.aimOrigin.z + h.aimDir.z * AIM_LEN);
       p.needsUpdate = true;
-      v.line.material.color.copy(h.triggerDown ? COL_TRIGGER : COL_IDLE);
+      v.line.material.color.copy(h.triggerDown ? COL_TRIGGER : own ? own[i] : COL_IDLE);
     });
   }
 

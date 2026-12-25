@@ -1178,3 +1178,16 @@ User on v75: movement "really close to the end"; wants more of the circle motion
 - Pitfalls: the extra softness (0.12 s) and the larger smallest circle must not reach cuts (slow cuts 82 to 68 of 96). Limiting the pull straight after the nearest point breaks chains of webs.
 - Most useful values to try: circlePress (how firm), circleRoundSmooth (how soft), circleFast (how much speed).
 - Probe tests/v76cases.mjs, v75 values tests/pre76.mjs. Two older checks use them now. Tested on the computer only.
+
+## v77 (2026-12-25) — a mark that shows the real landing spot, webs that stay hanging
+
+User on v76: "the last update for the movement because it's really good". Wants a better aim mark than the green dot (see exactly where the web lands, also when it sticks to an edge; the idea of BattleGlide, but another shape and other colors) and "more Spider-Man vibe". Tag checkpoint-before-v77. No movement number changed.
+
+- Root cause of the unclear dot: it showed where you POINT. In the air a web to the side is moved to the building's corner (cornerSpot), up to 11.3 m away in the test city, and the dot did not know.
+- landingSpot (web.js): one function for attachWeb and the mark. 14984 test shots: mark = web spot in all of them, 1925 of them at an edge.
+- BattleGlide (video 12-23, 4:30): a tiny crosshair of four ticks, blue left, red right.
+- aimMark (src/render/aimMark.js, new switch): a six-sided piece of web with a dark outline and a white diamond on the exact spot; yellow-green = left hand, pink = right hand, the aim line at the hand has the same color. It lies on the wall and turns toward you when you see the wall from the side. When the web will catch an edge, that edge lights up, a thread ties the mark to it, the mark jumps a little and the hand ticks.
+- webHang (src/render/webHang.js, new switch; my reading of "more Spider-Man vibe", looks only): a web you let go stays on the building for 6 s, its loose end swings down and fades (6 at most); a web that goes tight shivers for a moment.
+- Pulled webs still come off the hand and fade fast, as before (v68).
+- Values to try: markSize (how big), hangTime (how long webs hang), trembleWide (0 = no shiver).
+- Tests tests/v77.test.js. Tested on the computer only.

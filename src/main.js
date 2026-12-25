@@ -8,7 +8,7 @@ import { createRig, createHand, respawnRig } from './rig.js';
 import { featureOn } from './physics/features.js';
 import { setupXR } from './xr.js';
 import { createGrid, raycast } from './physics/collision.js';
-import { createWeb, attachWeb, detachWeb, releaseWeb, findWebTarget } from './physics/web.js';
+import { createWeb, attachWeb, detachWeb, releaseWeb, findWebTarget, landingSpot, createLanding } from './physics/web.js';
 import { createSimState, resetMotion, runFrame } from './physics/step.js';
 import { v3, len } from './physics/vec.js';
 import { arenaBoxes } from './world/arenaLayout.js';
@@ -62,6 +62,7 @@ const webs = [createWeb('left'), createWeb('right')];
 const sim = createSimState(rig, hands, webs, world, CONFIG);
 const targets = [null, null];
 const targetHits = [{}, {}];
+const landings = [createLanding(), createLanding()], marks = [null, null];   // v77: where each web would really stick
 const handWorld = [v3(), v3()];
 const wasContact = [false, false];
 const lastTap = [-1, -1];   // time of last hand-tap pulse (s), for the cooldown
@@ -130,9 +131,10 @@ function updateWebs(frameDt) {
     targets[i] = h.connected && !w.active
       ? findWebTarget(webRaycast, h.aimOrigin, h.aimDir, CONFIG.webMaxRange, CONFIG.aimAssistAngle, targetHits[i])
       : null;
+    const chest = v3(rig.position.x + sim.headLocal.x, rig.position.y + sim.headLocal.y - CONFIG.chestOffset, rig.position.z + sim.headLocal.z);
+    marks[i] = targets[i] ? landingSpot(targets[i].point, targets[i].normal, chest, sim.cfg, rig.velocity, rig.grounded, sim.headFwd, world.grid, landings[i]) : null;
     if (h.triggerPressed && !w.active) {
       if (targets[i]) {
-        const chest = v3(rig.position.x + sim.headLocal.x, rig.position.y + sim.headLocal.y - CONFIG.chestOffset, rig.position.z + sim.headLocal.z);
         attachWeb(w, targets[i].point, chest, sim.cfg, world.groundY, sim.headLocal.y - CONFIG.chestOffset, targets[i].normal, rig.velocity, rig.grounded, sim.headFwd, world.grid);
         xrInput.pulse(h.side, 0.7, 40);
         audio.shoot(); audio.attach();
@@ -143,7 +145,7 @@ function updateWebs(frameDt) {
         xrInput.pulse(h.side, 0.15, 15);
       }
     }
-    if (h.triggerReleased && w.active) { if (details) webViews.showDrop(i, w.visualAnchor, handWorld[i], sim.cfg.pullDropTime); releaseWeb(w, rig.velocity, sim.cfg, rig); xrInput.pulse(h.side, 0.2, 15); audio.release(); }
+    if (h.triggerReleased && w.active) { if (!webViews.showHang(i, w, handWorld[i]) && details) webViews.showDrop(i, w.visualAnchor, handWorld[i], sim.cfg.pullDropTime); releaseWeb(w, rig.velocity, sim.cfg, rig); xrInput.pulse(h.side, 0.2, 15); audio.release(); }
   }
   // rumble while a web pulls you (stronger pull = stronger buzz)
   reelBuzzT -= frameDt;
@@ -246,7 +248,7 @@ renderer.setAnimationLoop((time, frame) => {
   }
   handViews.update(handWorld);
   const eye = { x: rp.x + sim.headLocal.x, y: rp.y + sim.headLocal.y, z: rp.z + sim.headLocal.z };
-  webViews.update(frameDt, webs, handWorld, targets, eye);
+  const edge = webViews.update(frameDt, webs, handWorld, marks, eye); if (edge >= 0) xrInput.pulse(hands[edge].side, 0.12, 12);
   if (details) details.update(frameDt, webs, handWorld, rig.velocity, eye, sim.handPull && !sim.handPull.quiet ? 1 : 0);
   if (wind) wind.update(frameDt, rig.velocity, eye, sim.handPull && !sim.handPull.quiet ? 1 : 0);
   hud.update(frameDt, physicsMs, renderer.info, inXR, hudExtra);
@@ -255,4 +257,4 @@ renderer.setAnimationLoop((time, frame) => {
 });
 
 // Debug handle for the browser console (e.g. window.game.rig.position)
-window.game = { CONFIG, rig, hands, webs, world, renderer, scene, sim, desktop, details, wind, camera };
+window.game = { CONFIG, rig, hands, webs, world, renderer, scene, sim, marks, webViews, desktop, details, wind, camera };

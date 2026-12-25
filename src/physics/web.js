@@ -53,6 +53,19 @@ export function createWeb(side) {
  * ground, the rope shortens (autoShortenSpeed) to targetLength. `ropeToFeet` = chest → feet.
  * `surfaceNormal` + `vel`: the wall pivot assist (pivot moved sideways over your line of travel).
  */
+/**
+ * v77: where a web shot NOW really sticks. In the air a shot well to your side catches the building's edge (cornerSpot), up to 12 m from where you
+ * point. attachWeb and the aim mark both ask here, so what you see is what you get. out: { point, normal, corner, edge (point on that edge, same height), fx, fz }.
+ */
+export function landingSpot(anchor, normal, point, cfg, vel, grounded, look, grid, out) {
+  out.corner = false; copy(out.normal, normal || UP); copy(out.point, anchor);
+  if (grounded || !featureOn(cfg, 'trueWeb') || !featureOn(cfg, 'circleWeb')) return out;
+  const q = cornerSpot(anchor, normal, point, vel, grid, cfg, look); if (!q) return out;
+  out.corner = true; out.fx = q.fx; out.fz = q.fz; copy(out.point, q); set(out.edge, q.x + q.fx * q.past, q.y, q.z + q.fz * q.past); return out;
+}
+export const createLanding = () => ({ point: v3(), normal: v3(), edge: v3(), corner: false, fx: 0, fz: 0 });
+const UP = v3(0, 1, 0), _land = createLanding();
+
 export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 1.2, surfaceNormal = null, vel = null, grounded = false, look = null, grid = null) {
   web.active = true; web.spent = false; web.loaded = false; web.shotBehind = undefined; web.switchBack = false; web.stray = false; web.gave = 0; web.held = false; web.owed = false; web.restT = 0; web.drift = false;
   web.groundShot = false; web.grabT = 0; web.grabbing = false; web.lowY = groundY == null ? -1e9 : groundY + ropeToFeet;   // chest height standing on the street
@@ -62,7 +75,8 @@ export function attachWeb(web, anchor, point, cfg, groundY = null, ropeToFeet = 
   web.nWraps = 0; web.wrapLen = 0; web.prevOk = false; web.tension = 0; web.holding = false; web.pull = 0; web.yank = 0; web.yankT = 0; web.age = 0;
   if (surfaceNormal) copy(web.normal, surfaceNormal); else set(web.normal, 0, 1, 0);
   web.corner = false;
-  if (!grounded && featureOn(cfg, 'trueWeb') && featureOn(cfg, 'circleWeb')) { const q = cornerSpot(anchor, surfaceNormal, point, vel, grid, cfg, look); if (q) { anchor = q; web.corner = true; web.fwdX = q.fx; web.fwdZ = q.fz; } }
+  const land = landingSpot(anchor, surfaceNormal, point, cfg, vel, grounded, look, grid, _land);
+  if (land.corner) { anchor = land.point; web.corner = true; web.fwdX = land.fx; web.fwdZ = land.fz; }
   copy(web.visualAnchor, anchor);
   copy(web.anchor, anchor);
   if (featureOn(cfg, 'trueWeb')) { attachTrue(web, anchor, point, cfg, vel, look, surfaceNormal); if (featureOn(cfg, 'circleWeb')) attachCircle(web, point, cfg, vel, grid, surfaceNormal); return; }   // v57: one honest web
