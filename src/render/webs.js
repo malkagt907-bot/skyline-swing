@@ -12,12 +12,15 @@ import { createWebHang } from './webHang.js';
 import { cordWide, webMaterial, webStrip, layStrip, NET_LIFT } from './webLook.js';
 
 const SEG = 28;                       // samples on the free (swinging) part of the rope
-const MAXP = SEG + 1 + MAX_WRAPS + 1;  // + every wrap corner + the anchor
+const HAND_PTS = 5;                   // the web inside the fist: loose end (3), middle of the fist, where it leaves the fist
+const MAXP = HAND_PTS + SEG + 1 + MAX_WRAPS + 1;  // + every wrap corner + the anchor
 const W_THIN = 0.007;                 // v57 (user: "thin, not heavy and fat")
 const W_SLACK = 0.028, W_TIGHT = 0.018; // ribbon width (m)
 const C_SLACK = new THREE.Color(0xd8d8d8), C_TIGHT = new THREE.Color(0xffffff);
 const MISS_TIME = 0.18;
 const DROP_SEG = 10;                  // v30: points on a let-go (falling) web
+
+const _h = { x: 0, y: 0, z: 0 };
 
 export function createWebViews(scene) {
   const toon = CONFIG.features?.webToon && !CONFIG.v27Mode ? { ...CONFIG.featureValues.webToon, ...(CONFIG.features.webComic ? CONFIG.featureValues.webComic : null) } : null;   // v71: round, braided, shaded webs
@@ -91,17 +94,20 @@ export function createWebViews(scene) {
 
   /**
    * webs[i], hands[i], handWorld[i] = {x,y,z} world hand pos, targets[i] = hit or null (aim preview),
-   * eye = camera world position (to size the reticle).
+   * eye = camera world position (to size the reticle). holds[i] (optional) = { on, pts: 5 world points as
+   * 15 numbers } = how the monkey's fist holds the web (playerModel.js); the rope then starts at the fist.
    */
-  function update(dt, webs, handWorld, targets, eye) {
+  function update(dt, webs, handWorld, targets, eye, holds = null) {
     lastEye.x = eye.x; lastEye.y = eye.y; lastEye.z = eye.z; if (hang) hang.update(dt, eye); let edge = -1;
     for (let i = 0; i < 2; i++) {
-      const v = views[i], w = webs[i], h = handWorld[i];
+      const v = views[i], w = webs[i], hold = holds && holds[i].on ? holds[i].pts : null;
+      let h = handWorld[i];
+      v.age = w.active ? v.age + dt : 0;
 
       // Rope
       v.line.visible = v.splat.visible = w.active;
-      v.age = w.active ? v.age + dt : 0;
       if (w.active) {
+        if (hold) { _h.x = hold[12]; _h.y = hold[13]; _h.z = hold[14]; h = _h; }
         const ax = w.visualAnchor.x, ay = w.visualAnchor.y, az = w.visualAnchor.z;
         // free part: hand → last wrap corner (or the web spot)
         const nw = w.nWraps || 0, end = nw > 0 ? w.wraps[nw - 1].p : w.visualAnchor;
@@ -113,7 +119,8 @@ export function createWebViews(scene) {
         // v61 webSwish (user 7:04 "they got like the swish thing … when it's attaching it's keeping things straight"): it flies out
         // as a curl and pulls straight. Only drawn: the web holds you from the first moment.
         const S = CONFIG.features?.webSwish && !CONFIG.v27Mode ? CONFIG.featureValues.webSwish : null;
-        const out = S ? Math.min(1, v.age / Math.min(S.swishFlyMax, d / S.swishSpeed)) : 1, curl = S && v.age < S.swishTime ? Math.min(S.swishSize, d * 0.03) * (1 - v.age / S.swishTime) ** 2 : 0;
+        const fly = S ? Math.min(S.swishFlyMax, d / S.swishSpeed) : CONFIG.webShootTime;   // s until it reaches the wall
+        const out = fly > 0 ? Math.min(1, v.age / fly) : 1, curl = S && v.age < S.swishTime ? Math.min(S.swishSize, d * 0.03) * (1 - v.age / S.swishTime) ** 2 : 0;
         const hl = Math.hypot(dx, dz) || 1, sx = -dz / hl, sz = dx / hl, ux = -dx * dy / hl / d, uy = hl / d, uz = -dz * dy / hl / d;   // sideways / up, across the web
         v.splat.visible = out >= 1 && !show;
         if (show) show.held(i, w, h, dx, dy, dz, d, v.age, out, Math.hypot(ax - eye.x, ay - eye.y, az - eye.z), eye);
@@ -121,12 +128,13 @@ export function createWebViews(scene) {
         if (hang) { v.felt = v.felt ?? 0; if (w.tension > v.felt + 12) { v.shiver = Math.min(1, (w.tension - v.felt) / 30); v.shiverT = 0; } v.felt += (w.tension - v.felt) * Math.min(1, dt * 5); v.shiverT = (v.shiverT ?? 9) + dt; }
         const shake = hang && v.shiverT < H.trembleTime * 3 ? d * H.trembleWide * v.shiver * Math.exp(-v.shiverT / H.trembleTime) * Math.sin(v.shiverT * H.trembleSpeed) : 0;
         let n = 0;
-        for (let k = 0; k <= SEG; k++, n++) {
+        if (hold) for (; n < HAND_PTS; n++) { pts[3 * n] = hold[3 * n]; pts[3 * n + 1] = hold[3 * n + 1]; pts[3 * n + 2] = hold[3 * n + 2]; }
+        for (let k = hold ? 1 : 0; k <= SEG; k++, n++) {
           const t = k / SEG * out, a = curl > 0 ? S.swishTurns * 6.283 * t * d / 20 - v.age * S.swishSpin : 0, c = curl > 0 ? curl * Math.min(1, t * d / 2) * (out < 1 ? 1 : Math.min(1, (1 - t) * 6)) : 0, p = Math.sin(a) * c + shake * Math.sin(Math.PI * t), q = Math.cos(a) * c;
           pts[3 * n] = h.x + dx * t + sx * p + ux * q; pts[3 * n + 1] = h.y + dy * t - sag * 4 * t * (1 - t) + uy * q; pts[3 * n + 2] = h.z + dz * t + sz * p + uz * q;
         }
         // still part, lying against the buildings: corner → corner → web spot
-        for (let k = nw - 2; k >= -1; k--, n++) {
+        for (let k = nw - 2; k >= -1 && out >= 1; k--, n++) {
           const q = k >= 0 ? w.wraps[k].p : w.visualAnchor;
           pts[3 * n] = q.x; pts[3 * n + 1] = q.y; pts[3 * n + 2] = q.z;
         }

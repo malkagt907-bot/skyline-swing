@@ -17,6 +17,8 @@ import { cityBoxes } from './world/testCity.js';
 import { buildCity } from './world/cityView.js';
 import { buildSky } from './render/sky.js';
 import { createHandViews } from './render/hands.js';
+import { createPlayerModel, FP_LAYER } from './render/playerModel.js';
+import { buildMirror } from './render/mirror.js';
 import { createWebViews } from './render/webs.js';
 import { createWebDetails } from './render/webDetails.js';
 import { createPerfHud } from './render/perfHud.js';
@@ -26,6 +28,7 @@ import { createDesktopMode } from './debug/desktopMode.js';
 import { createAudio } from './audio.js';
 import { createWind } from './render/wind.js';
 import { freshHead, frameSeconds } from './xrFrame.js';
+import { createMic } from './voice/mic.js';
 
 // --- Renderer ---
 const renderer = new THREE.WebGLRenderer({ antialias: CONFIG.antialias, powerPreference: 'high-performance' });
@@ -64,16 +67,40 @@ const targets = [null, null];
 const targetHits = [{}, {}];
 const landings = [createLanding(), createLanding()], marks = [null, null];   // v77: where each web would really stick
 const handWorld = [v3(), v3()];
+camera.layers.enable(FP_LAYER);           // you see your own (headless) body; the mirror sees the full one
+const headQuat = new THREE.Quaternion();   // your head's world rotation (for the monkey's head)
 const wasContact = [false, false];
+// what the monkey's hands need to know for their animation (render only)
+const tailFrom = [v3(), v3()];   // where the loose web tails start
+const handFx = { vel: rig.velocity, webs, grabs: [0, 1].map(() => ({ on: false, p: v3(), n: v3() })) };
+const _surf = {}, _into = v3();
+// Grip holds a surface: find the exact spot on it (the physics hand is a ball that can hover up to 13 cm off it)
+function updateGrabs() {
+  for (let i = 0; i < 2; i++) {
+    const h = hands[i], g = handFx.grabs[i], on = h.connected && h.grabbing && h.contact;
+    if (on && !g.on) {
+      const n = h.normal; _into.x = -n.x; _into.y = -n.y; _into.z = -n.z;
+      const hit = raycast(world.grid, h.anchor, _into, 0.3, world.groundY, _surf), d = hit ? hit.t : CONFIG.handRadius;
+      g.n.x = n.x; g.n.y = n.y; g.n.z = n.z;
+      g.p.x = h.anchor.x - n.x * d; g.p.y = h.anchor.y - n.y * d; g.p.z = h.anchor.z - n.z * d;
+    }
+    g.on = on;
+  }
+}
 const lastTap = [-1, -1];   // time of last hand-tap pulse (s), for the cooldown
 let reelBuzzT = 0;
 
 const hud = createPerfHud(document.getElementById('hud'));
 { const b = document.getElementById('build'); if (b) b.textContent = BUILD; }
 const xrInput = setupXR(renderer, rigGroup, handsBySide, {
-  onGripConnected: (side, grip) => { if (side === 'left') grip.add(hud.panel); },
+  onGripConnected: (side, grip) => {
+    if (CONFIG.playerModel) { grip.children[0].visible = false; player.setGrip(side, grip); }  // [0] = controller model (xr.js); the monkey hand replaces it
+    if (side === 'left') grip.add(hud.panel);
+  },
 });
 const handViews = createHandViews(scene, rigGroup, hands);
+const player = CONFIG.playerModel ? createPlayerModel(scene, hands) : null;   // the monkey (render only)
+if (CONFIG.playerModel && CONFIG.mirror.on) buildMirror(scene);              // test mirror: see yourself
 const webViews = createWebViews(scene);
 const details = featureOn(CONFIG, 'webDetails') ? createWebDetails(scene, CONFIG.featureValues.webDetails, featureOn(CONFIG, 'webToon') ? CONFIG.featureValues.webToon : null, featureOn(CONFIG, 'windFlow')) : null;   // v60
 const wind = featureOn(CONFIG, 'windFlow') ? createWind(scene, featureOn(CONFIG, 'windCalm') ? { ...CONFIG.featureValues.windFlow, ...CONFIG.featureValues.windCalm } : CONFIG.featureValues.windFlow) : null;   // v71
@@ -95,6 +122,7 @@ function hudExtra() {
   let t = `${modeLabel(CONFIG)}\nspeed ${len(rig.velocity).toFixed(1)} m/s · eye ${(renderer.xr.isPresenting ? standEye - bodyLower : CONFIG.desktopEyeHeight).toFixed(2)} m`;
   const L = sim.ledger;
   if (L) { const g = (x) => (x / 9.8).toFixed(1); t += `\nweb ${g(L.web)} pull ${g(L.pull)} rel ${g(L.rel)}\nhand ${g(L.hand)} hit ${g(L.hit)} grav ${g(L.grav)}`; }
+  if (mic) t += `\nmic ${mic.state === 'on' ? (mic.voice.talking ? (mic.voice.loud > 0.75 ? 'LOUD' : mic.voice.loud < 0.2 ? 'quiet' : 'talking') : 'on, silent') : mic.state}`;
   return t;
 }
 
@@ -105,11 +133,19 @@ function respawn() {
   resetMotion(sim);   // a pull, jump, release boost / lift in progress does not carry over
 }
 
+/** v79: where the web leaves hand i: the monkey's fist while it holds one, else the hand itself. */
+const _ends = [v3(), v3()];
+function webEnd(i) {
+  const H = player && player.ready && CONFIG.handAnim.on ? player.webHolds[i] : null; if (!H || !H.on) return handWorld[i];
+  const e = _ends[i]; e.x = H.pts[12]; e.y = H.pts[13]; e.z = H.pts[14]; return e;
+}
+
 // --- Sound (browsers only allow it after a press) ---
 const audio = createAudio();
-for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => audio.start(), { capture: true });
+const mic = player && CONFIG.voice.on ? createMic(CONFIG.voice) : null;   // your voice moves the monkey's mouth
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { audio.start(); mic?.wake(); }, { capture: true });
 const _tens = [0, 0]; let pullBuzzT = 0;
-renderer.xr.addEventListener('sessionstart', () => { audio.start(); });
+renderer.xr.addEventListener('sessionstart', () => { audio.start(); mic?.wake(); });
 renderer.xr.addEventListener('sessionstart', () => { standEye = 0; respawn(); document.body.classList.add('in-vr'); });
 renderer.xr.addEventListener('sessionend', () => {
   document.body.classList.remove('in-vr');
@@ -145,7 +181,7 @@ function updateWebs(frameDt) {
         xrInput.pulse(h.side, 0.15, 15);
       }
     }
-    if (h.triggerReleased && w.active) { if (!webViews.showHang(i, w, handWorld[i]) && details) webViews.showDrop(i, w.visualAnchor, handWorld[i], sim.cfg.pullDropTime); releaseWeb(w, rig.velocity, sim.cfg, rig); xrInput.pulse(h.side, 0.2, 15); audio.release(); }
+    if (h.triggerReleased && w.active) { if (!webViews.showHang(i, w, webEnd(i)) && details) webViews.showDrop(i, w.visualAnchor, webEnd(i), sim.cfg.pullDropTime); releaseWeb(w, rig.velocity, sim.cfg, rig); xrInput.pulse(h.side, 0.2, 15); audio.release(); }
   }
   // rumble while a web pulls you (stronger pull = stronger buzz)
   reelBuzzT -= frameDt;
@@ -212,11 +248,11 @@ renderer.setAnimationLoop((time, frame) => {
     pullBuzzT = 0.05; for (const i of sim.handPull.hands) xrInput.pulse(hands[i].side, 0.8, 60);
   }
   if (sim.nextEvent >= 0) {   // v54 webNext: the web you hold shot on to the next building: the old line falls away, a new shot
-    const i = sim.nextEvent; webViews.showDrop(i, sim.nextFrom, handWorld[i], sim.cfg.pullDropTime);
+    const i = sim.nextEvent; webViews.showDrop(i, sim.nextFrom, webEnd(i), sim.cfg.pullDropTime);
     xrInput.pulse(hands[i].side, 0.5, 35); audio.shoot(); audio.attach();
   }
   if (sim.dropEvent >= 0) {   // v30 pullHand: the let-go web falls away and fades (from where it was stuck to your hand)
-    for (let i = 0; i < 2; i++) if (sim.dropEvent === 2 || sim.dropEvent === i) { if (sim.dropPull) webViews.showOff(i, sim.dropped[i], handWorld[i], sim.cfg.aimPullFade); else webViews.showDrop(i, sim.dropped[i], handWorld[i], sim.cfg.pullDropTime); }
+    for (let i = 0; i < 2; i++) if (sim.dropEvent === 2 || sim.dropEvent === i) { if (sim.dropPull) webViews.showOff(i, sim.dropped[i], webEnd(i), sim.cfg.aimPullFade); else webViews.showDrop(i, sim.dropped[i], webEnd(i), sim.cfg.pullDropTime); }
   }
   const physicsMs = performance.now() - t0;
   if (rig.position.y < CONFIG.fallRespawnY) respawn();
@@ -248,8 +284,14 @@ renderer.setAnimationLoop((time, frame) => {
   }
   handViews.update(handWorld);
   const eye = { x: rp.x + sim.headLocal.x, y: rp.y + sim.headLocal.y, z: rp.z + sim.headLocal.z };
-  const edge = webViews.update(frameDt, webs, handWorld, marks, eye); if (edge >= 0) xrInput.pulse(hands[edge].side, 0.12, 12);
-  if (details) details.update(frameDt, webs, handWorld, rig.velocity, eye, sim.handPull && !sim.handPull.quiet ? 1 : 0);
+  if (mic) handFx.voice = mic.update(frameDt);
+  if (player) { camera.getWorldQuaternion(headQuat); updateGrabs(); player.update(frameDt, eye, sim.headFwd, headQuat, handWorld, inXR, handFx); }
+  const holds = player && player.ready && CONFIG.handAnim.on ? player.webHolds : null;
+  const edge = webViews.update(frameDt, webs, handWorld, marks, eye, holds); if (edge >= 0) xrInput.pulse(hands[edge].side, 0.12, 12);
+  if (details) {   // the loose tail hangs from the web's end under the monkey's fist
+    for (let i = 0; i < 2; i++) { const on = holds && holds[i].on, p = on ? holds[i].pts : null, h = handWorld[i], t = tailFrom[i]; t.x = on ? p[0] : h.x; t.y = on ? p[1] : h.y; t.z = on ? p[2] : h.z; }
+    details.update(frameDt, webs, tailFrom, rig.velocity, eye, sim.handPull && !sim.handPull.quiet ? 1 : 0);
+  }
   if (wind) wind.update(frameDt, rig.velocity, eye, sim.handPull && !sim.handPull.quiet ? 1 : 0);
   hud.update(frameDt, physicsMs, renderer.info, inXR, hudExtra);
 
@@ -257,4 +299,4 @@ renderer.setAnimationLoop((time, frame) => {
 });
 
 // Debug handle for the browser console (e.g. window.game.rig.position)
-window.game = { CONFIG, rig, hands, webs, world, renderer, scene, sim, marks, webViews, desktop, details, wind, camera };
+window.game = { CONFIG, rig, hands, webs, world, renderer, scene, sim, marks, webViews, desktop, details, wind, camera, player, mic };

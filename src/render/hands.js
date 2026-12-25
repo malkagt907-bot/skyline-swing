@@ -1,4 +1,5 @@
 // Hand visuals: collider sphere (wireframe, shows the 'physics hand') + aim line per hand.
+// With CONFIG.playerModel on, the monkey hands (playerModel.js) replace the spheres; aim lines stay.
 // Everything pre-allocated; per-frame work only writes positions.
 
 import * as THREE from 'three';
@@ -26,7 +27,8 @@ export function createHandViews(scene, rigGroup, hands) {
   function update(handWorld) {
     hands.forEach((h, i) => {
       const v = views[i];
-      v.sphere.visible = v.line.visible = h.connected;
+      v.line.visible = h.connected;
+      v.sphere.visible = h.connected && !CONFIG.playerModel;
       if (!h.connected) return;
       v.sphere.position.set(handWorld[i].x, handWorld[i].y, handWorld[i].z);
       v.sphere.material.color.copy(h.gripDown ? COL_GRIP : h.triggerDown ? COL_TRIGGER : COL_IDLE);

@@ -593,7 +593,95 @@ export const CONFIG = {
   hapticsStrength: 1.0,
   audioVolume: 0.8,        // web sounds + wind, 0 = silent
   tapCooldown: 0.12,       // s: min time between hand-tap pulses per hand (no buzzing while scraping)    // 0..1 multiplier on every pulse
+
+  // --- Player model (the monkey, assets/monkey.glb; render only, never physics) ---
+  playerModel: true,       // false (or ?hands=old in the link) = the old wireframe-ball hands
+  playerModelScale: 0.9,   // size of the monkey (1 = as made, ~1 m incl. head; above ~0.8 the belly dips a little into the floor)
+  playerBellySquash: 1,    // 1 = body as made (the user liked it best); below 1 presses the belly shorter
+  playerArmLength: 1.1,    // arms this × longer than in the file (Gorilla Tag: long, but not too long)
+  playerArmThickness: 1.0, // arms + wrist cuffs this × as thick as made (1 = normal, the user wants this; 0.82 looked skinny)
+  armMuscle: 0,            // extra muscle shape on the arms: 0 = arms exactly as in the model (user's choice), 1 = strong
+  playerArmBulk: 0.6,      // 0..1: how much thicker an arm gets when it is stretched longer (0 = stays thin, 1 = same shape)
+  playerShoulderMove: [0.06, 0.04, 0.03], // m: shoulder lifts (arm up) / comes forward (reach) / goes back (pull back)
+  playerElbowBlend: 0.06,              // m: around the elbow the upper arm and forearm bend as one soft joint
+  playerShoulderFollow: 0.75,          // 0..1: how much the shoulder (muscle + top of the arm) turns with the arm
+  playerShoulderZone: [0.17, 0.27],    // m from the body centre: from here the body's shoulder muscle starts to follow the arm
+  playerShoulderBlend: [0.0, 0.08], // m down the upper arm: from here (stays on the body) to here (all arm) the shoulder bends softly
+  playerWristStraight: 0,    // 0..1: how much the elbow follows the controller's angle (0 = only the paw bends at the wrist, like a real wrist / Gorilla Tag)
+  playerForearmTwist: 0.6,   // 0..1: how much the forearm + cuff roll with the paw when you turn your wrist (bending never moves the arm)
+  playerHandSize: 1.0,      // hand size × (1 = as wide as the hand in the original model)
+  handSculpt: true,          // the one-piece sculpted hand (v39-monkey22); false = the smooth paw made of parts
+  handSkin: 0xb27f69,        // hand skin = the skin colour of the original hand and face
+  handOpen: { index: [0.14, 0.28, 0.2], middle: [0.2, 0.34, 0.24], pinky: [0.26, 0.38, 0.26], thumb: [0.05, 0.15, 0.15] },  // rad per joint, relaxed
+  handClosed: { index: [1.25, 1.5, 0.85], middle: [1.3, 1.5, 0.85], pinky: [1.35, 1.5, 0.85], thumb: [0.95, 0.7, 0.75] },   // rad per joint, fist
+  pawSmooth: true,           // the smooth rebuilt paw (v39-monkey20); false = the earlier paws
+  // Hand animation (render only, src/render/handAnim.js). false = fingers just follow the buttons (before v39-monkey28)
+  handAnim: {
+    on: true,
+    speed: 55,               // how snappy every finger move is (bigger = faster)
+    shootTime: 0.09,         // s: web-shooting pose before the hand closes on the web
+    thumbRest: 0.15,         // thumb only resting on A/B (X/Y): this share of the fold (user: a really tiny movement); pressing = all the way
+    missTime: 0.25,          // s: how long the shooting pose stays when the web hits nothing
+    thumbUp: [-0.65, -0.12, -0.12], restCurl: 0.2,   // rad: thumb in a "like"; how much the pointer bends when it only rests on Trigger (Grip not held)
+    kick: 0.6,               // recoil of the hand when you shoot (0 = none)
+    kickRot: 0.45, kickBack: 0.03,   // recoil: rad the hand flips up / m it jumps back, × kick
+    webTurn: 0.35,           // rad: the fist turns at most this much to line up with the web (0 = exactly your controller)
+    squeeze: 0.08,           // rad: fingers squeeze tighter when the web pulls hard
+    idle: 0.07, twitch: 0.35, twitchEvery: 5,   // relaxed hand: slow finger movement (rad), one finger twitches (rad) about every … s
+    shoot: { index: [-0.05, 0.05, 0.05], middle: [1.3, 1.5, 0.8], pinky: [-0.02, 0.08, 0.08], thumb: [-0.3, 0.05, 0.05] },
+    hold: { index: [1.1, 1.45, 0.8], middle: [1.12, 1.48, 0.8], pinky: [1.15, 1.45, 0.8], thumb: [0.75, 0.6, 0.65] },
+    spread: { index: [-0.08, 0.06, 0.05], middle: [-0.05, 0.06, 0.05], pinky: [-0.08, 0.06, 0.05], thumb: [-0.3, 0, 0] },
+    wallBend: [0.6, 0.45], wallTilt: 0.22,      // Grip on a wall: bend of the 2 outer finger joints; heel of the hand lifted (rad)
+  },
+  // Talking (your microphone moves the monkey's mouth; only measured in the headset, never recorded or sent)
+  voice: {
+    on: true,
+    echoCancel: true,        // so that the game's own sounds don't move the mouth
+    minDb: -56,              // dB: quieter than this is never talking (lower = more sensitive)
+    overNoise: 9,            // dB louder than the room = talking (lower = more sensitive)
+    maxNoise: -38,           // dB: the room can't count as louder than this
+    startTime: 0.03, holdTime: 0.18,   // s: this long above = talking / this long quiet = stopped
+    openTime: 0.025, closeTime: 0.06,  // s: how fast the mouth follows your voice
+    whisper: 14, shout: 11,  // dB below / above your normal talking = whisper / full shout
+  },
+  face: {
+    speed: 60,               // how snappy the mouth moves
+    jaw: 0.42,               // rad the lower jaw drops at a full shout
+    jawQuiet: 0.25, jawNormal: 0.62,   // share of that: quiet / normal talking
+    smile: 0.8, smileStay: 1.5,        // how much it smiles while you talk normally; s until the smile is gone after
+    eyesWide: 0.16, eyesHappy: 0.2, eyesShy: 0.22,   // eyes: bigger when you shout, squeezed when happy / whispering
+  },
+  life: { breath: 1, wind: 1 },  // small life: breathing, wind in shirt + fur (0 = off, 2 = double)
+  webShootTime: 0.08,        // s: the web is seen flying to the wall (picture only, it holds at once); 0 = instantly there
+  pawWristBend: [-0.035, 0.016], // m: the wrist skin bends softly between here (all paw) and here (all forearm)
+  pawFingerThick: 1.1,       // finger thickness ×
+  pawFurTile: 7,             // fur pattern repeats per metre (bigger = finer fur)
+  pawSkinSide: 0.25,
+  pawFurUV: [0.01, 0.25, 0.2, 0.38],   // where the clean fur patch is in the paw texture (u0, v0, u1, v1)
+  pawSkinUV: [0.25, 0.26, 0.37, 0.42], // where the clean skin patch is         // how much a part must face the palm side to be skin (else fur)
+  pawFromFile: false,        // true = use the file's paw pieces as they are (broke up when the fingers bent); false = clean code paw wearing the file's paw texture
+  pawFileScale: 1.4,         // the paw in assets/monkey.glb is the code paw × this (0 = build the paw in code instead)
+  pawNew: true,              // new code-built paw (3 fingers + thumb with joints); false = the old fist from the model file
+  pawFur: 0x6e3d22,          // back of the paw
+  pawSkin: 0xd99a74,         // palm + fingers
+  pawFingerSize: 1.0,        // finger length ×
+  pawOpen: [0.18, 0.22],     // rad: finger bend at the 2 joints when the hand is open (relaxed)
+  pawClosed: [1.45, 1.35],   // rad: finger bend when fully closed (Grip / Trigger)
+  pawThumb: [0.7, 0.6],      // rad: extra thumb bend when closed
+  pawSpeed: 40,              // how fast fingers follow the buttons (bigger = snappier, 20 felt laggy)    // monkey paws × this (1 = as made, too big in VR; 0.75 was a bit small)
+  playerNeck: 0.03,        // m (model size): small neck between head and body; 0 = head right on the shoulders
+  playerBlinkEvery: 4,     // s: the monkey blinks about this often (random, sometimes twice)
+  playerHeadCut: 0.62,     // m (model height): head above this is hidden in first person so it never blocks your view
+  playerBodyDrop: 0,       // m: move the body down (+) / up (-) under your eyes
+  playerBodyTurn: 10,      // how fast the body turns to where you look (higher = snappier)
+  playerArmStretch: 1.15,  // past full reach the arm may stretch only this much more (bigger = rubbery arms)
+  playerHandPitch: 0.6,    // radians: Quest handles sit ~35° off your forearm; this tilts the paw so it lines up with your real forearm
+  // Test mirror in front of the spawn (?mirror=off in the link hides it). Picture only, you can pass through it.
+  mirror: { on: true, x: 0, z: 1.7, width: 1.3, height: 1.7, size: 1024 },
 };
 
 // ?mode=v27 in the link = pure v27 movement (every new feature off). Permanent; see v27Mode above.
 if (typeof location !== 'undefined' && /[?&]mode=v27(?![\w-])/.test(location.search || '')) CONFIG.v27Mode = true;
+if (typeof location !== 'undefined' && /[?&]hands=old(?![\w-])/.test(location.search || '')) CONFIG.playerModel = false;
+if (CONFIG.v27Mode) CONFIG.playerModel = CONFIG.mirror.on = false;   // v79: the comparison mode looks as it did
+if (typeof location !== 'undefined' && /[?&]mirror=off(?![\w-])/.test(location.search || '')) CONFIG.mirror.on = false;

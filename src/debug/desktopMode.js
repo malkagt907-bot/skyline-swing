@@ -22,7 +22,7 @@ export function createDesktopMode(canvas, camera, rig, hands) {
   const pressed = new Set(); // one-frame key edges
   let yaw = 0, pitch = 0, reach = 0, fwd = 0.35, noclip = false;
   let mouseL = false, mouseR = false;
-  const forced = { trigger: [false, false], grip: [false, false] }; // debug API (console / scripts)
+  const forced = { trigger: [false, false], thumb: [false, false], grip: [false, false] }; // debug API (console / scripts)
   let stroke = null, strokeT = 0, strokeFrom = 0;
 
   canvas.addEventListener('click', () => { if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
@@ -112,6 +112,7 @@ export function createDesktopMode(canvas, camera, rig, hands) {
       h.connected = true;
     }
     setHandButtons(hands[0], mouseL || forced.trigger[0] ? 1 : 0, keys.has('KeyQ') || forced.grip[0] ? 1 : 0, keys.has('KeyX'), false);
+    for (let i = 0; i < 2; i++) hands[i].thumb = keys.has('KeyX') || keys.has('KeyB') || forced.thumb[i] ? 1 : 0;   // B = thumb (drawn fingers only)
     setHandButtons(hands[1], mouseR || forced.trigger[1] ? 1 : 0, keys.has('KeyE') || forced.grip[1] ? 1 : 0, keys.has('KeyX'), false);
 
     const actions = { respawn: pressed.has('KeyR'), toggleHud: pressed.has('KeyH') };
@@ -123,6 +124,7 @@ export function createDesktopMode(canvas, camera, rig, hands) {
   const debug = {
     look(yawDeg, pitchDeg) { yaw = yawDeg * Math.PI / 180; pitch = pitchDeg * Math.PI / 180; },
     trigger(i, on) { forced.trigger[i] = on; },
+    thumb(i, on) { forced.thumb[i] = on; },
     grip(i, on) { forced.grip[i] = on; },
   };
   return { update, resetCamera, ...debug, get noclip() { return noclip; } };

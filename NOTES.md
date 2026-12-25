@@ -679,6 +679,21 @@ off; Gorilla = "the version we started work on the webs" = approved 12-10, commi
   The "start 35 m" bot height test averaged over 5 start speeds (a single run's path swung ±3 m by chance; v38 28.9,
   v39 28.7, bar 28.5). The v36 climb test's "before" uses the v38 pull timing. Tag checkpoint-before-v39.
 
+## Player model (branch claude/player-model-e4fb05, built on v39 — NOT on main; user: connect only after movement is done)
+- assets/monkey.glb = user's monkey (monkey_vr_package.zip), texture re-encoded 2333² PNG → 2048² JPEG (3.5 → 1.5 MB). Rigid parts, no skin.
+- src/render/playerModel.js: body under the eyes, yaw follows look; head cut off in first person (playerHeadCut);
+  arms = 2-bone IK (src/render/armIK.js, tested) shoulder→elbow→wrist, hand exactly on the controller grip pose,
+  arms stretch up to playerArmStretch so they never detach; hand skinned at load (wrist/fingers/index/thumb):
+  Grip = fist, Trigger = index. Controller models hidden. Switch: CONFIG.playerModel or ?hands=old.
+- Open: shirt spider looks like the Spider-Man logo (brief forbids) — ask user; hand angle on the real Quest
+  grip pose unverified (playerHandPitch); 8 draw calls, ~24k tris.
+
+### Player model status 2026-12-16 (test link v39-monkey11, user happy)
+- Approved on the Quest: head follows your head on a skinned fur neck (playerNeck 0.03), blinking (playerBlinkEvery 4), mirror at the spawn (CONFIG.mirror, ?mirror=off), hands on the WebXR grip axes (thumb on top).
+- Size: playerModelScale 0.9, body as made (playerBellySquash 1; the short belly was rejected). Arms 1.1× long, full thickness, thicker when stretched (playerArmBulk 0.6). Paws 0.85.
+- Shoulders: body skin has L/R shoulder bones that turn playerShoulderFollow 0.65 of the arm rotation; the upper-arm top follows them. First-person body (layer 7) shares the full body's skeleton; head + full body are mirror-only (layer 5).
+- The size note for the map is in the shared notes (player-size-for-map.md): SAVED, NOT SENT. Send it only when the user says.
+- Test repo: malkagt907-bot/skyline-swing-monkey-test (stamp v39, then sed ?v=v39 → ?v=v39mN).
 ## v40 (2026-12-15) — the "rope in a straight line, gets you back, poof" bug; pull forward + up, steered by the arm
 - Quest video com.oculus.browser-20261215-211857 (19.6 s, v39): 7.7 s swinging right next to the left wall with the web on
   that wall ahead (15.6 m/s); 8.3 s the web gone (v39 swingThrough let go by itself = "poof"); then again at 7 m/s.
@@ -1199,3 +1214,23 @@ User on v77: the crosshairs are too big; no 3D look, just a tiny aim. Tag checkp
 - aimMark: a white dot with three short ticks in the hand's color, always facing you, 0.012 of the distance (v77 0.03). It no longer lies on the wall, no thread to the edge, no jump.
 - Kept: it sits on the real landing spot, and a small bar shows the edge the web will catch.
 - Value to try: markSize. Tested on the computer only.
+
+## Monkey on v63 (branch claude/player-model-e4fb05, test link only)
+- Merged v63 (f074623). Physics and world untouched. v63 webSwish + webDetails kept: the curl starts at the fist, the loose tail hangs from the web end under the fist. webShootTime is only used when webSwish is off.
+- Finger controls (v63-monkey31, render only): Grip = middle + pinky, Trigger = pointer, thumb touching/pressing A/B (X/Y) = thumb; Grip + finger resting on Trigger + thumb off = like (no web). Pointer is fully shut at Trigger 0.45, a web fires at 0.5. A web in the hand or a wall grab wins. A on the ground still respawns, so the thumb reacts to touch.
+- v63-monkey33 (user): thumb RESTING on the button = tiny move (handAnim.thumbRest), only PRESSING folds it.
+- Talking (v63-monkey32, render only): src/voice/mic.js (microphone, asks on page open, button bottom right, never recorded / sent) → src/voice/voice.js (pure: talking?, level, loud relative to your own normal volume, ee/oo) → src/render/faceAnim.js (pure: jaw, smile, lip, round, eyes) → shader on the mirror body (the file has a real mouth groove; jaw hinge + painted teeth/tongue, no extra meshes). Values: CONFIG.voice / CONFIG.face. The wrist HUD shows the mic state. Only the mirror shows the head.
+
+## v79 (2026-12-26) — the monkey is in the main game
+
+User: "We got the movement. Now I want you to connect it with the player model." Merged claude/player-model-e4fb05 (872c8f0) into v78. Tag checkpoint-before-v79.
+
+- Movement approved as it is in v78. Nothing in src/physics or src/world changed; every config value from v78 is the same.
+- The monkey (src/render/playerModel.js and its helpers) is drawing only: arms, shoulders, fingers, body, head, mouth.
+- The web, its curl, the loose tail, pulled webs and webs you let go all start at the monkey's fist (webHolds, webEnd in main.js).
+- Aim marks, wind, hanging webs and the web look of v78 are kept.
+- Switches: CONFIG.playerModel (or ?hands=old), CONFIG.mirror.on (or ?mirror=off), CONFIG.voice.on. ?mode=v27 has no monkey and no mirror.
+- Left out: the backup Enter VR button of the test link (src/debug/vrFallback.js, still on the branch).
+- The page asks for the microphone (it moves the mouth, never recorded or sent). It can be turned off with the button on the page.
+- Open: the spider on the shirt is part of the user's model; ask before a release (no Marvel look-alikes, see section 1 of CLAUDE.md).
+- Tested on the computer only.
