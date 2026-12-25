@@ -5,6 +5,7 @@
 //   J = scripted JUMP stroke (both hands push the floor), K = scripted RUN stroke (hold to repeat).
 //   WASD = walk like you would in your real room. N = noclip fly (Space / C up/down).
 //   X = swing jump (A/X on the controllers, in the air with a web on). R = respawn, H = toggle perf HUD.
+//   M = menu board (Y / B). Point at it + mouse button = press; aim at its handle + hold Q / E = take it, let go while turning = throw it.
 
 import { CONFIG } from '../config.js';
 import { setHandButtons } from '../rig.js';
@@ -115,7 +116,8 @@ export function createDesktopMode(canvas, camera, rig, hands) {
     for (let i = 0; i < 2; i++) hands[i].thumb = keys.has('KeyX') || keys.has('KeyB') || forced.thumb[i] ? 1 : 0;   // B = thumb (drawn fingers only)
     setHandButtons(hands[1], mouseR || forced.trigger[1] ? 1 : 0, keys.has('KeyE') || forced.grip[1] ? 1 : 0, keys.has('KeyX'), false);
 
-    const actions = { respawn: pressed.has('KeyR'), toggleHud: pressed.has('KeyH') };
+    for (const h of hands) { if (h.turn) h.turn.copy(camera.quaternion); else h.turn = camera.quaternion.clone(); }
+    const actions = { respawn: pressed.has('KeyR'), toggleHud: pressed.has('KeyH'), menu: pressed.has('KeyM') };
     pressed.clear();
     return actions;
   }

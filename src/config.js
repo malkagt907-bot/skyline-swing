@@ -99,6 +99,7 @@ export const CONFIG = {
     webShow: true,       // v64: visual only: a net flies at the tip and slaps onto the wall as a spider web, twisting strands, a pulse runs back to your hand
     webDetails: true,    // v60: visual only: web tail under the hand, puff at the shot, a let-go web falls, wind streaks at speed
     webSlim: true,       // v80 (user, with the monkey: "the web is too big"): visual only: half as thick, smaller net and star; needs webComic
+    menu: true,          // the menu board (src/ui): Y or B opens it, point + Trigger, take it by its handle (Grip) and throw it away. No movement number.
   },
   featureValues: {
     circleWeb: { gravity: -9.81, airMaxSpeed: 21,          // m/s²: the same weight on a web as on your hands (was 13.5 from the shot until you landed)
@@ -678,6 +679,12 @@ export const CONFIG = {
   playerBodyTurn: 10,      // how fast the body turns to where you look (higher = snappier)
   playerArmStretch: 1.15,  // past full reach the arm may stretch only this much more (bigger = rubbery arms)
   playerHandPitch: 0.6,    // radians: Quest handles sit ~35° off your forearm; this tilts the paw so it lines up with your real forearm
+  // --- The menu board (switch: features.menu). Its own block, NOT in featureValues: those are mixed into the movement settings. ---
+  menu: { width: 0.74, height: 0.5, distance: 0.62, nearest: 0.35, wallGap: 0.1, below: 0.06, floorGap: 0.08,   // m: size of the board, how far in front of your eyes, how much under them
+    handleDrop: 0.075, handleLength: 0.3, handleEasy: 0.045, handleReach: 0.14,   // m: the handle under the board; how near a ray / your hand must be to take it
+    openTime: 0.16, throwFrom: 0.9, throwOver: 0.09, throwGain: 1.15,             // s it grows; m/s: faster = a throw, slower = it stays there; s your hand is measured over
+    gravity: 9.81, spin: 1.6, spinMost: 7, lie: 0.03, lieTime: 0.25, goneTime: 0.28, fallMost: 1.5,   // how it falls, rad/s per m/s; s it lies there, s it shrinks, s it falls at most
+    dropPush: 0.9, buzz: 0.25 },                                                  // m/s: Y / B again drops it with this little push; how strong a press feels
   // Test mirror in front of the spawn (?mirror=off in the link hides it). Picture only, you can pass through it.
   mirror: { on: true, x: 0, z: 1.7, width: 1.3, height: 1.7, size: 1024 },
 };

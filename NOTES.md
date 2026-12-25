@@ -20,6 +20,7 @@
 - **Wall pivot assist** (`wallPivotAssist` 0.85): webs that hit a vertical wall use a pivot moved out from the wall toward you; the web is still drawn to the wall point. Without it every swing on side walls ended hanging against the wall at speed 0 (measured live). Set 0 for pure physics.
 - Floor friction is off while a taut web pulls you.
 - Desktop debug: J = jump stroke, K = run stroke (scripted arm motions), console API `game.desktop.look(yawDeg, pitchDeg) / trigger(i, on) / grip(i, on)` because pointer lock is unavailable in some embedded browsers.
+- **Menu board** (`src/ui`): open / held = rig-local (it flies along with you, never turns with your head), thrown = world. It only takes the Trigger / Grip of a hand that points at it; a hand with a web on is left alone. The floor under a falling board is searched from 0.6 m above it, else it slips through the ground in one frame.
 
 ## Tuning log
 - M1: ambientIntensity 1.1 → 1.6 (box faces facing away from sunset looked muddy).

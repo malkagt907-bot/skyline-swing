@@ -46,6 +46,7 @@ export function setupXR(renderer, rigGroup, hands, { onGripConnected } = {}) {
       _d.set(0, 0, -1).applyQuaternion(_q);
       h.aimOrigin.x = _p.x; h.aimOrigin.y = _p.y; h.aimOrigin.z = _p.z;
       h.aimDir.x = _d.x; h.aimDir.y = _d.y; h.aimDir.z = _d.z;
+      if (h.turn) h.turn.copy(_q); else h.turn = _q.clone();   // how the hand is turned (the menu board follows it while you hold it)
       const b = gp.buttons;
       setHandButtons(h,
         b[BTN_TRIGGER]?.value ?? 0,

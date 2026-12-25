@@ -29,6 +29,8 @@ import { createAudio } from './audio.js';
 import { createWind } from './render/wind.js';
 import { freshHead, frameSeconds } from './xrFrame.js';
 import { createMic } from './voice/mic.js';
+import { createMenuBoard } from './ui/menu.js';
+import { loadSettings, saveSettings } from './ui/settings.js';
 
 // --- Renderer ---
 const renderer = new THREE.WebGLRenderer({ antialias: CONFIG.antialias, powerPreference: 'high-performance' });
@@ -154,6 +156,27 @@ renderer.xr.addEventListener('sessionend', () => {
   desktop.resetCamera();
 });
 
+// --- The menu board (Y or B; M on the keyboard). It never touches the movement: it only takes the Trigger / Grip of a hand that is on it. ---
+let store = null; try { store = globalThis.localStorage; } catch { /* blocked: settings last until you leave */ }
+const settings = loadSettings(store);
+function applySetting(id) {
+  if (id === 'numbers') hud.setVisible(settings.numbers);
+  else audio.setVolume(id, settings[id]);
+}
+const menu = featureOn(CONFIG, 'menu') ? createMenuBoard(scene, hands, CONFIG.menu, settings, {
+  click: audio.click, open: audio.open, land: audio.plank, pulse: xrInput.pulse, changed: applySetting, save: (s) => saveSettings(store, s),
+}) : null;
+if (menu) Object.keys(settings).forEach(applySetting);
+const drawnAt = v3(CONFIG.spawn.x, CONFIG.spawn.y, CONFIG.spawn.z), menuBusy = [false, false], _down = v3(0, -1, 0), _menuRay = {};   // drawnAt: where your body was drawn (the hands' rays start there)
+const _above = v3(), floorUnder = (p) => {   // looked for from a little above: in one picture the board may already be just under the ground
+  _above.x = p.x; _above.y = Math.max(p.y, world.groundY) + 0.6; _above.z = p.z; const hit = raycast(world.grid, _above, _down, 4, world.groundY, _menuRay); return hit ? _above.y - hit.t : -1e9;
+};
+function menuButton() {
+  const e = v3(drawnAt.x + sim.headLocal.x, drawnAt.y + sim.headLocal.y, drawnAt.z + sim.headLocal.z), l = Math.hypot(sim.headFwd.x, sim.headFwd.z) || 1;
+  const wall = raycast(world.grid, e, v3(sim.headFwd.x / l, 0, sim.headFwd.z / l), 1.5, null, _menuRay);
+  menu.button(sim.headLocal, sim.headFwd, drawnAt, rig.velocity, wall ? wall.t : Infinity);
+}
+
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -164,12 +187,13 @@ addEventListener('resize', () => {
 function updateWebs(frameDt) {
   for (let i = 0; i < 2; i++) {
     const h = hands[i], w = webs[i];
-    targets[i] = h.connected && !w.active
+    const onMenu = !!menu && menu.use[i];   // this hand is on the menu board: no web, no aim mark
+    targets[i] = h.connected && !w.active && !onMenu
       ? findWebTarget(webRaycast, h.aimOrigin, h.aimDir, CONFIG.webMaxRange, CONFIG.aimAssistAngle, targetHits[i])
       : null;
     const chest = v3(rig.position.x + sim.headLocal.x, rig.position.y + sim.headLocal.y - CONFIG.chestOffset, rig.position.z + sim.headLocal.z);
     marks[i] = targets[i] ? landingSpot(targets[i].point, targets[i].normal, chest, sim.cfg, rig.velocity, rig.grounded, sim.headFwd, world.grid, landings[i]) : null;
-    if (h.triggerPressed && !w.active) {
+    if (h.triggerPressed && !w.active && !onMenu) {
       if (targets[i]) {
         attachWeb(w, targets[i].point, chest, sim.cfg, world.groundY, sim.headLocal.y - CONFIG.chestOffset, targets[i].normal, rig.velocity, rig.grounded, sim.headFwd, world.grid);
         xrInput.pulse(h.side, 0.7, 40);
@@ -224,7 +248,8 @@ renderer.setAnimationLoop((time, frame) => {
       for (const h of hands) h.gripPos.y -= bodyLower - old;
     }
     actions.respawn = rightHand.primaryPressed && !jumpA;     // A (in the air on a web: swing jump)
-    actions.toggleHud = leftHand.secondaryPressed;  // Y (wrist menu arrives in Milestone 5)
+    if (menu) actions.menu = leftHand.secondaryPressed || rightHand.secondaryPressed;   // Y or B: the menu board
+    else actions.toggleHud = leftHand.secondaryPressed;
     sim.headLocal.x = camera.position.x; sim.headLocal.y = camera.position.y - bodyLower; sim.headLocal.z = camera.position.z;
   } else {
     actions = desktop.update(frameDt);
@@ -233,13 +258,20 @@ renderer.setAnimationLoop((time, frame) => {
   camera.getWorldDirection(_headFwd); sim.headFwd.x = _headFwd.x; sim.headFwd.y = _headFwd.y; sim.headFwd.z = _headFwd.z;   // where you look (pull-back: throw vs swing pull)
   if (actions.respawn) respawn();
   if (actions.toggleHud) hud.toggle();
+  if (menu) {
+    if (!inXR) { drawnAt.x = rig.position.x; drawnAt.y = rig.position.y; drawnAt.z = rig.position.z; }
+    if (actions.menu) menuButton();
+    menuBusy[0] = webs[0].active; menuBusy[1] = webs[1].active; menu.input(drawnAt, rig.velocity, menuBusy);
+  }
 
   updateWebs(frameDt);
 
   // 2) Physics at a fixed rate (same code the Node tests run)
-  const t0 = performance.now();
+  const t0 = performance.now(), holding = menu && menu.hand >= 0 ? hands[menu.hand] : null, grip = holding ? holding.grip : 0;
+  if (holding) { holding.grip = 0; holding.gripDown = false; }   // the hand with the board in it does not also hold a wall
   if (!inXR && desktop.noclip) { rig.velocity.x = rig.velocity.y = rig.velocity.z = 0; }
   else runFrame(sim, frameDt);
+  if (holding) { holding.grip = grip; holding.gripDown = true; }
   if (sim.zipEvent >= 0) {   // a web throw happened (pull-back): a firm buzz on the hand(s), the release sound
     for (let i = 0; i < 2; i++) if (sim.zipEvent === 2 || sim.zipEvent === i) xrInput.pulse(hands[i].side, sim.zipKind === 'swing' ? (sim.cfg.aimPullHit ? 1 : 0.5) : 0.8, sim.zipKind === 'swing' ? 50 : 70);
     if (sim.handPull && sim.handPull.aim360) audio.pull(); else audio.release();
@@ -282,6 +314,7 @@ renderer.setAnimationLoop((time, frame) => {
       handWorld[i].z = rp.z + hands[i].gripPos.z;
     }
   }
+  if (menu) { drawnAt.x = rp.x; drawnAt.y = rp.y; drawnAt.z = rp.z; menu.update(frameDt, drawnAt, floorUnder); }
   handViews.update(handWorld);
   const eye = { x: rp.x + sim.headLocal.x, y: rp.y + sim.headLocal.y, z: rp.z + sim.headLocal.z };
   if (mic) handFx.voice = mic.update(frameDt);
@@ -299,4 +332,4 @@ renderer.setAnimationLoop((time, frame) => {
 });
 
 // Debug handle for the browser console (e.g. window.game.rig.position)
-window.game = { CONFIG, rig, hands, webs, world, renderer, scene, sim, marks, webViews, desktop, details, wind, camera, player, mic };
+window.game = { CONFIG, rig, hands, webs, world, renderer, scene, sim, marks, webViews, desktop, details, wind, camera, player, mic, menu, settings };
