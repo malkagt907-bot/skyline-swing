@@ -1,7 +1,8 @@
 // Game sounds (WebAudio).
 //  shoot  = the user's web-shot recording (sounds/web-shot.mp3); a synth "thwip" if it can't load
-//  attach, release, pull, drop (a let-go web), slap / tap (hands), land, jump, respawn = ElevenLabs
+//  attach, release, pull, drop (a let-go web), slap / tap (hands), jump, respawn = ElevenLabs
 //           recordings in sounds/fx/ (a simple synth stands in if a file can't load)
+//  landing = soft air that slows down just before you touch the ground, then a tiny tap (audioLanding.js)
 //  city   = calm jungle-city background loop
 //  miss   = the web shot, quieter and higher
 //  rope   = a creaking rope per web that gets louder and higher with rope tension (pulls, catches)
@@ -14,6 +15,7 @@
 import { CONFIG } from './config.js';
 import { makeSteadyLoop } from './audioLoop.js';
 import { createWind } from './audioWind.js';
+import { createLanding, landingStep } from './audioLanding.js';
 
 export function createAudio() {
   let ctx = null, master = null, noise = null, wind = null;
@@ -24,10 +26,11 @@ export function createAudio() {
   const load = (name) => (globalThis.fetch ? fetch(new URL(`../sounds/${name}`, import.meta.url))
     .then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) : Promise.resolve(null));
   const shotFile = load('web-shot.mp3'), windFile = load('wind.mp3');
-  const FX = ['stick', 'release', 'pull', 'drop', 'tap', 'slap', 'land', 'jump', 'respawn'];
+  const FX = ['stick', 'release', 'pull', 'drop', 'tap', 'slap', 'jump', 'respawn', 'land-air1', 'land-air2', 'land-tap1', 'land-tap2'];
   const fxFiles = FX.map((n) => load(`fx/${n}.mp3`)), fx = {};
   const ropeFile = load('fx/rope.ogg'), cityFile = load('fx/city.ogg');
-  let on = true, wasGrounded = true, lastVy = 0;
+  let on = true, air = null;
+  const landing = createLanding();
   try { on = globalThis.localStorage?.getItem('skyline.sound') !== 'off'; } catch { /* storage blocked: stay on */ }
   const volume = () => (on ? A.volume : 0);
 
@@ -94,6 +97,19 @@ export function createAudio() {
     return true;
   }
 
+  /** The air of a landing: starts `skip` s into the recording; stopAir lets it fade (a web caught you). */
+  function playAir(vol, skip) {
+    const b = fx[Math.random() < 0.5 ? 'land-air1' : 'land-air2'];
+    if (!ctx || volume() <= 0 || !b) return;
+    const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime;
+    s.buffer = b; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.06);
+    s.connect(g); g.connect(master); s.start(t, skip); air = g;
+  }
+  function stopAir() {
+    if (!air) return;
+    air.gain.cancelScheduledValues(ctx.currentTime); air.gain.setTargetAtTime(0, ctx.currentTime, 0.08); air = null;
+  }
+
   /** One-shot: the web-shot recording (only the part with sound in it), with a short fade out. */
   function playShot(vol, rate) {
     const t = ctx.currentTime, s = ctx.createBufferSource(), g = ctx.createGain();
@@ -137,7 +153,7 @@ export function createAudio() {
     else play('slap', A.fx.slap * k, 1);
   };
   const jump = () => { play('jump', A.fx.jump); };
-  const respawn = () => { wasGrounded = true; lastVy = 0; play('respawn', A.fx.respawn); };
+  const respawn = () => { landing.airborne = landing.air = false; landing.down = 0; stopAir(); play('respawn', A.fx.respawn); };
   /** Sound on/off, remembered on this device. */
   function setOn(v) {
     on = !!v;
@@ -149,12 +165,13 @@ export function createAudio() {
 
   /**
    * Per frame. speed = your speed (m/s). tensions[i] = how hard web i pulls on you (m/s², 0 = slack or
-   * no web).
+   * no web). height = m from your feet down to the ground.
    */
-  function update(speed, tensions, grounded = false, vy = 0) {
-    // landing: you were falling fast and now stand on something
-    if (grounded && !wasGrounded && -lastVy > A.landFrom) play('land', A.fx.land * Math.min(1, -lastVy / A.landFull));
-    wasGrounded = grounded; lastVy = vy;
+  function update(speed, tensions, grounded = false, vy = 0, height = Infinity) {
+    const l = landingStep(landing, grounded, vy, height, tensions[0] > 0 || tensions[1] > 0, A.landGravity, A);
+    if (l.stop) stopAir();
+    if (l.air) playAir(A.fx.landAir * l.air, l.skip);
+    if (l.tap) play(Math.random() < 0.5 ? 'land-tap1' : 'land-tap2', A.fx.landTap * l.tap);
     if (!ctx) return;
     master.gain.value = volume();
     const t = ctx.currentTime;

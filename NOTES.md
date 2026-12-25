@@ -1168,3 +1168,10 @@ Sound (6): Lulu has a new voice (take B). All sounds/city files brought to one l
 Sound (7): new hand touch sounds, approved by the user 2026-12-25 ("use them, and in the future we will change them"):
 sounds/hands3/tap_<material>_1..3.mp3 for 11 materials. Method that worked: 6 s takes of repeated touches, best single ones cut
 out at natural length. What failed: 0.5 s "muffled, dry" takes, low-pass filters, a glass ring made in code. The map chat wires them in.
+
+Sound (8): landing = soft air that slows down, then a tiny tap (user, 2026-12-25: "make it lower, just add them, we switch it in the
+future"). src/audioLanding.js decides when (pure, tested): the air starts 0.95 s before you touch the ground (main.js groundBelow
+looks straight down, read-only), the tap on the touch; a web that catches you lets the air fade. Files sounds/fx/land-air1/2,
+land-tap1/2; loudness CONFIG.audio.fx.landAir / landTap. The old sounds/fx/land.mp3 is no longer played. Rejected before: concrete
+thuds ("like a rock"), bass booms, wind boosted and compressed ("too hard"). Lesson: only turn volume up or down, never squash.
+No swimming sounds, no new splashes (user). Browser test, 20 m fall: air at 1.10 s, touch 2.06 s, tap 2.07 s. Not tried on the headset.

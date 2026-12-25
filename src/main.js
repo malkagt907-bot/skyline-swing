@@ -109,6 +109,12 @@ function respawn() {
 const audio = createAudio();
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => audio.start(), { capture: true });
 addEventListener('keydown', (e) => { if (e.code === 'KeyM') audio.setOn(!audio.isOn()); });   // sound on/off
+const _feet = v3(), _down = v3(0, -1, 0), _floor = { t: 0, point: v3(), normal: v3() };   // for the landing sound: how far below you the ground is
+const groundBelow = () => {
+  if (rig.grounded || rig.velocity.y > -1) return Infinity;
+  _feet.x = rig.position.x + sim.headLocal.x; _feet.y = rig.position.y + 0.3; _feet.z = rig.position.z + sim.headLocal.z;
+  return raycast(world.grid, _feet, _down, 45, world.groundY, _floor) ? Math.max(0, _floor.t - 0.3) : Infinity;
+};
 const _tens = [0, 0]; let pullBuzzT = 0;
 renderer.xr.addEventListener('sessionstart', () => { audio.start(); });
 renderer.xr.addEventListener('sessionstart', () => { standEye = 0; respawn(); document.body.classList.add('in-vr'); });
@@ -161,7 +167,7 @@ function updateWebs(frameDt) {
     }
   }
   for (let i = 0; i < 2; i++) _tens[i] = webs[i].active ? webs[i].tension : 0;
-  audio.update(len(rig.velocity), _tens, rig.grounded, rig.velocity.y);
+  audio.update(len(rig.velocity), _tens, rig.grounded, rig.velocity.y, groundBelow());
 }
 
 // --- Loop ---

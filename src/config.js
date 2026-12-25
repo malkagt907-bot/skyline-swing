@@ -596,10 +596,13 @@ export const CONFIG = {
       smooth: 0.18,           // s: how quickly the wind follows your speed
     },
     windLoop: { seconds: 6, grain: 0.35, level: 0.12, minShare: 0.2 },  // how the recording becomes a steady loop
-    fx: { stick: 0.6, release: 0.3, pull: 0.7, drop: 0.25, tap: 0.25, slap: 0.45, land: 0.7, jump: 0.55, respawn: 0.45 },  // loudness of each sound
+    fx: { stick: 0.6, release: 0.3, pull: 0.7, drop: 0.25, tap: 0.25, slap: 0.45, landAir: 0.5, landTap: 0.8, jump: 0.55, respawn: 0.45 },  // loudness of each sound
     stickDelay: 0.09,       // s: the web sticks just after the shot
     slapFull: 3,            // m/s: a hand hit this fast is a full slap
     landFrom: 4,            // m/s falling: softer landings are silent
+    landAirFrom: 7,         // m/s when you arrive: slower landings have only the tap, no air
+    landLead: 0.95,         // s: the air starts this long before you touch the ground
+    landGravity: 9.81,      // m/s²: how fast you speed up while falling, only to guess when you land
     landFull: 14,           // m/s falling: loudest landing
     ropeVolume: 0.45,       // rope creak when the web pulls hard
     cityVolume: 0.18,       // jungle-city background
