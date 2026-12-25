@@ -71,7 +71,7 @@ export function createAudio() {
   const attach = () => { thud(140, 0.12, 0.5); sweep(1500, 500, 0.06, 0.2, 1); };
   const release = () => sweep(900, 2600, 0.12, 0.18, 1.5);
 
-  const pull = () => { sweep(260, 1500, 0.45, 0.9, 1); thud(90, 0.18, 0.5); };   // v66: a haul: a rising whoosh you cannot miss
+  const pull = () => { const q = CONFIG.features?.windCalm ? 0.45 : 1; sweep(260, 1500, 0.45, 0.9 * q, 1); thud(90, 0.18, 0.5 * q); };   // v66: a haul: a rising whoosh you cannot miss
 
   /**
    * Per frame. speed = your speed (m/s). tensions[i] = how hard web i pulls on you (m/s², 0 = slack or
@@ -84,7 +84,7 @@ export function createAudio() {
     const w = Math.min(1, Math.max(0, (speed - 3) / 25));
     // v71 windFlow: it starts softly at a jog, rises steadily with your speed and flutters in gusts, faster the faster you are
     const flow = CONFIG.features?.windFlow && !CONFIG.v27Mode, gust = flow ? 1 + 0.22 * Math.sin(t * (3 + 5 * w)) * Math.sin(t * 1.7) + 0.1 * Math.sin(t * 13) * w : 1;
-    windGain.gain.setTargetAtTime(flow ? 0.5 * w ** 1.5 * gust : 0.35 * w * w, t, 0.1);
+    windGain.gain.setTargetAtTime(flow ? (CONFIG.features.windCalm ? CONFIG.featureValues.windCalm.windLoud : 0.5) * w ** 1.5 * gust : 0.35 * w * w, t, 0.1);
     windFilter.frequency.setTargetAtTime((250 + (flow ? 1900 : 1500) * w) * (flow ? 0.9 + 0.1 * gust : 1), t, 0.1);
     for (let i = 0; i < 2; i++) {
       // just hanging (the rope holding your weight, ~14 m/s² with swing gravity) stays silent; pulls and catches sing

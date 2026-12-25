@@ -134,6 +134,7 @@ export function attachCircle(web, point, cfg, vel = null, grid = null, normal = 
   if (web.corner && cfg.turnPull) {   // v73: slow, the pull takes you straight to the spot, and that is just BEFORE the corner: you hit the wall 0.3 m short of the street. So it hangs just past the corner.
     const m = (_c.past + cfg.turnPast) * smooth((cfg.turnSlow - (vel ? Math.hypot(vel.x, vel.z) : 0)) / 6); web.anchor.x += web.fwdX * m; web.anchor.z += web.fwdZ * m;
   }
+  web.cameWith = vel ? Math.hypot(vel.x, vel.z) : 0;
   // v73 quickStart: shot while slow the web takes hold sooner; with speed it swells as before (a hard start spoils the circles)
   web.ramp = cfg.circleRamp; if (cfg.quickRamp) web.ramp += (cfg.quickRamp - cfg.circleRamp) * smooth((11 - (vel ? Math.hypot(vel.x, vel.z) : 0)) / 6);
   web.length = web.targetLength = Math.hypot(web.anchor.x - point.x, web.anchor.y - point.y, web.anchor.z - point.z);
@@ -254,5 +255,8 @@ export function applyCircle(web, rig, point, cfg, dt, share = 1) {
   web.pullT += (T * s - web.pullT) * Math.min(1, dt / (web.urgent ? cfg.circleSmooth / 2 : cfg.circleSmooth + (cfg.circleCutSmooth - cfg.circleSmooth) * side));
   web.tension = web.pullT;
   v.x += n.x * web.pullT * dt; v.y += n.y * web.pullT * dt; v.z += n.z * web.pullT * dt;
+  // v74 cutSharp: a cut TURNS your speed. The web sped you up to 1.6 × on the way into the bend, so you flew wide. What it adds over cutKeep × the speed you came with (cutLeast m/s at least) it takes for itself: only the speed, never the direction.
+  const bend = web.turn ? 1 : smooth((side - 0.5) / 0.4);
+  if (cfg.cutKeep && bend > 0 && !web.floor) { const h = Math.hypot(v.x, v.z), most = Math.max(cfg.cutLeast, web.cameWith * cfg.cutKeep); if (h > most) { const k = 1 - bend * (1 - most / h) * Math.min(1, dt / cfg.cutSoft); v.x *= k; v.z *= k; } }
 }
 

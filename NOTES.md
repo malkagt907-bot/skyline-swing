@@ -1138,3 +1138,15 @@ User on v72: "getting better, close to the end"; cutting pushed them forward, st
 - testCity (src/world/testCity.js, cityView.js): 36 blocks, five avenues, five cross streets, plaza, 110 m tower, alleys, bridges and the old playground; about 50 draw calls, 21k triangles. Only a movement test map. Older tests and ?mode=v27 keep the old street.
 - Left: at 2 m/s about half of the cuts still go wrong. Webs under 45° with the eyes straight ahead stay swings on purpose. Switching back at once is a bit slower (424 ms, was 355).
 - Probe tests/v73cases.mjs, v72 values tests/pre73.mjs. Four older tests check v72's own values now. Tested on the computer only.
+
+## v74 (2026-12-25) — v63's web feel, tighter cuts, a much weaker pull, a calm wind
+
+The user played the monkey test link, which still runs v63 movement: "the swinging is really good, clear and good", its cut "a bit weird". Wants that swing combined with the pull of now, the pull a lot weaker, left / right sharper, and much less wind. Tag checkpoint-before-v74.
+
+- swingClear: v63's softer, springier web (stiffness 25, damping 7). First web from standing 13.4 m/s (v73 11, v63 18.6). Not v63's full speed at once: the user asked twice for momentum that must be earned (v63, v70).
+- cutSharp: the web sped you up to 1.5–1.66 × on the way into a bend, so you flew wide. What it adds over 1.1 × the speed you came with (13 m/s at least) it takes for itself: only speed, never direction. Way on ahead during a turn from 10° to 60°: 10.2 m (v73 11.5, v63 11.8). Pulled back in the old street 17 → 8 of 267. Slow cuts 45 → 55 of 96 (2 m/s) and 67 → 82 (5 m/s).
+- Tried and bad: circleCutAhead 0.8 pulls you into a wall right beside you; circleCutPull 72–90 leaves random players stuck about twice as often.
+- pullLight: one hand lifts 4 m (was 7.4), two hands about 5 m (was 10.7), press 6–9 g (was up to 12), standing pulls about 40 % weaker. Start still at 75 ms. A pull back to a web behind you keeps its own press (aimPullBackHit), otherwise switching back gets slow. v66 was "can't feel it" at 2–4 m/s: do not go much lower.
+- windCalm: 34 ribbons instead of 64, thinner, fainter, only from 10 m/s; wind and pull sounds about half as loud.
+- Random play: stuck in the air 60 of 3662 webs (44 of 3569 with v73's cuts).
+- Probe scripts: tests/v73cases.mjs, bends() in tests/v74.test.js; v73 values tests/pre74.mjs. Seven older checks use v73's values now. Tested on the computer only.

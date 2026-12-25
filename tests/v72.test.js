@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+import { CONFIG as AT73 } from './pre74.mjs';   // v74 changed these on purpose (weaker pull, sharper cuts, quicker first web): its own limits are in v74.test.js
 import { CONFIG as AT72 } from './pre73.mjs';   // v73 changed these on purpose (softer pull, quicker start): its own limits are in v73.test.js
 import { CONFIG as V71 } from './pre72.mjs';
 import { flyLike } from './v56cases.mjs';
@@ -25,7 +26,7 @@ test('v72 pullLead: the push is there sooner in every direction', () => {
   const a = lags(AT72), b = lags(V71); let s = 0, n = 0; for (const k in a) { assert.ok(a[k].t50 <= b[k].t50 && a[k].t90 <= b[k].t90 && a[k].g < 17, `${k} ${J([a[k], b[k]])}`); s += b[k].t90 - a[k].t90; n++; } assert.ok(s / n > 25, `${s / n} ms`);
 });
 test('v72 pullLead: it goes closer to where the hand hauls, and no pull happens by itself or throws you down', () => {
-  const a = aimError(CONFIG), b = aimError(V71); assert.ok(a.mid <= b.mid - 4 && a.worst10 <= b.worst10 - 5, J({ a, b }));
-  assert.equal(flyLike(CONFIG, 40, fly).pulls, 0); assert.equal(fallHunt(CONFIG, 200).down, 0);
-  for (const [len, dur] of [[0.1, 0.15], [0.13, 0.15], [0.16, 0.2]]) assert.equal(oneHaul(CONFIG, { len, dur, dir: DIRS['back, bit down'] }).ev, 0);
+  const a = aimError(AT73), b = aimError(V71); assert.ok(a.mid <= b.mid - 4 && a.worst10 <= b.worst10 - 5, J({ a, b }));
+  assert.equal(flyLike(AT73, 40, fly).pulls, 0); assert.equal(fallHunt(AT73, 200).down, 0);
+  for (const [len, dur] of [[0.1, 0.15], [0.13, 0.15], [0.16, 0.2]]) assert.equal(oneHaul(AT73, { len, dur, dir: DIRS['back, bit down'] }).ev, 0);
 });

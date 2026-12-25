@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+import { CONFIG as AT73 } from './pre74.mjs';   // v74 changed these on purpose (weaker pull, sharper cuts, quicker first web): its own limits are in v74.test.js
 import { CONFIG as V72 } from './pre73.mjs';
 import { cityBoxes } from '../src/world/testCity.js';
 import { cityCuts } from './v73cases.mjs';
@@ -22,11 +23,11 @@ test('v73 cutTurn: who flies straight on still does, in the middle of the street
   assert.ok(p.fwd > 19 && p.hits <= 3 && p.street <= 3 && p.pulls === 0, J(p)); assert.ok(m.last < 1 && m.wall === 0, J(m)); assert.ok(s.ok >= 240 && s.wall <= 1, J(s));
 });
 test('v73 quickStart: the first two webs take you along sooner, but not at full speed', () => {
-  const a = chain(CONFIG, { sp: 0 }).fwd, b = chain(V72, { sp: 0 }).fwd; assert.ok(a[0] > b[0] + 0.5 && a[1] > b[1] + 1 && a[0] < 12 && a[1] < 17, J({ a, b }));
+  const a = chain(AT73, { sp: 0 }).fwd, b = chain(V72, { sp: 0 }).fwd; assert.ok(a[0] > b[0] + 0.5 && a[1] > b[1] + 1 && a[0] < 12 && a[1] < 17, J({ a, b }));
 });
 test('v73 pullGentle: every pull presses less, starts as soon, and still lifts you', () => {
-  const a = lags(CONFIG), b = lags(V72); for (const k in a) assert.ok(a[k].g < b[k].g - 1 && a[k].g < 12.5 && a[k].start <= b[k].start + 1 && a[k].t90 < b[k].t90 + 70, `${k} ${J([a[k], b[k]])}`);
-  const one = pull67(CONFIG, { hands: [1] }), two = pull67(CONFIG); assert.ok(one.top > 6.5 && two.top > 9.5, J({ one, two }));
+  const a = lags(AT73), b = lags(V72); for (const k in a) assert.ok(a[k].g < b[k].g - 1 && a[k].g < 12.5 && a[k].start <= b[k].start + 1 && a[k].t90 < b[k].t90 + 70, `${k} ${J([a[k], b[k]])}`);
+  const one = pull67(AT73, { hands: [1] }), two = pull67(AT73); assert.ok(one.top > 6.5 && two.top > 9.5, J({ one, two }));
 });
 test('v73 test city: no two boxes in one another, the spawn is free', () => {
   const B = cityBoxes(), o = (a, b, k) => Math.min(a.max[k], b.max[k]) - Math.max(a.min[k], b.min[k]);

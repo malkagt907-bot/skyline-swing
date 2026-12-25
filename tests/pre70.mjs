@@ -1,3 +1,3 @@
 // The live settings as in v69 (before v70 pullSteady).
 import { CONFIG as LIVE } from '../src/config.js';
-export const CONFIG = { ...LIVE, features: { ...LIVE.features, pullSteady: false, armTrue: false, earnSpeed: false, turnSoft: false, swingFast: false, swingCenter: false, pullLead: false, cutTurn: false, quickStart: false, pullGentle: false } };
+export const CONFIG = { ...LIVE, features: { ...LIVE.features, pullSteady: false, armTrue: false, earnSpeed: false, turnSoft: false, swingFast: false, swingCenter: false, pullLead: false, cutTurn: false, quickStart: false, pullGentle: false, swingClear: false, cutSharp: false, pullLight: false } };

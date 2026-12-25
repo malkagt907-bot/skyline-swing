@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+import { CONFIG as AT73 } from './pre74.mjs';   // v74 changed these on purpose (weaker pull, sharper cuts, quicker first web): its own limits are in v74.test.js
 import { CONFIG as AT72 } from './pre73.mjs';   // v73 changed these on purpose (softer pull, quicker start): its own limits are in v73.test.js
 import { CONFIG as V68 } from './pre69.mjs';
 import { CONFIG as V69 } from './pre70.mjs';
@@ -38,7 +39,7 @@ test('swinging with relaxed arms stays swinging: hardly any pulls you did not as
   const o = { hold: [0.8, 1.6], gap: [0.1, 0.6] }, a = flyLike(CONFIG, 40, o), b = flyLike(V68, 40, o); assert.ok(a.pulls <= 5 && a.fwd > b.fwd - 0.6, J({ a, b }));
 });
 test('the other hand need not wait for the first haul to end, and nothing of the first is lost', () => {
-  const base = otherHand(CONFIG, 0.4).felt; for (const gap of [0.15, 0.2, 0.25, 0.3]) { const r = otherHand(CONFIG, gap); assert.ok(r.felt <= base + 45 && r.side > 12 && r.up > 9, gap + J(r)); }
+  const base = otherHand(AT73, 0.4).felt; for (const gap of [0.15, 0.2, 0.25, 0.3]) { const r = otherHand(AT73, gap); assert.ok(r.felt <= base + 45 && r.side > 12 && r.up > 9, gap + J(r)); }
 });
 test('right after the shot: the arm still swinging out is no pull, a clear haul back is one at once', () => {
   const go = (d) => { const { s } = open(CONFIG, { pitch: -25, dist: 45, sp: 18, y: 60, hands: [1] }); let ev = 0, n = 0; for (let k = 0; k < 30; k++) { if (k < 8) { const h = s.hands[1].gripPos, m = 4 * Math.min(1, (k + 1) / 3) * F; h.x += d[0] * m; h.y += d[1] * m; h.z += d[2] * m; } runFrame(s, F); if (s.zipEvent >= 0) { n++; ev = ev || k; } } return { n, ev }; };

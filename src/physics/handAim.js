@@ -39,12 +39,12 @@ export function haulWant(cfg, v, hand, peak, web, look, two, floor, out, came = 
   }
   // v69 turnBack: a web behind you, your eyes on that side too: you want to go BACK. Whichever way the hand hauls, you fly back with
   // about the speed you came with (a haul down only threw you up while you drifted on; one hand barely stopped you).
-  const c0 = came || v, cs = Math.hypot(c0.x, c0.z);   // (the web has slowed you since: what you came with counts)
+  out.back = 0; const c0 = came || v, cs = Math.hypot(c0.x, c0.z);   // (the web has slowed you since: what you came with counts)
   if (cfg.aimPullBack && cs > 3) {
     const wh = Math.hypot(web.x, web.z), lh = Math.hypot(look.x, look.z);
     if (wh > 0.1 && lh > 0.1) {
       const ux = web.x / wh, uz = web.z / wh, sw = smooth((-(ux * c0.x + uz * c0.z) / cs - 0.2) / 0.5) * smooth((-(look.x * c0.x + look.z * c0.z) / lh / cs - 0.1) / 0.5) * smooth(wh / 0.4);
-      const more = sw * Math.max(0, cs * cfg.aimPullBack - ((v.x + dx) * ux + (v.z + dz) * uz)); dx += ux * more; dz += uz * more;
+      const more = sw * Math.max(0, cs * cfg.aimPullBack - ((v.x + dx) * ux + (v.z + dz) * uz)); dx += ux * more; dz += uz * more; if (more > 1) out.back = sw;
     }
   }
   if (y > 0) dy += (cfg.aimPullCarry + Math.min(cfg.aimPullCatch, Math.max(0, -v.y))) * (cfg.aimPullFree ? smooth((hy + 0.5) / 0.6) : smooth((hy + 0.1) / 0.5));   // it stops your fall first, and carries your weight while it lasts
@@ -75,7 +75,7 @@ export function haulShare(cfg, way, peak) {
 export function haulStep(p, v, cfg, dt) {
   // v68 pullSharp: the push is there at once (aimPullHit g within aimPullEase s) and over in about 0.1 s, like the video (half of it came after 0.3 s: lazy)
   if (cfg.aimPullHit) {
-    const w = p.want, x = (w.x - p.given.x) / cfg.aimPullTail, y = (w.y - p.given.y) / cfg.aimPullTail, z = (w.z - p.given.z) / cfg.aimPullTail, l = Math.hypot(x, y, z), hit = cfg.aimPullHit * (cfg.aimPullBig ? Math.max(1, Math.min(cfg.aimPullBigMost, Math.hypot(w.x, w.y, w.z) / cfg.aimPullBig)) : 1), m = Math.min(1, hit * 9.81 / (l || 1)), e = Math.min(1, dt / cfg.aimPullEase);
+    const w = p.want, x = (w.x - p.given.x) / cfg.aimPullTail, y = (w.y - p.given.y) / cfg.aimPullTail, z = (w.z - p.given.z) / cfg.aimPullTail, l = Math.hypot(x, y, z), hit = (cfg.aimPullHit + ((cfg.aimPullBackHit || cfg.aimPullHit) - cfg.aimPullHit) * (w.back || 0)) * (cfg.aimPullBig ? Math.max(1, Math.min(cfg.aimPullBigMost, Math.hypot(w.x, w.y, w.z) / cfg.aimPullBig)) : 1), m = Math.min(1, hit * 9.81 / (l || 1)), e = Math.min(1, dt / cfg.aimPullEase);
     p.mid.x += (x * m - p.mid.x) * e; p.mid.y += (y * m - p.mid.y) * e; p.mid.z += (z * m - p.mid.z) * e;   // here: the acceleration
     for (const a of ['x', 'y', 'z']) { const d = p.mid[a] * dt; p.given[a] += d; v[a] += d; }
     p.t += dt; return (p.over && l * cfg.aimPullTail < 0.15) || p.t > cfg.aimPullTime + 0.6;

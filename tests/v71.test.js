@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+import { CONFIG as AT73 } from './pre74.mjs';   // v74 changed these on purpose (weaker pull, sharper cuts, quicker first web): its own limits are in v74.test.js
 import { CONFIG as AT72 } from './pre73.mjs';   // v73 changed these on purpose (softer pull, quicker start): its own limits are in v73.test.js
 import { CONFIG as AT71 } from './pre72.mjs';   // v72 changed these on purpose (faster, sooner, firmer): its own limits are in v72.test.js
 import { CONFIG as V70 } from './pre71.mjs';
@@ -40,7 +41,7 @@ test('earned speed (rules): a quick tap earns less, up / down is untouched, stan
   const m = full.m, v = { x: 0, y: 0, z: 0 }; for (let k = 0; k < 360; k++) momentumStep(m, v, [false, false], true, false, cfg, 1 / 120); assert.ok(m.built < 0.2, 'built ' + m.built);
 });
 test('a cut swells softer than in v70 and turns you as far', () => {
-  for (const sp of [10, 16, 21]) for (const yaw of [75, 90]) { const a = turning(CONFIG, { yaw, sp }), b = turning(V70, { yaw, sp }); assert.ok(a.jerk < b.jerk * 0.9 && a.at05 > b.at05 - 6 && Math.abs(a.turned - b.turned) < 8, J({ sp, yaw, a, b })); }
+  for (const sp of [10, 16, 21]) for (const yaw of [75, 90]) { const a = turning(AT73, { yaw, sp }), b = turning(V70, { yaw, sp }); assert.ok(a.jerk < b.jerk * 0.9 && a.at05 > b.at05 - 6 && Math.abs(a.turned - b.turned) < 8, J({ sp, yaw, a, b })); }
 });
 test('VR frame: the head of this very frame, time as the headset shows it', () => {
   const cam = { position: { set(...a) { this.v = a; } }, quaternion: { set(...a) { this.v = a; } } }, frame = { getViewerPose: () => ({ transform: { position: { x: 1, y: 2, z: 3 }, orientation: { x: 0, y: 1, z: 0, w: 0 } } }) };

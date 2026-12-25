@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
+import { CONFIG as AT73 } from './pre74.mjs';   // v74 changed these on purpose (weaker pull, sharper cuts, quicker first web): its own limits are in v74.test.js
 import { CONFIG as AT72 } from './pre73.mjs';   // v73 changed these on purpose (softer pull, quicker start): its own limits are in v73.test.js
 import { CONFIG as V67 } from './pre68.mjs';
 import { CONFIG as V66 } from './pre67.mjs';
@@ -14,14 +15,14 @@ test('hauling down really takes you up: one hand 5 m or more, two hands 12 m or 
 });
 test('360: up, down, left, right, on ahead and back', () => {
   for (const hands of all) {
-    const r = Object.fromEntries(Object.entries(WAYS).map(([k, dir]) => [k, pull67(CONFIG, { dir, hands })])), b = pull67(CONFIG, { dir: [0, 0, -1], yaw: 180, hands }), m = J({ r, b });
+    const r = Object.fromEntries(Object.entries(WAYS).map(([k, dir]) => [k, pull67(AT73, { dir, hands })])), b = pull67(AT73, { dir: [0, 0, -1], yaw: 180, hands }), m = J({ r, b });
     assert.ok(r.down.up > 8 && r.up.up < -17 && r.left.right > 13 && r.right.right < -13 && r.back.ahead > 21 && r.back.up > -1, m);
     assert.ok(b.ahead < -8, m);   // flying ahead at 18 m/s, web behind you, hauled forward: you fly back
   }
 });
 test('your arm decides how much: small < normal < hard, and two hands more than one', () => {
-  for (const hands of all) { const [a, b, c] = [[0.25, 0.25], [0.45, 0.28], [0.6, 0.2]].map(([len, dur]) => pull67(CONFIG, { len, dur, hands }).up); assert.ok(a + 1 < b && b + 1 < c, J([a, b, c])); }
-  assert.ok(pull67(CONFIG).up > pull67(CONFIG, { hands: [1] }).up + 2);
+  for (const hands of all) { const [a, b, c] = [[0.25, 0.25], [0.45, 0.28], [0.6, 0.2]].map(([len, dur]) => pull67(AT73, { len, dur, hands }).up); assert.ok(a + 1 < b && b + 1 < c, J([a, b, c])); }
+  assert.ok(pull67(AT73).up > pull67(AT73, { hands: [1] }).up + 2);
 });
 test('holding the web or letting go in the pull gives the same pull (v66: up to 4 m/s more or less, by chance)', () => {
   for (const hands of all) for (const dir of [WAYS['down back'], WAYS.down, WAYS.left]) { const a = pull67(CONFIG, { hands, dir }), b = pull67(CONFIG, { hands, dir, rel: null }); assert.ok(Math.abs(a.up - b.up) < 1.5, J({ a, b })); }

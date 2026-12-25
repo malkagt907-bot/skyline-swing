@@ -94,7 +94,7 @@ export const CONFIG = {
     pullSharp: true,     // v68 (user: the pull is delayed and lazy, the web must fade away when you pull): the whole push at once, as in the video
                          //   (there his path turns within ~0.1 s, ours took ~0.5 s), and the web comes off your hand in the pull
     pullFlow: true,      // v69 (user: still delayed, and too hard): the push starts with the first cm of your hand and grows with it (BattleGlide), instead of waiting and then hitting
-    turnBack: true, pullSteady: true, armTrue: true, earnSpeed: true, turnSoft: true, swingFast: true, swingCenter: true, pullLead: true, cutTurn: true, quickStart: true, pullGentle: true, testCity: true, webToon: true, webComic: true, windFlow: true,      // v69 (user: a web behind me to switch back is not good): eyes and web behind you = the pull really takes you back, a held web stops you sooner
+    turnBack: true, pullSteady: true, armTrue: true, earnSpeed: true, turnSoft: true, swingFast: true, swingCenter: true, pullLead: true, cutTurn: true, quickStart: true, pullGentle: true, swingClear: true, cutSharp: true, pullLight: true, testCity: true, webToon: true, webComic: true, windFlow: true, windCalm: true,      // v69 (user: a web behind me to switch back is not good): eyes and web behind you = the pull really takes you back, a held web stops you sooner
     webSwish: true,      // v61: visual only: a web flies out as a curl, then pulls straight
     webShow: true,       // v64: visual only: a net flies at the tip and slaps onto the wall as a spider web, twisting strands, a pulse runs back to your hand
     webDetails: true,    // v60: visual only: web tail under the hand, puff at the shot, a let-go web falls, wind streaks at speed
@@ -162,10 +162,17 @@ export const CONFIG = {
     quickStart: { earnFirst: 6, quickRamp: 0.15 },
     // v73 (user: "the pull is too much hard"): g; m/s a small haul, more per m/s of arm, at most; two hands ×; s the pull from standing takes (0.14)
     pullGentle: { aimPullHit: 8.5, aimPullBigMost: 1.05, aimPullMin: 9, aimPullPerYank: 3.2, aimPullMax: 20, aimPullTwo: 1.4, aimPullStand: 0.2 },
+    // v74 (user played the v63 build again: "the swinging is really good, clear and good"): v63's softer, springier web and a first web that takes you along (v63: 18.6 m/s at once, v73: 11)
+    swingClear: { circleStiff: 25, circleDamp: 7, circleFirst: 9, circleEarn: 3.5, earnFirst: 9, earnStep: 4 },
+    // v74 (user: "left and right a bit sharper"): a cut bites sooner and harder; and the web may bring you only to this × the speed you came with, m/s it always may, s (it sped you up to 1.6 ×: you flew wide)
+    cutSharp: { circleCutRamp: 0.07, circleCutPress: 66, turnPull: 55, circleCutTurn: 80, cutKeep: 1.1, cutLeast: 13, cutSoft: 0.08 },
+    // v74 (user: "too hard, too strong, a lot weaker"): m/s small haul, more per m/s of arm, at most; two hands ×; g it presses; the same when you pull yourself back to a web behind you; m/s: of a fall it stops; from standing: share along / up
+    pullLight: { aimPullMin: 5.5, aimPullPerYank: 2, aimPullMax: 12, aimPullTwo: 1.25, aimPullHit: 6, aimPullBackHit: 8.5, aimPullCatch: 14, aimPullStandMore: 0.8, aimPullStandUp: 0.35 },
     testCity: { cityFogNear: 60, cityFogFar: 300 },   // v73: m: you see further than on the old street (25 / 110), so that you can choose where to go
     webToon: { toonLight: 0xffffff, toonShade: 0x6f93c6, toonWide: 0.036, toonPitch: 0.24, toonTail: 0.008, toonNet: 0.85, toonNetMax: 2.4 },   // web look: lit / shaded side; m the braid is wide in all (the cord in it a third), m per turn of the braid, m thick the loose end; m size of the star on the wall
     webComic: { toonWide: 0.046, toonShade: 0x7d9bcb, comicPitch: 0.15, comicNet: 11, toonNetMax: 1.1 },   // v72: m the net cord is wide; m per wave of its edge threads (two rows of fine threads each); the star on the wall = this many cord widths, m at most
     windFlow: { windCount: 64, windFrom: 6, windFull: 25, windEase: 0.18, windPull: 0.45, windReach: 16, windNear: 1.7, windFar: 5.5, windLength: 6.5, windWidth: 0.03, windBright: 0.62, windTint: 0xbfe4ff },   // ribbons at full speed; m/s the first … all; s to follow; extra in a pull; m ahead / behind, nearest / farthest from your line; m long, wide; 0–1 how clear
+    windCalm: { windCount: 34, windFrom: 10, windFull: 28, windPull: 0.12, windNear: 2.4, windLength: 5, windWidth: 0.021, windBright: 0.4, windLoud: 0.26 },   // v74 (user: "the wind effect is really too much"): fewer, thinner, fainter, only at real speed; windLoud = the sound (was 0.5)
     webSwish: { swishSpeed: 260, swishFlyMax: 0.16, swishTime: 0.45, swishSize: 0.45, swishTurns: 2, swishSpin: 22 },   // m/s, s: it flies out this fast; s until it is straight; m wide; turns per 20 m; rad/s
     webShow: { showTip: 0.35, showSpin: 16, showNet: 1, showNetMax: 2.4, showSlap: 0.22, showStrands: 0.6, showWide: 0.9, showTwist: 1.6, showPulse: 0.22, showFade: 0.8 },   // m (net at the tip, on the wall: at least / most), rad/s, s (slap, strands, pulse, fade), m wide, turns per 20 m
     webDetails: { tailLength: 0.55, tailBlow: 0.06, puffTime: 0.28, puffSize: 0.11,   // m, how far your speed blows the tail back, s, m

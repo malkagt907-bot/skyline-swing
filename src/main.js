@@ -75,7 +75,7 @@ const xrInput = setupXR(renderer, rigGroup, handsBySide, {
 const handViews = createHandViews(scene, rigGroup, hands);
 const webViews = createWebViews(scene);
 const details = featureOn(CONFIG, 'webDetails') ? createWebDetails(scene, CONFIG.featureValues.webDetails, featureOn(CONFIG, 'webToon') ? CONFIG.featureValues.webToon : null, featureOn(CONFIG, 'windFlow')) : null;   // v60
-const wind = featureOn(CONFIG, 'windFlow') ? createWind(scene, CONFIG.featureValues.windFlow) : null;   // v71
+const wind = featureOn(CONFIG, 'windFlow') ? createWind(scene, featureOn(CONFIG, 'windCalm') ? { ...CONFIG.featureValues.windFlow, ...CONFIG.featureValues.windCalm } : CONFIG.featureValues.windFlow) : null;   // v71
 const desktop = createDesktopMode(renderer.domElement, camera, rig, hands);
 
 // Gorilla body = torso only (no legs): the tracking space is lowered by bodyLower so your hands,
