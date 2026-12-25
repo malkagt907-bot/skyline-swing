@@ -3,14 +3,14 @@ import { AREA } from './mapCore.js';
 import { GROUPS, pagesOf, shown } from './weaponList.js';
 export const W = 1184, H = 800;
 export const TABS = [['quests', 'Quests'], ['map', 'Map'], ['weapons', 'Weapons'], ['settings', 'Settings']];
-const ROW = 118, TOP = 206, slider = (id, label, i) => ({ id, type: 'slider', label, x: 56, y: TOP + i * ROW, w: W - 112, h: 98, from: 470, to: 960 });
+const ROW = 112, TOP = 206, slider = (id, label, i) => ({ id, type: 'slider', label, x: 56, y: TOP + i * ROW, w: W - 112, h: 98, from: 470, to: 960 });
 
 /** marked: is there a mark on the map? (then it can be taken away). arms: which weapons you look at { group, page } */
 export function parts(page, marked = false, arms = { group: 'guns', page: 0 }) {
   const tw = 260, out = TABS.map(([id, label], i) => ({ id: 'tab:' + id, type: 'tab', label, on: id === page, x: 48 + i * (tw + 16), y: 40, w: tw, h: 108 }));
   // Settings = the sounds (more groups come with the city's sounds) and the numbers display, which Y switched before the menu
-  if (page === 'settings') out.push(slider('all', 'Everything', 0), slider('web', 'Web', 1), slider('wind', 'Wind', 2),
-    { id: 'numbers', type: 'toggle', label: 'Show numbers', x: 56, y: TOP + 3 * ROW + 24, w: W - 112, h: 98 });
+  if (page === 'settings') out.push(slider('all', 'Everything', 0), slider('web', 'Web', 1), slider('wind', 'Wind', 2), slider('weapons', 'Weapons', 3),
+    { id: 'numbers', type: 'toggle', label: 'Show numbers', x: 56, y: TOP + 4 * ROW + 16, w: W - 112, h: 98 });
   if (page === 'map') {
     const x = AREA.x + AREA.w + 24, w = W - 56 - x, btn = (id, label, bx, y, bw, h) => ({ id, type: 'button', label, x: bx, y, w: bw, h });
     out.push({ id: 'map', type: 'map', ...AREA }, btn('zoomOut', '−', x, AREA.y, w / 2 - 8, 116), btn('zoomIn', '+', x + w / 2 + 8, AREA.y, w / 2 - 8, 116), btn('findMe', 'Find me', x, AREA.y + 136, w, 104));

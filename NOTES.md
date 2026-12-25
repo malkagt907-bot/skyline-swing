@@ -1246,3 +1246,18 @@ User on v79: "played with the player model and it's really good. The only issue 
 - The web look is built from featureValues directly in webs.js, so a new value there must be merged by hand (the first try had no effect; tests/v80.test.js checks it).
 - Still too big or too thin: change toonWide only; the star follows it.
 - Movement unchanged. Tested on the computer only.
+
+## Weapons joined with the menu (2026-12-26, branch claude/menu-control-5c3c0b, not published)
+
+User: "Yes, join them." From claude/weapons-535718 came src/weapons, assets/weapons, docs/WEAPON_SOUNDS.md and the three weapon tests, unchanged except sounds.js (loud(k) for the menu's slider; both hands load their own sounds). Not brought: cosmetics, the gallery / range pages, tools.
+
+- src/weapons/carry.js (pure) and inGame.js (three.js) are new. Values: CONFIG.weapons. Switch: features.weapons (off in ?mode=v27).
+- The 4.9 MB model file is only loaded when the weapons page is opened for the first time, a weapon's sounds when you first take it. With nothing out it costs nothing; a held weapon = 1 to 2 draw calls, shooting about 5 more.
+- Guns point along the hand's pointing line (like the webs), not along the grip: gunTilt changes it. Blades and clubs stand in the fist (grip pose, fistTilt -90°, from the WebXR rules). NOT tried on a headset: the first thing to check there.
+- A swing is measured against your own body, else flying with a bat counted as a swing all the time.
+- Picking up uses the drawn hand (it stops at the floor), not the real one, which is under the floor there.
+- A dropped banana or star must not fly: under throwFrom (1.8 m/s) everything only falls.
+- Weapons lie around for 9 s, then they fade (combat.js, life).
+- The monkey's fist closes round the weapon with a few lines in playerModel.js (fx.holds); a finer pose is up to the player-model chat.
+- Open: monkeys to hit (map branch), two hands on a long gun, the slingshot's pull, peels and floor spots are always drawn at street height.
+- Tested on the computer only.

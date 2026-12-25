@@ -118,9 +118,9 @@ export function createMenuBoard(scene, hands, C, settings, hooks, map, mapPictur
   }
   function act(part, x, hand) {
     const was = settings[part.id], r = press(part, x, settings);
-    if (r.page && r.page !== page) { page = r.page; toast = ''; dirty = true; if (page === 'map') lookAt(map, me.x, me.z); relist(); }
+    if (r.page && r.page !== page) { page = r.page; if (page === 'weapons') hooks.arms?.(); toast = ''; dirty = true; if (page === 'map') lookAt(map, me.x, me.z); relist(); }
     if (r.arms) { arms = turnTo(arms, r.arms); dirty = true; relist(); }
-    if (r.weapon) { if (!hooks.spawn) say('Weapons come into the game soon'); else if (hooks.spawn(r.weapon.name, hand)) say(r.weapon.title); }
+    if (r.weapon) { if (!hooks.spawn) say('Weapons come into the game soon'); else if (hooks.spawn(r.weapon.name, hand)) say(r.weapon.title + ': take it with Grip'); }
     if (r.map) {
       if (r.map === 'zoomIn' || r.map === 'zoomOut') setZoom(map, map.step + (r.map === 'zoomIn' ? 1 : -1)); else if (r.map === 'findMe') lookAt(map, me.x, me.z); else if (r.map === 'unmark') map.mark = null;
       dirty = true; relist();

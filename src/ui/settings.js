@@ -1,6 +1,6 @@
 // What the player sets in the menu, kept between visits (PURE: the storage is handed in).
 const KEY = 'skyline-settings';
-export const DEFAULTS = { all: 0.8, web: 1, wind: 1, numbers: true };
+export const DEFAULTS = { all: 0.8, web: 1, wind: 1, weapons: 1, numbers: true };
 
 /** Only known names with sane values get in, so an old or broken save can never break the game. */
 export function clean(raw) {

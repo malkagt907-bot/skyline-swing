@@ -28,7 +28,7 @@ export function setupXR(renderer, rigGroup, hands, { onGripConnected } = {}) {
       onGripConnected?.(e.data.handedness, grip);
     });
     ray.addEventListener('disconnected', () => {
-      if (slot.hand) slot.hand.connected = false;
+      if (slot.hand) { slot.hand.connected = false; slot.hand.gripTurn = null; }
       slot.source = null; slot.hand = null;
     });
     return slot;
@@ -47,6 +47,7 @@ export function setupXR(renderer, rigGroup, hands, { onGripConnected } = {}) {
       h.aimOrigin.x = _p.x; h.aimOrigin.y = _p.y; h.aimOrigin.z = _p.z;
       h.aimDir.x = _d.x; h.aimDir.y = _d.y; h.aimDir.z = _d.z;
       if (h.turn) h.turn.copy(_q); else h.turn = _q.clone();   // how the hand is turned (the menu board follows it while you hold it)
+      s.grip.getWorldQuaternion(_q); if (h.gripTurn) h.gripTurn.copy(_q); else h.gripTurn = _q.clone();   // how your fist is turned (what you hold stands in it)
       const b = gp.buttons;
       setHandButtons(h,
         b[BTN_TRIGGER]?.value ?? 0,
