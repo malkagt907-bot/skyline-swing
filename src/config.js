@@ -98,6 +98,7 @@ export const CONFIG = {
     webSwish: true,      // v61: visual only: a web flies out as a curl, then pulls straight
     webShow: true,       // v64: visual only: a net flies at the tip and slaps onto the wall as a spider web, twisting strands, a pulse runs back to your hand
     webDetails: true,    // v60: visual only: web tail under the hand, puff at the shot, a let-go web falls, wind streaks at speed
+    webSlim: true,       // v80 (user, with the monkey: "the web is too big"): visual only: half as thick, smaller net and star; needs webComic
   },
   featureValues: {
     circleWeb: { gravity: -9.81, airMaxSpeed: 21,          // m/s²: the same weight on a web as on your hands (was 13.5 from the shot until you landed)
@@ -185,6 +186,7 @@ export const CONFIG = {
     aimMark: { markLeft: 0xd9ff2e, markRight: 0xff4fe0, markSize: 0.012, markEdge: 2 },
     // v77 (user: "more Spider-Man vibe"): webs you let go stay on the buildings: how many, s, s of fading, m long at most, rad/s they swing; tremble: how far a web shivers when it goes tight (share of its length), rad/s, s
     webHang: { hangCount: 6, hangTime: 6, hangFade: 1.5, hangLong: 14, hangSwing: 1.9, trembleWide: 0.006, trembleSpeed: 55, trembleTime: 0.35 },
+    webSlim: { toonWide: 0.022, comicPitch: 0.072, comicNet: 15, toonNetMax: 0.75, showTip: 0.2, showWide: 0.45, slimPulse: 0.7 },   // v80: m the cord is wide (was 0.046: as thick as his fist), m per wave, star = this many cord widths, m star at most, m net at the tip, m wide the strands, how much the pulse swells the web (was 2 = three times as thick)
     webSwish: { swishSpeed: 260, swishFlyMax: 0.16, swishTime: 0.45, swishSize: 0.45, swishTurns: 2, swishSpin: 22 },   // m/s, s: it flies out this fast; s until it is straight; m wide; turns per 20 m; rad/s
     webShow: { showTip: 0.35, showSpin: 16, showNet: 1, showNetMax: 2.4, showSlap: 0.22, showStrands: 0.6, showWide: 0.9, showTwist: 1.6, showPulse: 0.22, showFade: 0.8 },   // m (net at the tip, on the wall: at least / most), rad/s, s (slap, strands, pulse, fade), m wide, turns per 20 m
     webDetails: { tailLength: 0.55, tailBlow: 0.06, puffTime: 0.28, puffSize: 0.11,   // m, how far your speed blows the tail back, s, m

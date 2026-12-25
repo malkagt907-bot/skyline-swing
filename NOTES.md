@@ -1234,3 +1234,13 @@ User: "We got the movement. Now I want you to connect it with the player model."
 - The page asks for the microphone (it moves the mouth, never recorded or sent). It can be turned off with the button on the page.
 - Open: the spider on the shirt is part of the user's model; ask before a release (no Marvel look-alikes, see section 1 of CLAUDE.md).
 - Tested on the computer only.
+
+## v80 (2026-12-26) — a thinner web
+
+User on v79: "played with the player model and it's really good. The only issue is that the web is too big." Tag checkpoint-before-v80.
+
+- Visual switch webSlim (CONFIG.featureValues.webSlim, used in src/render/webs.js): cord 46 → 22 mm, star on the wall about 35 % smaller, net at the tip and twisting strands about half.
+- The pulse that runs to the hand after each shot swelled the cord to 138 mm; now 35 mm (slimPulse).
+- The web look is built from featureValues directly in webs.js, so a new value there must be merged by hand (the first try had no effect; tests/v80.test.js checks it).
+- Still too big or too thin: change toonWide only; the star follows it.
+- Movement unchanged. Tested on the computer only.

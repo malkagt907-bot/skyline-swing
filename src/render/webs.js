@@ -23,7 +23,8 @@ const DROP_SEG = 10;                  // v30: points on a let-go (falling) web
 const _h = { x: 0, y: 0, z: 0 };
 
 export function createWebViews(scene) {
-  const toon = CONFIG.features?.webToon && !CONFIG.v27Mode ? { ...CONFIG.featureValues.webToon, ...(CONFIG.features.webComic ? CONFIG.featureValues.webComic : null) } : null;   // v71: round, braided, shaded webs
+  const slim = CONFIG.features?.webSlim && CONFIG.features.webComic && !CONFIG.v27Mode ? CONFIG.featureValues.webSlim : null;   // v80: a thinner web
+  const toon = CONFIG.features?.webToon && !CONFIG.v27Mode ? { ...CONFIG.featureValues.webToon, ...(CONFIG.features.webComic ? CONFIG.featureValues.webComic : null), ...slim } : null;   // v71: round, braided, shaded webs
   const make = () => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAXP * 2 * 3), 3));
@@ -65,7 +66,7 @@ export function createWebViews(scene) {
   const views = [make(), make()];
   // v64 webShow: net, strands and pulse (webShot.js)
   const S0 = CONFIG.featureValues.webSwish;
-  const show = CONFIG.features?.webShow && CONFIG.features?.webSwish && !CONFIG.v27Mode ? createWebShot(scene, { ...CONFIG.featureValues.webShow, showFly: (d) => Math.min(S0.swishFlyMax, d / S0.swishSpeed) }, toon) : null;
+  const show = CONFIG.features?.webShow && CONFIG.features?.webSwish && !CONFIG.v27Mode ? createWebShot(scene, { ...CONFIG.featureValues.webShow, ...slim, showFly: (d) => Math.min(S0.swishFlyMax, d / S0.swishSpeed) }, toon) : null;
 
   const on = (name) => CONFIG.features?.[name] && !CONFIG.v27Mode;
   const mark = on('aimMark') ? createAimMark(scene, CONFIG.featureValues.aimMark) : null, H = CONFIG.featureValues.webHang, hang = on('webHang') && toon ? createWebHang(scene, H, toon) : null;   // v77
@@ -205,7 +206,7 @@ export function createWebViews(scene) {
 
   /** Fill a camera-facing strip through pts[0..n-1] (width wd); unused quads collapse to nothing. */
   function ribbon(mesh, pts, n, eye, wd, pulse = -1) {   // pulse 0…1: a thicker bead there (v64)
-    if (toon) return layStrip(mesh, pts, n, eye, (j, e) => cordWide(toon, e) * wd / W_THIN * (toon.comicNet ? Math.min(1, 0.35 + j * 0.33) : 1) * (pulse >= 0 ? 1 + 2 * Math.exp(-(((j / (n - 1) - pulse) / 0.05) ** 2)) : 1));
+    if (toon) return layStrip(mesh, pts, n, eye, (j, e) => cordWide(toon, e) * wd / W_THIN * (toon.comicNet ? Math.min(1, 0.35 + j * 0.33) : 1) * (pulse >= 0 ? 1 + (toon.slimPulse ?? 2) * Math.exp(-(((j / (n - 1) - pulse) / 0.05) ** 2)) : 1));
     const p = mesh.geometry.attributes.position, a = p.array, hw = wd / 2;
     for (let k = 0; k < MAXP; k++) {
       const j = Math.min(k, n - 1), i0 = Math.max(0, j - 1), i1 = Math.min(n - 1, j + 1);
