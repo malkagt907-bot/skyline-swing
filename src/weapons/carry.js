@@ -7,7 +7,7 @@ import { qRot } from './combat.js';
 const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 export function createCarry(combat, C) {
-  const slots = [0, 1].map(() => ({ H: combat.createHand(), grip: false, trail: [], clock: 0, again: null, againFor: 0 }));
+  const slots = [0, 1].map(() => ({ H: combat.createHand(), grip: false, glued: false, mute: false, trail: [], clock: 0, again: null, againFor: 0 }));
   const use = [false, false], S = { float: null };
 
   /** A weapon appears, p = its place next to you (rig-local: it comes along when you fly), yaw = which way it points. It takes the place of the one before. */
@@ -29,7 +29,10 @@ export function createCarry(combat, C) {
     }
     return best;
   }
-  function take(k, name, fuse) { k.H.take(name); if (fuse !== undefined) k.H.armed = fuse; k.trail.length = 0; k.again = null; }
+  function take(k, name, fuse) { k.H.take(name); k.glued = k.mute = false; if (fuse !== undefined) k.H.armed = fuse; k.trail.length = 0; k.again = null; }
+
+  /** v84: a weapon pulled in with the web lands in the hand. It stays there without Grip until you squeeze Grip once and let go; Trigger works after you let go of it. */
+  function give(i, item) { const k = slots[i]; if (k.H.W) return false; take(k, item.name, item.fuse); k.glued = !k.grip; k.mute = true; use[i] = true; return true; }
 
   function letGo(k, bodyV) {
     const H = k.H, name = H.name, W = H.W, a = k.trail[0], b = k.trail[k.trail.length - 1], dt = a && b ? b.t - a.t : 0, v = { x: 0, y: 0, z: 0 };
@@ -44,7 +47,8 @@ export function createCarry(combat, C) {
   /** Before the webs are fired. o = { busy: a web is on this hand, taken: this Grip holds the menu, origin, vel: your body }. use[i] = the hand has a weapon: no web. */
   function input(i, h, o) {
     const k = slots[i], down = h.connected && h.gripDown, fresh = down && !k.grip; k.grip = down; let got = false;
-    if (k.H.W) { if (!down) letGo(k, o.vel); }
+    if (k.mute && !h.triggerDown) k.mute = false;
+    if (k.H.W) { if (down) k.glued = false; else if (!k.glued) letGo(k, o.vel); }
     else if (fresh && !o.busy && !o.taken) {
       const l = lying(k.H.p);   // the hand as it is drawn: on the ground it stops at the floor, your real hand is lower
       if (atFloat(h, o.origin)) { take(k, S.float.name); S.float = null; got = true; }
@@ -58,7 +62,7 @@ export function createCarry(combat, C) {
   function hold(i, h, dt, p, q, trigger, move) {
     const k = slots[i], H = k.H;
     if (H.prev) { if (Math.hypot(move.x, move.y, move.z) > 2) H.prev = null; else for (const a of H.prev) { a.x += move.x; a.y += move.y; a.z += move.z; } }
-    H.update(dt, p, q, trigger);
+    H.update(dt, p, q, trigger && !k.mute);
     if (k.againFor > 0 && (k.againFor -= dt) <= 0) k.again = null;
     if (!H.W) return;
     k.clock += dt; k.trail.push({ x: h.gripPos.x, y: h.gripPos.y, z: h.gripPos.z, t: k.clock }); while (k.trail.length > 2 && k.clock - k.trail[0].t > C.throwOver) k.trail.shift();
@@ -72,5 +76,5 @@ export function createCarry(combat, C) {
   /** true = its time is over, it goes away by itself. */
   function floatFor(dt) { const f = S.float; if (!f || (f.t += dt) < C.floatTime) return null; S.float = null; return f; }
   const idle = () => !S.float && !slots[0].H.W && !slots[1].H.W && !combat.items.length && !combat.shots.length && !combat.peels.length;
-  return { slots, use, spawn, input, hold, caught, floatFor, atFloat, idle, get float() { return S.float; }, hands: slots.map((k) => k.H) };
+  return { slots, use, spawn, give, input, hold, caught, floatFor, atFloat, idle, get float() { return S.float; }, hands: slots.map((k) => k.H) };
 }

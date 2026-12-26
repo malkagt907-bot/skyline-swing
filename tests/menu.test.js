@@ -73,8 +73,8 @@ test('back to normal: only the settings you see', () => {
 });
 test('only volumes that can be heard are shown: now, and with the sound chat\'s groups', () => {
   const shown = (a) => heard((id) => (id === 'weapons' ? true : a.setVolume(id, 1) !== false), C.noSoundYet);
-  assert.deepEqual(shown(createAudio()), ['all', 'web', 'wind', 'touch', 'city', 'weapons']); assert.deepEqual(shown(createSynth()), ['all', 'web', 'wind', 'weapons']);
-  assert.deepEqual(heard(() => true, C.noSoundYet), ['all', 'web', 'wind', 'touch', 'city', 'weapons']); assert.deepEqual(heard(() => true), ALL);
+  assert.deepEqual(shown(createAudio()), ['all', 'web', 'wind', 'touch', 'city', 'people', 'weapons']); assert.deepEqual(shown(createSynth()), ['all', 'web', 'wind', 'weapons']);
+  assert.deepEqual(heard(() => true, C.noSoundYet), ['all', 'web', 'wind', 'touch', 'city', 'people', 'weapons']); assert.deepEqual(heard(() => true), ALL);
 });
 test('settings saved by v81 / v82 stay as loud as they were; a new save is read as it is', () => {
   const st = (o) => ({ getItem: () => JSON.stringify(o) }); assert.equal(loadSettings(st({ all: 0.8 })).all, 1); assert.equal(loadSettings(st({ all: 0.4, wind: 0.5 })).all, 0.5); assert.equal(loadSettings(st({ all: 0.4, wind: 0.5 })).wind, 0.5); assert.equal(loadSettings(st({ all: 1 })).all, 1); assert.equal(loadSettings(st({ all: 0 })).all, 0);

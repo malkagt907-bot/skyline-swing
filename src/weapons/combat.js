@@ -91,6 +91,15 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
     return true;
   }
 
+  /** You (or your hand) push a monkey: dir {x, z} = away from you, speed m/s, deep = m it stands in you, fall = hard enough to knock it over. No harm done. */
+  function nudge(n, dir, speed, deep = 0, fall = false) {
+    if (n.state === 'gone') return;
+    if (deep > 0) { n.p.x += dir.x * deep; n.p.z += dir.z * deep; walls(n, 0.2); }
+    if (fall) { flop(n, v(dir.x * Math.min(speed, 9) * 0.7, 1.6 + Math.min(speed, 12) * 0.12, dir.z * Math.min(speed, 9) * 0.7), v(n.p.x - dir.x * n.r, n.p.y + n.h * 0.2, n.p.z - dir.z * n.r)); return; }
+    const along = n.vel.x * dir.x + n.vel.z * dir.z, more = Math.min(speed, 6) - along; if (more <= 0) return;      // it goes with you, never faster than you push
+    n.vel.x += dir.x * more; n.vel.z += dir.z * more; if (n.state === 'stand') { n.bendV.x += dir.x * more * 0.9; n.bendV.z += dir.z * more * 0.9; }
+  }
+
   function stepNpc(n, dt) {
     n.age += dt; n.t += dt; n.cd -= dt; n.scared = Math.max(0, n.scared - dt); n.dizzy = Math.max(0, n.dizzy - dt); n.soot = Math.max(0, n.soot - dt * 0.12);
     if (n.duck) n.duck = Math.max(0, n.duck - dt);
@@ -195,17 +204,24 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
   function toss(hand, name, p, q, vel, armed) {
     const W = WEAPONS[name], T = W.throw, b = sizeOf(name), c = v(0, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2), o = qRot(q, c), l = len(vel) || 1, d = v(vel.x / l, vel.y / l, vel.z / l);
     const side = Math.hypot(d.x, d.z) || 1, right = v(-d.z / side, 0, d.x / side);
-    const i = { name, W, how: T.how, hand, c, p: v(p.x + o.x, p.y + o.y, p.z + o.z), q, vel: { ...vel }, w: v(rnd(4), rnd(4), rnd(4)), t: 0, life: 9, hits: [], half: (b.max[1] - b.min[1]) / 2 };
+    const i = { name, W, how: T.how, hand, c, p: v(p.x + o.x, p.y + o.y, p.z + o.z), q, vel: { ...vel }, w: v(rnd(4), rnd(4), rnd(4)), t: 0, life: loose?.life ?? 9, hits: [], half: (b.max[1] - b.min[1]) / 2 };
     if (T.how === 'stick') { if (T.spin) i.w = v(-right.x * T.spin, 0, -right.z * T.spin); else { i.q = qFromTo(v(0, 1, 0), d); i.w = v(); i.dart = true; } }
     if (T.how === 'star') { i.q = qMul(qFromTo(v(0, 1, 0), v(0, 1, 0)), qAxis(0, 0, 1, Math.PI / 2)); i.w = v(0, T.spin, 0); }
     if (T.how === 'boomerang') { i.q = qAxis(0, 0, 1, Math.PI / 2); i.w = v(0, T.spin, 0); i.out = 0.55; }
     if (W.use === 'bomb' && armed) i.fuse = typeof armed === 'number' ? armed : W.fuse;
     if (loose) { const l = len(o), h = l > 1e-6 && cast(p, v(o.x / l, o.y / l, o.z / l), l + 0.02); if (h) { const g = Math.max(0, h.t - 0.02); i.p = v(p.x + o.x / l * g, p.y + o.y / l * g, p.z + o.z / l * g); } i.q = { ...i.q }; }   // held through a wall: it starts on your side
+    if (loose?.most && items.length >= loose.most) { const o = items.find((x) => !x.fetch && x.fuse === undefined && WEAPONS[x.name]); if (o) o.dead = true; }      // too many lie around: the oldest goes
     items.push(i); say('throw', { item: i }); return i;
   }
   function stepItem(i, dt) {
     i.t += dt; if (i.fuse !== undefined) { i.fuse -= dt; if (i.fuse <= 0) { i.dead = true; boom({ ...i.p }, i.W.boom, i.W.dmg, i.W.push, i.name); return; } }
-    if (i.t > i.life && i.fuse === undefined) { i.dead = true; say('fade', { at: { ...i.p } }); return; }
+    if (i.t > i.life && i.fuse === undefined && !i.fetch) { i.dead = true; say('fade', { at: { ...i.p } }); return; }
+    if (i.fetch) {      // on its way to your hand (fetch.js): faster and faster, turning into your fist; a wall in between stops it
+      const f = i.fetch, x = f.to.x - i.p.x, y = f.to.y - i.p.y, z = f.to.z - i.p.z, l = Math.hypot(x, y, z) || 1e-6; f.t += dt; f.v = Math.min(f.top, f.v + 70 * dt); if (l < 0.14) { f.here = true; return; }
+      const s = Math.min(l, f.v * dt), w = f.t > 0.08 && cast(i.p, v(x / l, y / l, z / l), s + 0.02); i.vel = v(x / l * f.v + f.move.x, y / l * f.v + f.move.y, z / l * f.v + f.move.z);
+      if (w && w.t < l - 0.25 || f.t > 2.5) { i.fetch = null; const k = w ? i.vel.x * w.n.x + i.vel.y * w.n.y + i.vel.z * w.n.z : 0; if (w) i.vel = v((i.vel.x - w.n.x * k * 1.3) * 0.3, (i.vel.y - w.n.y * k * 1.3) * 0.3, (i.vel.z - w.n.z * k * 1.3) * 0.3); return; }
+      i.p.x += x / l * s + f.move.x * dt; i.p.y += y / l * s + f.move.y * dt; i.p.z += z / l * s + f.move.z * dt; if (f.q) i.q = mixQ(i.q, f.q, Math.min(1, dt * (4 + 6 / Math.max(l, 0.3)))); return;
+    }
     if (i.stuck) { const n = i.npc; if (n) { const o = qRot(n.q, i.lp); i.p = v(n.p.x + o.x, n.p.y + o.y, n.p.z + o.z); i.q = qMul(n.q, i.lq); } return; }
     if (loose && i.rest && i.how === 'bounce') { fall(i, dt); return; }
     if (i.how === 'star') { let best = null, bd = 0.9; const l = len(i.vel); for (const n of npcs) { if (n.state === 'gone' || n.child || i.hits.length) continue; const dx = n.p.x - i.p.x, dy = n.p.y + 0.15 - i.p.y, dz = n.p.z - i.p.z, d = Math.hypot(dx, dy, dz), k = (dx * i.vel.x + dy * i.vel.y + dz * i.vel.z) / d / l; if (k > bd) { bd = k; best = v(dx / d, dy / d, dz / d); } } if (best) { const k = i.W.throw.seek * dt; i.vel.x += (best.x * l - i.vel.x) * k; i.vel.y += (best.y * l - i.vel.y) * k; i.vel.z += (best.z * l - i.vel.z) * k; } else i.vel.y -= G * 0.25 * dt; }
@@ -240,7 +256,7 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
   }
   /** The thing stays stuck where it hit, tip (or edge) first. */
   function land(i, at, d, n) {
-    i.stuck = true; i.t = 0; i.life = 6; i.fuse = undefined;
+    i.stuck = true; i.t = 0; i.life = loose?.life ?? 6; i.fuse = undefined;
     if (i.how === 'star') i.p = v(at.x - d.x * 0.05, at.y - d.y * 0.05, at.z - d.z * 0.05);
     else if (i.W.swing === 'chop') { const yaw = Math.atan2(-d.x, -d.z); i.q = qMul(qAxis(0, 1, 0, yaw), qAxis(1, 0, 0, 0.35)); const o = qRot(i.q, v(0, (i.W.from + i.W.to) / 2 - i.c.y, -i.W.r - i.c.z)); i.p = v(at.x - o.x + d.x * 0.03, at.y - o.y, at.z - o.z + d.z * 0.03); }
     else { i.q = qFromTo(v(0, 1, 0), d); const k = i.half - 0.07; i.p = v(at.x - d.x * k, at.y - d.y * k, at.z - d.z * k); }
@@ -290,6 +306,10 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
         for (const x of boxes) if (!x.gone && b.x > x.min.x - 0.03 && b.x < x.max.x + 0.03 && b.y > x.min.y - 0.03 && b.y < x.max.y + 0.03 && b.z > x.min.z - 0.03 && b.z < x.max.z + 0.03 && (H.wallT ?? 0) < S.time) { H.wallT = S.time + 0.3; say('clash', { at: { ...b }, W, crate: !!x.crate, speed: sp }); smashBox(x, W.dmg * clamp(sp / 6, 0.3, 1.6) * (W.name === 'crowbar' ? 3 : 1), v(dx / dt * 0.5, 2, dz / dt * 0.5)); }
         if (b.y < 0.05 && a.y >= 0.05 && (H.wallT ?? 0) < S.time) { H.wallT = S.time + 0.4; say('clash', { at: v(b.x, 0, b.z), W, floor: true, speed: sp }); if (W.special === 'quake' && dy / dt < -2.5) quake(v(b.x, 0, b.z)); }
       }
+      if (loose?.batAll && sp > 3) for (const i of items) {      // v84: any loose weapon can be hit away, like a baseball
+        if (i.stuck || i.fuse !== undefined || i.dead || !WEAPONS[i.name] || i.t < 0.2 || Math.hypot(i.p.x - b.x, i.p.y - b.y, i.p.z - b.z) > 0.24 + Math.min(0.2, i.half * 0.5)) continue; const m = W.hit === 'smash' ? 1.3 : 0.9;
+        Object.assign(i, { rest: false, calm: 0, fetch: null, dart: false, how: 'bounce', hits: [], t: 0, vel: v(dx / dt * m, dy / dt * m + 1.5, dz / dt * m), w: v(rnd(14), rnd(14), rnd(14)) }); say('bounce', { at: { ...b }, kind: 'bat', speed: sp }); if (W.special === 'homerun' && sp > 8) say('homerun', { npc: null, at: { ...b } });
+      }
       if (W.hit === 'smash' && sp > 3) {      // hit grenades and balls back
         for (const s of shots) if (s.T.boom && Math.hypot(s.p.x - b.x, s.p.y - b.y, s.p.z - b.z) < 0.28 && s.t > 0.1) { s.vel = v(dx / dt * 1.3, dy / dt * 1.3 + 2, dz / dt * 1.3); s.t = 0; say('bounce', { at: { ...b }, kind: 'bat', speed: sp }); }
         for (const i of items) if (!i.stuck && i.fuse !== undefined && i.t > 0.2 && Math.hypot(i.p.x - b.x, i.p.y - b.y, i.p.z - b.z) < 0.28) { i.rest = false; i.calm = 0; i.vel = v(dx / dt * 1.3, dy / dt * 1.3 + 2.5, dz / dt * 1.3); i.t = 0; say('bounce', { at: { ...b }, kind: 'bat', speed: sp }); }
@@ -315,5 +335,5 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
     clean(shots, (s) => s.dead); clean(items, (i) => i.dead); clean(peels, (e) => e.used || e.t > 12);
   }
   const clean = (a, bad) => { let k = 0; for (const x of a) if (!bad(x)) a[k++] = x; a.length = k; };
-  return { npcs, shots, items, peels, boxes, addNpc, createHand, step, boom, hurt, cast, time: () => S.time };
+  return { npcs, shots, items, peels, boxes, addNpc, createHand, step, boom, hurt, nudge, cast, time: () => S.time };
 }
