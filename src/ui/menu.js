@@ -62,7 +62,11 @@ function paint(c, list, s, note, map, picture, photos, toast) {
   for (const p of list) {
     const my = p.y + p.h / 2;
     if (p.type === 'tab') {
-      box(p.x, p.y + 8, p.w, p.h, 40, p.on ? '#d99a1c' : '#7a4f2c'); box(p.x, p.y, p.w, p.h - 4, 40, p.on ? COL.yellow : '#a8713f'); text(p.label, p.x + p.w / 2, my, 46, p.on ? COL.ink : '#fff3d6', 'center'); continue;
+      box(p.x, p.y + 8, p.w, p.h, 40, p.on ? '#d99a1c' : '#7a4f2c'); box(p.x, p.y, p.w, p.h - 4, 40, p.on ? COL.yellow : '#a8713f'); text(p.label, p.x + p.w / 2, my, 44, p.on ? COL.ink : '#fff3d6', 'center'); continue;
+    }
+    if (p.type === 'close') {   // a round red button with a fat white X
+      const x = p.x + p.w / 2, r = p.w / 2 - 4, q = r * 0.36; for (const [y, f] of [[my + 6, '#a82a35'], [my - 2, '#ff5a5f']]) { c.fillStyle = f; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+      c.strokeStyle = '#ffffff'; c.lineWidth = 17; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - q, my - 2 - q); c.lineTo(x + q, my - 2 + q); c.moveTo(x + q, my - 2 - q); c.lineTo(x - q, my - 2 + q); c.stroke(); continue;
     }
     if (p.type === 'weapon') {
       box(p.x, p.y + 6, p.w, p.h - 6, 28, '#e3c48c'); box(p.x, p.y, p.w, p.h - 6, 28, '#fffaf0'); const { i } = p.weapon, { w, h, columns } = PICTURE;
@@ -72,7 +76,7 @@ const cut = p.label.lastIndexOf(' '), mx = p.x + p.w / 2; c.font = `bold 32px ${
       continue;
     }
     if (p.type === 'map') { box(p.x - 8, p.y - 8, p.w + 16, p.h + 16, 40, '#a8713f'); paintMap(c, map, picture); continue; }
-    if (p.type === 'button') { box(p.x, p.y + 8, p.w, p.h - 8, 34, '#2a6fa6'); box(p.x, p.y, p.w, p.h - 8, 34, COL.blue); if (p.small) { const cut = p.label.lastIndexOf(' '); text(p.label.slice(0, cut), p.x + p.w / 2, my - 24, 36, '#ffffff', 'center'); text(p.label.slice(cut + 1), p.x + p.w / 2, my + 18, 36, '#ffffff', 'center'); } else text(p.label, p.x + p.w / 2, my - 2, p.label.length > 1 ? 46 : 84, '#ffffff', 'center'); continue; }
+    if (p.type === 'button') { box(p.x, p.y + 8, p.w, p.h - 8, 34, '#2a6fa6'); box(p.x, p.y, p.w, p.h - 8, 34, COL.blue); if (p.small) { const cut = p.label.lastIndexOf(' '); const z = p.w < 150 ? 27 : 36; text(p.label.slice(0, cut), p.x + p.w / 2, my - 3 - z * 0.58, z, '#ffffff', 'center'); text(p.label.slice(cut + 1), p.x + p.w / 2, my - 3 + z * 0.58, z, '#ffffff', 'center'); } else text(p.label, p.x + p.w / 2, my - 2, p.label.length > 1 ? 46 : 84, '#ffffff', 'center'); continue; }
     box(p.x, p.y, p.w, p.h, Math.min(34, p.h / 2), 'rgba(255,255,255,0.62)'); text(p.label, p.x + 30, p.note ? my - 18 : my + 2, 46, COL.ink); if (p.note) text(p.note, p.x + 30, my + 28, 27, COL.soft);
     const v = s[p.id];
     if (p.type === 'choice') { for (const o of p.options) { const on = v === o.value; box(o.x, my - 40, o.w, 80, 38, on ? COL.yellow : '#e3c48c'); text(o.label, o.x + o.w / 2, my + 2, 44, on ? COL.ink : COL.soft, 'center'); } continue; }
@@ -92,7 +96,7 @@ const cut = p.label.lastIndexOf(' '), mx = p.x + p.w / 2; c.font = `bold 32px ${
  * hooks.spawn(name): gives you this weapon (true = done). Left out while the weapons are not in the game: the page says so.
  * settings: the object from settings.js; the menu writes into it.
  * sounds: the volume groups that can be heard now (settings.js heard()).
- * map: from mapCore.js; mapPicture(): the world's picture, asked for once, the first time the map is painted.
+ * map: from mapCore.js; mapPicture(): the world's picture, asked for once, by prepare() or the first time the map is painted.
  */
 export function createMenuBoard(scene, hands, C, settings, hooks, map, mapPicture, sounds) {
   // everything is built and placed on a board 0.74 m wide; big = how much bigger it really is
@@ -109,11 +113,13 @@ export function createMenuBoard(scene, hands, C, settings, hooks, map, mapPictur
   const dots = hands.map(() => { const d = new THREE.Mesh(new THREE.CircleGeometry(0.0085, 20), new THREE.MeshBasicMaterial({ color: 0xe4572e, fog: false, toneMapped: false })); d.position.z = 0.006; return d; });
   // you on the map: a white and blue arrow of its own, so the picture is not painted again while you fly
   const arrow = (size, color, z) => { const s = new THREE.Shape(); s.moveTo(0, size); s.quadraticCurveTo(size * 0.55, -size * 0.2, size * 0.75, -size * 0.8); s.quadraticCurveTo(0, -size * 0.35, -size * 0.75, -size * 0.8); s.quadraticCurveTo(-size * 0.55, -size * 0.2, 0, size); const a = new THREE.Mesh(new THREE.ShapeGeometry(s, 6), new THREE.MeshBasicMaterial({ color, fog: false, toneMapped: false })); a.position.z = z; return a; };
-  const you = new THREE.Group(); you.add(arrow(0.021, 0xffffff, 0.003), arrow(0.0145, 0x2f7fd0, 0.0045));
+  const you = new THREE.Group(), seen = new THREE.Mesh(new THREE.CircleGeometry(0.085, 20, Math.PI / 2 - 0.55, 1.1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false,   // the fan in front of you: where you look
+    vertexShader: 'varying float d; void main(){ d = length(position.xy) / 0.085; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float d; void main(){ gl_FragColor = vec4(1.0, 1.0, 1.0, 0.75 * (1.0 - d)); }' }));
+  seen.position.z = 0.0025; seen.renderOrder = 1; you.add(seen, arrow(0.03, 0xffffff, 0.003), arrow(0.0215, 0x1f74e0, 0.0045));
   root.add(frame, front, glow, you, ...dots); root.visible = false; scene.add(root); root.traverse((o) => { o.frustumCulled = false; });
 
   let picture = null, photos = null, asked = false, arms = { group: 'guns', page: 0 }, set = { group: 'sound', sounds }, toast = '', toastFor = 0, page = 'map', list = parts(page, false, arms, set), dirty = true, wait = 0, over = -1, overPart = null, unsaved = false;
-  const slide = [null, null], taken = [false, false], gripWas = [false, false], use = [false, false], hits = [null, null], local = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }], holder = { p: null, q: null }, me = { x: 0, z: 0 }, _at = {};
+  const slide = [null, null], taken = [false, false], gripWas = [false, false], use = [false, false], hits = [null, null], local = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }], holder = { p: null, q: null }, me = { x: 0, y: 0, z: 0 }, _at = {};
 
   const relist = () => { list = parts(page, !!map.mark, arms, set); };
   const say = (t) => { toast = t; toastFor = 2.2; dirty = true; };
@@ -134,9 +140,12 @@ export function createMenuBoard(scene, hands, C, settings, hooks, map, mapPictur
   }
   const keep = () => { if (unsaved) { unsaved = false; hooks.save(settings); } };
 
+  /** It falls down by itself, a little away from you. to = that direction. */
+  function fall(to, origin, vel) { const k = C.dropPush, l = Math.hypot(to.x, to.z) || 1; drop(m, { x: vel.x + to.x / l * k, y: vel.y + k * 0.6, z: vel.z + to.z / l * k }, origin, C); slide[0] = slide[1] = map.drag = overPart = null; keep(); }
+
   /** Y / B: opens it in front of you; open already: it drops by itself. room = free metres ahead. */
   function button(eye, look, origin, vel, room) {
-    if (isOpen(m)) { const k = C.dropPush, l = Math.hypot(look.x, look.z) || 1; drop(m, { x: vel.x + look.x / l * k, y: vel.y + k * 0.6, z: vel.z + look.z / l * k }, origin, C); slide[0] = slide[1] = null; keep(); return; }
+    if (isOpen(m)) { fall(look, origin, vel); return; }
     if (m.mode === 'falling') m.mode = 'closed';
     openMenu(m, eye, look, C, room); hooks.open(); me.x = origin.x + eye.x; me.z = origin.z + eye.z; lookAt(map, me.x, me.z); if (page === 'map') dirty = true;
   }
@@ -157,8 +166,8 @@ export function createMenuBoard(scene, hands, C, settings, hooks, map, mapPictur
         hooks.pulse(h.side, 0.3, 20); letGo(m, origin, vel, C); keep(); if (!isOpen(m)) return; continue;
       }
       o.x = h.aimOrigin.x - origin.x; o.y = h.aimOrigin.y - origin.y; o.z = h.aimOrigin.z - origin.z;
-      const hit = rayOnBoard(m, o, h.aimDir), board = onBoard(hit, C), handle = !board && (onHandle(hit, C) || handAtHandle(m, h.gripPos, C));
-      if (gripNew && handle && m.hand < 0 && m.size === 1) { grab(m, i, { p: h.gripPos, q: h.turn }, C); taken[i] = use[i] = true; hooks.pulse(h.side, 0.5, 30); hooks.click(); continue; }
+      const hit = rayOnBoard(m, o, h.aimDir), board = onBoard(hit, C), touch = handAtHandle(m, h.gripPos, C), handle = touch || onHandle(hit, C);   // a hand at the handle takes it, wherever it points
+      if (gripNew && handle && m.hand < 0 && m.size === 1) { slide[i] = null; if (map.drag) map.drag = null; grab(m, i, { p: h.gripPos, q: h.turn }, C); taken[i] = use[i] = true; hooks.pulse(h.side, 0.5, 30); hooks.click(); continue; }
       if (slide[i]?.type === 'map') {
         use[i] = true; const at = hit && toPicture(hit, C);
         if (h.triggerDown) { if (at && dragTo(map, at.x, at.y)) dirty = true; }
@@ -168,6 +177,7 @@ export function createMenuBoard(scene, hands, C, settings, hooks, map, mapPictur
       use[i] = true; if (!board) continue;
       hits[i] = hit; const at = toPicture(hit, C), p = partAt(list, at.x, at.y); if (p) { part = p; over = i; }
       if (h.triggerPressed && p?.type === 'map') { if (!map.drag) { dragStart(map, at.x, at.y); slide[i] = p; } }
+      else if (h.triggerPressed && p?.type === 'close') { hooks.click(); hooks.pulse(h.side, 0.5, 30); fall(h.aimDir, origin, vel); return; }   // (this hand still belongs to the menu in this picture: no web)
       else if (h.triggerPressed && p && takes(p, at.x)) { hooks.click(); hooks.pulse(h.side, C.buzz, 15); act(p, at.x); if (p.type === 'slider') slide[i] = p; else keep(); }
     }
     if (part !== overPart && part && (!overPart || part.id !== overPart.id)) hooks.pulse(hands[over].side, C.buzz * 0.4, 8);
@@ -176,21 +186,23 @@ export function createMenuBoard(scene, hands, C, settings, hooks, map, mapPictur
 
   /** After the movement: where the board is now. origin = the rig as it is drawn, head / look = your head in it and where it looks. */
   function update(dt, origin, floorAt, head, look) {
-    me.x = origin.x + head.x; me.z = origin.z + head.z;
+    me.x = origin.x + head.x; me.y = Math.max(0, origin.y); me.z = origin.z + head.z;
     if (m.mode === 'closed') { if (root.visible) root.visible = false; return; }
     if (m.hand >= 0) { holder.p = hands[m.hand].gripPos; holder.q = hands[m.hand].turn; }
     const e = stepMenu(m, dt, m.hand >= 0 ? holder : null, floorAt, C); if (e === 'landed') hooks.land();
     const w = m.mode === 'falling'; root.visible = m.mode !== 'closed'; root.scale.setScalar(Math.max(0.001, m.size * m.fit * big));
     root.position.set(m.p.x + (w ? 0 : origin.x), m.p.y + (w ? 0 : origin.y), m.p.z + (w ? 0 : origin.z)); root.quaternion.set(m.q.x, m.q.y, m.q.z, m.q.w);
     for (let i = 0; i < 2; i++) { const on = isOpen(m) && !!hits[i]; dots[i].visible = on; if (on) { dots[i].position.x = hits[i].x / big; dots[i].position.y = hits[i].y / big; } }
-    you.visible = page === 'map' && inArea(toPoint(map, me.x, me.z, _at), 14);
+    you.visible = page === 'map' && inArea(toPoint(map, me.x, me.z, _at, me.y), 14);
     if (you.visible) { you.position.set((_at.x / W - 0.5) * B.width, (0.5 - _at.y / H) * B.height, 0); you.rotation.z = Math.atan2(-look.x, -look.z); }
     glow.visible = isOpen(m) && !!overPart && overPart.type !== 'map';
-    if (glow.visible) { const p = overPart, kx = B.width / W, ky = B.height / H; glow.scale.set(p.w * kx, p.h * ky, 1); glow.material.uniforms.size.value.set(p.w * kx, p.h * ky); glow.position.x = (p.x + p.w / 2 - W / 2) * kx; glow.position.y = (H / 2 - p.y - p.h / 2) * ky; }
+    if (glow.visible) { const p = overPart, kx = B.width / W, ky = B.height / H; glow.material.uniforms.r.value = p.type === 'close' ? p.h * ky / 2 : 0.024; glow.scale.set(p.w * kx, p.h * ky, 1); glow.material.uniforms.size.value.set(p.w * kx, p.h * ky); glow.position.x = (p.x + p.w / 2 - W / 2) * kx; glow.position.y = (H / 2 - p.y - p.h / 2) * ky; }
     if (toast && (toastFor -= dt) <= 0) { toast = ''; dirty = true; }
     if (page === 'weapons') photosPlease();
     wait -= dt; if (dirty && wait <= 0) { dirty = false; wait = 0.05; if (page === 'map' && !picture) picture = mapPicture(); paint(ctx, list, settings, NOTE[page], map, picture, photos, toast); tex.needsUpdate = true; }   // while you slide: at most 20 pictures a second
   }
+  /** Draws the city's picture now (it takes a moment: do it before the game is played, not when the board opens). */
+  const prepare = () => { picture ??= mapPicture(); };
   /** The hand that holds the board, or -1 (its Grip must not also hold a wall). */
-  return { state: m, root, use, button, input, update, get hand() { return m.hand; }, get page() { return page; }, isOpen: () => isOpen(m) };
+  return { state: m, root, use, button, input, update, prepare, get hand() { return m.hand; }, get page() { return page; }, isOpen: () => isOpen(m) };
 }

@@ -32,6 +32,8 @@ import { freshHead, frameSeconds } from './xrFrame.js';
 import { createMic } from './voice/mic.js';
 import { createMenuBoard } from './ui/menu.js';
 import { createMap, rangeOf } from './ui/mapCore.js';
+import { readCity } from './ui/mapFromScene.js';
+import { cityPlaces } from './ui/cityPlaces.js';
 import { createWorldPicture } from './ui/mapPicture.js';
 import { createMarkBeam } from './ui/markBeam.js';
 import { loadSettings, saveSettings, heard } from './ui/settings.js';
@@ -175,7 +177,7 @@ renderer.xr.addEventListener('sessionend', () => {
   desktop.resetCamera();
 });
 
-// --- The menu board (Y or B; M on the keyboard). It never touches the movement: it only takes the Trigger / Grip of a hand that is on it. ---
+// --- The menu board (Y or B; Y on the keyboard). It never touches the movement: it only takes the Trigger / Grip of a hand that is on it. ---
 const arms = featureOn(CONFIG, 'menu') && featureOn(CONFIG, 'weapons') ? createArms(scene, hands, world, CONFIG.weapons, xrInput.pulse, () => renderer.compileAsync(scene, camera)) : null;   // the menu's weapons
 const drawnAt = v3(CONFIG.spawn.x, CONFIG.spawn.y, CONFIG.spawn.z), _menuRay = {};   // drawnAt: where your body was drawn (the hands' rays start there)
 /** Metres from your eyes to the first wall along d. */
@@ -193,10 +195,11 @@ function applySetting(id) {
   if (arms && (id === 'all' || id === 'weapons')) arms.loud(loudest * settings.all * settings.weapons);
 }
 const menuSounds = createMenuSounds(audio);
-const map = createMap(rangeOf(boxes));   // the map page: made from the buildings that are really here
+const map = createMap(rangeOf(boxes), boxes, city ? cityPlaces(CONFIG.spawn) : []);   // the map page: made from the buildings that are really here
 const menu = featureOn(CONFIG, 'menu') ? createMenuBoard(scene, hands, CONFIG.menu, settings, {
   ...menuSounds, pulse: xrInput.pulse, changed: applySetting, save: (s) => saveSettings(store, s), ...(arms ? { spawn: spawnWeapon, arms: arms.load } : {}),
-}, map, () => createWorldPicture(boxes, map.range), sounds) : null;
+}, map, () => createWorldPicture(boxes, map.range, readCity(scene, boxes)), sounds) : null;
+if (menu) setTimeout(menu.prepare, 400);   // the map's picture is ready before you put the headset on
 const markBeam = menu ? createMarkBeam(scene, CONFIG.menu) : null, _eye = v3();
 if (menu) Object.keys(settings).forEach(applySetting);
 const fullHand = [false, false], gripWas = [0, 0], holdKind = [null, null];

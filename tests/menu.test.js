@@ -52,8 +52,9 @@ test('thrown from a roof (far to fall) it is still gone soon', () => { const m =
 const ALL = SOUNDS.map(([id]) => id), pages = [...TABS.map(([page]) => [page]), ...SETS.flatMap(([group]) => [ALL, ['all', 'web', 'wind', 'weapons']].map((sounds) => ['settings', false, undefined, { group, sounds }]))];
 test('every part is on the board, none overlap, all are big enough to hit', () => {
   for (const [page, ...more] of pages) { const list = parts(page, ...more); assert.ok(list.length > TABS.length || NOTE[page], page + ' is empty');
-    for (const p of list) { assert.ok(p.x >= 0 && p.y >= 0 && p.x + p.w <= W && p.y + p.h <= H && p.h * C.height / H > 0.05, p.id); assert.equal(partAt(list, p.x + p.w / 2, p.y + p.h / 2), p); }
-    for (const a of list) for (const b of list) assert.ok(a === b || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, a.id + ' ' + b.id); }
+    for (const p of list) { assert.ok(p.x >= 0 && p.y >= 0 && p.x + p.w <= W && p.y + p.h <= H && p.h * C.height / H / C.distance > 0.045, p.id); assert.equal(partAt(list, p.x + p.w / 2, p.y + p.h / 2), p); }
+    assert.ok(list.some((p) => p.type === 'close' && p.w * C.width / W > 0.08), 'every page can be closed');
+    for (const a of list) for (const b of list) assert.ok(a === b || a.type === 'map' || b.type === 'map' || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, a.id + ' ' + b.id); }
 });
 test('presses change what they say', () => {
   const s = clean(null), set = parts('settings'), of = (l, id) => l.find((p) => p.id === id), all = of(set, 'all');
@@ -80,7 +81,11 @@ test('settings saved by v81 / v82 stay as loud as they were; a new save is read 
   const st = (o) => ({ getItem: () => JSON.stringify(o) }); assert.equal(loadSettings(st({ all: 0.8 })).all, 1); assert.equal(loadSettings(st({ all: 0.4, wind: 0.5 })).all, 0.5); assert.equal(loadSettings(st({ all: 0.4, wind: 0.5 })).wind, 0.5); assert.equal(loadSettings(st({ all: 1 })).all, 1); assert.equal(loadSettings(st({ all: 0 })).all, 0);
   const box = {}; saveSettings({ setItem: (k, v) => { box.v = v; } }, { ...DEFAULTS, all: 0.4, hand: 'left' }); const back = loadSettings({ getItem: () => box.v }); assert.equal(back.all, 0.4); assert.equal(back.hand, 'left'); assert.equal(clean({ hand: 'nose' }).hand, 'right');
 });
-test('it is a comfortable way off and looks as big as the first small board', () => { assert.ok(C.distance >= 1 && C.distance <= 1.4); assert.ok(C.width / C.distance >= 0.74 / 0.62 * 0.98); near(C.width / C.height, W / H, 0.003); });
+test('it is a comfortable way off and looks as big as the first small board', () => { assert.ok(C.distance >= 0.75 && C.distance <= 0.9); assert.ok(C.width / C.distance >= 0.74 / 0.62 * 0.98); near(C.width / C.height, W / H, 0.003); });
+test('the X closes, and nothing else changes', () => { const s = clean(null), l = parts('settings'); assert.deepEqual(press(l.find((p) => p.type === 'close'), 0, s, l), { close: true }); assert.deepEqual(s, DEFAULTS); });
+test('the handle is where a real arm reaches it, standing still', () => {   // the shoulder is about 0.2 m under the eyes and 0.17 m to the side; shoulder to grip about 0.62 m
+  for (const s of [-1, 1]) { const m = opened(), sh = { x: 0.17 * s, y: eye.y - 0.2, z: 0 }, o = turn(m.q, { x: C.handleLength / 2 * 0.6 * s, y: handleY(C), z: 0 }), d = { x: m.p.x + o.x - sh.x, y: m.p.y + o.y - sh.y, z: m.p.z + o.z - sh.z }, l = Math.hypot(d.x, d.y, d.z), k = Math.min(1, 0.62 / l); assert.ok(handAtHandle(m, { x: sh.x + d.x * k, y: sh.y + d.y * k, z: sh.z + d.z * k }, C), String(l)); }
+});
 test('near a wall it comes closer, smaller by the same share, and no corner is in the wall', () => {
   const look = { x: 0, y: 0, z: -1 };
   for (const wall of [0.3, 0.5, 0.8, 1.2, 9]) for (const side of [0.3, 0.8, 9]) {   // a wall ahead at z = -wall, one to the right at x = side

@@ -1352,3 +1352,11 @@ User on v82: "it's getting really better"; dropped weapons glitch into the groun
 - Measured in the browser (peak, 1 = the loudest possible): standing 0.04, web shot 0.19, flying 0.11, AK-47 0.52. Nobody has listened to the mix on a headset.
 - Menu: see "Menu" above (board 1.1 m away, Main hand, settings groups). The computer key is Y.
 - "lefty should spawn on the right" was read as: main hand left = the weapon appears on the left.
+
+## Menu: new map look, X button, board nearer (2026-12-26, for v84)
+- User on v83: did not like the map's look at all; the board was too far away to throw. No movement number changed.
+- Map: seen at a slant from the south (TILT 0.2 in mapCore.js), so every house stands up: front with windows, light roof (lighter = taller), longer shadow = taller. Drawn once, 0.4 s after loading (menu.prepare, about 0.26 s on the PC), never per frame. src/ui/mapFromScene.js reads the house colours, pavements, middle lines and crossings out of the drawn city's instanced boxes, so a changed city changes the map by itself. A city drawn in another way (models, no instance colours) still gets a map from its boxes, with spare colours and without lines: hand createWorldPicture its own { houses, ground } then.
+- Names: src/ui/cityPlaces.js (Start, Plaza, Big Tower ...). A new city brings its own list to createMap. Small names only from the second zoom step on.
+- A press on a roof or a front marks that house at its roof height (placeAt), a press on the street the street. The map area is 1072 x 576 points (was 800), the buttons lie on it; SIDE keeps the city free of them.
+- Board: 0.8 m away (was 1.1), 0.95 m wide (was 1.3) = same size to the eye. The handle can be touched with an arm of about 0.62 m; a hand at the handle takes it wherever it points.
+- Closing: round red X on every page (point + Trigger, either hand), Y / B, or throw: all end in the same fall. Checked with a pretend headset (fake gamepads through xr.js): also while a hand pushes the map or holds the board; the hand that pressed X shoots no web.
