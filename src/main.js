@@ -33,8 +33,9 @@ import { createMenuBoard } from './ui/menu.js';
 import { createMap, rangeOf } from './ui/mapCore.js';
 import { createWorldPicture } from './ui/mapPicture.js';
 import { createMarkBeam } from './ui/markBeam.js';
-import { loadSettings, saveSettings } from './ui/settings.js';
-import { turn } from './ui/menuCore.js';
+import { loadSettings, saveSettings, heard } from './ui/settings.js';
+import { roomFor, weaponSpot } from './ui/menuCore.js';
+import { createMenuSounds } from './ui/menuSounds.js';
 import { createArms } from './weapons/inGame.js';
 
 // --- Renderer ---
@@ -97,12 +98,17 @@ function updateGrabs() {
 const lastTap = [-1, -1];   // time of last hand-tap pulse (s), for the cooldown
 let reelBuzzT = 0;
 
+let store = null; try { store = globalThis.localStorage; } catch { /* blocked: settings last until you leave */ }
+const settings = loadSettings(featureOn(CONFIG, 'menu') ? store : null);   // (without the menu: untouched) what the player set in the menu
 const hud = createPerfHud(document.getElementById('hud'));
 { const b = document.getElementById('build'); if (b) b.textContent = BUILD; }
+const grips = { left: null, right: null };
+/** The numbers sit on the wrist of the other hand: your main hand is the one that holds weapons. */
+function wearNumbers() { const g = grips[settings.hand === 'left' ? 'right' : 'left']; if (g) g.add(hud.panel); }
 const xrInput = setupXR(renderer, rigGroup, handsBySide, {
   onGripConnected: (side, grip) => {
     if (CONFIG.playerModel) { grip.children[0].visible = false; player.setGrip(side, grip); }  // [0] = controller model (xr.js); the monkey hand replaces it
-    if (side === 'left') grip.add(hud.panel);
+    grips[side] = grip; wearNumbers();
   },
 });
 const handViews = createHandViews(scene, rigGroup, hands);
@@ -162,33 +168,36 @@ renderer.xr.addEventListener('sessionend', () => {
 });
 
 // --- The menu board (Y or B; M on the keyboard). It never touches the movement: it only takes the Trigger / Grip of a hand that is on it. ---
-let store = null; try { store = globalThis.localStorage; } catch { /* blocked: settings last until you leave */ }
-const settings = loadSettings(store);
 const arms = featureOn(CONFIG, 'menu') && featureOn(CONFIG, 'weapons') ? createArms(scene, hands, world, CONFIG.weapons, xrInput.pulse, () => renderer.compileAsync(scene, camera)) : null;   // the menu's weapons
-function spawnWeapon(name, hand) {   // it appears beside the board, on the side of the hand that pressed
-  const m = menu.state, C = CONFIG.weapons, n = turn(m.q, { x: 0, y: 0, z: 1 }), o = turn(m.q, { x: hand.side === 'left' ? -C.side : C.side, y: -C.down, z: C.toYou });
-  return arms.spawn(name, { x: m.p.x + o.x, y: m.p.y + o.y, z: m.p.z + o.z }, Math.atan2(n.x, n.z) + (hand.side === 'left' ? C.outward : -C.outward));
+const drawnAt = v3(CONFIG.spawn.x, CONFIG.spawn.y, CONFIG.spawn.z), _menuRay = {};   // drawnAt: where your body was drawn (the hands' rays start there)
+/** Metres from your eyes to the first wall along d. */
+const freeAlong = (d, far) => raycast(world.grid, v3(drawnAt.x + sim.headLocal.x, drawnAt.y + sim.headLocal.y, drawnAt.z + sim.headLocal.z), d, far, null, _menuRay)?.t ?? Infinity;
+function spawnWeapon(name) {   // it appears next to you, on the side of your main hand
+  const s = weaponSpot(menu.state, sim.headLocal, sim.headFwd, settings.hand, CONFIG.menu, freeAlong); return arms.spawn(name, s.p, s.yaw);
 }
+const loudest = CONFIG.audioVolume ?? CONFIG.audio?.volume ?? 1;   // 'Everything' at 100%: the weapons have their own way to the speakers
+const sounds = heard((id) => (id === 'weapons' ? !!arms : audio.setVolume(id, settings[id]) !== false), CONFIG.menu.noSoundYet);
 function applySetting(id) {
   if (id === 'numbers') hud.setVisible(settings.numbers);
+  else if (id === 'hand') wearNumbers();
+  else if (id === 'buzz') CONFIG.hapticsStrength = settings.buzz;
   else audio.setVolume(id, settings[id]);
-  if (arms && (id === 'all' || id === 'weapons')) arms.loud(settings.all * settings.weapons);
+  if (arms && (id === 'all' || id === 'weapons')) arms.loud(loudest * settings.all * settings.weapons);
 }
+const menuSounds = createMenuSounds(audio);
 const map = createMap(rangeOf(boxes));   // the map page: made from the buildings that are really here
 const menu = featureOn(CONFIG, 'menu') ? createMenuBoard(scene, hands, CONFIG.menu, settings, {
-  click: audio.click, open: audio.open, land: audio.plank, pulse: xrInput.pulse, changed: applySetting, save: (s) => saveSettings(store, s), ...(arms ? { spawn: spawnWeapon, arms: arms.load } : {}),
-}, map, () => createWorldPicture(boxes, map.range)) : null;
+  ...menuSounds, pulse: xrInput.pulse, changed: applySetting, save: (s) => saveSettings(store, s), ...(arms ? { spawn: spawnWeapon, arms: arms.load } : {}),
+}, map, () => createWorldPicture(boxes, map.range), sounds) : null;
 const markBeam = menu ? createMarkBeam(scene, CONFIG.menu) : null, _eye = v3();
 if (menu) Object.keys(settings).forEach(applySetting);
 const fullHand = [false, false], gripWas = [0, 0], holdKind = [null, null];
-const drawnAt = v3(CONFIG.spawn.x, CONFIG.spawn.y, CONFIG.spawn.z), menuBusy = [false, false], _down = v3(0, -1, 0), _menuRay = {};   // drawnAt: where your body was drawn (the hands' rays start there)
+const menuBusy = [false, false], _down = v3(0, -1, 0);
 const _above = v3(), floorUnder = (p) => {   // looked for from a little above: in one picture the board may already be just under the ground
   _above.x = p.x; _above.y = Math.max(p.y, world.groundY) + 0.6; _above.z = p.z; const hit = raycast(world.grid, _above, _down, 4, world.groundY, _menuRay); return hit ? _above.y - hit.t : -1e9;
 };
 function menuButton() {
-  const e = v3(drawnAt.x + sim.headLocal.x, drawnAt.y + sim.headLocal.y, drawnAt.z + sim.headLocal.z), l = Math.hypot(sim.headFwd.x, sim.headFwd.z) || 1;
-  const wall = raycast(world.grid, e, v3(sim.headFwd.x / l, 0, sim.headFwd.z / l), 1.5, null, _menuRay);
-  menu.button(sim.headLocal, sim.headFwd, drawnAt, rig.velocity, wall ? wall.t : Infinity);
+  menu.button(sim.headLocal, sim.headFwd, drawnAt, rig.velocity, roomFor(sim.headLocal, sim.headFwd, CONFIG.menu, freeAlong));
 }
 
 addEventListener('resize', () => {

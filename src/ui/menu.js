@@ -8,7 +8,7 @@ import { createMenu, openMenu, stepMenu, rayOnBoard, onBoard, onHandle, handAtHa
 import { setZoom, lookAt, toPoint, inArea, dragStart, dragTo, dragEnd } from './mapCore.js';
 import { paintMap } from './mapPicture.js';
 import { PICTURE } from './weaponList.js';
-import { parts, partAt, press, turnTo, toPicture, NOTE, W, H } from './menuPages.js';
+import { parts, partAt, press, takes, turnTo, toPicture, NOTE, W, H } from './menuPages.js';
 
 const COL = { cream: '#fff3d6', cream2: '#ffe3ad', ink: '#4a2c17', soft: '#8a6242', row: '#ffffff', leaf: '#4fae4a', leafDark: '#2f8a3f', yellow: '#ffc93c', blue: '#3f97d6', groove: '#e9cf9f' };
 const FONT = '"Arial Rounded MT Bold", ui-rounded, "Nunito", "Roboto", "Segoe UI", sans-serif';
@@ -72,13 +72,14 @@ const cut = p.label.lastIndexOf(' '), mx = p.x + p.w / 2; c.font = `bold 32px ${
       continue;
     }
     if (p.type === 'map') { box(p.x - 8, p.y - 8, p.w + 16, p.h + 16, 40, '#a8713f'); paintMap(c, map, picture); continue; }
-    if (p.type === 'button') { box(p.x, p.y + 8, p.w, p.h - 8, 34, '#2a6fa6'); box(p.x, p.y, p.w, p.h - 8, 34, COL.blue); text(p.label, p.x + p.w / 2, my - 2, p.label.length > 1 ? 46 : 84, '#ffffff', 'center'); continue; }
-    box(p.x, p.y, p.w, p.h, 34, 'rgba(255,255,255,0.62)'); text(p.label, p.x + 34, my + 2, 46, COL.ink);
+    if (p.type === 'button') { box(p.x, p.y + 8, p.w, p.h - 8, 34, '#2a6fa6'); box(p.x, p.y, p.w, p.h - 8, 34, COL.blue); if (p.small) { const cut = p.label.lastIndexOf(' '); text(p.label.slice(0, cut), p.x + p.w / 2, my - 24, 36, '#ffffff', 'center'); text(p.label.slice(cut + 1), p.x + p.w / 2, my + 18, 36, '#ffffff', 'center'); } else text(p.label, p.x + p.w / 2, my - 2, p.label.length > 1 ? 46 : 84, '#ffffff', 'center'); continue; }
+    box(p.x, p.y, p.w, p.h, Math.min(34, p.h / 2), 'rgba(255,255,255,0.62)'); text(p.label, p.x + 30, p.note ? my - 18 : my + 2, 46, COL.ink); if (p.note) text(p.note, p.x + 30, my + 28, 27, COL.soft);
     const v = s[p.id];
+    if (p.type === 'choice') { for (const o of p.options) { const on = v === o.value; box(o.x, my - 40, o.w, 80, 38, on ? COL.yellow : '#e3c48c'); text(o.label, o.x + o.w / 2, my + 2, 44, on ? COL.ink : COL.soft, 'center'); } continue; }
     if (p.type === 'slider') {
       const x = p.from + (p.to - p.from) * v; box(p.from - 18, my - 18, p.to - p.from + 36, 36, 18, COL.groove); if (v > 0) box(p.from - 18, my - 18, x - p.from + 36, 36, 18, COL.leaf);
-      c.fillStyle = 'rgba(74,44,23,0.25)'; c.beginPath(); c.arc(x, my + 5, 33, 0, 7); c.fill(); c.fillStyle = COL.yellow; c.beginPath(); c.arc(x, my, 33, 0, 7); c.fill();
-      text(v > 0 ? String(Math.round(v * 100)) : 'Off', p.x + p.w - 32, my + 2, 44, COL.soft, 'right');
+      c.fillStyle = 'rgba(74,44,23,0.25)'; const r = Math.min(33, p.h / 2 - 5); c.beginPath(); c.arc(x, my + 5, r, 0, 7); c.fill(); c.fillStyle = COL.yellow; c.beginPath(); c.arc(x, my, r, 0, 7); c.fill();
+      text(v > 0 ? Math.round(v * 100) + '%' : 'Off', p.x + p.w - 22, my + 2, 44, COL.soft, 'right');
     } else {
       const x = p.x + p.w - 190; box(x, my - 36, 158, 72, 36, v ? COL.leaf : '#c9b593'); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(v ? x + 122 : x + 36, my, 29, 0, 7); c.fill(); text(v ? 'On' : 'Off', x - 26, my + 2, 44, COL.soft, 'right');
     }
@@ -88,15 +89,18 @@ const cut = p.label.lastIndexOf(' '), mx = p.x + p.w / 2; c.font = `bold 32px ${
 
 /**
  * hooks: { click(), open(), land(), pulse(side, strength, ms), changed(id, settings), save(settings) }
- * hooks.spawn(name, hand): gives you this weapon (true = done). Left out while the weapons are not in the game: the page says so.
+ * hooks.spawn(name): gives you this weapon (true = done). Left out while the weapons are not in the game: the page says so.
  * settings: the object from settings.js; the menu writes into it.
+ * sounds: the volume groups that can be heard now (settings.js heard()).
  * map: from mapCore.js; mapPicture(): the world's picture, asked for once, the first time the map is painted.
  */
-export function createMenuBoard(scene, hands, C, settings, hooks, map, mapPicture) {
+export function createMenuBoard(scene, hands, C, settings, hooks, map, mapPicture, sounds) {
+  // everything is built and placed on a board 0.74 m wide; big = how much bigger it really is
+  const big = C.width / 0.74, B = { ...C, width: 0.74, height: C.height / big, handleDrop: C.handleDrop / big, handleLength: C.handleLength / big };
   const m = createMenu(), root = new THREE.Group(), canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d'), tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const frame = new THREE.Mesh(buildFrame(C), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false }));
-  const front = new THREE.Mesh(buildFront(C), new THREE.MeshBasicMaterial({ map: tex, fog: false, toneMapped: false }));
+  const frame = new THREE.Mesh(buildFrame(B), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false }));
+  const front = new THREE.Mesh(buildFront(B), new THREE.MeshBasicMaterial({ map: tex, fog: false, toneMapped: false }));
   // the part you point at glows: one soft rounded box, never a new picture
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { size: { value: new THREE.Vector2(1, 1) }, r: { value: 0.024 } },
     vertexShader: 'varying vec2 u; void main(){ u = uv - 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -108,24 +112,25 @@ export function createMenuBoard(scene, hands, C, settings, hooks, map, mapPictur
   const you = new THREE.Group(); you.add(arrow(0.021, 0xffffff, 0.003), arrow(0.0145, 0x2f7fd0, 0.0045));
   root.add(frame, front, glow, you, ...dots); root.visible = false; scene.add(root); root.traverse((o) => { o.frustumCulled = false; });
 
-  let picture = null, photos = null, asked = false, arms = { group: 'guns', page: 0 }, toast = '', toastFor = 0, page = 'map', list = parts(page), dirty = true, wait = 0, over = -1, overPart = null, unsaved = false;
+  let picture = null, photos = null, asked = false, arms = { group: 'guns', page: 0 }, set = { group: 'sound', sounds }, toast = '', toastFor = 0, page = 'map', list = parts(page, false, arms, set), dirty = true, wait = 0, over = -1, overPart = null, unsaved = false;
   const slide = [null, null], taken = [false, false], gripWas = [false, false], use = [false, false], hits = [null, null], local = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }], holder = { p: null, q: null }, me = { x: 0, z: 0 }, _at = {};
 
-  const relist = () => { list = parts(page, !!map.mark, arms); };
+  const relist = () => { list = parts(page, !!map.mark, arms, set); };
   const say = (t) => { toast = t; toastFor = 2.2; dirty = true; };
   function photosPlease() {   // the 50 pictures are only fetched when you first open the page
     if (asked) return; asked = true; const img = new Image(); img.onload = () => { photos = img; dirty = true; }; img.onerror = () => { asked = false; }; img.src = PICTURE.url;
   }
-  function act(part, x, hand) {
-    const was = settings[part.id], r = press(part, x, settings);
+  function act(part, x) {
+    const was = { ...settings }, r = press(part, x, settings, list);
     if (r.page && r.page !== page) { page = r.page; if (page === 'weapons') hooks.arms?.(); toast = ''; dirty = true; if (page === 'map') lookAt(map, me.x, me.z); relist(); }
+    if (r.group && r.group !== set.group) { set.group = r.group; toast = ''; dirty = true; relist(); }
     if (r.arms) { arms = turnTo(arms, r.arms); dirty = true; relist(); }
-    if (r.weapon) { if (!hooks.spawn) say('Weapons come into the game soon'); else if (hooks.spawn(r.weapon.name, hand)) say(r.weapon.title + ': take it with Grip'); }
+    if (r.weapon) { if (!hooks.spawn) say('Weapons come into the game soon'); else if (hooks.spawn(r.weapon.name)) say(r.weapon.title + ': take it with Grip'); }
     if (r.map) {
       if (r.map === 'zoomIn' || r.map === 'zoomOut') setZoom(map, map.step + (r.map === 'zoomIn' ? 1 : -1)); else if (r.map === 'findMe') lookAt(map, me.x, me.z); else if (r.map === 'unmark') map.mark = null;
       dirty = true; relist();
     }
-    if (r.set && settings[r.set] !== was) { dirty = unsaved = true; hooks.changed(r.set, settings); }
+    if (r.set) for (const id of r.set) if (settings[id] !== was[id]) { dirty = unsaved = true; hooks.changed(id, settings); }
   }
   const keep = () => { if (unsaved) { unsaved = false; hooks.save(settings); } };
 
@@ -153,7 +158,7 @@ export function createMenuBoard(scene, hands, C, settings, hooks, map, mapPictur
       }
       o.x = h.aimOrigin.x - origin.x; o.y = h.aimOrigin.y - origin.y; o.z = h.aimOrigin.z - origin.z;
       const hit = rayOnBoard(m, o, h.aimDir), board = onBoard(hit, C), handle = !board && (onHandle(hit, C) || handAtHandle(m, h.gripPos, C));
-      if (gripNew && handle && m.hand < 0 && m.size === 1) { grab(m, i, { p: h.gripPos, q: h.turn }); taken[i] = use[i] = true; hooks.pulse(h.side, 0.5, 30); hooks.click(); continue; }
+      if (gripNew && handle && m.hand < 0 && m.size === 1) { grab(m, i, { p: h.gripPos, q: h.turn }, C); taken[i] = use[i] = true; hooks.pulse(h.side, 0.5, 30); hooks.click(); continue; }
       if (slide[i]?.type === 'map') {
         use[i] = true; const at = hit && toPicture(hit, C);
         if (h.triggerDown) { if (at && dragTo(map, at.x, at.y)) dirty = true; }
@@ -163,7 +168,7 @@ export function createMenuBoard(scene, hands, C, settings, hooks, map, mapPictur
       use[i] = true; if (!board) continue;
       hits[i] = hit; const at = toPicture(hit, C), p = partAt(list, at.x, at.y); if (p) { part = p; over = i; }
       if (h.triggerPressed && p?.type === 'map') { if (!map.drag) { dragStart(map, at.x, at.y); slide[i] = p; } }
-      else if (h.triggerPressed && p) { hooks.click(); hooks.pulse(h.side, C.buzz, 15); act(p, at.x, h); if (p.type === 'slider') slide[i] = p; else keep(); }
+      else if (h.triggerPressed && p && takes(p, at.x)) { hooks.click(); hooks.pulse(h.side, C.buzz, 15); act(p, at.x); if (p.type === 'slider') slide[i] = p; else keep(); }
     }
     if (part !== overPart && part && (!overPart || part.id !== overPart.id)) hooks.pulse(hands[over].side, C.buzz * 0.4, 8);
     overPart = part;
@@ -175,13 +180,13 @@ export function createMenuBoard(scene, hands, C, settings, hooks, map, mapPictur
     if (m.mode === 'closed') { if (root.visible) root.visible = false; return; }
     if (m.hand >= 0) { holder.p = hands[m.hand].gripPos; holder.q = hands[m.hand].turn; }
     const e = stepMenu(m, dt, m.hand >= 0 ? holder : null, floorAt, C); if (e === 'landed') hooks.land();
-    const w = m.mode === 'falling'; root.visible = m.mode !== 'closed'; root.scale.setScalar(Math.max(0.001, m.size));
+    const w = m.mode === 'falling'; root.visible = m.mode !== 'closed'; root.scale.setScalar(Math.max(0.001, m.size * m.fit * big));
     root.position.set(m.p.x + (w ? 0 : origin.x), m.p.y + (w ? 0 : origin.y), m.p.z + (w ? 0 : origin.z)); root.quaternion.set(m.q.x, m.q.y, m.q.z, m.q.w);
-    for (let i = 0; i < 2; i++) { const on = isOpen(m) && !!hits[i]; dots[i].visible = on; if (on) { dots[i].position.x = hits[i].x; dots[i].position.y = hits[i].y; } }
+    for (let i = 0; i < 2; i++) { const on = isOpen(m) && !!hits[i]; dots[i].visible = on; if (on) { dots[i].position.x = hits[i].x / big; dots[i].position.y = hits[i].y / big; } }
     you.visible = page === 'map' && inArea(toPoint(map, me.x, me.z, _at), 14);
-    if (you.visible) { you.position.set((_at.x / W - 0.5) * C.width, (0.5 - _at.y / H) * C.height, 0); you.rotation.z = Math.atan2(-look.x, -look.z); }
+    if (you.visible) { you.position.set((_at.x / W - 0.5) * B.width, (0.5 - _at.y / H) * B.height, 0); you.rotation.z = Math.atan2(-look.x, -look.z); }
     glow.visible = isOpen(m) && !!overPart && overPart.type !== 'map';
-    if (glow.visible) { const p = overPart, kx = C.width / W, ky = C.height / H; glow.scale.set(p.w * kx, p.h * ky, 1); glow.material.uniforms.size.value.set(p.w * kx, p.h * ky); glow.position.x = (p.x + p.w / 2 - W / 2) * kx; glow.position.y = (H / 2 - p.y - p.h / 2) * ky; }
+    if (glow.visible) { const p = overPart, kx = B.width / W, ky = B.height / H; glow.scale.set(p.w * kx, p.h * ky, 1); glow.material.uniforms.size.value.set(p.w * kx, p.h * ky); glow.position.x = (p.x + p.w / 2 - W / 2) * kx; glow.position.y = (H / 2 - p.y - p.h / 2) * ky; }
     if (toast && (toastFor -= dt) <= 0) { toast = ''; dirty = true; }
     if (page === 'weapons') photosPlease();
     wait -= dt; if (dirty && wait <= 0) { dirty = false; wait = 0.05; if (page === 'map' && !picture) picture = mapPicture(); paint(ctx, list, settings, NOTE[page], map, picture, photos, toast); tex.needsUpdate = true; }   // while you slide: at most 20 pictures a second

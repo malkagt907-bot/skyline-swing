@@ -683,9 +683,11 @@ export const CONFIG = {
   playerArmStretch: 1.15,  // past full reach the arm may stretch only this much more (bigger = rubbery arms)
   playerHandPitch: 0.6,    // radians: Quest handles sit ~35° off your forearm; this tilts the paw so it lines up with your real forearm
   // --- The menu board (switch: features.menu). Its own block, NOT in featureValues: those are mixed into the movement settings. ---
-  menu: { width: 0.74, height: 0.5, distance: 0.62, nearest: 0.35, wallGap: 0.1, below: 0.06, floorGap: 0.08,   // m: size of the board, how far in front of your eyes, how much under them
-    handleDrop: 0.075, handleLength: 0.3, handleEasy: 0.045, handleReach: 0.14,   // m: the handle under the board; how near a ray / your hand must be to take it
-    openTime: 0.16, throwFrom: 0.9, throwOver: 0.09, throwGain: 1.15,             // s it grows; m/s: faster = a throw, slower = it stays there; s your hand is measured over
+  menu: { width: 1.3, height: 0.878, distance: 1.1, nearest: 0.15, wallGap: 0.18, below: 0.1, floorGap: 0.05,   // m: size of the board, how far in front of your eyes (further = make it bigger by the same share), how much under them; near a wall it comes closer and gets smaller (gap: the houses' painted columns stand 0.12 m out of the solid wall)
+    handleDrop: 0.125, handleLength: 0.53, handleEasy: 0.08, handleReach: 0.16,   // m: the handle under the board; how near a ray / your hand must be to take it
+    openTime: 0.16, throwFrom: 0.9, throwOver: 0.09, throwGain: 1.15, throwArm: 0.35,   // s it grows; m/s: faster = a throw, slower = it stays there; s your hand is measured over; m from your hand at most where it is measured
+    weaponAhead: 0.52, weaponSide: 0.42, weaponBelow: 0.2, weaponOut: 0.45, weaponGap: 0.2,   // m from your eyes: where a pressed weapon appears (on the side of your main hand); rad it points outward; m free to a wall
+    noSoundYet: ['people', 'cars'],                                               // volume groups the sound code knows but nothing plays in yet: no slider. Take them out when the city sounds are in the game
     gravity: 9.81, spin: 1.6, spinMost: 7, lie: 0.03, lieTime: 0.25, goneTime: 0.28, fallMost: 1.5,   // how it falls, rad/s per m/s; s it lies there, s it shrinks, s it falls at most
     dropPush: 0.9, buzz: 0.25,
     beamWide: 0.8, beamThin: 0.005, beamTall: 320, beamFar: 450, beamFade: 16, beamGone: 5,   // your mark: m wide (at least this share of the way there), m tall, m it is drawn away at most; m from it where it starts to fade / is gone
