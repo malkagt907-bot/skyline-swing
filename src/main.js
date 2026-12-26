@@ -26,6 +26,7 @@ import { BUILD } from './version.js';
 import { modeLabel } from './physics/features.js';
 import { createDesktopMode } from './debug/desktopMode.js';
 import { createAudio } from './audio.js';
+import { createAudio as createSynth } from './audioSynth.js';
 import { createWind } from './render/wind.js';
 import { freshHead, frameSeconds } from './xrFrame.js';
 import { createMic } from './voice/mic.js';
@@ -144,6 +145,7 @@ function respawn() {
   resetGorillaState(sim.gorilla);
   webs.forEach(detachWeb);
   resetMotion(sim);   // a pull, jump, release boost / lift in progress does not carry over
+  audio?.respawn();
 }
 
 /** v79: where the web leaves hand i: the monkey's fist while it holds one, else the hand itself. */
@@ -154,9 +156,15 @@ function webEnd(i) {
 }
 
 // --- Sound (browsers only allow it after a press) ---
-const audio = createAudio();
+const audio = featureOn(CONFIG, 'realSound') ? createAudio() : { slap() {}, jump() {}, drop() {}, respawn() {}, ...createSynth() };   // recorded sounds, or the ones made in code (up to v82)
 const mic = player && CONFIG.voice.on ? createMic(CONFIG.voice) : null;   // your voice moves the monkey's mouth
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { audio.start(); mic?.wake(); }, { capture: true });
+const _feet = v3(), _down = v3(0, -1, 0), _floor = { t: 0, point: v3(), normal: v3() };   // for the landing sound: how far below you the ground is
+const groundBelow = () => {
+  if (rig.grounded || rig.velocity.y > -1) return Infinity;
+  _feet.x = rig.position.x + sim.headLocal.x; _feet.y = rig.position.y + 0.3; _feet.z = rig.position.z + sim.headLocal.z;
+  return raycast(world.grid, _feet, _down, 45, world.groundY, _floor) ? Math.max(0, _floor.t - 0.3) : Infinity;
+};
 const _tens = [0, 0]; let pullBuzzT = 0;
 renderer.xr.addEventListener('sessionstart', () => { audio.start(); mic?.wake(); });
 renderer.xr.addEventListener('sessionstart', () => { standEye = 0; respawn(); document.body.classList.add('in-vr'); });
@@ -192,7 +200,7 @@ const menu = featureOn(CONFIG, 'menu') ? createMenuBoard(scene, hands, CONFIG.me
 const markBeam = menu ? createMarkBeam(scene, CONFIG.menu) : null, _eye = v3();
 if (menu) Object.keys(settings).forEach(applySetting);
 const fullHand = [false, false], gripWas = [0, 0], holdKind = [null, null];
-const menuBusy = [false, false], _down = v3(0, -1, 0);
+const menuBusy = [false, false];
 const _above = v3(), floorUnder = (p) => {   // looked for from a little above: in one picture the board may already be just under the ground
   _above.x = p.x; _above.y = Math.max(p.y, world.groundY) + 0.6; _above.z = p.z; const hit = raycast(world.grid, _above, _down, 4, world.groundY, _menuRay); return hit ? _above.y - hit.t : -1e9;
 };
@@ -244,7 +252,7 @@ function updateWebs(frameDt) {
     }
   }
   for (let i = 0; i < 2; i++) _tens[i] = webs[i].active ? webs[i].tension : 0;
-  audio.update(len(rig.velocity), _tens);
+  audio.update(len(rig.velocity), _tens, rig.grounded, rig.velocity.y, groundBelow());
 }
 
 // --- Loop ---
@@ -305,6 +313,8 @@ renderer.setAnimationLoop((time, frame) => {
   if (sim.handPull && sim.handPull.aim360 && !sim.handPull.quiet && (pullBuzzT -= frameDt) <= 0) {   // v66: you feel the pull in your hand for as long as it carries you
     pullBuzzT = 0.05; for (const i of sim.handPull.hands) xrInput.pulse(hands[i].side, 0.8, 60);
   }
+  if (sim.jumpEvent) audio.jump();
+  if (sim.dropEvent >= 0) audio.drop();
   if (sim.nextEvent >= 0) {   // v54 webNext: the web you hold shot on to the next building: the old line falls away, a new shot
     const i = sim.nextEvent; webViews.showDrop(i, sim.nextFrom, webEnd(i), sim.cfg.pullDropTime);
     xrInput.pulse(hands[i].side, 0.5, 35); audio.shoot(); audio.attach();
@@ -324,6 +334,7 @@ renderer.setAnimationLoop((time, frame) => {
     const now = clock.elapsedTime;
     if (h.contact && !wasContact[i] && now - lastTap[i] > CONFIG.tapCooldown) {
       xrInput.pulse(h.side, Math.min(1, 0.15 + h.hitSpeed / 4), 25);
+      audio.slap(h.hitSpeed);
       lastTap[i] = now;
     }
     wasContact[i] = h.contact;

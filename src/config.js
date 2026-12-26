@@ -99,7 +99,7 @@ export const CONFIG = {
     webShow: true,       // v64: visual only: a net flies at the tip and slaps onto the wall as a spider web, twisting strands, a pulse runs back to your hand
     webDetails: true,    // v60: visual only: web tail under the hand, puff at the shot, a let-go web falls, wind streaks at speed
     webSlim: true,       // v80 (user, with the monkey: "the web is too big"): visual only: half as thick, smaller net and star; needs webComic
-    weaponGrip: true, weaponDrop: true, testFolk: true,    // v82: visual only: the monkey's fingers close round each weapon (src/weapons/grips.js) and the weapon is fixed to the drawn hand
+    weaponGrip: true, weaponDrop: true, testFolk: true, realSound: true,    // v82: visual only: the monkey's fingers close round each weapon (src/weapons/grips.js) and the weapon is fixed to the drawn hand
     weapons: true,       // the menu's weapons can be taken, used and thrown (src/weapons/carry.js, inGame.js). No movement number.
     menu: true,          // the menu board (src/ui): Y or B opens it, point + Trigger, take it by its handle (Grip) and throw it away. No movement number.
   },
@@ -597,7 +597,7 @@ export const CONFIG = {
   hudVisibleByDefault: true,
   hudUpdateHz: 4,
   hapticsStrength: 1.0,
-  audioVolume: 0.8,        // web sounds + wind, 0 = silent
+  audioVolume: 0.8,        // loudness of the older sounds made in code (audioSynth.js); the recorded ones: audio.volume below
   tapCooldown: 0.12,       // s: min time between hand-tap pulses per hand (no buzzing while scraping)    // 0..1 multiplier on every pulse
 
   // --- Player model (the monkey, assets/monkey.glb; render only, never physics) ---
@@ -702,6 +702,34 @@ export const CONFIG = {
     volume: 0.5, linger: 10 },                                         // loudness of all weapons; s the smoke is still drawn after the last one is gone
   // Test mirror in front of the spawn (?mirror=off in the link hides it). Picture only, you can pass through it.
   mirror: { on: true, x: 0, z: 1.7, width: 1.3, height: 1.7, size: 1024 },
+
+  // --- Sound (src/audio.js). Changes nothing about movement. ---
+  audio: {
+    volume: 0.8,            // master volume for everything, 0 = silent
+    shotVolume: 0.9,        // web shot recording
+    shotStart: 0.13,        // s: the recording starts with silence; play from here
+    shotLength: 0.5,        // s: how much of it to play
+    shotPitchSpread: 0.05,  // each shot a tiny bit higher or lower, so it never sounds copy-pasted
+    wind: {                 // windReal.js: two sounds, soft air (slow) and the full rush (fast)
+      from: 3, full: 26,      // m/s: silent below the first, fullest from the second
+      loud: 0.5,              // loudness at full speed
+      curve: 1.5,             // above 1 = stays calm at middle speed
+      rushFrom: 0.15, rushFull: 0.8,   // where on the way from slow to fast the rush comes in and has taken over
+      open: [500, 5200],      // Hz: how muffled when slow, how airy when fast
+      gust: 0.12,             // slow, uneven swells (0 = perfectly steady)
+      smooth: 0.15,           // s: how quickly the wind follows your speed
+    },
+    fx: { stick: 0.6, release: 0.3, pull: 0.7, drop: 0.25, tap: 0.25, slap: 0.45, landAir: 0.5, landTap: 0.8, jump: 0.55, respawn: 0.45 },  // loudness of each sound
+    stickDelay: 0.09,       // s: the web sticks just after the shot
+    slapFull: 3,            // m/s: a hand hit this fast is a full slap
+    landFrom: 4,            // m/s falling: softer landings are silent
+    landAirFrom: 7,         // m/s when you arrive: slower landings have only the tap, no air
+    landLead: 0.95,         // s: the air starts this long before you touch the ground
+    landGravity: 9.81,      // m/s²: how fast you speed up while falling, only to guess when you land
+    landFull: 14,           // m/s falling: loudest landing
+    ropeVolume: 0.45,       // rope creak when the web pulls hard
+    cityVolume: 0.18,       // jungle-city background
+  },
 };
 
 // ?mode=v27 in the link = pure v27 movement (every new feature off). Permanent; see v27Mode above.

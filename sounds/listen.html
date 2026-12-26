@@ -1,0 +1,94 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Skyline Swing - sounds in the game</title>
+<style>
+body{font:18px sans-serif;background:#ffe9b8;color:#222;padding:20px;max-width:620px}
+.playing{background:#9fd36a}#status{position:sticky;top:0;background:#fff;padding:8px 12px;border:2px solid #222;min-height:1.3em}
+button{font:inherit;padding:10px 16px;margin:4px 8px 4px 0;cursor:pointer}
+h3{margin:20px 0 6px}small{display:block;color:#555}input{width:100%}
+</style></head><body>
+<p id="status">Click any button. The one that is playing turns green.</p>
+<h2>Sounds in the game now</h2>
+<button id="on">Turn sound on</button>
+<div id="all" hidden>
+<small>The jungle-city background plays the whole time.</small>
+<h3>Web</h3>
+<button data-p="shot">1. Shoot + stick</button><button data-p="miss">2. Miss</button><button data-p="release">3. Let go</button><button data-p="pull">4. Pull</button><button data-p="drop">5. Web falls away</button>
+<h3>Body</h3>
+<button data-p="tap">6. Soft hand tap</button><button data-p="slap">7. Hard hand slap</button><button data-p="land">8. Landing</button><button data-p="jump">9. Swing jump</button><button data-p="respawn">10. Respawn</button>
+<h3>11. Rope creak: how hard the web pulls <span id="pv">0</span></h3>
+<input id="pull" type="range" min="0" max="60" value="0">
+<h3>12. Wind: your speed <span id="sv">0</span> m/s</h3>
+<input id="speed" type="range" min="0" max="30" value="0">
+<button id="swing">Hear a few swings (wind)</button>
+<h3></h3><button data-p="mute">Sound on / off</button>
+</div>
+<h2>Big city sounds (not in the game yet)</h2>
+<small>Loops keep playing until you click them again.</small>
+<button id="stop">Stop all city sounds</button>
+<div id="city"></div>
+<script>
+const CITY = [
+  ['Monkey voices', 'voice_marco_hi:Marco (dad) says hi, voice_marco_bump:Marco bumped, voice_rosa_hi:Rosa (mum) says hi, voice_rosa_bump:Rosa bumped, voice_benny_hi:Benny (boy in the cap) says hi, voice_benny_bump:Benny bumped, voice_lulu_hi:Lulu (girl with the bow) says hi, voice_lulu_bump:Lulu bumped, voice_gus_hi:Grandpa Gus says hi, voice_gus_bump:Grandpa Gus bumped, voice_mabel_hi:Grandma Mabel says hi, voice_mabel_bump:Grandma Mabel bumped, voice_sunny_hi:Sunny (hippie) says hi, voice_sunny_bump:Sunny bumped, voice_theo_hi:Theo (hipster) says hi, voice_theo_bump:Theo bumped, voice_frankie_hi:Frankie (tourist) says hi, voice_frankie_bump:Frankie bumped, voice_dex_hi:Dex (baller) says hi, voice_dex_bump:Dex bumped, voice_zoe_hi:Zoe (runner) says hi, voice_zoe_bump:Zoe bumped, voice_hank_hi:Hank (builder) says hi, voice_hank_bump:Hank bumped'],
+  ['Short hand taps (new)', 'tap_stone:Tap on stone, tap_wood:Tap on wood, tap_metal:Tap on metal, tap_glass:Tap on glass, tap_dirt:Tap on dirt, grass:Grass touch'],
+  ['Hand hits', 'glass:Glass, brick:Brick, metal:Metal, wood:Wood, leaves:Tree leaves, sand:Sand, splash:Water splash, carbody:Car roof'],
+  ['Traffic', 'car*:Car driving, horn:Car horn, train*:Train, boat*:Boat, shiphorn:Ship horn'],
+  ['Monkey noises', 'monkeyhoot:Happy hoot, monkeys*:Crowd'],
+  ['Places', 'building*:Building site, fountain*:Fountain, waves*:Beach, portal:Teleport'],
+  ['Materials', 'stone:Stone, plaster:Painted plaster, concrete:Concrete, roof:Flat roof, rooftile:Clay roof tile, sheetmetal:Thin sheet metal, crate:Empty crate, bark:Tree trunk, dirt:Dirt, rock:Rock, asphalt:Asphalt road, paving:Square paving, rope:Rope, sign:Billboard / sign, plastic:Plastic, rubber:Tyre rubber, carpet:Carpet'],
+  ['More, from the map chat', 'pavement:Street / pavement, trampoline:Trampoline, cloth:Parasol / cloth, icecream:Ice cream truck, bus*:Bus, trainstop:Train stopping, hammer:Builder hammer, jackhammer*:Jackhammer, welder*:Welder, excavator*:Digger, waterfall*:Waterfall, portalhum*:Portal hum'],
+];
+// Each sound is fetched when clicked and played through one WebAudio context, so nothing can silently fail:
+// the line at the top says what is playing, or what went wrong.
+let ctx = null, n = 12;
+const playing = new Map(), buffers = {}, $status = document.getElementById('status');
+const stop = (b) => { const s = playing.get(b); if (s) { playing.delete(b); s.onended = null; s.stop(); } b.classList.remove('playing'); };
+async function play(b, file, loop) {
+  if (loop && playing.has(b)) { stop(b); $status.textContent = 'Stopped: ' + b.textContent; return; }
+  stop(b);
+  ctx = ctx || new AudioContext(); ctx.resume();
+  b.classList.add('playing'); $status.textContent = 'Loading: ' + b.textContent;
+  try {
+    buffers[file] = buffers[file] || await (await fetch(file)).arrayBuffer().then((d) => ctx.decodeAudioData(d));
+    stop(b); b.classList.add('playing');
+    const s = ctx.createBufferSource(); s.buffer = buffers[file]; s.loop = loop; s.connect(ctx.destination);
+    s.onended = () => { playing.delete(b); b.classList.remove('playing'); };
+    playing.set(b, s); s.start();
+    $status.textContent = 'Playing: ' + b.textContent + ' (' + s.buffer.duration.toFixed(1) + ' s)';
+  } catch (e) { b.classList.remove('playing'); $status.textContent = 'Could not play ' + b.textContent + ': ' + e.message; }
+}
+document.getElementById('stop').onclick = () => { [...playing.keys()].forEach(stop); $status.textContent = 'Stopped.'; };
+for (const [title, list] of CITY) {
+  const h = document.createElement('h3'); h.textContent = title; document.getElementById('city').append(h);
+  for (const item of list.split(', ')) {
+    const [id, label] = item.split(':'), loop = id.endsWith('*'), name = id.replace('*', '');
+    const b = document.createElement('button'); b.textContent = ++n + '. ' + label + (loop ? ' (loop)' : '');
+    b.onclick = () => play(b, 'city/' + name + (loop ? '.ogg' : '.mp3'), loop);
+    document.getElementById('city').append(b);
+  }
+}
+</script>
+<script type="module">
+import { createAudio } from '../src/audio.js';
+const audio = createAudio(), $ = (id) => document.getElementById(id), tens = [0, 0];
+const P = {
+  shot: () => { audio.shoot(); audio.attach(); }, miss: audio.miss, release: audio.release, pull: audio.pull, drop: audio.drop,
+  tap: () => audio.slap(0.6), slap: () => audio.slap(3), jump: audio.jump, respawn: audio.respawn,
+  land: () => { audio.update(0, tens, false, -14); audio.update(0, tens, true, 0); },
+  mute: () => audio.setOn(!audio.isOn()),
+};
+document.querySelectorAll('[data-p]').forEach((b) => { b.onclick = () => P[b.dataset.p](); });
+$('on').onclick = () => { audio.start(); setTimeout(() => { $('all').hidden = false; $('on').hidden = true; }, 900); };
+// a few swings: speed rises into the bottom of each swing and falls again at the top
+let swingFrom = 0;
+$('swing').onclick = () => { swingFrom = performance.now(); };
+setInterval(() => {
+  if (swingFrom) {
+    const s = (performance.now() - swingFrom) / 1000;
+    $('speed').value = s > 12 ? 0 : Math.round(Math.min(1, s / 2) * (15 - 8 * Math.cos(s * 2.1)));
+    if (s > 12) swingFrom = 0;
+  }
+  const v = +$('speed').value; tens[0] = +$('pull').value;
+  $('sv').textContent = v; $('pv').textContent = tens[0];
+  audio.update(v, tens, true, 0);
+}, 50);
+</script>
+</body></html>

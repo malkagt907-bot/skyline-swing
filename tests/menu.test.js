@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAudio } from '../src/audio.js';
+import { createAudio as createSynth } from '../src/audioSynth.js';
 import { CONFIG } from '../src/config.js';
 import { effectiveConfig } from '../src/physics/features.js';
 import { createMenu, openMenu, rayOnBoard, onBoard, onHandle, handAtHandle, handleY, grab, letGo, drop, stepMenu, turn, isOpen, roomFor, weaponSpot } from '../src/ui/menuCore.js';
@@ -71,7 +72,8 @@ test('back to normal: only the settings you see', () => {
   press(of(l), 0, s, l); assert.deepEqual(s, { ...DEFAULTS, hand: 'left', numbers: false, buzz: 0.2 }); press(of(g), 0, s, g); assert.deepEqual(s, DEFAULTS);
 });
 test('only volumes that can be heard are shown: now, and with the sound chat\'s groups', () => {
-  const a = createAudio(); assert.deepEqual(heard((id) => (id === 'weapons' ? true : a.setVolume(id, 1) !== false), C.noSoundYet), ['all', 'web', 'wind', 'weapons']);
+  const shown = (a) => heard((id) => (id === 'weapons' ? true : a.setVolume(id, 1) !== false), C.noSoundYet);
+  assert.deepEqual(shown(createAudio()), ['all', 'web', 'wind', 'touch', 'city', 'weapons']); assert.deepEqual(shown(createSynth()), ['all', 'web', 'wind', 'weapons']);
   assert.deepEqual(heard(() => true, C.noSoundYet), ['all', 'web', 'wind', 'touch', 'city', 'weapons']); assert.deepEqual(heard(() => true), ALL);
 });
 test('settings saved by v81 / v82 stay as loud as they were; a new save is read as it is', () => {

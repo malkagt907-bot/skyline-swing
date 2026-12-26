@@ -621,6 +621,19 @@ off; Gorilla = "the version we started work on the webs" = approved 12-10, commi
   (share 1 − (1 − u)², strongest at once) over 0.25 s (sine bump over 0.35 s): half the push at 142 ms (was 314).
 - Tests +2; 171 pass. Tag checkpoint-before-v35. Open: user says it "doesn't feel like Spider-Man" — asked what.
 
+## Sound (branch claude/sound-f3a035, not merged; main v73 merged in 2026-12-24)
+
+- User's recordings: sounds/web-shot.mp3, sounds/wind.mp3 (made into a steady loop by src/audioLoop.js; keeps main's v71 gust flutter).
+- ElevenLabs (flow "Skyline Swing sounds") in sounds/fx/: stick, release, pull, drop, tap, slap, land, jump,
+  respawn (.mp3), rope creak and jungle-city background (.ogg loops). Trimmed and peak-normalised with ffmpeg. Raw takes stay in
+  sounds/takes/ and takes2/ (not committed).
+  2026-12-24: user asked for more realistic sounds and a different swing jump; all fx/ files remade from realistic "foley" prompts. Picked by loudness / length only: nobody has listened yet. 
+- Loudness etc.: CONFIG.audio. Sound on/off: audio.setOn(), M key on desktop, kept in localStorage 'skyline.sound' (no VR button yet).
+- src/main.js touched (sound calls only): M key, respawn, update(speed, tensions, grounded, vy) for landing, jumpEvent, dropEvent,
+  hand-hit slap. server.js: .ogg/.mp3 types. No physics, rig or xr changes.
+- Listen: http://localhost:8092/sounds/listen.html
+- Before publishing: node tools/stamp.mjs vN
+
 ## v36 (2026-12-14) — 23-min BattleGlide free-play video: wall climb with pulls (switch pullClimb)
 - Video notes: docs/VIDEO_ANALYSIS_freeplay.md (webs mostly short tugs: median 0.6 s; tower climbs by tug after
   tug; pulls near a roof edge carry you over onto the roof). Map notes sent to the map session (not started).
@@ -1298,3 +1311,44 @@ User: "the menu is like too close for you ... in the setting, add lefty or right
 - Volume rows appear by themselves for every group audio.setVolume() accepts; CONFIG.menu.noSoundYet hides people and cars until the city sounds are in. The menu's own sounds are in src/ui/menuSounds.js and only need audio.bus(), so the sound branch's audio.js can replace ours whole. Checked with that file: 6 rows, volumes right.
 - Computer key for the menu: Y (was M; the sound branch uses M for sound on / off). When joining: that on / off beats every slider, better drop it.
 - Tested on the computer only.
+
+- 2026-12-24 big city set: sounds/city/ (22 ElevenLabs sounds: hand hits per material, traffic, monkeys, places). NOT wired into the game: the big city is only on claude/city-map-ad8d20. Listen: sounds/listen.html. Raw takes in sounds/takes3/ (not committed).
+- 2026-12-24 (2): 12 more from the city-map chat's list (34 in sounds/city/). What plays what: src/citySoundMap.js. Wiring needs the city in the game; positions are polled (w.data.traffic.cars, trains.cars, boatAt, npcs.list/workers, teleports). Real glass vs brick needs a new material field on the map side (ask the user). Raw takes: sounds/takes4/.
+- 2026-12-24 (3): one sound per map material (29 names). Map branch claude/city-map-ad8d20 has materialAt() in src/city/materials.js (window/wall/door on one building); call once per new touch. materialSound() in src/citySoundMap.js. Raw takes: sounds/takes5/.
+- 2026-12-24 (4): wind is now src/audioWind.js (ear rumble + the user's recording left and right + high air rush from 13 m/s, random gusts, silent under 4, full at 24; tunables CONFIG.audio.wind). Short hand hits redone longer and more distinct (13 files, raw takes sounds/takes6/). Listening page plays through WebAudio and shows what is playing.
+
+Sound (5): monkeys talk. Each NPC type has a name and two spoken lines (ElevenLabs voices), files sounds/city/voice_*.mp3,
+names and lookup in src/citySoundMap.js (MONKEY_NAMES, monkeyVoice). Grass redone as a 0.3 s touch. Short dry hand taps
+(sounds/city/tap_*.mp3: stone, wood, metal, glass, dirt) as a second choice next to the longer hits; Gorilla Tag was only
+the idea (short simple taps), none of its audio is used. Nothing of this is wired into the city yet.
+
+Sound (6): Lulu has a new voice (take B). All sounds/city files brought to one loudness. src/citySounds.js plays them
+(createCitySounds(ctx, out): hit, monkey, loop, once); how loud each kind is: CITY_LEVELS there. audio.bus() gives ctx + master.
+
+Sound (7): new hand touch sounds, approved by the user 2026-12-25 ("use them, and in the future we will change them"):
+sounds/hands3/tap_<material>_1..3.mp3 for 11 materials. Method that worked: 6 s takes of repeated touches, best single ones cut
+out at natural length. What failed: 0.5 s "muffled, dry" takes, low-pass filters, a glass ring made in code. The map chat wires them in.
+
+Sound (8): landing = soft air that slows down, then a tiny tap (user, 2026-12-25: "make it lower, just add them, we switch it in the
+future"). src/audioLanding.js decides when (pure, tested): the air starts 0.95 s before you touch the ground (main.js groundBelow
+looks straight down, read-only), the tap on the touch; a web that catches you lets the air fade. Files sounds/fx/land-air1/2,
+land-tap1/2; loudness CONFIG.audio.fx.landAir / landTap. The old sounds/fx/land.mp3 is no longer played. Rejected before: concrete
+thuds ("like a rock"), bass booms, wind boosted and compressed ("too hard"). Lesson: only turn volume up or down, never squash.
+No swimming sounds, no new splashes (user). Browser test, 20 m fall: air at 1.10 s, touch 2.06 s, tap 2.07 s. Not tried on the headset.
+
+Sound (9): new wind, approved by the user 2026-12-25 ("Yes, use it"). src/windReal.js (windMix pure + createRealWind) with two seamless
+stereo loops, sounds/wind2/wind-soft.ogg and wind-rush.ogg (ElevenLabs); the speed fades soft into rush and opens a low-pass. Tunables:
+CONFIG.audio.wind (loud = how loud at full speed). Against the noise wind of v74 on main: 9 m/s +1.8 dB, 15 m/s -0.5, 23 m/s -3. Replaces
+audioWind.js + audioLoop.js (removed). Checked in the running game: silent when standing, even rise in a 40 m fall, silent again about 1.5 s after
+landing. On branch sound-f3a035 only; main and the map still have their own wind. Listen: node sounds/build-wind-page.cjs, sounds/wind-test.html.
+
+## v83 (2026-12-26) — dropped weapons, menu changes, the recorded sounds, three monkeys
+
+User on v82: "it's getting really better"; dropped weapons glitch into the ground, the menu is too close, main hand left / right, better settings, "check it with the sound too", three NPCs in the test map. No movement number changed. Tag checkpoint-before-v83.
+
+- weaponDrop (src/weapons/tumble.js, pure; values CONFIG.weapons.drop). Root cause: a loose weapon was a 5 cm ball at its middle, so barrels and blades sank into the floor or stood on end. Now it is a stiff body with points from its real model: bounces, tips over, lies flat, slides off roof edges, then sleeps (costs nothing). 900 drops of all 50 on floor, corner and roof edge, four seeds: all come to rest within 6.5 s; at most 7 mm in the ground. Round things may stay propped on their round part. A dropped weapon still disappears after 9 s.
+- testFolk (src/render/folk.js, assets/npcs from the weapons branch): three monkeys near the start that stroll, look at you and wave; the simulation is combat.js's own, so weapons hit them, they get up again or come back. Only in the test city.
+- realSound: src/audio.js is now the sound chat's (recordings for web, wind, hands, landing, city). The sounds made in code are kept in src/audioSynth.js for ?mode=v27 and switch off. Its on / off key (M) and its memory are gone: they silenced every slider. The 280 weapon recordings were in the game already. Not in yet: hand sounds per material, cars, monkey voices (they need the real map).
+- Measured in the browser (peak, 1 = the loudest possible): standing 0.04, web shot 0.19, flying 0.11, AK-47 0.52. Nobody has listened to the mix on a headset.
+- Menu: see "Menu" above (board 1.1 m away, Main hand, settings groups). The computer key is Y.
+- "lefty should spawn on the right" was read as: main hand left = the weapon appears on the left.
