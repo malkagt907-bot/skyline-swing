@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { nearness, CITY_LEVELS } from '../src/citySounds.js';
-import { MONKEY_NAMES, MATERIAL_SOUND, LOOPS, monkeyVoice, TAKES } from '../src/citySoundMap.js';
+import { MONKEY_NAMES, MATERIAL_SOUND, LOOPS, monkeyVoice, TAKES, VOICE_LINES } from '../src/citySoundMap.js';
 
 const file = (n) => new URL(`../sounds/city/${n}.${LOOPS.includes(n) ? 'ogg' : 'mp3'}`, import.meta.url);
 
@@ -13,7 +13,7 @@ test('city sounds fade with distance and never go above 1', () => {
 });
 
 test('every monkey line, material and loop has a file', () => {
-  const names = [...Object.keys(MONKEY_NAMES).flatMap((t) => [monkeyVoice(t, 'hi'), monkeyVoice(t, 'bump')]), ...Object.values(MATERIAL_SOUND), ...LOOPS, 'splash', ...Object.entries(TAKES).flatMap(([n, k]) => Array.from({ length: k }, (_, i) => n + (i + 1)))];
+  const names = [...Object.keys(MONKEY_NAMES).flatMap((t) => VOICE_LINES.map((k) => monkeyVoice(t, k))), ...Object.values(MATERIAL_SOUND), ...LOOPS, 'splash', ...Object.entries(TAKES).flatMap(([n, k]) => Array.from({ length: k }, (_, i) => n + (i + 1)))];
   for (const n of names) assert.ok(existsSync(file(n)), n);
 });
 

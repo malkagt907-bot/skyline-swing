@@ -1400,3 +1400,18 @@ pull and it flies on behind you, "not stuck to your hand like a robot". Seen in 
 - Made by the Weapons chat (branch claude/weapons-535718, a80a3a7). Only src and tests were taken: that branch also holds the 100 cosmetics, gallery pages and model tools, which are NOT in the game (never merge the whole branch without the user).
 - They found a bug in the first pull code: a parameter called `free` hid the settings of the same name, so the late catch did not work. Fixed.
 - 647 tests pass. Seen in the browser on the computer; not tried on a headset. No movement number changed.
+
+## v88: the monkeys behave like people
+
+User on v87: a group all says "hello, my name is ..."; two monkeys of the same kind say the same sentence; a monkey that was just hit lies on the floor, waves and talks. Wanted: a human touch, more voice lines if needed. Checked on the three test monkeys first, then for every NPC. Later (user): grabbing monkeys, bad guys.
+
+Root causes: every monkey had only two lines and its own greeting clock, so nobody knew what the others did; being hit neither stopped the running voice nor the wave; four seconds after a hit it greeted again; in the air the wave animation was used for the flailing arms.
+
+- Switch `folkHuman`, src/weapons/mind.js (pure, for every NPC), numbers `CONFIG.featureValues.folkHuman`. Bodies and pushing stay in meet.js / combat.js.
+- Group: one speaks, sometimes a second one answers after it, some wave or look, some do nothing. "My name is" once per person ever, also with twins, and not twice within a minute from anybody. The same line not again for 90 s. Fast fly-by: no words.
+- Hit: voice and wave stop at once, a short "ow", nothing while in the air or on the ground, then a complaint, then 25 to 45 s cross: no hello, it steps back and wants you to stay away. The others look, one may say something.
+- Bumped: two different lines, the third time within 20 s it is cross.
+- Eyes: no staring any more, a glance now and then. No two monkeys move in step.
+- Voices: 10 more lines for each of the 12 people (sounds/city/voice_*, texts in sounds/city/voices.json), made by the sound chat. citySounds.js: say / hush / prepare; a line that loads too late is not said.
+- For the big map: give createMind the list of its monkeys (fields: name, p, h, hp, state, scared, mouth) and use its n.attend, n.wave, n.goal, n.hold, n.gaze.
+- Tests: tests/folkMind.test.js, tests/folkVoice.test.js. No movement number of the player changed.

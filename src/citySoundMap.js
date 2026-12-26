@@ -53,5 +53,7 @@ export const MONKEY_NAMES = {
   dad_green: 'marco', mom_red: 'rosa', kid_cap: 'benny', girl_bow: 'lulu', grandpa: 'gus', grandma: 'mabel',
   hippie: 'sunny', hipster: 'theo', tourist: 'frankie', baller: 'dex', runner: 'zoe', builder: 'hank',
 };
+/** Every line each monkey has: its name once, short hellos, met before, bumped, hit, getting up, afraid of you, for a friend that was hit. */
+export const VOICE_LINES = ['hi', 'hey1', 'hey2', 'again', 'bump', 'bump2', 'ouch1', 'ouch2', 'up1', 'up2', 'back', 'friend'];
 /** Voice line of a monkey. kind: 'hi' (greets you) | 'bump' (you flew into them). */
-export const monkeyVoice = (type, kind = 'hi') => 'voice_' + (MONKEY_NAMES[type] || 'marco') + '_' + (kind === 'bump' ? 'bump' : 'hi');
+export const monkeyVoice = (type, kind = 'hi') => 'voice_' + (MONKEY_NAMES[type] || 'marco') + '_' + (VOICE_LINES.includes(kind) ? kind : 'hi');

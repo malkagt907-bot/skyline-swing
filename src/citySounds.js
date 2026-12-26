@@ -1,7 +1,7 @@
 // Plays the big-city sounds (sounds/city/). Give it the game's AudioContext and a node to play into (the master
 // gain, so volume and sound on/off work) or a function file name => node (one volume per group of sounds), then call hit / monkey / loop / once. Every file is already at the same
 // loudness; CITY_LEVELS only sets how loud each KIND is in the world.
-import { tapOf, monkeyVoice, LOOPS, TAKES } from './citySoundMap.js';
+import { tapOf, monkeyVoice, VOICE_LINES, LOOPS, TAKES } from './citySoundMap.js';
 
 const VEHICLES = ['car', 'bus', 'train', 'boat'];
 
@@ -66,15 +66,30 @@ export function createCitySounds(ctx, out, L = CITY_LEVELS) {
     if (talking >= L.maxVoices || nearness(distance, L.near, L.far) <= 0.001) return false;
     if (now < (said.get(key) || 0)) return false;
     said.set(key, now + (kind === 'bump' ? L.bumpGap : L.hiGap));
-    talking++;
+    return start(npc, kind, distance);
+  }
+  /** v88 (weapons/mind.js decides who and when): this monkey says this line now, instead of what it was saying. urgent = also when others talk. */
+  function say(npc, line, distance = 0, urgent = false) {
+    if ((!urgent && talking >= L.maxVoices) || nearness(distance, L.near, L.far) <= 0.001) return false;
+    hush(npc); return start(npc, line, distance);
+  }
+  /** Its voice stops now, also a line that is still loading. */
+  function hush(npc) {
+    npc.line = (npc.line || 0) + 1; delete npc.mouth;
+    for (const v of voices) if (v.npc === npc && !v.cut) { v.cut = true; v.g.gain.cancelScheduledValues?.(ctx.currentTime); v.g.gain.setTargetAtTime(0, ctx.currentTime, 0.02); v.s.stop(ctx.currentTime + 0.12); }
+  }
+  /** Its lines are loaded before it needs them. */
+  function prepare(npc) { for (const k of VOICE_LINES) load(monkeyVoice(npc.name, k)); return true; }
+  function start(npc, kind, distance) {
+    talking++; const mine = npc.line, asked = ctx.currentTime;
     const name = monkeyVoice(npc.name, kind); load(name).then((b) => {
-      if (!b) { talking--; return; }
+      if (!b || npc.line !== mine || ctx.currentTime - asked > 1) { talking--; return; }   // too late: the moment is over
       // voice -> muffle -> loudness -> side -> out, and a soft echo that is heard more from further away
       const s = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner(), send = ctx.createGain(), wait = ctx.createDelay(0.5), back = ctx.createGain(), end = to(name);
       s.buffer = b; lp.type = 'lowpass'; wait.delayTime.value = 0.16; back.gain.value = 0.32;
       s.connect(lp); lp.connect(g); g.connect(p); p.connect(end); p.connect(send); send.connect(wait); wait.connect(back); back.connect(wait); wait.connect(end);
       const v = { npc, s, lp, g, p, send, env: envelope(b), start: ctx.currentTime, d: distance }; voices.push(v); place(v, distance, 0, true); npc.mouth = 0; s.start();
-      s.onended = () => { talking--; voices.splice(voices.indexOf(v), 1); delete npc.mouth; setTimeout(() => { for (const q of [p, send, wait, back]) q.disconnect(); }, 1500); };
+      s.onended = () => { talking--; voices.splice(voices.indexOf(v), 1); if (!v.cut) delete npc.mouth; setTimeout(() => { for (const q of [p, send, wait, back]) q.disconnect(); }, 1500); };
     });
     return true;
   }
@@ -90,7 +105,7 @@ export function createCitySounds(ctx, out, L = CITY_LEVELS) {
   }
   /** Every picture: voices follow their monkey. where(npc) = { d: metres, pan: -1..1 }. Also opens and closes the mouth (npc.mouth 0..1). */
   function follow(where) {
-    for (const v of voices) { const w = where(v.npc); place(v, w.d, w.pan); const i = Math.floor((ctx.currentTime - v.start) * 30), a = v.env[i] || 0; v.npc.mouth += (a - v.npc.mouth) * (a > v.npc.mouth ? 0.6 : 0.35); }
+    for (const v of voices) { if (v.cut) continue; const w = where(v.npc); place(v, w.d, w.pan); const i = Math.floor((ctx.currentTime - v.start) * 30), a = v.env[i] || 0; v.npc.mouth += (a - v.npc.mouth) * (a > v.npc.mouth ? 0.6 : 0.35); }
   }
   /** A sound that keeps going (car, fountain...). Call every frame or so with its distance; id = that one object. */
   function loop(id, name, distance, volume, far, rate = 1) {
@@ -106,5 +121,5 @@ export function createCitySounds(ctx, out, L = CITY_LEVELS) {
   }
   function stopLoop(id) { const l = loops.get(id); if (!l) return; loops.delete(id); if (!l.s) return; l.g.gain.setTargetAtTime(0, ctx.currentTime, 0.06); l.s.stop(ctx.currentTime + 0.35); }
 
-  return { once, hit, landTap, landAir, stopAir, splash, monkey, follow, loop, stopLoop, voices };
+  return { once, hit, landTap, landAir, stopAir, splash, monkey, say, hush, prepare, follow, loop, stopLoop, voices };
 }

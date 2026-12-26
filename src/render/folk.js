@@ -3,6 +3,7 @@
 // Every monkey is one drawing; the graphics chip bends it (poses are kept in a texture), so they cost the processor next to nothing.
 import * as THREE from 'three';
 import { createMeet } from '../weapons/meet.js';
+import { createMind } from '../weapons/mind.js';
 
 const DIR = 'assets/npcs/';
 const VERT = `
@@ -34,10 +35,12 @@ const FRAG = `
 
 const LIPS = [0.654, 0.077], turnTo = (a) => Math.atan2(Math.sin(a), Math.cos(a));      // the mouth line on the monkey standing still: height, half its width
 
-/** combat = the weapons' world (weapons/combat.js), C = CONFIG.featureValues.testFolk, talk = CONFIG.featureValues.folkTalk or null (v84: hello, bumping, moving mouths).
+/** combat = the weapons' world (weapons/combat.js), C = CONFIG.featureValues.testFolk, talk = CONFIG.featureValues.folkTalk or null (v84: hello, bumping, moving mouths), human = CONFIG.featureValues.folkHuman or null (v88: mind.js).
  * Gives { update(dt, eye, you), ready }. you = { vel, hands, fwd, voices() → citySounds player or null, touched(hand, speed) }. */
-export function createFolk(scene, combat, C, talk = null, random = Math.random) {
-  let you = null; const speak = (n, kind, d) => { const s = you.voices(); return s ? s.monkey(n, kind, d) : true; }, meet = talk && createMeet(combat, talk, { speak, touched: (i, v) => you.touched(i, v) });
+export function createFolk(scene, combat, C, talk = null, human = null, random = Math.random) {
+  let you = null; const speak = (n, kind, d) => { const s = you.voices(); return s ? s.monkey(n, kind, d) : true; };
+  const lines = { speak: (n, line, d, urgent) => { const s = you.voices(); return s ? s.say(n, line, d, urgent) : true; }, hush: (n) => you.voices()?.hush(n), ready: (n) => you.voices()?.prepare(n) === true };   // v88
+  const mind = talk && human ? createMind(() => combat.npcs, human, lines, random) : null, meet = talk && createMeet(combat, talk, { mind, speak, touched: (i, v) => you.touched(i, v) });
   const all = [], q = new THREE.Quaternion(), foot = new THREE.Vector3();
   const spot = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), dark = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, vertexShader: 'varying vec2 v; void main() { v = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 v; void main() { gl_FragColor = vec4(0.1, 0.06, 0.05, 0.42 * smoothstep(1.0, 0.1, length(v))); }' });
 
@@ -66,20 +69,20 @@ export function createFolk(scene, combat, C, talk = null, random = Math.random) 
     for (const a of all) {
       const { w, n, m, blob, size } = a, u = m.material.uniforms, dx = eye.x - n.p.x, dz = eye.z - n.p.z, d = Math.hypot(dx, dz, eye.y - n.p.y);
       a.think -= dt; a.hello = Math.max(0, a.hello - dt);
-      if (a.think < 0 && n.state === 'stand') {   // somewhere new, never far from its place; near you it looks at you and sometimes waves
+      if (a.think < 0 && n.state === 'stand' && !(n.hold > 0)) {   // somewhere new, never far from its place; near you it looks at you and sometimes waves
         const r = n.scared > 0 ? C.stroll * 2 : C.stroll, t = random() * 6.28; n.goal = { x: n.home.x + Math.cos(t) * r * random(), z: n.home.z + Math.sin(t) * r * random(), face: d < C.look ? Math.atan2(dx, dz) : random() * 6.28 };
         if (!meet && d < C.look && !(n.scared > 0) && random() < 0.5) { n.goal = { x: n.p.x, z: n.p.z, face: Math.atan2(dx, dz) }; a.hello = w.clips.wave.sec; }
         a.think = n.scared > 0 ? 1 + random() : 4 + random() * 5;
       }
-      if (n.attend > 0 && n.state === 'stand' && !(n.scared > 0)) { n.goal = { x: n.p.x, z: n.p.z, face: Math.atan2(dx, dz) }; a.think = Math.max(a.think, 0.8); }   // you are here: it stands and turns to you
+      if (n.attend > 0 && n.state === 'stand' && !(n.scared > 0) && !(n.hold > 0)) { n.goal = { x: n.p.x, z: n.p.z, face: Math.atan2(dx, dz) }; a.think = Math.max(a.think, 0.8); }   // you are here: it stands and turns to you
       if (n.wave) { n.wave = false; a.hello = w.clips.wave.sec; }
-      if (n.moving > 0) a.hello = 0;
-      const fly = n.state === 'air', name = fly || a.hello > 0 ? 'wave' : n.moving > 0 && n.state === 'stand' ? 'walk' : n.mouth !== undefined && n.state === 'stand' ? 'talk' : 'idle', c = w.clips[name]; if (name !== a.clip) { a.old = u.row.value; a.mix = a.clip ? 0 : 1; a.clip = name; a.t = 0; }
-      a.t += dt * (fly ? 3 : name === 'walk' ? n.moving / (c.stride * size / c.sec) : n.freeze > 0 || n.state === 'down' ? 0 : 1);
+      if (n.moving > 0 || (mind && !mind.calm(n))) a.hello = 0;   // hit or lying: the wave stops at once
+      const fly = n.state === 'air', name = fly && mind ? 'walk' : fly || a.hello > 0 ? 'wave' : n.moving > 0 && n.state === 'stand' ? 'walk' : n.mouth !== undefined && n.state === 'stand' ? 'talk' : 'idle', c = w.clips[name]; if (name !== a.clip) { a.old = u.row.value; a.mix = a.clip ? 0 : 1; a.clip = name; a.t = mind && c.loop && name !== 'walk' ? random() * c.sec : 0; }   // never two monkeys in step
+      a.t += dt * (fly ? 3 : name === 'walk' ? (n.moving || 0) / (c.stride * size / c.sec) : n.freeze > 0 || n.state === 'down' ? 0 : 1);
       u.row.value = c.start + Math.min((a.t % c.sec) / c.sec, 0.999) * (c.n - 0.01);
       a.mix = Math.min(1, a.mix + dt / 0.22); u.row2.value = a.old; u.blend.value = a.mix * a.mix * (3 - 2 * a.mix);   // from one movement into the next without a jump
       const F = w.floor, low = (r) => { const i = Math.floor(r); return F[i] + (F[i + 1] - F[i]) * (r - i); }; a.lift = (low(u.row.value) * u.blend.value + low(a.old) * (1 - u.blend.value)) / 1000 * size;   // no hand goes into the ground
-      const see = d < C.look && n.state === 'stand' && !(n.dizzy > 0) ? Math.max(-1, Math.min(1, turnTo(Math.atan2(dx, dz) - n.yaw))) : 0; a.head += (Math.abs(see) >= 1 && d > 3 ? -a.head : see - a.head) * Math.min(1, dt * 5); u.head.value = a.head;   // the head follows you
+      const eyes = mind ? n.gaze : eye, see = eyes && d < C.look && n.state === 'stand' && !(n.dizzy > 0) ? Math.max(-1, Math.min(1, turnTo(Math.atan2(eyes.x - n.p.x, eyes.z - n.p.z) - n.yaw))) : 0; a.head += (Math.abs(see) >= 1 && d > 3 ? -a.head : see - a.head) * Math.min(1, dt * 5); u.head.value = a.head;   // the head follows you
       a.open += ((n.mouth || (n.state === 'air' ? 0.8 : 0)) - a.open) * Math.min(1, dt * 30); u.open.value = a.open;
       if (n.hp < a.hp) a.flash = 1; a.hp = n.hp; a.flash = Math.max(0, a.flash - dt * 9);
       m.visible = blob.visible = n.state !== 'gone'; if (!m.visible) continue;

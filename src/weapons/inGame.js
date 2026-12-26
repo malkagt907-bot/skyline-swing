@@ -32,7 +32,7 @@ export function createArms(scene, hands, world, C, pulse, warm = null, tell = ()
     if (e.type === 'shoot' && e.draw !== undefined) { const o = carry.hands.indexOf(e.hand); pulse(hands[1 - o].side, 0.4 + 0.6 * e.draw, 30); pulse(hands[o].side, 0.3 + 0.6 * e.draw, 45); return; }   // the band snaps: both hands feel it
     const b = buzz[e.type]?.(e), i = e.hand ? carry.hands.indexOf(e.hand) : e.type === 'clash' ? carry.hands.findIndex((H) => H.W === e.W) : -1; if (b && i >= 0) pulse(hands[i].side, b[0], b[1]);
   } });
-  const carry = createCarry(combat, C, ways, sling), folk = featureOn(CONFIG, 'testFolk') && featureOn(CONFIG, 'testCity') ? createFolk(scene, combat, CONFIG.featureValues.testFolk, featureOn(CONFIG, 'folkTalk') ? CONFIG.featureValues.folkTalk : null) : null; folk?.ready.then(() => warm?.());
+  const carry = createCarry(combat, C, ways, sling), folk = featureOn(CONFIG, 'testFolk') && featureOn(CONFIG, 'testCity') ? createFolk(scene, combat, CONFIG.featureValues.testFolk, featureOn(CONFIG, 'folkTalk') ? CONFIG.featureValues.folkTalk : null, featureOn(CONFIG, 'folkHuman') ? CONFIG.featureValues.folkHuman : null) : null; folk?.ready.then(() => warm?.());
 
   // v84: the web that pulls a loose weapon into your hand
   const fetching = featureOn(CONFIG, 'webFetch') ? createFetch(combat, carry, CONFIG.featureValues.webFetch, (what, i, item) => { const b = { stick: [0.7, 40], tug: [0.5, 30], pull: [0.9, 60] }[what]; if (b) pulse(hands[i].side, b[0], b[1]); tell(what, i, item); }, featureOn(CONFIG, 'pullFree') ? CONFIG.featureValues.pullFree : null) : null, tags = fetching ? [0, 1].map(() => makeTag(scene)) : null;
