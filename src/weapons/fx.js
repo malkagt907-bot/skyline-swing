@@ -165,6 +165,7 @@ export function createFx(THREE, scene, { models, mat, eye = () => null }) {
     for (const [i, m] of used) if (!combat.items.includes(i)) { m.visible = false; things.push(m); used.delete(i); }
     for (const i of combat.items) {
       Q.set(i.q.x, i.q.y, i.q.z, i.q.w); if (i.name === 'bolt') { const k = cnt.bolt; if (k < 20) { cnt.bolt++; D.copy(cBolt).applyQuaternion(Q); kinds.bolt.setMatrixAt(k, M.compose(P.set(i.p.x, i.p.y, i.p.z).sub(D), Q, S.setScalar(1))); } continue; }
+      if (i.chuck) continue;   // drawn by moving.js
       const m = thing(i); D.set(i.c.x, i.c.y, i.c.z).applyQuaternion(Q); m.position.set(i.p.x - D.x, i.p.y - D.y, i.p.z - D.z); m.quaternion.copy(Q);
       if (!i.stuck) { const l = Math.hypot(i.vel.x, i.vel.y, i.vel.z); if (i.how === 'star' || i.dart || i.how === 'stick') bit(1, i.p.x, i.p.y, i.p.z, i.vel.x * 0.03, i.vel.y * 0.03, i.vel.z * 0.03, i.how === 'star' ? 0.05 : 0.035, 0.14, 0, i.name === 'kunai' ? 0xff6a5a : 0xe8f4ff); else if (l > 6 && flash % 3 === 0) bit(0, i.p.x, i.p.y, i.p.z, 0, 0, 0, 0.08, 0.25, 0, 0xffffff); }
       if (i.fuse !== undefined) fuse(i, i.p, i.q, i.fuse, i.c);

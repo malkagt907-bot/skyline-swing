@@ -27,14 +27,14 @@ export function createFetch(combat, carry, C, on = () => {}, free = null) {
   }
   function drop(k) { if (k.item && k.item.hover?.k === k) k.item.hover = null; k.item = null; k.web.active = false; }
 
-  /** Before the building webs. free[i] = nothing else is on this hand (no weapon, no web, not on the menu). busy[i] afterwards: this Trigger is taken. */
-  function input(i, h, free, speed = 0) {
+  /** Before the building webs. idle = nothing else is on this hand (no weapon, no web, not on the menu). busy[i] afterwards: this Trigger is taken. */
+  function input(i, h, idle, speed = 0) {
     const k = hands[i], was = k.aim; k.aim = null;
-    if (k.item && (!h.connected || k.item.dead || !free)) { if (k.item.fetch?.k === k) k.item.fetch = null; drop(k); }
-    if (!k.item && free && h.connected) {
+    if (k.item && (!h.connected || k.item.dead || !idle)) { if (k.item.fetch?.k === k) k.item.fetch = null; drop(k); }
+    if (!k.item && idle && h.connected) {
       k.aim = target(h, was, speed);
       if (k.aim && h.triggerPressed) { k.item = k.aim; k.aim = null; k.age = 0; k.trail.length = 0; k.clock = 0; k.reach = -1; k.pulled = false; on('stick', i, k.item); }
-    } else if (free && k.pulled && k.item.fetch?.k === k && !h.triggerDown) {   // let go on the way: no hand gets it, it flies on with the speed it has
+    } else if (free && k.pulled && k.item?.fetch?.k === k && !h.triggerDown) {   // let go on the way: no hand gets it, it flies on with the speed it has
       const n = k.item, f = n.fetch; if (Math.hypot(f.to.x - n.p.x, f.to.y - n.p.y, f.to.z - n.p.z) < free.late) f.here = true; else { n.fetch = null; n.t = 0; on('free', i, n); drop(k); }
     } else if (k.item && !h.triggerDown && !k.pulled) drop(k);   // let go before you pulled: the web comes off
     busy[i] = !!(k.item || k.aim); return busy[i];

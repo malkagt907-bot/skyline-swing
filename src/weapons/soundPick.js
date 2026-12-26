@@ -12,14 +12,15 @@ const METAL = new Set(['hammer', 'sledgehammer', 'mace', 'crowbar', 'wrench', 'b
 const own = (w, k) => (OWN[w]?.[k] ? `${w}_${k}` : null), metal = (w) => METAL.has(w) || WEAPONS[w]?.hit === 'cut' && !['pen', 'pencil'].includes(w) || WEAPONS[w]?.use === 'gun' && !['slingshot', 'banana_blaster'].includes(w);
 
 const ON = {
-  shoot({ W, boss }, rnd) {
+  shoot({ W, boss, draw }, rnd) {
     if (W.name === 'minigun') return [{ id: 'minigun_fire', loop: true }];                      // one running sound, see loops()
-    const out = [{ id: boss ? own(W.name, 'giant') : own(W.name, 'shot'), k: VOL.shot }];
+    const out = [{ id: boss ? own(W.name, 'giant') : own(W.name, 'shot'), k: VOL.shot * (draw === undefined ? 1 : 0.45 + 0.55 * draw) }];
     if (own(W.name, 'pump')) out.push({ id: own(W.name, 'pump'), k: 0.5, wait: 0.38 });
     if (SHELLS.has(W.name) && rnd() < Math.min(1, 6 / W.rate)) out.push({ id: 'shell', k: VOL.shell, wait: 0.45 + rnd() * 0.15 + (W.mode === 'pump' ? 0.3 : 0) });
     return out;
   },
   reload: ({ name }) => [{ id: own(name, 'reload'), k: VOL.reload }],
+  stretch: ({ draw }) => [{ id: 'slingshot_reload', k: VOL.reload * (0.35 + 0.65 * draw), rate: 0.85 + 0.45 * draw }], slack: () => [{ id: 'slingshot_shot', k: 0.15, rate: 0.8 }],
   arm: ({ name }) => [{ id: own(name, 'arm'), k: 0.6 }],
   hit(e) {
     const W = WEAPONS[e.weapon], at = e.at; if (!W) return [{ id: 'bullet_body', k: 0 }];      // an explosion: the boom says it all

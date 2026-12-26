@@ -181,6 +181,7 @@ renderer.xr.addEventListener('sessionend', () => {
 // --- The menu board (Y or B; Y on the keyboard). It never touches the movement: it only takes the Trigger / Grip of a hand that is on it. ---
 const arms = featureOn(CONFIG, 'menu') && featureOn(CONFIG, 'weapons') ? createArms(scene, hands, world, CONFIG.weapons, xrInput.pulse, () => renderer.compileAsync(scene, camera),
   (what) => { if (what === 'stick') { audio.shoot(); audio.attach(); } else if (what === 'pull') audio.pull(); }) : null;   // the menu's weapons; the sounds of the web that pulls one into your hand
+if (arms) desktop.tools(arms.toTry);
 const drawnWebs = [webs[0], webs[1]];   // what is drawn in each hand: its building web, or the web on a loose weapon (v84)
 const drawnAt = v3(CONFIG.spawn.x, CONFIG.spawn.y, CONFIG.spawn.z), _menuRay = {};   // drawnAt: where your body was drawn (the hands' rays start there)
 /** Metres from your eyes to the first wall along d. */

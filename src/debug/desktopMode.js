@@ -5,6 +5,7 @@
 //   J = scripted JUMP stroke (both hands push the floor), K = scripted RUN stroke (hold to repeat).
 //   WASD = walk like you would in your real room. N = noclip fly (Space / C up/down).
 //   X = swing jump (A/X on the controllers, in the air with a web on). R = respawn, H = toggle perf HUD.
+//   P = pull the slingshot with the empty hand while held, let go = shoot. O = whirl the nunchucks while held. (Hold Q / E to keep the weapon.)
 //   Y = menu board (Y / B on the controllers). Point at it + mouse button = press; aim at its handle + hold Q / E = take it, let go while turning = throw it.
 
 import { CONFIG } from '../config.js';
@@ -24,6 +25,7 @@ export function createDesktopMode(canvas, camera, rig, hands) {
   let yaw = 0, pitch = 0, reach = 0, fwd = 0.35, noclip = false;
   let mouseL = false, mouseR = false;
   const forced = { trigger: [false, false], thumb: [false, false], grip: [false, false] }; // debug API (console / scripts)
+  let pullAt = null, tools = null, pullT = 0, whirlT = 0;   // tools() = what the hands hold (weapons/inGame.js toTry), for the keys P and O
   let stroke = null, strokeT = 0, strokeFrom = 0;
 
   canvas.addEventListener('click', () => { if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
@@ -112,9 +114,15 @@ export function createDesktopMode(canvas, camera, rig, hands) {
       h.aimDir.x = ax; h.aimDir.y = ay; h.aimDir.z = az;
       h.connected = true;
     }
-    setHandButtons(hands[0], mouseL || forced.trigger[0] ? 1 : 0, keys.has('KeyQ') || forced.grip[0] ? 1 : 0, keys.has('KeyX'), false);
+    // P: the empty hand goes to the pouch, takes it and pulls back. O: small quick circles with the nunchucks
+    let grab = -1; const T = tools && (keys.has('KeyP') || keys.has('KeyO')) ? tools() : null;
+    if (T && T.sling >= 0 && keys.has('KeyP')) {
+      pullT += Math.min(dt, 0.045); const i = 1 - T.sling, g = hands[i].gripPos; if (pullT < 0.2) { g.x = T.pouch.x; g.y = T.pouch.y; g.z = T.pouch.z; pullAt = { ...T.pouch }; } else { const b = Math.min(1, (pullT - 0.2) / 0.6) * 0.16, o = hands[T.sling].gripPos; o.x += ax * b * 1.9; o.y += ay * b * 1.9; o.z += az * b * 1.9; g.x = pullAt.x - ax * b; g.y = pullAt.y - ay * b; g.z = pullAt.z - az * b; } if (pullT > 0.1) grab = i;
+    } else pullT = 0;
+    if (T && T.chuck >= 0 && keys.has('KeyO')) { whirlT += dt; const g = hands[T.chuck].gripPos, a = whirlT * 16.5, r = 0.09 * Math.min(1, whirlT * 3); g.x += fx * Math.cos(a) * r; g.z += fz * Math.cos(a) * r; g.y += Math.sin(a) * r; } else whirlT = 0;
+    setHandButtons(hands[0], mouseL || forced.trigger[0] ? 1 : 0, keys.has('KeyQ') || grab === 0 || forced.grip[0] ? 1 : 0, keys.has('KeyX'), false);
     for (let i = 0; i < 2; i++) hands[i].thumb = keys.has('KeyX') || keys.has('KeyB') || forced.thumb[i] ? 1 : 0;   // B = thumb (drawn fingers only)
-    setHandButtons(hands[1], mouseR || forced.trigger[1] ? 1 : 0, keys.has('KeyE') || forced.grip[1] ? 1 : 0, keys.has('KeyX'), false);
+    setHandButtons(hands[1], mouseR || forced.trigger[1] ? 1 : 0, keys.has('KeyE') || grab === 1 || forced.grip[1] ? 1 : 0, keys.has('KeyX'), false);
 
     for (const h of hands) { if (h.turn) h.turn.copy(camera.quaternion); else h.turn = camera.quaternion.clone(); }
     const actions = { respawn: pressed.has('KeyR'), toggleHud: pressed.has('KeyH'), menu: pressed.has('KeyY') };
@@ -124,6 +132,8 @@ export function createDesktopMode(canvas, camera, rig, hands) {
 
   // Debug API, e.g. game.desktop.look(-60, 30); game.desktop.trigger(1, true)
   const debug = {
+    tools(f) { tools = f; },
+    key(code, on) { if (on) { if (!keys.has(code)) pressed.add(code); keys.add(code); } else keys.delete(code); },
     look(yawDeg, pitchDeg) { yaw = yawDeg * Math.PI / 180; pitch = pitchDeg * Math.PI / 180; },
     trigger(i, on) { forced.trigger[i] = on; },
     thumb(i, on) { forced.thumb[i] = on; },

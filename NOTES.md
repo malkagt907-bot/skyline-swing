@@ -1384,7 +1384,7 @@ User: "it's not sticking like the pool video"; crosshair on the pull; "do webs o
 - **weaponHold** (carry.js): a blade or club is held where you grab it on the handle and the way round your fist is; Trigger turns it round; the second hand's Grip on the handle or the gun's front = two hands (weapon lies on the line between the hands, half the recoil); let go with the first hand = it passes to the second, with its shots. Thrown blades stick in a held frying pan, stop sign, guitar or keyboard. Tests: tests/weaponHold.test.js.
 - No swing or air pull number changed. Seen on the computer only, not on a headset.
 
-## v87 (in work): a weapon on the web lies still, and flies past you when you let go
+## v87: free weapon pull, two-hand slingshot, real nunchucks
 
 User on v86: the weapon must not hang in the air when the web is on it; it stays on the ground and comes only when you pull; let go during the
 pull and it flies on behind you, "not stuck to your hand like a robot". Seen in the BattleGlide video at 0:55 to 0:59 (rifle pulled out of the air, let go, lands far behind).
@@ -1395,4 +1395,8 @@ pull and it flies on behind you, "not stuck to your hand like a robot". Seen in 
   While Trigger is held the web bends its way to the hand; it turns into the fist only for the last 1.6 m.
 - Let go of Trigger on the way = plain flight with the speed it has. Never add homing after that. Within 0.35 m of the hand it still counts as caught.
 - Measured (arm 3 m/s at most): held, in the hand after 0.33 s from 4 m, 0.67 s from 10 m, 0.93 s from 25 m. Let go after 0 to 0.25 s: it lies 3 to 31 m behind you.
-- Still to join before publishing: slingshot with two hands and real nunchucks (Weapons chat, branch claude/weapons-535718).
+- Slingshot (switch `slingPull`, src/weapons/slingshot.js + the pouch part of carry.js): one hand holds the fork, the other takes the pouch with Grip or Trigger, pulls back (at most 0.42 m) and lets go. 9 to 42 m/s. Trigger on the holding hand does nothing.
+- Nunchucks (switch `chuckSwing`, src/weapons/nunchucks.js): the free stick is moved only by chain, gravity, floor and walls, and does the hitting from 3.2 m/s on. Worked out next to your body, so flying never makes it hit. Drawing of both: src/weapons/moving.js. Desktop: hold E, then P or O.
+- Made by the Weapons chat (branch claude/weapons-535718, a80a3a7). Only src and tests were taken: that branch also holds the 100 cosmetics, gallery pages and model tools, which are NOT in the game (never merge the whole branch without the user).
+- They found a bug in the first pull code: a parameter called `free` hid the settings of the same name, so the late catch did not work. Fixed.
+- 647 tests pass. Seen in the browser on the computer; not tried on a headset. No movement number changed.
