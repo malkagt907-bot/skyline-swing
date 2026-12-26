@@ -1360,3 +1360,13 @@ User on v82: "it's getting really better"; dropped weapons glitch into the groun
 - A press on a roof or a front marks that house at its roof height (placeAt), a press on the street the street. The map area is 1072 x 576 points (was 800), the buttons lie on it; SIDE keeps the city free of them.
 - Board: 0.8 m away (was 1.1), 0.95 m wide (was 1.3) = same size to the eye. The handle can be touched with an arm of about 0.62 m; a hand at the handle takes it wherever it points.
 - Closing: round red X on every page (point + Trigger, either hand), Y / B, or throw: all end in the same fall. Checked with a pretend headset (fake gamepads through xr.js): also while a hand pushes the map or holds the board; the hand that pressed X shoots no web.
+
+## v84 (2026-12-26): monkeys you can meet, weapon pull, new menu map
+- User: monkeys too big, broken hands, no voice, no bump; pull a thrown weapon back with the web; menu hard to close; menu map ugly. Notes: docs/VIDEO_ANALYSIS_v84_weapon_pull.md.
+- Monkeys (src/render/folk.js, assets/npcs): size 1.45 → 0.75 (0.72–0.76 m, eyes at your eye height or lower). Now the finest model of the map branch (about 6,300 triangles each, was 2,500): that is what repaired the hands. Head follows you, soft change between movements, moving mouth (jaw + drawn mouth as on the map branch), no hand in the ground (floor table).
+- Meeting them: switch folkTalk, src/weapons/meet.js (pure). Hello within 3.2 m, again after 25 s; walking into one pushes it away, faster than 6 m/s throws it over (no harm); hands push, a slap makes it complain. NEVER moves the player. Voices: citySounds.monkey, group 'people' (slider is on now).
+- Weapon pull: switch webFetch, src/weapons/fetch.js (pure). Trigger at a loose weapon (0.35–32 m, little aim help), arm back faster than 1.1 m/s = it flies in (stuck blade: 2.6 m/s). It stays in the hand without Grip until Grip was squeezed once and let go. The Trigger of that hand shoots no building web while it points at a loose weapon.
+- Loose weapons now stay 60 s (was 9), at most 14; a held blade or club hits any of them away (CONFIG.weapons.drop life, most, batAll).
+- Menu (menu chat): map as a slanted picture of the real city, red X on every page, board at 0.8 m, Y / B drops it at once.
+- No movement number changed.
+

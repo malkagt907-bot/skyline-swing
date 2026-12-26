@@ -17,6 +17,7 @@ import { cityBoxes } from './world/testCity.js';
 import { buildCity } from './world/cityView.js';
 import { buildSky } from './render/sky.js';
 import { createHandViews } from './render/hands.js';
+import { createCitySounds, CITY_LEVELS } from './citySounds.js';
 import { createPlayerModel, FP_LAYER } from './render/playerModel.js';
 import { buildMirror } from './render/mirror.js';
 import { createWebViews } from './render/webs.js';
@@ -83,7 +84,7 @@ const headQuat = new THREE.Quaternion();   // your head's world rotation (for th
 const wasContact = [false, false];
 // what the monkey's hands need to know for their animation (render only)
 const tailFrom = [v3(), v3()];   // where the loose web tails start
-const handFx = { vel: rig.velocity, webs, grabs: [0, 1].map(() => ({ on: false, p: v3(), n: v3() })) };
+const handFx = { vel: rig.velocity, webs: [webs[0], webs[1]], grabs: [0, 1].map(() => ({ on: false, p: v3(), n: v3() })) };
 const _surf = {}, _into = v3();
 // Grip holds a surface: find the exact spot on it (the physics hand is a ball that can hover up to 13 cm off it)
 function updateGrabs() {
@@ -178,13 +179,19 @@ renderer.xr.addEventListener('sessionend', () => {
 });
 
 // --- The menu board (Y or B; Y on the keyboard). It never touches the movement: it only takes the Trigger / Grip of a hand that is on it. ---
-const arms = featureOn(CONFIG, 'menu') && featureOn(CONFIG, 'weapons') ? createArms(scene, hands, world, CONFIG.weapons, xrInput.pulse, () => renderer.compileAsync(scene, camera)) : null;   // the menu's weapons
+const arms = featureOn(CONFIG, 'menu') && featureOn(CONFIG, 'weapons') ? createArms(scene, hands, world, CONFIG.weapons, xrInput.pulse, () => renderer.compileAsync(scene, camera),
+  (what) => { if (what === 'stick') { audio.shoot(); audio.attach(); } else if (what === 'pull') audio.pull(); }) : null;   // the menu's weapons; the sounds of the web that pulls one into your hand
+const drawnWebs = [webs[0], webs[1]];   // what is drawn in each hand: its building web, or the web on a loose weapon (v84)
 const drawnAt = v3(CONFIG.spawn.x, CONFIG.spawn.y, CONFIG.spawn.z), _menuRay = {};   // drawnAt: where your body was drawn (the hands' rays start there)
 /** Metres from your eyes to the first wall along d. */
 const freeAlong = (d, far) => raycast(world.grid, v3(drawnAt.x + sim.headLocal.x, drawnAt.y + sim.headLocal.y, drawnAt.z + sim.headLocal.z), d, far, null, _menuRay)?.t ?? Infinity;
 function spawnWeapon(name) {   // it appears next to you, on the side of your main hand
   const s = weaponSpot(menu.state, sim.headLocal, sim.headFwd, settings.hand, CONFIG.menu, freeAlong); return arms.spawn(name, s.p, s.yaw);
 }
+// the monkeys: how you meet them (v84), their voices go through the sound group 'people'
+let voices = null;
+const you = { vel: rig.velocity, hands: [null, null], fwd: sim.headFwd, touched: (i, v) => { xrInput.pulse(hands[i].side, Math.min(0.8, 0.25 + v / 8), 30); },
+  voices() { const b = !voices && audio.bus(); if (b && b.city) voices = createCitySounds(b.ctx, b.city, { ...CITY_LEVELS, voice: CONFIG.featureValues.folkTalk.voice }); return voices; } };
 const loudest = CONFIG.audioVolume ?? CONFIG.audio?.volume ?? 1;   // 'Everything' at 100%: the weapons have their own way to the speakers
 const sounds = heard((id) => (id === 'weapons' ? !!arms : audio.setVolume(id, settings[id]) !== false), CONFIG.menu.noSoundYet);
 function applySetting(id) {
@@ -221,7 +228,7 @@ addEventListener('resize', () => {
 function updateWebs(frameDt) {
   for (let i = 0; i < 2; i++) {
     const h = hands[i], w = webs[i];
-    const onMenu = !!menu && (menu.use[i] || !!arms && arms.use[i]);   // this hand is on the menu board or holds a weapon: no web, no aim mark
+    const onMenu = !!menu && (menu.use[i] || !!arms && (arms.use[i] || !!arms.fetching && arms.fetching.busy[i]));   // this hand is on the menu board or holds a weapon: no web, no aim mark
     targets[i] = h.connected && !w.active && !onMenu
       ? findWebTarget(webRaycast, h.aimOrigin, h.aimDir, CONFIG.webMaxRange, CONFIG.aimAssistAngle, targetHits[i])
       : null;
@@ -296,7 +303,7 @@ renderer.setAnimationLoop((time, frame) => {
     if (!inXR) { drawnAt.x = rig.position.x; drawnAt.y = rig.position.y; drawnAt.z = rig.position.z; }
     if (actions.menu) menuButton();
     menuBusy[0] = webs[0].active; menuBusy[1] = webs[1].active; menu.input(drawnAt, rig.velocity, menuBusy);
-    if (arms) arms.input(drawnAt, rig.velocity, webs, menu.hand);
+    if (arms) arms.input(drawnAt, rig.velocity, webs, menu.hand, menu.use);
   }
 
   updateWebs(frameDt);
@@ -360,13 +367,14 @@ renderer.setAnimationLoop((time, frame) => {
   const eye = { x: rp.x + sim.headLocal.x, y: rp.y + sim.headLocal.y, z: rp.z + sim.headLocal.z };
   if (mic) handFx.voice = mic.update(frameDt);
   if (arms) { handFx.arms = arms.pose(); for (let i = 0; i < 2; i++) holdKind[i] = arms.use[i] ? arms.carry.hands[i].W.use : null; handFx.holds = holdKind; }
+  if (arms && arms.fetching) for (let i = 0; i < 2; i++) { const w = arms.fetching.hands[i].web; handFx.webs[i] = drawnWebs[i] = w.active && !webs[i].active ? w : webs[i]; }
   if (player) { camera.getWorldQuaternion(headQuat); updateGrabs(); player.update(frameDt, eye, sim.headFwd, headQuat, handWorld, inXR, handFx); }
-  if (arms) arms.update(frameDt, rp, handWorld, eye, menu.use);   // after the monkey: the weapon sits in the hand as it is drawn in this very picture
+  if (arms) arms.update(frameDt, rp, handWorld, eye, menu.use, you);   // after the monkey: the weapon sits in the hand as it is drawn in this very picture
   const holds = player && player.ready && CONFIG.handAnim.on ? player.webHolds : null;
-  const edge = webViews.update(frameDt, webs, handWorld, marks, eye, holds); if (edge >= 0) xrInput.pulse(hands[edge].side, 0.12, 12);
+  const edge = webViews.update(frameDt, drawnWebs, handWorld, marks, eye, holds); if (edge >= 0) xrInput.pulse(hands[edge].side, 0.12, 12);
   if (details) {   // the loose tail hangs from the web's end under the monkey's fist
     for (let i = 0; i < 2; i++) { const on = holds && holds[i].on, p = on ? holds[i].pts : null, h = handWorld[i], t = tailFrom[i]; t.x = on ? p[0] : h.x; t.y = on ? p[1] : h.y; t.z = on ? p[2] : h.z; }
-    details.update(frameDt, webs, tailFrom, rig.velocity, eye, sim.handPull && !sim.handPull.quiet ? 1 : 0);
+    details.update(frameDt, drawnWebs, tailFrom, rig.velocity, eye, sim.handPull && !sim.handPull.quiet ? 1 : 0);
   }
   if (wind) wind.update(frameDt, rig.velocity, eye, sim.handPull && !sim.handPull.quiet ? 1 : 0);
   hud.update(frameDt, physicsMs, renderer.info, inXR, hudExtra);

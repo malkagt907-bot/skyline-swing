@@ -54,7 +54,7 @@ export function createWebShot(scene, cfg, toon = null) {   // toon: v71 webToon 
       v.net.quaternion.setFromUnitVectors(Z, dir).multiply(spin.setFromAxisAngle(Z, v.turn));
       v.net.scale.setScalar(cfg.showTip * (0.25 + 0.75 * out) * Math.max(1, d * out * 0.09));
     } else {                                             // on the wall: slaps flat, a little too big, then settles
-      if (!v.stuck) { v.stuck = true; v.size = toon ? netSize(toon, eyeD) : Math.min(cfg.showNetMax, Math.max(cfg.showNet, eyeD * 0.07)); }
+      if (!v.stuck) { v.stuck = true; v.size = toon ? netSize(toon, eyeD) * (w.net ?? 1) : Math.min(cfg.showNetMax, Math.max(cfg.showNet, eyeD * 0.07)); }
       dir.set(w.normal.x, w.normal.y, w.normal.z); if (dir.lengthSq() < 0.5) dir.set(0, 1, 0);
       const t = Math.min(1, flew / cfg.showSlap), grow = 1 - (1 - t) ** 3 + 0.35 * Math.sin(t * Math.PI) * (1 - t * 0.5);
       v.net.position.set(a.x + dir.x * 0.04, a.y + dir.y * 0.04, a.z + dir.z * 0.04);
