@@ -49,12 +49,12 @@ export function createFolk(scene, combat, C, talk = null, random = Math.random) 
       const poses = new THREE.DataTexture(new Uint16Array(raw), w.cols, w.rows, THREE.RGBAFormat, THREE.HalfFloatType); poses.needsUpdate = true;
       const map = new THREE.Texture(await createImageBitmap(new Blob([part(w.tex)], { type: 'image/webp' }))); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true;
       const mask = new THREE.Texture(await createImageBitmap(new Blob([part(w.mask)], { type: 'image/webp' }))); mask.flipY = false; mask.needsUpdate = true;
-      const g = new THREE.BufferGeometry(), set = (k, a, s, norm) => g.setAttribute(k, new THREE.BufferAttribute(a, s, norm)), l = w.lod;
+      const shapes = w.lods.map((l) => { const g = new THREE.BufferGeometry(), set = (k, a, s, norm) => g.setAttribute(k, new THREE.BufferAttribute(a, s, norm));
       set('position', new Int16Array(part(l.pos)), 3, true); set('normal', new Int8Array(part(l.nor)), 3, true); set('uv', new Uint16Array(part(l.uv)), 2, true); set('aCol', new Uint8Array(part(l.col)), 4, true); set('aMask', new Uint8Array(part(l.mask)), 2, true); set('aBone', new Uint8Array(part(l.bone)), 4); set('aWei', new Uint8Array(part(l.wei)), 4, true); g.setIndex(new THREE.BufferAttribute(new Uint16Array(part(l.idx)), 1));
-      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, w.height / 2, 0), w.height);
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, w.height / 2, 0), w.height); return g; }), g = shapes[0], size = C.size * w.fit;
       const f = scene.fog, m = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG, uniforms: { map: { value: map }, poses: { value: poses }, row: { value: 0 }, row2: { value: 0 }, blend: { value: 1 }, head: { value: 0 }, open: { value: 0 }, mouth: { value: new THREE.Vector2(...LIPS) }, neck: { value: new THREE.Vector3(...w.neck) }, mask: { value: mask }, bend: { value: new THREE.Vector2() }, squash: { value: 0 }, soot: { value: 0 }, hit: { value: 0 }, tall: { value: w.height }, near: { value: f ? f.near : 1e6 }, far: { value: f ? f.far : 2e6 }, mist: { value: f ? f.color : new THREE.Color() } } }));
       const blob = new THREE.Mesh(spot, dark), [x, z] = C.places[i]; m.name = blob.name = 'folk'; scene.add(m, blob);
-      const n = combat.addNpc({ name: w.name, x, z, h: w.height * C.size, speed: w.speed, yaw: 0 }); n.id = 'folk' + i; all.push({ w, n, m, blob, clip: null, mix: 1, old: 0, lift: 0, head: 0, open: 0, t: random() * 5, think: random() * 3, flash: 0, hp: n.hp, hello: 0 });
+      const n = combat.addNpc({ name: w.name, x, z, h: w.height * size, speed: w.speed, yaw: 0 }); n.id = 'folk' + i; all.push({ w, size, shapes, n, m, blob, clip: null, mix: 1, old: 0, lift: 0, head: 0, open: 0, t: random() * 5, think: random() * 3, flash: 0, hp: n.hp, hello: 0 });
     }
   }
   const ready = load().catch((e) => console.warn('the monkeys did not load', e));
@@ -64,7 +64,7 @@ export function createFolk(scene, combat, C, talk = null, random = Math.random) 
     you = me;
     if (meet && you) { meet.update(dt, eye, you.vel, you.hands); const s = you.voices(), f = you.fwd, l = Math.hypot(f.x, f.z) || 1; if (s) s.follow((n) => { const x = n.p.x - eye.x, z = n.p.z - eye.z, d = Math.hypot(x, n.p.y - eye.y, z); return { d, pan: (z * f.x - x * f.z) / l / Math.max(1.5, d) }; }); }
     for (const a of all) {
-      const { w, n, m, blob } = a, u = m.material.uniforms, dx = eye.x - n.p.x, dz = eye.z - n.p.z, d = Math.hypot(dx, dz, eye.y - n.p.y);
+      const { w, n, m, blob, size } = a, u = m.material.uniforms, dx = eye.x - n.p.x, dz = eye.z - n.p.z, d = Math.hypot(dx, dz, eye.y - n.p.y);
       a.think -= dt; a.hello = Math.max(0, a.hello - dt);
       if (a.think < 0 && n.state === 'stand') {   // somewhere new, never far from its place; near you it looks at you and sometimes waves
         const r = n.scared > 0 ? C.stroll * 2 : C.stroll, t = random() * 6.28; n.goal = { x: n.home.x + Math.cos(t) * r * random(), z: n.home.z + Math.sin(t) * r * random(), face: d < C.look ? Math.atan2(dx, dz) : random() * 6.28 };
@@ -75,17 +75,17 @@ export function createFolk(scene, combat, C, talk = null, random = Math.random) 
       if (n.wave) { n.wave = false; a.hello = w.clips.wave.sec; }
       if (n.moving > 0) a.hello = 0;
       const fly = n.state === 'air', name = fly || a.hello > 0 ? 'wave' : n.moving > 0 && n.state === 'stand' ? 'walk' : n.mouth !== undefined && n.state === 'stand' ? 'talk' : 'idle', c = w.clips[name]; if (name !== a.clip) { a.old = u.row.value; a.mix = a.clip ? 0 : 1; a.clip = name; a.t = 0; }
-      a.t += dt * (fly ? 3 : name === 'walk' ? n.moving / (c.stride * C.size / c.sec) : n.freeze > 0 || n.state === 'down' ? 0 : 1);
+      a.t += dt * (fly ? 3 : name === 'walk' ? n.moving / (c.stride * size / c.sec) : n.freeze > 0 || n.state === 'down' ? 0 : 1);
       u.row.value = c.start + Math.min((a.t % c.sec) / c.sec, 0.999) * (c.n - 0.01);
       a.mix = Math.min(1, a.mix + dt / 0.22); u.row2.value = a.old; u.blend.value = a.mix * a.mix * (3 - 2 * a.mix);   // from one movement into the next without a jump
-      const F = w.floor, low = (r) => { const i = Math.floor(r); return F[i] + (F[i + 1] - F[i]) * (r - i); }; a.lift = (low(u.row.value) * u.blend.value + low(a.old) * (1 - u.blend.value)) / 1000 * C.size;   // no hand goes into the ground
+      const F = w.floor, low = (r) => { const i = Math.floor(r); return F[i] + (F[i + 1] - F[i]) * (r - i); }; a.lift = (low(u.row.value) * u.blend.value + low(a.old) * (1 - u.blend.value)) / 1000 * size;   // no hand goes into the ground
       const see = d < C.look && n.state === 'stand' && !(n.dizzy > 0) ? Math.max(-1, Math.min(1, turnTo(Math.atan2(dx, dz) - n.yaw))) : 0; a.head += (Math.abs(see) >= 1 && d > 3 ? -a.head : see - a.head) * Math.min(1, dt * 5); u.head.value = a.head;   // the head follows you
       a.open += ((n.mouth || (n.state === 'air' ? 0.8 : 0)) - a.open) * Math.min(1, dt * 30); u.open.value = a.open;
       if (n.hp < a.hp) a.flash = 1; a.hp = n.hp; a.flash = Math.max(0, a.flash - dt * 9);
       m.visible = blob.visible = n.state !== 'gone'; if (!m.visible) continue;
-      m.quaternion.copy(q.set(n.q.x, n.q.y, n.q.z, n.q.w)); foot.set(0, -n.h / 2, 0).applyQuaternion(q); m.position.set(n.p.x + foot.x, n.p.y + foot.y + (n.state === 'stand' ? a.lift : 0), n.p.z + foot.z); m.scale.setScalar(C.size);
+      m.quaternion.copy(q.set(n.q.x, n.q.y, n.q.z, n.q.w)); foot.set(0, -n.h / 2, 0).applyQuaternion(q); m.position.set(n.p.x + foot.x, n.p.y + foot.y + (n.state === 'stand' ? a.lift : 0), n.p.z + foot.z); m.scale.setScalar(size); m.geometry = a.shapes[d < (m.geometry === a.shapes[0] ? C.fine + 0.4 : C.fine) ? 0 : 1];   // the finest model only close to you
       const co = Math.cos(n.yaw), si = Math.sin(n.yaw); u.bend.value.set(co * n.bend.x - si * n.bend.z, si * n.bend.x + co * n.bend.z); u.squash.value = Math.max(n.squash, n.duck ? Math.min(0.5, n.duck) : 0); u.soot.value = Math.min(1, n.soot * 1.4); u.hit.value = a.flash;
-      const k = Math.max(0.35, 1 - (n.p.y - n.h / 2) * 0.25), long = 1 - Math.abs(foot.y) / (n.h / 2), s = (0.75 + long * 0.5) * k; blob.position.set(n.p.x, 0.006, n.p.z); blob.scale.set(s * C.size / 1.45, 1, s * C.size / 1.45);
+      const k = Math.max(0.35, 1 - (n.p.y - n.h / 2) * 0.25), long = 1 - Math.abs(foot.y) / (n.h / 2), s = (0.75 + long * 0.5) * k; blob.position.set(n.p.x, 0.006, n.p.z); blob.scale.set(s * size / 1.45, 1, s * size / 1.45);
     }
   }
   return { update, ready, all };

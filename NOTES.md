@@ -1370,3 +1370,9 @@ User on v82: "it's getting really better"; dropped weapons glitch into the groun
 - Menu (menu chat): map as a slanted picture of the real city, red X on every page, board at 0.8 m, Y / B drops it at once.
 - No movement number changed.
 
+## v85 (2026-12-26): the three monkeys sharp and as big as you
+- User on v84: monkeys too small, texture bad, fingers bad.
+- Root causes: (1) the hand picture repeats sideways (u goes to 1.38), the map branch's bake cut it off at 1, so it smeared over the fingers; (2) hands were thinned twice (7,668 → 2,467 → 760 triangles), arms to 300.
+- Fix: made again from the user's own pack (npc_monkeys_v6.zip) with tools/folkRecord.mjs → folkBake.mjs → folkPack.mjs. Two models per monkey: about 22,000 triangles within testFolk.fine (2 m), about 8,200 beyond. Picture 2048 × 1024. The big map's npcData.js still has the same two faults.
+- Size: testFolk.size 0.9 with fit per monkey (json) = head and body as big as our own monkey, compared side by side in the mirror. v83 was 1.45, v84 0.75.
+- No movement number changed.
