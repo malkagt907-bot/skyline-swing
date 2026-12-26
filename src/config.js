@@ -99,7 +99,7 @@ export const CONFIG = {
     webShow: true,       // v64: visual only: a net flies at the tip and slaps onto the wall as a spider web, twisting strands, a pulse runs back to your hand
     webDetails: true,    // v60: visual only: web tail under the hand, puff at the shot, a let-go web falls, wind streaks at speed
     webSlim: true,       // v80 (user, with the monkey: "the web is too big"): visual only: half as thick, smaller net and star; needs webComic
-    weaponGrip: true,    // v82: visual only: the monkey's fingers close round each weapon (src/weapons/grips.js) and the weapon is fixed to the drawn hand
+    weaponGrip: true, weaponDrop: true, testFolk: true,    // v82: visual only: the monkey's fingers close round each weapon (src/weapons/grips.js) and the weapon is fixed to the drawn hand
     weapons: true,       // the menu's weapons can be taken, used and thrown (src/weapons/carry.js, inGame.js). No movement number.
     menu: true,          // the menu board (src/ui): Y or B opens it, point + Trigger, take it by its handle (Grip) and throw it away. No movement number.
   },
@@ -172,6 +172,7 @@ export const CONFIG = {
     cutSharp: { circleCutRamp: 0.07, circleCutPress: 66, turnPull: 55, circleCutTurn: 80, cutKeep: 1.1, cutLeast: 13, cutSoft: 0.08 },
     // v74 (user: "too hard, too strong, a lot weaker"): m/s small haul, more per m/s of arm, at most; two hands ×; g it presses; the same when you pull yourself back to a web behind you; m/s: of a fall it stops; from standing: share along / up
     pullLight: { aimPullMin: 5.5, aimPullPerYank: 2, aimPullMax: 12, aimPullTwo: 1.25, aimPullHit: 6, aimPullBackHit: 8.5, aimPullCatch: 14, aimPullStandMore: 0.8, aimPullStandUp: 0.35 },
+    testFolk: { places: [[-2.6, -3.2], [2.8, -2.4], [0.9, -7]], size: 1.45, stroll: 1.2, look: 9, awake: 90 },   // v83: three monkeys near the start: x, z on the street; how big; m they walk about; m they look at you; m from the start where they stop moving
     testCity: { cityFogNear: 60, cityFogFar: 300 },   // v73: m: you see further than on the old street (25 / 110), so that you can choose where to go
     webToon: { toonLight: 0xffffff, toonShade: 0x6f93c6, toonWide: 0.036, toonPitch: 0.24, toonTail: 0.008, toonNet: 0.85, toonNetMax: 2.4 },   // web look: lit / shaded side; m the braid is wide in all (the cord in it a third), m per turn of the braid, m thick the loose end; m size of the star on the wall
     webComic: { toonWide: 0.046, toonShade: 0x7d9bcb, comicPitch: 0.15, comicNet: 11, toonNetMax: 1.1 },   // v72: m the net cord is wide; m per wave of its edge threads (two rows of fine threads each); the star on the wall = this many cord widths, m at most
@@ -695,6 +696,7 @@ export const CONFIG = {
     throwFrom: 1.8, throwOver: 0.08, throwGain: 1.4, dartGain: 2.4, again: 3,   // m/s: a slower hand only drops it; s the hand is measured over; how much faster than your hand it flies (darts, stars, blades: more); s: Grip gives the next star
     gunTilt: 0, fistTilt: -Math.PI / 2, deskTilt: -0.5,                // rad: guns against your pointing line; blades and clubs against your fist; the same with mouse and keys
     fistLean: 0.3, holdIn: 22, kickTurn: 0.07, kickBack: 0.012, loadTurn: 0.35, loadDown: 0.03, squeeze: 0.16,   // weaponGrip: rad blades stand steeper than your real handle (halfway to the drawn fist); how fast the hand turns to the weapon; recoil: rad / m per kick; reloading: rad / m; rad the pointer bends on the trigger
+    drop: { bounce: 0.28, bounceFrom: 0.6, grip: 0.55, roll: 1.6, tip: 0.03, still: 0.06, settle: 0.6, outSpeed: 2.5, spinMax: 25 },   // weaponDrop: how much speed a bump gives back (only harder ones than m/s), how much the ground holds, how fast rolling dies out, m = the lever that tips it over when it balances on an edge, m/s = lies still, s in the same place = lies still too, m/s it comes out of a wall you held it into, rad/s
     volume: 0.5, linger: 10 },                                         // loudness of all weapons; s the smoke is still drawn after the last one is gone
   // Test mirror in front of the spawn (?mirror=off in the link hides it). Picture only, you can pass through it.
   mirror: { on: true, x: 0, z: 1.7, width: 1.3, height: 1.7, size: 1024 },

@@ -22,7 +22,6 @@ export function createHeld(THREE, scene, models, mat) {
     const W = H.W; g.visible = !!W && !hidden; if (!W) return; const c = cache[H.name] ??= W.part ? splitPart(THREE, models[H.name], W.part.box) : { body: models[H.name] };
     body.geometry = c.body; part.visible = !!c.part && !(W.part.how === 'hide' && (H.load > 0 || H.ammo <= 0)); if (c.part) part.geometry = c.part;
     if (W.part?.how === 'spin') { const y = W.part.axis; part.rotation.z = H.turn; part.position.set(Math.sin(H.turn) * y, y - Math.cos(H.turn) * y, 0); heat = clamp(heat + (H.recoil > 0.2 ? dt * 0.45 : -dt * 0.5), 0, 1); part.material.emissive.setRGB(heat * heat * 1.1, heat * heat * 0.22, 0); } else { part.rotation.z = 0; part.position.set(0, 0, 0); part.material.emissive.setRGB(0, 0, 0); heat = 0; }
-    g.scale.setScalar(fist && fist.grip.size || 1);
     if (fist) { g.position.copy(fist.p2); g.quaternion.copy(fist.q2); return; }
     const load = H.load > 0 ? Math.sin(Math.min(1, H.load / W.reload) * Math.PI) : 0, k = Math.min(H.recoil, 3);
     g.quaternion.set(H.q.x, H.q.y, H.q.z, H.q.w).multiply(tilt.setFromAxisAngle(X, k * 0.09 - load * 0.7)); off.set(0, k * 0.008 - load * 0.06, k * 0.035).applyQuaternion(g.quaternion); g.position.set(H.p.x + off.x, H.p.y + off.y, H.p.z + off.z);

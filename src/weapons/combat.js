@@ -2,6 +2,7 @@
 // Numbers: specs.js. Pictures + sounds: everything that happens is told through on(event) (see fx.js, sounds.js).
 // The game gives it: ray(origin, dir, max) for its own city, or just a list of boxes. It never touches the player's movement.
 import { WEAPONS, SHOTS, RULES, canHurt } from './specs.js';
+import { shapeOf, shapeOfBox, tumble } from './tumble.js';
 import { rayVsBox, boxFaceNormal, sphereVsBox } from '../physics/collision.js';
 
 const v = (x = 0, y = 0, z = 0) => ({ x, y, z });
@@ -25,7 +26,7 @@ function closest(px, py, pz, dx, dy, dz, ax, ay, az, ex, ey, ez) {
   C.s = s; C.t = t; C.d = Math.hypot(rx + dx * s - ex * t, ry + dy * s - ey * t, rz + dz * s - ez * t);
 }
 
-export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}, random = Math.random, respawn = null } = {}) {
+export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}, random = Math.random, respawn = null, drop: loose = null, floor = 0, near = null } = {}) {
   const npcs = [], shots = [], items = [], peels = [], S = { time: 0 };
   const rnd = (a) => (random() * 2 - 1) * a, G = RULES.gravity;
   const say = (type, o) => on({ type, ...o });
@@ -39,6 +40,16 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
     for (const b of boxes) { if (b.gone) continue; const k = rayVsBox(o, d, b, t); if (k >= 0 && (k < t || !best)) { t = k; best = { t, n: v(), box: b }; } }
     if (best && best.box) boxFaceNormal(best.box, v(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t), best.n);
     return best;
+  }
+
+  // loose weapons fall with their real shape (tumble.js); loose = CONFIG.weapons.drop, null = the old way (a small ball)
+  const world = { floor, cast, near: near || ((x, z, r) => boxes.filter((b) => !b.gone && b.max.x > x - r && b.min.x < x + r && b.max.z > z - r && b.min.z < z + r)) };
+  /** The outside of a weapon, measured once (size.pos = the points of its model). */
+  function shapeFor(i) { if (i.shape) return i.shape; const s = sizeOf(i.name); s.shape ||= s.pos ? shapeOf(s.pos, i.c) : shapeOfBox(s.min, s.max, i.c); return (i.shape = s.shape); }
+  function fall(i, dt) {
+    const b = tumble(i, shapeFor(i), dt, G, world, loose); if (!b) return;
+    const l = b.speed; if (b.box && l > 2) smashBox(b.box, (i.W.dmg || 10) * clamp(l / 12, 0, 1.4) * 0.6, v(-b.n.x, -b.n.y, -b.n.z));
+    if (S.time - (i.rang || -1) > 0.09) { i.rang = S.time; say('bounce', { at: v(b.x, b.y, b.z), kind: i.name, speed: l }); }
   }
 
   // ---- monkeys ---------------------------------------------------------------------------------------------
@@ -134,7 +145,7 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
       hurt(n, { dmg: dmg * k, push: v(dx / d * push * k, push * k * 0.65 + 1, dz / d * push * k), at: v(n.p.x - dx / d * 0.2, n.p.y - 0.3, n.p.z - dz / d * 0.2), blood: 0 });
     }
     for (const b of boxes) if (b.crate && !b.gone) { const c = v((b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2), d = Math.hypot(c.x - at.x, c.y - at.y, c.z - at.z); if (d < R) smashBox(b, dmg * (1.2 - d / R), v((c.x - at.x) / d * push, push * 0.6, (c.z - at.z) / d * push)); }
-    for (const i of items) if (!i.dead) { const dx = i.p.x - at.x, dy = i.p.y - at.y + 0.3, dz = i.p.z - at.z, d = Math.hypot(dx, dy, dz) || 1; if (d < R) { if (i.fuse !== undefined) i.fuse = Math.min(i.fuse, 0.12); i.stuck = false; i.npc = null; const k = push * (1 - d / R) / d; i.vel.x += dx * k; i.vel.y += dy * k + 1; i.vel.z += dz * k; i.w = v(rnd(12), rnd(12), rnd(12)); i.how = 'bounce'; } }
+    for (const i of items) if (!i.dead) { const dx = i.p.x - at.x, dy = i.p.y - at.y + 0.3, dz = i.p.z - at.z, d = Math.hypot(dx, dy, dz) || 1; if (d < R) { if (i.fuse !== undefined) i.fuse = Math.min(i.fuse, 0.12); i.stuck = false; i.npc = null; const k = push * (1 - d / R) / d; i.rest = false; i.calm = 0; i.vel.x += dx * k; i.vel.y += dy * k + 1; i.vel.z += dz * k; i.w = v(rnd(12), rnd(12), rnd(12)); i.how = 'bounce'; } }
   }
 
   // ---- shots -----------------------------------------------------------------------------------------------
@@ -189,17 +200,19 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
     if (T.how === 'star') { i.q = qMul(qFromTo(v(0, 1, 0), v(0, 1, 0)), qAxis(0, 0, 1, Math.PI / 2)); i.w = v(0, T.spin, 0); }
     if (T.how === 'boomerang') { i.q = qAxis(0, 0, 1, Math.PI / 2); i.w = v(0, T.spin, 0); i.out = 0.55; }
     if (W.use === 'bomb' && armed) i.fuse = typeof armed === 'number' ? armed : W.fuse;
+    if (loose) { const l = len(o), h = l > 1e-6 && cast(p, v(o.x / l, o.y / l, o.z / l), l + 0.02); if (h) { const g = Math.max(0, h.t - 0.02); i.p = v(p.x + o.x / l * g, p.y + o.y / l * g, p.z + o.z / l * g); } i.q = { ...i.q }; }   // held through a wall: it starts on your side
     items.push(i); say('throw', { item: i }); return i;
   }
   function stepItem(i, dt) {
     i.t += dt; if (i.fuse !== undefined) { i.fuse -= dt; if (i.fuse <= 0) { i.dead = true; boom({ ...i.p }, i.W.boom, i.W.dmg, i.W.push, i.name); return; } }
     if (i.t > i.life && i.fuse === undefined) { i.dead = true; say('fade', { at: { ...i.p } }); return; }
     if (i.stuck) { const n = i.npc; if (n) { const o = qRot(n.q, i.lp); i.p = v(n.p.x + o.x, n.p.y + o.y, n.p.z + o.z); i.q = qMul(n.q, i.lq); } return; }
+    if (loose && i.rest && i.how === 'bounce') { fall(i, dt); return; }
     if (i.how === 'star') { let best = null, bd = 0.9; const l = len(i.vel); for (const n of npcs) { if (n.state === 'gone' || n.child || i.hits.length) continue; const dx = n.p.x - i.p.x, dy = n.p.y + 0.15 - i.p.y, dz = n.p.z - i.p.z, d = Math.hypot(dx, dy, dz), k = (dx * i.vel.x + dy * i.vel.y + dz * i.vel.z) / d / l; if (k > bd) { bd = k; best = v(dx / d, dy / d, dz / d); } } if (best) { const k = i.W.throw.seek * dt; i.vel.x += (best.x * l - i.vel.x) * k; i.vel.y += (best.y * l - i.vel.y) * k; i.vel.z += (best.z * l - i.vel.z) * k; } else i.vel.y -= G * 0.25 * dt; }
     else if (i.how === 'boomerang') { if (i.t > i.out && i.hand && i.hand.p) { const h = i.hand.p, dx = h.x - i.p.x, dy = h.y - i.p.y, dz = h.z - i.p.z, d = Math.hypot(dx, dy, dz) || 1, s = i.W.throw.speed, k = Math.min(1, dt * 5); i.vel.x += (dx / d * s - i.vel.x) * k; i.vel.y += (dy / d * s - i.vel.y) * k; i.vel.z += (dz / d * s - i.vel.z) * k; if (d < 0.5) { i.dead = true; say('catch', { at: { ...i.p } }); return; } } }
-    else i.vel.y -= G * (i.dart ? 0.35 : 1) * dt;
+    else if (!loose || i.how !== 'bounce') i.vel.y -= G * (i.dart ? 0.35 : 1) * dt;
     const l = len(i.vel); if (l > 0.01) {
-      const d = v(i.vel.x / l, i.vel.y / l, i.vel.z / l), R = 0.05, w = cast(i.p, d, l * dt + R);
+      const d = v(i.vel.x / l, i.vel.y / l, i.vel.z / l), R = loose && i.how === 'stick' ? Math.max(0.05, i.half * (i.dart ? 0.95 : 0.6)) : 0.05, w = cast(i.p, d, l * dt + R);
       if (l > 2) for (const n of npcs) {
         if (n.state === 'gone' || i.hits.includes(n)) continue; const u = upOf(n), e = n.h / 2 - n.r; closest(i.p.x, i.p.y, i.p.z, d.x * l * dt, d.y * l * dt, d.z * l * dt, n.p.x - u.x * e, n.p.y - u.y * e, n.p.z - u.z * e, u.x * e * 2, u.y * e * 2, u.z * e * 2);
         if (C.d > n.r + 0.09 || (w && C.s * l * dt > w.t)) continue; i.hits.push(n); const head = C.t > 0.8, at = v(i.p.x + d.x * (C.s * l * dt), i.p.y + d.y * (C.s * l * dt), i.p.z + d.z * (C.s * l * dt));
@@ -210,6 +223,7 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
         if (i.how === 'stick' || i.how === 'star') { land(i, at, d, n); return; }
         const f = i.vel.x * d.x + i.vel.z * d.z; i.vel.x -= d.x * f * 1.35; i.vel.z -= d.z * f * 1.35; i.vel.y = 2.2; i.w = v(rnd(9), rnd(9), rnd(9)); return;
       }
+      if (loose && i.how === 'bounce') { fall(i, dt); return; }
       if (w) {
         const at = v(i.p.x + d.x * w.t, i.p.y + d.y * w.t, i.p.z + d.z * w.t); if (w.box) smashBox(w.box, (i.W.dmg || 10) * clamp(l / 12, 0, 1.4) * 0.6, d);
         if ((i.how === 'stick' || i.how === 'star') && l > 6 && -(d.x * w.n.x + d.y * w.n.y + d.z * w.n.z) > 0.25 && !(w.box && w.box.gone)) { land(i, at, d, null); say('stick', { at, n: w.n, name: i.name }); return; }
@@ -217,9 +231,11 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
         const b = k < -0.8 ? 1.42 : 1; i.vel.x = (i.vel.x - w.n.x * k * b); i.vel.y = (i.vel.y - w.n.y * k * b); i.vel.z = (i.vel.z - w.n.z * k * b); const fr = k < -0.8 ? 0.75 : Math.exp(-(i.fuse !== undefined ? 1.6 : 4) * dt); i.vel.x *= fr; i.vel.z *= fr; const r = Math.exp(-(k < -0.8 ? 0.4 : 6 * dt)); i.w.x *= r; i.w.y *= r; i.w.z *= r;
         i.p = v(at.x + w.n.x * R - d.x * 0, at.y + w.n.y * R, at.z + w.n.z * R);
         if (w.n.y > 0.5) { const u = qRot(i.q, v(0, 1, 0)); i.w.x += u.z * u.y * 40 * dt; i.w.z += -u.x * u.y * 40 * dt; }      // lies down flat
+        if (loose) { i.dart = false; i.p = v(at.x - d.x * R, at.y - d.y * R, at.z - d.z * R); if (i.how === 'boomerang') i.how = 'bounce'; i.w = v(rnd(6), rnd(6), rnd(6)); return; }
         i.q = spinQ(i.q, i.w, dt); return;
       }
     }
+    if (loose && i.how === 'bounce') { fall(i, dt); return; }
     i.p.x += i.vel.x * dt; i.p.y += i.vel.y * dt; i.p.z += i.vel.z * dt; i.q = i.dart && l > 1 ? qFromTo(v(0, 1, 0), v(i.vel.x / l, i.vel.y / l, i.vel.z / l)) : spinQ(i.q, i.w, dt);
   }
   /** The thing stays stuck where it hit, tip (or edge) first. */
@@ -276,7 +292,7 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
       }
       if (W.hit === 'smash' && sp > 3) {      // hit grenades and balls back
         for (const s of shots) if (s.T.boom && Math.hypot(s.p.x - b.x, s.p.y - b.y, s.p.z - b.z) < 0.28 && s.t > 0.1) { s.vel = v(dx / dt * 1.3, dy / dt * 1.3 + 2, dz / dt * 1.3); s.t = 0; say('bounce', { at: { ...b }, kind: 'bat', speed: sp }); }
-        for (const i of items) if (!i.stuck && i.fuse !== undefined && i.t > 0.2 && Math.hypot(i.p.x - b.x, i.p.y - b.y, i.p.z - b.z) < 0.28) { i.vel = v(dx / dt * 1.3, dy / dt * 1.3 + 2.5, dz / dt * 1.3); i.t = 0; say('bounce', { at: { ...b }, kind: 'bat', speed: sp }); }
+        for (const i of items) if (!i.stuck && i.fuse !== undefined && i.t > 0.2 && Math.hypot(i.p.x - b.x, i.p.y - b.y, i.p.z - b.z) < 0.28) { i.rest = false; i.calm = 0; i.vel = v(dx / dt * 1.3, dy / dt * 1.3 + 2.5, dz / dt * 1.3); i.t = 0; say('bounce', { at: { ...b }, kind: 'bat', speed: sp }); }
       }
     }
     H.speed = quick; if (quick > 4 && (H.whooshT ?? 0) < S.time) { H.whooshT = S.time + 0.35; say('whoosh', { hand: H, speed: quick, W }); }
