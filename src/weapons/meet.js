@@ -4,7 +4,7 @@
 import { qRot } from './combat.js';
 
 /** mind (v88, mind.js) = it decides who greets you and what is said about a bump; without it the simple way of v84. speak(npc, 'hi' | 'bump', metres) → false = it stayed quiet (try again later). touched(hand, speed) = your hand hit fur. */
-export function createMeet(combat, C, { speak = () => true, touched = () => {}, mind = null } = {}) {
+export function createMeet(combat, C, { speak = () => true, touched = () => {}, mind = null, reach = null } = {}) {
   const was = [null, null]; let time = 0, nextHi = 0;
   const of = (n) => (n.meet ||= { hi: 0, bump: 0, in: false, hand: [false, false] });
 
@@ -14,6 +14,7 @@ export function createMeet(combat, C, { speak = () => true, touched = () => {}, 
   function push(n, m, i, h, o, dt, d, x, y, z, deep) {
     const flat = Math.hypot(x, z), ux = flat > 0.02 ? x / flat : 0, uz = flat > 0.02 ? z / flat : 0, vx = (h.x - o.x) / dt, vy = (h.y - o.y) / dt, vz = (h.z - o.z) / dt, sp = Math.hypot(vx, vy, vz), s = Math.max(0, vx * ux + vz * uz); if (sp >= 30) return;
     if (!m.hand[i]) { touched(i, sp); if (sp > C.slapFrom) sorry(n, d, s > C.knockFrom); else if (!(n.scared > 0)) n.attend = C.attend; }
+    if (reach && n.limps && n.state === 'stand' && sp < reach.reachSoft) { if (deep > reach.reachDeep) combat.nudge(n, { x: ux, z: uz }, 0, (deep - reach.reachDeep) * flat); return; }   // v90: you reach for it: it stands still
     combat.nudge(n, { x: ux, z: uz }, s * C.handPush, n.state === 'stand' ? deep * flat : 0, s > C.knockFrom);
   }
   /** Every picture. eye = your eyes in the world, vel = your speed, hands = [{ x, y, z } | null, …] in the world (null: this hand holds a weapon). */

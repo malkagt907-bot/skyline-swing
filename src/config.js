@@ -110,7 +110,12 @@ export const CONFIG = {
     folkDoll: true,      // a monkey that is hit hard, thrown, held or lies on the floor is a limp doll with joints (src/weapons/doll.js); needs folkHitbox. No movement number
     folkGrab: true,      // Grip holds a monkey by the very spot you touch, one or two hands; let go = throw (src/weapons/grab.js); needs folkDoll. Never pushes or slows YOU
     folkPull: true,      // Trigger at a monkey + arm back = it flies to your hand, by the rules of pullFree (src/weapons/fetch.js); needs folkGrab
-    folkBlade: true,     // blades slide in, stay and slide out; a plaster instead of blood; needs folkDoll
+    folkBlade: true,     // blades slide in, stay and slide out; a plaster instead of blood (blood: folkBlood); needs folkDoll
+    folkStab: true,      // v90, as in the user's video: a blade goes in by simply pushing it, however slowly, to the handle; no knock, no pause; out as smoothly; needs folkBlade
+    folkBlood: true,     // v90: wet dark stains that grow with every stab, a short fine spray, a bloody blade; no plasters (user: "the blood and everything"). Never on children
+    folkHeavy: true,     // v90: a held body hangs calm and heavy instead of dangling about
+    folkStay: true,      // v90: who lies stays lying while you are near
+    folkReach: true,     // v90: a hand that reaches for a monkey slowly does not push it away
     folkTalk: true,      // v84: the monkeys say hello, their mouth moves, they give way when you bump into them (src/weapons/meet.js). Never touches your own movement
     weaponGrip: true, weaponDrop: true, testFolk: true, realSound: true,    // v82: visual only: the monkey's fingers close round each weapon (src/weapons/grips.js) and the weapon is fixed to the drawn hand
     weapons: true,       // the menu's weapons can be taken, used and thrown (src/weapons/carry.js, inGame.js). No movement number.
@@ -215,6 +220,11 @@ export const CONFIG = {
     folkGrab: { bodyNear: 0.16, grabSign: 0.16, grabIn: 0.02, grabEase: 0.07, grabLose: 0.6, grabTurn: 0.35, grabThrow: 1.8, grabOver: 0.07 },   // m from its skin: Grip takes it, the GRAB sign shows; m your hand sinks in; s the spot takes to come into the hand; m a stuck body slips out of your hand; how much the held part turns with your hand; m/s: a slower hand only drops it; s the hand is measured over
     folkPull: { bodyFar: 30, bodyStart: 7, bodyTop: 12, bodyPerM: 1.5, bodyMost: 24, bodyLoft: 5, bodyCatch: 0.24, bodyTwo: 1.25 },   // on top of webFetch and pullFree, for a body: m; m/s it starts with, top speed, per m of the way, never more; m/s up on the way; m from your hand to its skin: you have it; two webs pull so much quicker
     folkBlade: { markLife: 14, markMost: 10, plasterSize: 0.055 },   // the plaster: s it stays, how many at most, m
+    folkStab: { stabFrom: 0.12, stabAlong: 0.45, stabAgain: 0.12, stabGrip: 1200 },   // m/s the point must move into the body; how much of the movement must go along the blade (0..1); s after it came out until it can go in again; m/s² the blade holds the body with
+    folkBlood: { stainMost: 8, stainStart: 0.045, stainMore: 0.024, stainMax: 0.13, stainNear: 0.085, stainTime: 0.9, stainWay: 0.16 },   // stains per monkey (the shader has 8); m: the first stab, what each more adds, at most, nearer than this = the same stain; s it takes to soak through; m the blade moves in the body until it bleeds again
+    folkHeavy: { heldCalm: 5, heldJoint: 22 },   // 1/s: how fast a held body comes to rest, how stiff its joints then are
+    folkStay: { lieFor: 6, lieNear: 7 },   // s it lies at least; m: while you are nearer it stays lying
+    folkReach: { reachSoft: 1.4, reachDeep: 0.05 },   // m/s: a slower hand does not push it; m the hand may sink into the fur until it does
     folkTalk: { voice: 0.9, hello: 3.2, hiGap: 25, between: 1.6, attend: 6, bumpGap: 2.5, body: 0.19, above: 0.12, below: 0.55, hand: 0.06, thick: 0.75, handPush: 0.8, softFrom: 0.5, fallFrom: 6, slapFrom: 2.2, knockFrom: 6 },   // how loud they speak; m: they greet you; s before the same one greets again, between two of them, s it keeps looking at you, s between two complaints; m: your body, over / under your eyes, your hand; share of their width that is solid; how much of the hand's speed they get; m/s: a bump, one that throws them over, a slap, one that throws them over
     testCity: { cityFogNear: 60, cityFogFar: 300 },   // v73: m: you see further than on the old street (25 / 110), so that you can choose where to go
     webToon: { toonLight: 0xffffff, toonShade: 0x6f93c6, toonWide: 0.036, toonPitch: 0.24, toonTail: 0.008, toonNet: 0.85, toonNetMax: 2.4 },   // web look: lit / shaded side; m the braid is wide in all (the cord in it a third), m per turn of the braid, m thick the loose end; m size of the star on the wall

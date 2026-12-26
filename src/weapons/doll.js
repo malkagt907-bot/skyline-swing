@@ -138,12 +138,30 @@ export function createDoll(rig, size, D) {
   const BQ = [0, 0, 0, 1];
   /** pins: a blade in the body. The spot stays on the blade's line and slides along it, slowly by its own weight, quickly when you pull. */
   function blades(h) {
+    if (D.stabGrip) return sticks(h);
     for (const p of me.pins) {
       const H = p.H; if (p.off) continue; BQ[0] = H.q.x; BQ[1] = H.q.y; BQ[2] = H.q.z; BQ[3] = H.q.w; const u = rot(BQ, 0, 0, 1, 0, U3), ux = u[0], uy = u[1], uz = u[2], f = p.go, bx = p.from.x + (H.p.x - p.from.x) * f, by = p.from.y + (H.p.y - p.from.y) * f, bz = p.from.z + (H.p.z - p.from.z) * f; rot(Q, p.part * 4, p.l.x, p.l.y, p.l.z, A3);
       const x = P[p.part * 3] + A3[0] - bx, y = P[p.part * 3 + 1] + A3[1] - by, z = P[p.part * 3 + 2] + A3[2] - bz; let s = x * ux + y * uy + z * uz; if (p.entry > 0) { p.entry -= h; s = Math.min(s, p.hi - 0.01); }   // it is just going in: hardly held, and the body does not hop off the tip
       const go = ((H.p.x - p.from.x) * ux + (H.p.y - p.from.y) * uy + (H.p.z - p.from.z) * uz) / p.time, back = go < -D.bladeOut; if (go < 0.5) p.entry = 0; const sl = D.slide * (back ? 5 : 1) * h, hold = D.bladeGrip * all * im[p.part] * h * h * (back ? 0.08 : p.entry > 0 ? 0.25 : 1), to = p.s + clamp(s - p.s, -sl, sl), want = clamp(s + clamp(to - s, -hold, hold), p.lo, 9); p.s = want; if (want > p.hi) { p.off = true; continue; }
       bring(p.part, p.l, bx + ux * want, by + uy * want, bz + uz * want, 1, 14 * h); if (want + p.deep < p.hi + 0.05) bring(p.part, p.l2, bx + ux * (want + p.deep), by + uy * (want + p.deep), bz + uz * (want + p.deep), 0.3, 6 * h);
     }
+  }
+  /** v90: the blade slides through the body exactly as far as your hand moves along it (in and out, no push, no pull); otherwise it holds it. At the handle the fist pushes (not against the floor: there it only sinks in, or the body would be squeezed away). */
+  const HV = { x: 0, y: 0, z: 0 };
+  function sticks(h) {
+    for (const p of me.pins) {
+      const H = p.H; if (p.off) continue; BQ[0] = H.q.x; BQ[1] = H.q.y; BQ[2] = H.q.z; BQ[3] = H.q.w; const u = rot(BQ, 0, 0, 1, 0, U3), ux = u[0], uy = u[1], uz = u[2], on = p.left > 1e-6, f = on ? Math.min(1, h / p.left) : 0, w = p.v, rv = p.rv; if (on) { w.x = (H.p.x - p.at.x) * f / h; w.y = (H.p.y - p.at.y) * f / h; w.z = (H.p.z - p.at.z) * f / h; rv.x = p.ride.x * f / h; rv.y = p.ride.y * f / h; rv.z = p.ride.z * f / h; }   // between two pictures it moves on as it did: no stop and go
+      const x0 = w.x * h, y0 = w.y * h, z0 = w.z * h, bx = p.at.x += x0, by = p.at.y += y0, bz = p.at.z += z0, R = p.ride, e = me.holds[0]; p.left -= h; rot(Q, p.part * 4, p.l.x, p.l.y, p.l.z, A3);
+      const s = (P[p.part * 3] + A3[0] - bx) * ux + (P[p.part * 3 + 1] + A3[1] - by) * uy + (P[p.part * 3 + 2] + A3[2] - bz) * uz; HV.x = rv.x * h; HV.y = rv.y * h; HV.z = rv.z * h; R.x -= HV.x; R.y -= HV.y; R.z -= HV.z; if (e) { HV.x = e.vx * h; HV.y = e.vy * h; HV.z = e.vz * h; }   // what the body does anyway: it goes with you, or with the other hand that holds it
+      const go = (x0 - HV.x) * ux + (y0 - HV.y) * uy + (z0 - HV.z) * uz; HV.x /= h; HV.y /= h; HV.z /= h; p.way += Math.abs(go);
+      const lo = p.lo - (me.onFloor ? 0.15 : 0), to = Math.max(lo, p.s - go), hold = D.stabGrip * all * im[p.part] * h * h, want = Math.max(lo, s + clamp(to - s, -hold, hold)); p.s = want; if (want > p.hi) { p.off = true; continue; }
+      bring(p.part, p.l, bx + ux * want, by + uy * want, bz + uz * want, 1, 14 * h); if (want + p.deep < p.hi + 0.05) bring(p.part, p.l2, bx + ux * (want + p.deep), by + uy * (want + p.deep), bz + uz * (want + p.deep), 0.3, 6 * h);
+    }
+  }
+  /** v90: a held body comes to rest quickly, seen from the hand (or blade) that holds it: your own flying does not brake it. */
+  function calmed(h) {
+    const e = me.holds[0], k = 1 - Math.exp(-D.heldCalm * h); if (e) { HV.x = e.vx; HV.y = e.vy; HV.z = e.vz; } else if (!D.stabGrip) HV.x = HV.y = HV.z = 0;   // on a blade: sticks has just worked it out
+    for (let i = 0; i < N; i++) { const o = i * 3; V[o] += (HV.x - V[o]) * k; V[o + 1] += (HV.y - V[o + 1]) * k; V[o + 2] += (HV.z - V[o + 2]) * k; }
   }
   let odd = false;
   function tiny(h, g, floor, boxes) {
@@ -164,7 +182,8 @@ export function createDoll(rig, size, D) {
       const o = i * 3, a = i * 4; for (let k = 0; k < 3; k++) V[o + k] = (P[o + k] - PP[o + k]) / h * air; const l = Math.hypot(V[o], V[o + 1], V[o + 2]); if (l > top) for (let k = 0; k < 3; k++) V[o + k] *= top / l;
       const x = Q[a], y = Q[a + 1], z = Q[a + 2], w = Q[a + 3], X0 = -QQ[a], Y0 = -QQ[a + 1], Z0 = -QQ[a + 2], W0 = QQ[a + 3], s = (w * W0 - x * X0 - y * Y0 - z * Z0 < 0 ? -2 : 2) / h * air * lie; W[o] = (w * X0 + x * W0 + y * Z0 - z * Y0) * s; W[o + 1] = (w * Y0 - x * Z0 + y * W0 + z * X0) * s; W[o + 2] = (w * Z0 + x * Y0 - y * X0 + z * W0) * s; const t = Math.hypot(W[o], W[o + 1], W[o + 2]); if (t > D.spinTop) for (let k = 0; k < 3; k++) W[o + k] *= D.spinTop / t;
     }
-    const soft = 1 - Math.exp(-D.jointCalm * h); for (const [a, b] of LINKS) for (let k = 0; k < 3; k++) { const e = (W[b * 3 + k] - W[a * 3 + k]) * soft / (ii[a] + ii[b]); W[a * 3 + k] += e * ii[a]; W[b * 3 + k] -= e * ii[b]; }
+    const held = me.holds.length + me.pins.length > 0; if (held && D.heldCalm) calmed(h);
+    const soft = 1 - Math.exp(-(held && D.heldJoint || D.jointCalm) * h); for (const [a, b] of LINKS) for (let k = 0; k < 3; k++) { const e = (W[b * 3 + k] - W[a * 3 + k]) * soft / (ii[a] + ii[b]); W[a * 3 + k] += e * ii[a]; W[b * 3 + k] -= e * ii[b]; }
   }
 
   let under = null; const list = [], com = { x: 0, y: 0, z: 0 }, vel = { x: 0, y: 0, z: 0 };
@@ -172,7 +191,7 @@ export function createDoll(rig, size, D) {
   function step(dt, g, world, cheap = false) {
     if (!me.awake) { if (me.holds.length || me.pins.length || me.touch.length || list.some((b) => b.gone)) wake(); else return; }
     under = world.floor; const n = cheap ? D.steps >> 1 : D.steps, h = dt / n; middle(); list.length = 0; const reach = 0.75 + Math.hypot(vel.x, vel.z) * dt; for (const b of world.near(com.x, com.z, reach)) if (b.max.y > com.y - 1 - Math.abs(vel.y) * dt && b.min.y < com.y + 1 + Math.abs(vel.y) * dt) list.push(b);
-    me.hits = 0; me.bump = 0;
+    me.hits = 0; me.bump = 0; for (const e of me.holds) { const l = Math.max(e.left, h); e.vx = (e.to.x - e.at.x) / l; e.vy = (e.to.y - e.at.y) / l; e.vz = (e.to.z - e.at.z) / l; }
     for (let k = 0; k < n; k++) {
       for (const e of me.holds) { const f = e.left > 1e-6 ? Math.min(1, h / e.left) : 1; e.left -= h; e.at.x += (e.to.x - e.at.x) * f; e.at.y += (e.to.y - e.at.y) * f; e.at.z += (e.to.z - e.at.z) * f; } for (const p of me.pins) p.go = Math.min(1, p.go + h / Math.max(p.time, h)); tiny(h, g, world.floor, list);
     }
@@ -212,6 +231,8 @@ export function createDoll(rig, size, D) {
     local(res.part, res.x, res.y, res.z, res.l); return res;
   }
   function local(i, x, y, z, res) { rot(Q, i * 4, x - X[i * 3], y - X[i * 3 + 1], z - X[i * 3 + 2], R3, -1); res.x = R3[0]; res.y = R3[1]; res.z = R3[2]; return res; }
+  /** A point of part i as it is on the skin before any bone moves it (model units): where the stains of folk.js are painted. */
+  function bindOf(i, l, res = {}) { const r = me.limp ? rel : rel0, o = (i === HIPS ? rig.B : d.bone[i]) * 12, x = l.x / size - r[o + 3], y = l.y / size - r[o + 7], z = l.z / size - r[o + 11], n = r[o] ** 2 + r[o + 4] ** 2 + r[o + 8] ** 2; res.x = (r[o] * x + r[o + 4] * y + r[o + 8] * z) / n; res.y = (r[o + 1] * x + r[o + 5] * y + r[o + 9] * z) / n; res.z = (r[o + 2] * x + r[o + 6] * y + r[o + 10] * z) / n; return res; }
   function world(i, l, res) { rot(Q, i * 4, l.x, l.y, l.z, R3); res.x = X[i * 3] + R3[0]; res.y = X[i * 3 + 1] + R3[1]; res.z = X[i * 3 + 2] + R3[2]; return res; }
 
   // --- getting up: every joint turns back from how it lies to how it stands, so nothing stretches and nothing jumps ---
@@ -239,5 +260,5 @@ export function createDoll(rig, size, D) {
     }
     return out;
   }
-  return Object.assign(me, { shift, stand, goLimp, wake, step, see, push, fly, spin, hit, H, spotAt, local, world, startRise, rise, draw, com, vel, middle, bones: B1, real: P });
+  return Object.assign(me, { shift, stand, goLimp, wake, step, see, push, fly, spin, hit, H, spotAt, local, world, bindOf, startRise, rise, draw, com, vel, middle, bones: B1, real: P });
 }

@@ -1426,3 +1426,10 @@ Root causes: every monkey had only two lines and its own greeting clock, so nobo
 - **For the big map:** addNpc({ ..., rig: createRig(w, doll[w.name], poses), size }). At most limpMost bodies get full care at once; the others are counted more roughly.
 - **Look at it:** `node tests/dollProbe.mjs` (numbers), `node tools/dollShot.mjs folder grab pull blade plaster` (pictures of the running game). Tests: tests/folkDoll.test.js.
 - **Not good yet / not tried:** no headset test. The monkeys have no legs. A hand that presses a held monkey into the floor gets it up to 1 cm under. Dust and puffs only show once the weapon models are loaded.
+
+## v90 (2026-12-26): monkeys in your hands like in the video
+User on v89: "the interact with the NPCs is absolutely bad and trash ... be like a crow ... copy ... the knife and everything, and the blood". Table: docs/VIDEO_ANALYSIS_v90_copy_npc.md.
+- Root cause of the knife: v89 was only tried by putting the blade into the body from the script. With a real hand it needed 1.6 m/s, and then the hit pushed the body off the blade. Always test with real hand movements: tests/v90cases.mjs, tests/folkCopy.test.js, `node tools/dollShot.mjs out stab`.
+- Switches: folkStab (combat.js stabStep, doll.js sticks: the blade slides exactly as far as the hand moves along it, your own flying does not count), folkBlood (bodies.js stain, copy.js skinSpot, folk.js shader, fx.js goreMats + spray), folkHeavy, folkStay, folkReach. copy.js puts their numbers on top of v89's; all off = v89, ?mode=v27 has none.
+- The user asked for the blood himself; the plaster of v89 is only there when folkBlood is off.
+- At more than about 20 m/s a body slips off a knife after a second or so. No movement number changed.

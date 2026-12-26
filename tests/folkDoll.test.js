@@ -78,7 +78,7 @@ test('time: a limp body costs little', () => {
 });
 test('every new thing has its own switch, all off in v27, and no movement number is touched', async () => {
   for (const k of ['folkHitbox', 'folkDoll', 'folkGrab', 'folkPull', 'folkBlade']) assert.equal(featureOn(CONFIG, k), true, k);
-  const mine = ['folkDoll', 'folkGrab', 'folkPull', 'folkBlade'], other = new Set([...Object.keys(CONFIG), ...Object.entries(F).filter(([k]) => !mine.includes(k)).flatMap(([, v]) => Object.keys(v))]); for (const m of mine) for (const k of Object.keys(F[m])) assert.ok(!other.has(k), `${m}.${k}`);
+  const mine = ['folkDoll', 'folkGrab', 'folkPull', 'folkBlade', 'folkStab', 'folkBlood', 'folkHeavy', 'folkStay', 'folkReach'], other = new Set([...Object.keys(CONFIG), ...Object.entries(F).filter(([k]) => !mine.includes(k)).flatMap(([, v]) => Object.keys(v))]); for (const m of mine) for (const k of Object.keys(F[m])) assert.ok(!other.has(k), `${m}.${k}`);
 });
 test('the hip bone changes nothing while it stands: the shader draws every point where the old model had it (no spikes)', () => {
   for (const name of NAMES) { const { rig, w, wei, bone } = rigs[name], S = rigs[name].skin(rig.bones({ row: w.clips.idle.start })); for (let v = 0; v < wei.length; v += 4) { let used = 0; for (let i = 0; i < 4 && wei[v + i] >= 2; i++) used += wei[v + i]; assert.ok(used >= 250 || used >= raw(name)[v / 4] - 2, `${name} point ${v / 4}: the shader sees ${used}/255`); } assert.ok(bone.includes(rig.B)); for (const x of S) assert.ok(Number.isFinite(x)); }

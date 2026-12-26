@@ -57,7 +57,7 @@ export function createCarry(combat, C, ways = null, sling = null) {
   }
   /** The first hand lets go while the second still holds: the weapon stays in the second hand, as that hand holds it. */
   function pass(k, o) {
-    const H = k.H, N = o.H, a = qRot(H.q, UP), f = qRot(N.q, UP), s = { ammo: H.ammo, armed: H.armed, load: H.load, spin: H.spin }, spot = o.spot, two = H.chuck; N.take(H.name); if (two) { swap(two); N.chuck = two; } Object.assign(N, s); o.help = null; o.spot = null; o.glued = false; o.mute = true; o.trig = true; o.again = null;
+    const H = k.H, N = o.H, a = qRot(H.q, UP), f = qRot(N.q, UP), s = { gore: H.gore, ammo: H.ammo, armed: H.armed, load: H.load, spin: H.spin }, spot = o.spot, two = H.chuck; N.take(H.name); if (two) { swap(two); N.chuck = two; } Object.assign(N, s); o.help = null; o.spot = null; o.glued = false; o.mute = true; o.trig = true; o.again = null;
     o.slide = 0; o.flip = false; if (flips(N.W)) { o.flip = dot3(a, f) < -0.25; o.slide = spot.y; } o.turn = o.flip ? 1 : 0; H.take(null); H.tip = null; k.trail.length = 0;
   }
   function take(k, name, fuse) { k.slide = 0; k.flip = false; k.turn = 0; k.help = null; k.spot = null; k.trig = true; k.H.take(name); k.glued = k.mute = false; if (fuse !== undefined) k.H.armed = fuse; k.trail.length = 0; k.again = null; }
@@ -98,7 +98,7 @@ export function createCarry(combat, C, ways = null, sling = null) {
   }
 
   /** v84: a weapon pulled in with the web lands in the hand. It stays there without Grip until you squeeze Grip once and let go; Trigger works after you let go of it. */
-  function give(i, item) { const k = slots[i]; if (k.H.W) return false; take(k, item.name, item.fuse); if (item.chuck) { k.H.chuck = item.chuck; item.chuck.follow = true; } k.glued = !k.grip; k.mute = true; use[i] = true; return true; }
+  function give(i, item) { const k = slots[i]; if (k.H.W) return false; take(k, item.name, item.fuse); k.H.gore = item.gore || 0; if (item.chuck) { k.H.chuck = item.chuck; item.chuck.follow = true; } k.glued = !k.grip; k.mute = true; use[i] = true; return true; }
 
   function letGo(k, bodyV) {
     const H = k.H, name = H.name, W = H.W, a = k.trail[0], b = k.trail[k.trail.length - 1], dt = a && b ? b.t - a.t : 0, v = { x: 0, y: 0, z: 0 };
@@ -121,7 +121,7 @@ export function createCarry(combat, C, ways = null, sling = null) {
       const two = second(i); if (two) { k.help = other; k.spot = two; k.trail.length = 0; if (two.chain) { const c = other.H.chuck; Object.assign(c.want, k.H.p); Object.assign(c.wantQ, c.q); } use[i] = true; return true; }
       const l = lying(k.H.p);   // the hand as it is drawn: on the ground it stops at the floor, your real hand is lower
       if (atFloat(h, o.origin)) { take(k, S.float.name); S.float = null; got = true; }
-      else if (l) { const o = qRot(l.q, l.c); l.dead = true; take(k, l.name, l.fuse); if (l.chuck) { if (S.other) swap(l.chuck); l.chuck.follow = true; k.H.chuck = l.chuck; } asYouGrab(k, l.name, { x: l.p.x - o.x, y: l.p.y - o.y, z: l.p.z - o.z }, l.q); got = true; }
+      else if (l) { const o = qRot(l.q, l.c); l.dead = true; take(k, l.name, l.fuse); k.H.gore = l.gore || 0; if (l.chuck) { if (S.other) swap(l.chuck); l.chuck.follow = true; k.H.chuck = l.chuck; } asYouGrab(k, l.name, { x: l.p.x - o.x, y: l.p.y - o.y, z: l.p.z - o.z }, l.q); got = true; }
       else if (k.again && !h.contact) { take(k, k.again); got = true; }
     }
     use[i] = !!k.H.W || !!k.help; return got;
@@ -132,6 +132,7 @@ export function createCarry(combat, C, ways = null, sling = null) {
     const k = slots[i], H = k.H;
     if (H.prev) { if (Math.hypot(move.x, move.y, move.z) > 2) H.prev = null; else for (const a of H.prev) { a.x += move.x; a.y += move.y; a.z += move.z; } }
     const two = H.chuck; if (two) { if (Math.hypot(move.x, move.y, move.z) > 2) two.fresh = true; else shift(two, move); const o = slots[1 - i], was = two.second; two.second = o.help === k; if (was !== two.second) { H.prev = null; two.used.x = two.used.y = two.used.z = two.off.x = two.off.y = two.off.z = 0; } if (dt > 0) { WIND.x = move.x / dt; WIND.y = move.y / dt; WIND.z = move.z / dt; } }
+    H.ride = Math.hypot(move.x, move.y, move.z) > 2 ? null : move;
     H.update(dt, p, q, trigger && !k.mute && !holdsSling(k), undefined, two ? WIND : null);
     const oc = k.help && k.help.H.chuck; if (oc) { const w = oc.want, u = oc.used; w.x = p.x - u.x; w.y = p.y - u.y; w.z = p.z - u.z; oc.wantQ.x = q.x; oc.wantQ.y = q.y; oc.wantQ.z = q.z; oc.wantQ.w = q.w; u.x = u.y = u.z = 0; if (oc.second && Math.hypot(oc.off.x, oc.off.y, oc.off.z) > ways.holdLose) lose(i); }
     if (k.againFor > 0 && (k.againFor -= dt) <= 0) k.again = null;

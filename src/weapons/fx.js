@@ -15,12 +15,20 @@ export function splitPart(THREE, geo, box) {
 }
 
 /** A weapon in a hand: call held.update(hand, dt). Moves with the kick, spins the minigun, hides the arrow while loading. */
-export function createHeld(THREE, scene, models, mat) {
+/** v90: the material of a blade that has been in a body: red specks and smears that stay. gore 0..3 = how much; one drawing program for all. */
+export function goreMats(mat) {
+  const made = {}; return (name, gore) => { const W = WEAPONS[name], g = Math.min(3, Math.ceil(gore || 0)); if (!W || W.hit !== 'cut' || W.mess || W.to === undefined) return mat; const key = name + g; if (made[key]) return made[key];
+    const m = mat.clone(), u = { value: [W.from + 0.03, W.to, [0, 0.45, 0.7, 0.9][g]] }; m.customProgramCacheKey = () => 'gore'; m.onBeforeCompile = (s) => { s.uniforms.gore = u;
+      s.vertexShader = 'varying vec3 vG;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vG = position;');
+      s.fragmentShader = 'varying vec3 vG; uniform vec3 gore; float lumpG(vec3 p) { return sin(p.x + 1.7 * sin(p.y * 0.8 + p.z)) * sin(p.y * 1.1 + 1.3 * sin(p.z * 0.9 - p.x)) * sin(p.z + 1.9 * sin(p.x * 0.7 + 2.0)); }\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n if (gore.z > 0.0) { float a = smoothstep(gore.x, gore.x + 0.03, vG.y) * step(vG.y, gore.y + 0.05), e = 0.6 * lumpG(vG * 170.0) + 0.5 * lumpG(vG * 420.0 + 3.0) + 0.35 * lumpG(vG * 60.0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.008, 0.012), a * smoothstep(0.42 - gore.z * 0.5, 0.52 - gore.z * 0.5, e) * 0.92); }'); };
+    return made[key] = m; };
+}
+export function createHeld(THREE, scene, models, mat, gory = null) {
   const g = new THREE.Group(), body = new THREE.Mesh(undefined, mat), part = new THREE.Mesh(undefined, mat.clone()), cache = {}; g.add(body, part); g.visible = false; scene.add(g); body.frustumCulled = part.frustumCulled = false; let heat = 0;
   const off = new THREE.Vector3(), tilt = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0);
   return { group: g, part, update(H, dt, hidden, fist = null) {   // fist = the monkey's hand already says where it is (inGame.js holds)
     const W = H.W; g.visible = !!W && !hidden; if (!W) return; const c = cache[H.name] ??= W.part ? splitPart(THREE, models[H.name], W.part.box) : { body: models[H.name] };
-    body.geometry = c.body; part.visible = !!c.part && !(W.part.how === 'hide' && (H.load > 0 || H.ammo <= 0)); if (c.part) part.geometry = c.part;
+    body.geometry = c.body; if (gory) body.material = gory(H.name, H.gore); part.visible = !!c.part && !(W.part.how === 'hide' && (H.load > 0 || H.ammo <= 0)); if (c.part) part.geometry = c.part;
     if (W.part?.how === 'spin') { const y = W.part.axis; part.rotation.z = H.turn; part.position.set(Math.sin(H.turn) * y, y - Math.cos(H.turn) * y, 0); heat = clamp(heat + (H.recoil > 0.2 ? dt * 0.45 : -dt * 0.5), 0, 1); part.material.emissive.setRGB(heat * heat * 1.1, heat * heat * 0.22, 0); } else { part.rotation.z = 0; part.position.set(0, 0, 0); part.material.emissive.setRGB(0, 0, 0); heat = 0; }
     if (fist) { g.position.copy(fist.p2); g.quaternion.copy(fist.q2); return; }
     const load = H.load > 0 ? Math.sin(Math.min(1, H.load / W.reload) * Math.PI) : 0, k = Math.min(H.recoil, 3);
@@ -28,7 +36,7 @@ export function createHeld(THREE, scene, models, mat) {
   } };
 }
 
-export function createFx(THREE, scene, { models, mat, eye = () => null }) {
+export function createFx(THREE, scene, { models, mat, eye = () => null, gory = null }) {
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = V(), S = V(), D = V(), C = new THREE.Color(), Y = V(0, 1, 0), F = V(0, 0, -1), hide = new THREE.Matrix4().makeScale(0, 0, 0); let now = 0;
   const pre = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
   const inst = (geo, material, n, name) => { const m = new THREE.InstancedMesh(geo, material, n); m.frustumCulled = false; m.name = 'fx ' + name; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < n; i++) m.setMatrixAt(i, hide); m.count = 0; scene.add(m); return m; };
@@ -85,7 +93,7 @@ export function createFx(THREE, scene, { models, mat, eye = () => null }) {
   const peelG = (() => { const pos = [], idx = [], nor = [], col = []; const y = new THREE.Color(0xffd23a), i0 = new THREE.Color(0xfff3c0); for (let a = 0; a < 4; a++) { const g = a * Math.PI / 2 + 0.3, b = pos.length / 3; for (let k = 0; k <= 5; k++) { const t = k / 5, r = 0.02 + 0.15 * t, h = 0.07 * (1 - t) * (1 - t) + 0.012 + 0.03 * Math.sin(t * 3.1), w = 0.034 * Math.sin(0.5 + t * 2.4) + 0.004; for (const s of [-1, 1]) { pos.push(Math.cos(g) * r - Math.sin(g) * w * s, h, Math.sin(g) * r + Math.cos(g) * w * s); nor.push(Math.cos(g) * 0.4, 0.9, Math.sin(g) * 0.4); const c = s > 0 ? y : i0; col.push(c.r, c.g, c.b); } if (k) { const q = b + k * 2; idx.push(q - 2, q, q - 1, q, q + 1, q - 1); } } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); return g; })(), pl = inst(peelG, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x3a2c00 }), 14, 'peels');
   const starG = (() => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + Math.PI / 2, r = i % 2 ? 0.45 : 1; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } return new THREE.ExtrudeGeometry(s, { depth: 0.35, bevelEnabled: false }).translate(0, 0, -0.17); })(), st = inst(starG, new THREE.MeshLambertMaterial({ color: 0xffd83a, emissive: 0x8a5c00 }), 60, 'stars');
   const things = [], used = new Map();
-  function thing(i) { let m = used.get(i); if (!m) { m = things.pop() || (() => { const x = new THREE.Mesh(models.glock, mat); x.frustumCulled = false; scene.add(x); return x; })(); m.geometry = models[i.name] || gBolt; m.visible = true; used.set(i, m); } return m; }
+  function thing(i) { let m = used.get(i); if (!m) { m = things.pop() || (() => { const x = new THREE.Mesh(models.glock, mat); x.frustumCulled = false; scene.add(x); return x; })(); m.geometry = models[i.name] || gBolt; m.visible = true; used.set(i, m); } m.material = gory ? gory(i.name, i.gore) : mat; return m; }
 
   // --- muzzle flash (a spiky star of light, one per hand is enough) and sword trail
   const fg = new THREE.BufferGeometry(); { const pos = [], col = []; for (let i = 0; i < 9; i++) { const a = i * 0.698, l = i % 3 === 0 ? 0.6 : 1; const x = Math.cos(a), y = Math.sin(a), w = 0.12; pos.push(x * 0.3 * l * 1.6, y * 0.3 * l * 1.6, -0.12, -y * w, x * w, 0, y * w, -x * w, 0); col.push(1, 0.55, 0.12, 1, 0.95, 0.7, 1, 0.95, 0.7); } for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4, x = Math.cos(a) * 0.13, y = Math.sin(a) * 0.13; pos.push(x, y, 0, -x, -y, 0, 0, 0, -0.95); col.push(1, 1, 0.8, 1, 1, 0.8, 1, 0.5, 0.1); } fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); fg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); }
@@ -100,6 +108,11 @@ export function createFx(THREE, scene, { models, mat, eye = () => null }) {
   function blood(p, dir, k) {
     k *= RULES.blood; if (k <= 0) return; const n = Math.max(2, Math.round(RULES.bloodDrops * k)); burst(n, 2, p, 0.7, 0.045, 0.65, 9.8, [0xd9263a, 0xb81a30], dir, 1.3);
     if (Math.random() < k) spot({ x: p.x + (dir ? dir.x : 0) * 0.35 + R(0.15), y: 0, z: p.z + (dir ? dir.z : 0) * 0.35 + R(0.15) }, UP, 0.1 + 0.12 * k * Math.random() + 0.05, 0xb5182c, RULES.bloodFade);
+  }
+  /** v90: a blade goes in, moves or comes out: many fine dark drops and a little mist fly out of the wound, for a moment. dir = out of the body. */
+  function spray(p, dir, k) {
+    k *= RULES.blood; if (k <= 0) return; for (let i = 0, n = Math.round(16 * k); i < n; i++) { const s = 0.4 + Math.random() * 1.5, q = dir || UP; bit(2, p.x + R(0.02), p.y + R(0.02), p.z + R(0.02), q.x * s + R(0.75), q.y * s + R(0.75) + 0.35, q.z * s + R(0.75), 0.008 + Math.random() * 0.012, 0.28 + Math.random() * 0.22, 6, i % 3 ? 0x7c1210 : 0x9a2018); }
+    for (let i = 0; i < 3 * k; i++) bit(0, p.x, p.y, p.z, (dir ? dir.x : 0) * 0.5 + R(0.3), (dir ? dir.y : 0) * 0.5 + R(0.3), (dir ? dir.z : 0) * 0.5 + R(0.3), 0.05 + Math.random() * 0.04, 0.26, 0, 0x7a2018);
   }
   function mess(kind, p, dir, k = 1) {
     if (kind === 'ink') { burst(8, 2, p, 0.9, 0.05, 0.6, 9.8, MESS.ink, dir, 1.2); spot({ x: p.x + R(0.3), y: 0, z: p.z + R(0.3) }, UP, 0.28, MESS.ink, 9); }
@@ -125,7 +138,7 @@ export function createFx(THREE, scene, { models, mat, eye = () => null }) {
     impact(e) { const p = e.at, n = e.n; if (e.kind === 'slug') bit(6, p.x, p.y, p.z, 0, 0, 0, 0.5, 0.25, 0, 0xffffff); burst(e.kind === 'pellet' ? 2 : 4, 1, p, 0.9, 0.025, 0.25, 4, 0xffd98a, n, 1.8); if (e.kind !== 'pellet' || Math.random() < 0.4) { bit(0, p.x, p.y, p.z, n.x * 0.5, n.y * 0.5 + 0.2, n.z * 0.5, 0.14, 0.5, 0, 0xe2d6c0); if (!e.crate) spot(p, n, 0.05, 0x3a3338, 6); } if (e.crate) burst(3, 4, p, 1, 0.03, 0.9, 9.8, [0xb67a3e, 0xe0ae6c], n, 1); },
     splat(e) { mess('banana', e.at, { x: -e.n.x, y: -e.n.y, z: -e.n.z }, Math.min(3, e.size)); if (!e.npc) spot(e.at, e.n, 0.28 * Math.sqrt(e.size), 0xffd02e, 7); if (e.size > 1) { word('SPLAT!', e.at, '#fff06a', 0.9); for (let k = 0; k < 6; k++) blob(e.at, { x: R(1.8), y: 1 + R(1), z: R(1.8) }, 0.22, 0.5, 0, 0xffd63a); } },
     hit(e) {
-      const p = e.at, d = e.dir; if (e.blood && now - (e.npc.bledAt ?? -9) > 0.14) { e.npc.bledAt = now; blood(p, d, e.blood); } if (e.patch) { bit(6, p.x, p.y, p.z, 0, 0, 0, 0.35, 0.18, 0, 0xffffff); burst(3, 3, p, 1.1, 0.07, 0.5, 2, [0xffffff, 0xffe28a]); } if (e.mess) mess(e.mess, p, d);
+      const p = e.at, d = e.dir; if (e.blood && now - (e.npc.bledAt ?? -9) > 0.14) { e.npc.bledAt = now; if (e.real) spray(p, e.stab && d ? { x: -d.x, y: -d.y, z: -d.z } : d, 1); else blood(p, d, e.blood); } if (e.patch) { bit(6, p.x, p.y, p.z, 0, 0, 0, 0.35, 0.18, 0, 0xffffff); burst(3, 3, p, 1.1, 0.07, 0.5, 2, [0xffffff, 0xffe28a]); } if (e.mess) mess(e.mess, p, d);
       if (e.bonk) { const big = clamp((e.speed || 5) / 6, 0.6, 1.5); bit(6, p.x, p.y, p.z, 0, 0, 0, 0.6 * big, 0.2, 0, 0xffffff); burst(5, 3, p, 1.5, 0.11 * big, 0.55, 3, [0xffd83a, 0xffffff, 0xff9a3a]); const W = WEAPONS[e.weapon]; word(WORD[W?.sound] || 'BONK!', p, W?.sound === 'gong' || e.ko ? '#ff7a4a' : '#ffd83a', 0.5 + 0.2 * big); }
       if (e.cut && !e.stab && d) { bit(5, p.x, p.y, p.z, 0, 0, 0, 0.5, 0.1, 0, 0xffffff); for (let k = 0; k < 3; k++) bit(1, p.x, p.y, p.z, d.x * 5 + R(0.4), d.y * 5 + R(0.4), d.z * 5 + R(0.4), 0.07, 0.18, 0, 0xffffff); }
     },
@@ -143,7 +156,8 @@ export function createFx(THREE, scene, { models, mat, eye = () => null }) {
     clash(e) { if (e.W.hit === 'cut' || e.W.sound === 'clang') burst(5, 1, e.at, 1.6, 0.03, 0.25, 3, 0xffe6a0); if (e.W.mess) mess(e.W.mess, e.at); else bit(0, e.at.x, e.at.y + 0.03, e.at.z, 0, 0.3, 0, 0.16, 0.4, 0, 0xeadfc8); },
     bounce(e) { if (e.kind === 'bat') { word('PONG!', e.at); burst(4, 3, e.at, 1.2, 0.09, 0.4, 0, 0xffffff); } else bit(0, e.at.x, e.at.y + 0.02, e.at.z, 0, 0.2, 0, 0.1, 0.3, 0, 0xeadfc8); },
     stick(e) { burst(4, 4, e.at, 0.7, 0.025, 0.6, 9.8, 0xc49a62, e.n, 0.8); bit(0, e.at.x, e.at.y, e.at.z, 0, 0.2, 0, 0.12, 0.35, 0, 0xeadfc8); },
-    pull(e) { if (e.soft) bit(0, e.at.x, e.at.y, e.at.z, 0, 0.2, 0, 0.14, 0.4, 0, 0xf4ead6); else blood(e.at, null, 0.35); }, slip(e) { word('WHOOPS!', { ...e.at, y: 0.9 }, '#fff06a', 0.7); }, stop(e) { word('STOP!', { ...e.npc.p, y: 1.4 }, '#ff5a4a', 0.8); }, squash(e) { word('SQUASH!', { ...e.npc.p, y: 1.0 }, '#ffd83a', 0.7); ring({ ...e.npc.p, y: 0.03 }, 0.8, 0xffffff, 0.25); }, homerun(e) { word('HOME RUN!', e.at, '#7affc8', 1); burst(10, 3, e.at, 2.4, 0.13, 0.7, 0, [0xffffff, 0xffd83a]); }, plop(e) { word('PLOP!', { ...e.npc.p, y: 1.2 }, '#8fe3ff', 0.6); }, catch(e) { burst(3, 3, e.at, 0.8, 0.07, 0.3, 0, 0xffffff); }, fade(e) { burst(4, 0, e.at, 0.3, 0.18, 0.4, 0, 0xffffff); }, crate(e) { act.fade({ at: { x: (e.box.min.x + e.box.max.x) / 2, y: 0.5, z: (e.box.min.z + e.box.max.z) / 2 } }); },
+    bleed(e) { spray(e.at, e.dir, 0.4); },
+    pull(e) { if (e.real) spray(e.at, e.dir, 0.7); else if (e.soft) bit(0, e.at.x, e.at.y, e.at.z, 0, 0.2, 0, 0.14, 0.4, 0, 0xf4ead6); else blood(e.at, null, 0.35); }, slip(e) { word('WHOOPS!', { ...e.at, y: 0.9 }, '#fff06a', 0.7); }, stop(e) { word('STOP!', { ...e.npc.p, y: 1.4 }, '#ff5a4a', 0.8); }, squash(e) { word('SQUASH!', { ...e.npc.p, y: 1.0 }, '#ffd83a', 0.7); ring({ ...e.npc.p, y: 0.03 }, 0.8, 0xffffff, 0.25); }, homerun(e) { word('HOME RUN!', e.at, '#7affc8', 1); burst(10, 3, e.at, 2.4, 0.13, 0.7, 0, [0xffffff, 0xffd83a]); }, plop(e) { word('PLOP!', { ...e.npc.p, y: 1.2 }, '#8fe3ff', 0.6); }, catch(e) { burst(3, 3, e.at, 0.8, 0.07, 0.3, 0, 0xffffff); }, fade(e) { burst(4, 0, e.at, 0.3, 0.18, 0.4, 0, 0xffffff); }, crate(e) { act.fade({ at: { x: (e.box.min.x + e.box.max.x) / 2, y: 0.5, z: (e.box.min.z + e.box.max.z) / 2 } }); },
     arm(e) { if (e.name === 'grenade') { const p = e.hand.p; bit(4, p.x, p.y + 0.06, p.z, 0.7, 1.6, 0.2, 0.05, 1.2, 9.8, 0xdfe6ea); } },
   };
   function sh_(e, n, color) { for (let k = 0; k < n; k++) { const H = e.hand, m = e.W.muzzle, s = shells[si]; si = (si + 1) % 70; D.set(0.03, m[1], m[2] * 0.12).applyQuaternion(Q.set(H.q.x, H.q.y, H.q.z, H.q.w)); P.set(1.4 + Math.random() * 0.8, 1.6 + Math.random() * 0.8, 0.3 + R(0.3)).applyQuaternion(Q); Object.assign(s, { t: 0, x: H.p.x + D.x, y: H.p.y + D.y, z: H.p.z + D.z, vx: P.x, vy: P.y, vz: P.z, r: Math.random() * 6, w: 12 + R(8), big: color ? 1.9 : 1 }); } }

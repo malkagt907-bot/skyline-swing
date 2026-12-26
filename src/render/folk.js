@@ -24,7 +24,17 @@ const VERT = `
     L.xz += bend * h * h * tall; L.y -= dot(bend, bend) * h * h * 0.35 * tall; L.y *= 1.0 - 0.68 * squash; L.xz *= 1.0 + 0.55 * squash;
     vec4 W = modelMatrix * vec4(L, 1.0), V = viewMatrix * W; vP = W.xyz; vD = -V.z; vN = mat3(modelMatrix) * D; vT = uv; vC = aCol * aCol; gl_Position = projectionMatrix * V;
   }`;
+// v90: blood soaked into fur and cloth, painted on the skin as it is before the bones move it: a dark wet stain with a torn edge, splashes round it, streaks running down
 const FRAG = `
+  uniform vec4 stains[8]; uniform int bleeds;
+  float lump(vec3 p) { return sin(p.x + 1.7 * sin(p.y * 0.8 + p.z)) * sin(p.y * 1.1 + 1.3 * sin(p.z * 0.9 - p.x)) * sin(p.z + 1.9 * sin(p.x * 0.7 + 2.0)); }
+  float soaked(vec3 p) {
+    float e = 0.55 * lump(p * 46.0) + 0.3 * lump(p * 103.0 + 4.0), fine = lump(p * 150.0 + 9.0), run = sin((p.x + p.z * 0.8) * 95.0) + 0.5 * sin((p.x - p.z) * 41.0), wet = 0.0;
+    for (int i = 0; i < 8; i++) { if (i >= bleeds) break; vec3 d = p - stains[i].xyz; float w = stains[i].w, r = length(d) / w; if (r > 3.2) continue; float side = length(d.xz) / w;
+      wet = max(wet, 1.0 - smoothstep(0.86, 1.0, r + e * 0.55));                                                                                                  // the stain
+      wet = max(wet, smoothstep(0.36, 0.42, fine) * (1.0 - smoothstep(1.2, 2.1, r + e * 0.4)) * 0.9);                                                              // splashes
+      if (d.y < 0.0) wet = max(wet, smoothstep(0.75, 0.95, run) * (1.0 - smoothstep(0.55, 0.8, side)) * (1.0 - smoothstep(1.3, 2.4, -d.y / w + 0.5 * lump(p * 23.0))) * 0.95); }   // streaks
+    return wet; }
   uniform sampler2D map, mask; uniform vec2 mouth; uniform float soot, hit, near, far, open; in vec3 vR; uniform vec3 mist; in vec2 vT; in vec3 vN; in vec3 vP; in vec4 vC; in float vH; in float vD; layout(location = 0) out vec4 o;
   void main() {
     vec3 n = normalize(vN), v = normalize(cameraPosition - vP); float s = max(dot(n, normalize(vec3(-3.0, 5.0, 4.0))), 0.0), rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
@@ -32,7 +42,8 @@ const FRAG = `
     if (open > 0.02 && vR.z > 0.1 && abs(vR.x) < mouth.y * 1.2) {      // the open mouth: dark inside, teeth above, tongue below
       vec2 q = vec2(vR.x / (mouth.y * (0.92 - 0.2 * open)), (vR.y - mouth.x + 0.010 * open) / (0.004 + 0.019 * open)); float r = length(q), e = max(fwidth(r), 0.02), in1 = (1.0 - smoothstep(1.0 - e, 1.0 + e, r)) * smoothstep(0.02, 0.12, open) * smoothstep(0.3, 0.7, texture(mask, vT).b);
       vec3 i = vec3(0.055, 0.008, 0.012); i = mix(i, vec3(0.55, 0.12, 0.12), 1.0 - smoothstep(0.55, 0.75, length((q - vec2(0.0, -0.85)) / vec2(0.75, 0.9)))); i = mix(i, vec3(0.80, 0.77, 0.68), smoothstep(0.52, 0.62, q.y) * smoothstep(0.25, 0.5, open) * (1.0 - smoothstep(0.6, 0.75, abs(q.x)))); k = mix(k, i, in1); }
-    vec3 c = k * (vec3(0.62, 0.66, 0.72) + vec3(0.75, 0.68, 0.56) * s) * mix(0.75, 1.05, smoothstep(0.0, 0.45, vH)) + rim * vec3(0.22, 0.2, 0.16); if (vC.a > 0.5) c = vec3(2.2, 2.2, 2.0);
+    float wet = bleeds > 0 ? soaked(vR) * step(vC.a, 0.5) : 0.0; if (wet > 0.0) k = mix(k, k * vec3(0.20, 0.012, 0.018) + vec3(0.072, 0.002, 0.004), wet * 0.96);
+    vec3 c = k * (vec3(0.62, 0.66, 0.72) + vec3(0.75, 0.68, 0.56) * s) * mix(0.75, 1.05, smoothstep(0.0, 0.45, vH)) + rim * vec3(0.22, 0.2, 0.16); if (vC.a > 0.5) c = vec3(2.2, 2.2, 2.0); if (wet > 0.0) c += wet * (0.26 * pow(max(dot(n, normalize(v + normalize(vec3(-3.0, 5.0, 4.0)))), 0.0), 38.0) + 0.05 * rim);   // wet: it shines
     c = mix(c, vec3(0.045, 0.04, 0.045) * (0.6 + s + rim * 2.0), soot * 0.88 * step(vC.a, 0.5)); c *= 1.0 + hit * 0.55; o = linearToOutputTexel(vec4(mix(c, mist, smoothstep(near, far, vD)), 1.0));
   }`;
 
@@ -43,7 +54,7 @@ const LIPS = [0.654, 0.077], turnTo = (a) => Math.atan2(Math.sin(a), Math.cos(a)
 export function createFolk(scene, combat, C, talk = null, human = null, random = Math.random) {
   let you = null; const speak = (n, kind, d) => { const s = you.voices(); return s ? s.monkey(n, kind, d) : true; };
   const lines = { speak: (n, line, d, urgent) => { const s = you.voices(); return s ? s.say(n, line, d, urgent) : true; }, hush: (n) => you.voices()?.hush(n), ready: (n) => you.voices()?.prepare(n) === true };   // v88
-  const mind = talk && human ? createMind(() => combat.npcs, human, lines, random) : null, meet = talk && createMeet(combat, talk, { mind, speak, touched: (i, v) => you.touched(i, v) });
+  const mind = talk && human ? createMind(() => combat.npcs, human, lines, random) : null, meet = talk && createMeet(combat, talk, { reach: featureOn(CONFIG, 'folkReach') ? CONFIG.featureValues.folkReach : null, mind, speak, touched: (i, v) => you.touched(i, v) });
   const all = [], q = new THREE.Quaternion(), foot = new THREE.Vector3();
   const spot = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), dark = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, vertexShader: 'varying vec2 v; void main() { v = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 v; void main() { gl_FragColor = vec4(0.1, 0.06, 0.05, 0.42 * smoothstep(1.0, 0.1, length(v))); }' });
 
@@ -60,10 +71,10 @@ export function createFolk(scene, combat, C, talk = null, human = null, random =
       const mask = new THREE.Texture(await createImageBitmap(new Blob([part(w.mask)], { type: 'image/webp' }))); mask.flipY = false; mask.needsUpdate = true;
       const shapes = w.lods.map((l) => { const g = new THREE.BufferGeometry(), set = (k, a, s, norm) => g.setAttribute(k, new THREE.BufferAttribute(a, s, norm)), sp = new Int16Array(part(l.pos)), bo = new Uint8Array(part(l.bone)), we = new Uint8Array(part(l.wei)); if (rig && limp) splitWaist(sp, bo, we, d.trunk, rig.B, d.waist, d.soft, 1 / 16383.5);
       set('position', sp, 3, true); set('normal', new Int8Array(part(l.nor)), 3, true); set('uv', new Uint16Array(part(l.uv)), 2, true); set('aCol', new Uint8Array(part(l.col)), 4, true); set('aMask', new Uint8Array(part(l.mask)), 2, true); set('aBone', bo, 4); set('aWei', we, 4, true); g.setIndex(new THREE.BufferAttribute(new Uint16Array(part(l.idx)), 1));
-      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, w.height / 2, 0), w.height); return g; }), g = shapes[0], size = C.size * w.fit;
-      const f = scene.fog, m = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG, uniforms: { map: { value: map }, poses: { value: poses }, row: { value: 0 }, row2: { value: 0 }, blend: { value: 1 }, head: { value: 0 }, open: { value: 0 }, mouth: { value: new THREE.Vector2(...LIPS) }, neck: { value: new THREE.Vector3(...w.neck) }, mask: { value: mask }, bend: { value: new THREE.Vector2() }, squash: { value: 0 }, soot: { value: 0 }, hit: { value: 0 }, tall: { value: w.height }, near: { value: f ? f.near : 1e6 }, far: { value: f ? f.far : 2e6 }, mist: { value: f ? f.color : new THREE.Color() } } }));
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, w.height / 2, 0), w.height); return g; }), g = shapes[shapes.length - 1], size = C.size * w.fit;
+      const f = scene.fog, m = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG, uniforms: { map: { value: map }, poses: { value: poses }, row: { value: 0 }, row2: { value: 0 }, blend: { value: 1 }, head: { value: 0 }, open: { value: 0 }, mouth: { value: new THREE.Vector2(...LIPS) }, neck: { value: new THREE.Vector3(...w.neck) }, mask: { value: mask }, bend: { value: new THREE.Vector2() }, squash: { value: 0 }, stains: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, bleeds: { value: 0 }, soot: { value: 0 }, hit: { value: 0 }, tall: { value: w.height }, near: { value: f ? f.near : 1e6 }, far: { value: f ? f.far : 2e6 }, mist: { value: f ? f.color : new THREE.Color() } } }));
       const blob = new THREE.Mesh(spot, dark), [x, z] = C.places[i]; m.name = blob.name = 'folk'; scene.add(m, blob);
-      const n = combat.addNpc({ name: w.name, x, z, h: w.height * size, speed: w.speed, yaw: 0, rig, size }); n.id = 'folk' + i; all.push({ w, size, shapes, n, m, blob, clip: null, mix: 1, old: 0, lift: 0, head: 0, open: 0, t: random() * 5, think: random() * 3, flash: 0, hp: n.hp, hello: 0, poses, own: null });
+      const n = combat.addNpc({ name: w.name, x, z, h: w.height * size, speed: w.speed, yaw: 0, rig, size }); n.id = 'folk' + i; if (n.limps && featureOn(CONFIG, 'folkBlood')) { const p = g.attributes.position.array, f = new Float32Array(p.length); for (let k = 0; k < p.length; k++) f[k] = p[k] / 16383.5; n.skin = { pos: f, bone: g.attributes.aBone.array, wei: g.attributes.aWei.array }; } all.push({ w, size, shapes, n, m, blob, clip: null, mix: 1, old: 0, lift: 0, head: 0, open: 0, t: random() * 5, think: random() * 3, flash: 0, hp: n.hp, hello: 0, poses, own: null });
     }
   }
   const ready = load().catch((e) => console.warn('the monkeys did not load', e));
@@ -94,6 +105,7 @@ export function createFolk(scene, combat, C, talk = null, human = null, random =
       if (n.hp < a.hp) a.flash = 1; a.hp = n.hp; a.flash = Math.max(0, a.flash - dt * 9);
       m.visible = blob.visible = n.state !== 'gone'; if (!m.visible) continue;
       if (n.pose && !lies) { const p = n.pose; p.row = u.row.value; p.row2 = a.old; p.blend = u.blend.value; p.head = a.head; n.lift = n.state === 'stand' ? a.lift : 0; n.stamp = -1; }   // the hitboxes follow this very picture
+      const L = n.stains; u.bleeds.value = L ? L.length : 0; if (L) for (let i = 0; i < L.length; i++) u.stains.value[i].set(L[i].x, L[i].y, L[i].z, Math.max(0.004, L[i].r));
       if (lies) { drawLimp(a, d, late); u.squash.value = 0; u.soot.value = Math.min(1, n.soot * 1.4); u.hit.value = a.flash; continue; }
       if (u.poses.value !== a.poses) u.poses.value = a.poses;
       m.quaternion.copy(q.set(n.q.x, n.q.y, n.q.z, n.q.w)); foot.set(0, -n.h / 2, 0).applyQuaternion(q); m.position.set(n.p.x + foot.x, n.p.y + foot.y + (n.state === 'stand' ? a.lift : 0), n.p.z + foot.z); m.scale.setScalar(size); m.geometry = a.shapes[d < (m.geometry === a.shapes[0] ? C.fine + 0.4 : C.fine) ? 0 : 1];   // the finest model only close to you
