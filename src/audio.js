@@ -13,7 +13,8 @@ import { CONFIG } from './config.js';
 
 export function createAudio() {
   let ctx = null, master = null, webOut = null, windOut = null, noise = null, windGain = null, windFilter = null;
-  const rope = [], level = { web: 1, wind: 1 };
+  const rope = [], level = { all: 1, web: 1, wind: 1 };
+  const volume = () => CONFIG.audioVolume * level.all;
 
   function noiseBuffer(c) {
     const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0);
@@ -31,7 +32,7 @@ export function createAudio() {
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
     if (!AC) return;
     try { ctx = new AC(); } catch { ctx = null; return; }
-    master = ctx.createGain(); master.gain.value = CONFIG.audioVolume; master.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = volume(); master.connect(ctx.destination);
     webOut = ctx.createGain(); webOut.gain.value = level.web; webOut.connect(master); windOut = ctx.createGain(); windOut.gain.value = level.wind; windOut.connect(master);   // the menu's volume groups
     noise = noiseBuffer(ctx);
     // wind
@@ -49,7 +50,7 @@ export function createAudio() {
 
   /** One-shot: band-passed noise swept from f0 to f1 Hz over `dur` s, peak volume `vol`. */
   function sweep(f0, f1, dur, vol, q = 2, out = webOut) {
-    if (!ctx || CONFIG.audioVolume <= 0) return;
+    if (!ctx || volume() <= 0) return;
     const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = noise; f.type = 'bandpass'; f.Q.value = q;
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
@@ -60,7 +61,7 @@ export function createAudio() {
   }
   /** One-shot low tone (thud). */
   function thud(freq, dur, vol, out = webOut) {
-    if (!ctx || CONFIG.audioVolume <= 0) return;
+    if (!ctx || volume() <= 0) return;
     const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * 0.5, t + dur);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -80,7 +81,7 @@ export function createAudio() {
    */
   function update(speed, tensions) {
     if (!ctx) return;
-    master.gain.value = CONFIG.audioVolume;
+    master.gain.value = volume();
     const t = ctx.currentTime;
     const w = Math.min(1, Math.max(0, (speed - 3) / 25));
     // v71 windFlow: it starts softly at a jog, rises steadily with your speed and flutters in gusts, faster the faster you are
@@ -95,13 +96,16 @@ export function createAudio() {
     }
   }
 
-  // The menu: a soft wooden tap, the board opening, the board on the ground
-  const click = () => { thud(420, 0.05, 0.25, master); }, open = () => { sweep(500, 1400, 0.12, 0.12, 1.5, master); }, plank = () => { thud(150, 0.14, 0.5, master); sweep(900, 300, 0.07, 0.25, 1, master); };
-  /** Volume of a group, 0 (silent) … 1: 'all', 'web' or 'wind'. Works on sounds that are already playing. */
+  /** Volume of a group: 'all', 'web' or 'wind', 0 = silent … 1 = as loud as the game was made. Works on sounds that are already playing. false = no such group. */
   function setVolume(group, v) {
-    if (group === 'all') { CONFIG.audioVolume = v; if (master) master.gain.value = v; return; }
-    if (!(group in level)) return; level[group] = v; const g = group === 'web' ? webOut : windOut; if (g) g.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
+    if (!(group in level) || !Number.isFinite(v)) return false;
+    level[group] = Math.min(1, Math.max(0, v));
+    if (group === 'all') { if (master) master.gain.value = volume(); return true; }
+    const g = group === 'web' ? webOut : windOut; if (g) g.gain.setTargetAtTime(level[group], ctx.currentTime, 0.02);
+    return true;
   }
+  /** For other sound players (the menu). null before the first press. out = the master. */
+  const bus = () => (ctx ? { ctx, out: master, group: (id) => ({ web: webOut, wind: windOut })[id] } : null);
 
-  return { start, setVolume, click, open, plank, update, shoot, miss, attach, release, pull };
+  return { start, setVolume, bus, update, shoot, miss, attach, release, pull };
 }

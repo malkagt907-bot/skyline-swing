@@ -1284,3 +1284,17 @@ User: "fix the weapons when they are in your hand ... every single weapon ... yo
 - Values: CONFIG.weapons fistLean, holdIn, kickTurn, kickBack, loadTurn, loadDown, squeeze. Switch features.weaponGrip. ?mode=v27 has no weapons.
 - Known small flaws: the pointer is a bit inside the metal on the tommy gun (about 12 mm), grenade launcher (13) and uzi (8); the double barrel is held far back at its stock.
 - Nothing in src/physics changed, no movement number changed. Tested on the computer only.
+
+## Menu further away, main hand, better settings (2026-12-26, branch claude/menu-control-5c3c0b, not published)
+
+User: "the menu is like too close for you ... in the setting, add lefty or righty ... Just like make setting good."
+
+- Board: 1.1 m away (was 0.62) and 1.3 m wide (was 0.74), so it looks as big as before. Closer or further: change distance, width, height, handleDrop and handleLength by the same share.
+- Near a wall the whole board (corners too) is checked with 9 rays; it comes closer and gets smaller by the same share (m.fit). wallGap is 0.18 because the painted columns of the test city stand 0.12 m out of the solid wall and covered the board. With your face right at a wall (0.3 m) it is only a small board 0.15 m away: step back first.
+- The handle is mostly taken by pointing now. The throw is measured at most throwArm (0.35 m) from the hand: 1.1 m out every small turn of the wrist would have thrown the board away.
+- Weapons appear next to YOU (CONFIG.menu weaponAhead / weaponSide / weaponBelow / weaponOut), on the side of the setting "Main hand". CONFIG.weapons side, down, toYou, outward are not used any more. The numbers sit on the wrist of the other hand.
+- Settings: groups Sound and Game (Main hand, Vibration, Numbers), "Back to normal" resets only the group you see. A press on a row's words does nothing (before, a press on the word "Everything" switched all sound off).
+- 'all' = 1 is now as loud as the game was made (0.8 before), the same as in the sound branch; old saves are converted once. "Everything" can no longer go louder than the normal game.
+- Volume rows appear by themselves for every group audio.setVolume() accepts; CONFIG.menu.noSoundYet hides people and cars until the city sounds are in. The menu's own sounds are in src/ui/menuSounds.js and only need audio.bus(), so the sound branch's audio.js can replace ours whole. Checked with that file: 6 rows, volumes right.
+- Computer key for the menu: Y (was M; the sound branch uses M for sound on / off). When joining: that on / off beats every slider, better drop it.
+- Tested on the computer only.

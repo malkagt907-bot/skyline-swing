@@ -1,11 +1,12 @@
 // The menu board: opens in front, stays when you turn, throw it away, settings.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createAudio } from '../src/audio.js';
 import { CONFIG } from '../src/config.js';
 import { effectiveConfig } from '../src/physics/features.js';
-import { createMenu, openMenu, rayOnBoard, onBoard, onHandle, handAtHandle, handleY, grab, letGo, drop, stepMenu, turn, isOpen } from '../src/ui/menuCore.js';
-import { parts, partAt, press, toPicture, NOTE, W, H, TABS } from '../src/ui/menuPages.js';
-import { clean, loadSettings, saveSettings, DEFAULTS } from '../src/ui/settings.js';
+import { createMenu, openMenu, rayOnBoard, onBoard, onHandle, handAtHandle, handleY, grab, letGo, drop, stepMenu, turn, isOpen, roomFor, weaponSpot } from '../src/ui/menuCore.js';
+import { parts, partAt, press, takes, SETS, toPicture, NOTE, W, H, TABS } from '../src/ui/menuPages.js';
+import { clean, loadSettings, saveSettings, heard, DEFAULTS, SOUNDS } from '../src/ui/settings.js';
 const C = CONFIG.menu, eye = { x: 0, y: 0.7, z: 0 }, O = { x: 0, y: 0, z: 0 }, Q = { x: 0, y: 0, z: 0, w: 1 }, floor = () => 0;
 const opened = (look = { x: 0, y: 0, z: -1 }, room) => { const m = createMenu(); openMenu(m, eye, look, C, room); for (let i = 0; i < 40; i++) stepMenu(m, 1 / 72, null, floor, C); return m; };
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} ${b}`);
@@ -34,7 +35,7 @@ test('the handle: taken with the hand or by pointing at it, above the floor', ()
   const h = rayOnBoard(m, eye, { x: p.x - eye.x, y: p.y - eye.y, z: p.z - eye.z }); assert.ok(onHandle(h, C) && !onBoard(h, C));
 });
 /** Moves the hand at v (m/s) for 0.2 s with the board in it, then opens the hand. */
-const haul = (v, body = O) => { const m = opened(), p = atHandle(m); grab(m, 1, { p, q: Q }); let q = p; for (let i = 0; i < 15; i++) { q = { x: q.x + v.x / 72, y: q.y + v.y / 72, z: q.z + v.z / 72 }; stepMenu(m, 1 / 72, { p: q, q: Q }, floor, C); } return { m, thrown: letGo(m, { x: 5, y: 10, z: 2 }, body, C) }; };
+const haul = (v, body = O) => { const m = opened(), p = atHandle(m); grab(m, 1, { p, q: Q }, C); let q = p; for (let i = 0; i < 15; i++) { q = { x: q.x + v.x / 72, y: q.y + v.y / 72, z: q.z + v.z / 72 }; stepMenu(m, 1 / 72, { p: q, q: Q }, floor, C); } return { m, thrown: letGo(m, { x: 5, y: 10, z: 2 }, body, C) }; };
 test('held it follows the hand; let go calmly it stays there', () => {
   const { m, thrown } = haul({ x: 0.3, y: 0.1, z: 0 }); assert.equal(thrown, false); assert.ok(isOpen(m) && m.hand === -1);
   near(m.p.x, opened().p.x + 0.3 * 15 / 72, 1e-9);
@@ -47,16 +48,57 @@ test('thrown it flies the way you threw it, lands once, lies flat and is gone', 
 });
 test('thrown from a roof (far to fall) it is still gone soon', () => { const m = opened(); drop(m, { x: 0, y: 1, z: 0 }, { x: 0, y: 200, z: 0 }, C); let t = 0; while (m.mode !== 'closed' && t < 9) { stepMenu(m, 1 / 72, null, floor, C); t += 1 / 72; } assert.ok(t < C.fallMost + C.goneTime + 0.1); });
 
+const ALL = SOUNDS.map(([id]) => id), pages = [...TABS.map(([page]) => [page]), ...SETS.flatMap(([group]) => [ALL, ['all', 'web', 'wind', 'weapons']].map((sounds) => ['settings', false, undefined, { group, sounds }]))];
 test('every part is on the board, none overlap, all are big enough to hit', () => {
-  for (const [page] of TABS) { const list = parts(page); assert.ok(list.length > TABS.length || NOTE[page], page + ' is empty');
+  for (const [page, ...more] of pages) { const list = parts(page, ...more); assert.ok(list.length > TABS.length || NOTE[page], page + ' is empty');
     for (const p of list) { assert.ok(p.x >= 0 && p.y >= 0 && p.x + p.w <= W && p.y + p.h <= H && p.h * C.height / H > 0.05, p.id); assert.equal(partAt(list, p.x + p.w / 2, p.y + p.h / 2), p); }
     for (const a of list) for (const b of list) assert.ok(a === b || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, a.id + ' ' + b.id); }
 });
 test('presses change what they say', () => {
   const s = clean(null), set = parts('settings'), of = (l, id) => l.find((p) => p.id === id), all = of(set, 'all');
   press(all, all.x, s); assert.equal(s.all, 0); press(all, all.x + all.w, s); assert.equal(s.all, 1);
-  press(of(set, 'numbers'), 100, s); assert.equal(s.numbers, false);
+  const game = parts('settings', false, undefined, { group: 'game', sounds: ALL }), hand = of(game, 'hand'), left = hand.options[0], right = hand.options[1];
+  press(of(game, 'numbers'), 700, s); assert.equal(s.numbers, false); press(of(game, 'buzz'), of(game, 'buzz').from, s); assert.equal(s.buzz, 0);
+  assert.equal(s.hand, 'right'); press(hand, left.x + 5, s); assert.equal(s.hand, 'left'); press(hand, right.x + 5, s); assert.equal(s.hand, 'right');
+  assert.deepEqual(press(of(set, 'set:game'), 0, s), { group: 'game' });
   assert.deepEqual(press(of(set, 'tab:quests'), 0, s), { page: 'quests' });
+});
+test('a press on the words of a row changes nothing (it must not switch the sound off)', () => {
+  for (const [group] of SETS) for (const p of parts('settings', false, undefined, { group, sounds: ALL })) if (p.type === 'slider' || p.type === 'choice') { assert.equal(takes(p, p.x + 40), false, p.id); assert.equal(takes(p, p.type === 'slider' ? p.from : p.options[1].x + 9), true, p.id); }
+});
+test('back to normal: only the settings you see', () => {
+  const s = clean({ all: 0.1, wind: 0, hand: 'left', numbers: false, buzz: 0.2 }), l = parts('settings', false, undefined, { group: 'sound', sounds: ALL }), g = parts('settings', false, undefined, { group: 'game', sounds: ALL }), of = (list) => list.find((p) => p.id === 'normal');
+  press(of(l), 0, s, l); assert.deepEqual(s, { ...DEFAULTS, hand: 'left', numbers: false, buzz: 0.2 }); press(of(g), 0, s, g); assert.deepEqual(s, DEFAULTS);
+});
+test('only volumes that can be heard are shown: now, and with the sound chat\'s groups', () => {
+  const a = createAudio(); assert.deepEqual(heard((id) => (id === 'weapons' ? true : a.setVolume(id, 1) !== false), C.noSoundYet), ['all', 'web', 'wind', 'weapons']);
+  assert.deepEqual(heard(() => true, C.noSoundYet), ['all', 'web', 'wind', 'touch', 'city', 'weapons']); assert.deepEqual(heard(() => true), ALL);
+});
+test('settings saved by v81 / v82 stay as loud as they were; a new save is read as it is', () => {
+  const st = (o) => ({ getItem: () => JSON.stringify(o) }); assert.equal(loadSettings(st({ all: 0.8 })).all, 1); assert.equal(loadSettings(st({ all: 0.4, wind: 0.5 })).all, 0.5); assert.equal(loadSettings(st({ all: 0.4, wind: 0.5 })).wind, 0.5); assert.equal(loadSettings(st({ all: 1 })).all, 1); assert.equal(loadSettings(st({ all: 0 })).all, 0);
+  const box = {}; saveSettings({ setItem: (k, v) => { box.v = v; } }, { ...DEFAULTS, all: 0.4, hand: 'left' }); const back = loadSettings({ getItem: () => box.v }); assert.equal(back.all, 0.4); assert.equal(back.hand, 'left'); assert.equal(clean({ hand: 'nose' }).hand, 'right');
+});
+test('it is a comfortable way off and looks as big as the first small board', () => { assert.ok(C.distance >= 1 && C.distance <= 1.4); assert.ok(C.width / C.distance >= 0.74 / 0.62 * 0.98); near(C.width / C.height, W / H, 0.003); });
+test('near a wall it comes closer, smaller by the same share, and no corner is in the wall', () => {
+  const look = { x: 0, y: 0, z: -1 };
+  for (const wall of [0.3, 0.5, 0.8, 1.2, 9]) for (const side of [0.3, 0.8, 9]) {   // a wall ahead at z = -wall, one to the right at x = side
+    const cast = (d, far) => { const t = Math.min(d.z < 0 ? wall / -d.z : 1e9, d.x > 0 ? side / d.x : 1e9); return t <= far ? t : Infinity; }, m = opened(look, roomFor(eye, look, C, cast)), far = Math.hypot(m.p.x - eye.x, m.p.z - eye.z);
+    near(far / C.distance, m.fit); if (wall === 9 && side === 9) near(m.fit, 1);
+    if (Math.min(wall, side) >= 0.5) for (const x of [-0.5, 0.5]) for (const y of [-0.5, 0.5]) { const o = turn(m.q, { x: x * C.width * m.fit, y: y * C.height * m.fit, z: 0 }); assert.ok(m.p.z + o.z > -wall && m.p.x + o.x < side, `${wall} ${side}`); }
+    const o = turn(m.q, { x: C.width / 2 * m.fit * 0.99, y: 0, z: 0 }), h = rayOnBoard(m, eye, { x: m.p.x + o.x - eye.x, y: m.p.y + o.y - eye.y, z: m.p.z + o.z - eye.z }); near(h.x, C.width / 2 * 0.99, 1e-6);
+    const k = turn(m.q, { x: 0, y: handleY(C) * m.fit, z: 0 }); assert.ok(handAtHandle(m, { x: m.p.x + k.x, y: m.p.y + k.y, z: m.p.z + k.z }, C));
+  }
+});
+test('a weapon appears in reach on the side of your main hand, not in front of the board, and never in a wall', () => {
+  for (const a of [0, 1.3, -2.4]) for (const side of ['left', 'right']) {
+    const look = { x: Math.sin(a), y: 0, z: -Math.cos(a) }, m = opened(look), { p } = weaponSpot(m, eye, look, side, C), d = { x: p.x - eye.x, y: p.y - eye.y, z: p.z - eye.z }, out = d.x * Math.cos(a) + d.z * Math.sin(a);
+    assert.ok(Math.hypot(d.x, d.y, d.z) < 0.7); assert.ok(side === 'left' ? out < -0.3 : out > 0.3, side); const h = rayOnBoard(m, eye, d); assert.ok(!onBoard(h, C));
+    const near2 = weaponSpot(m, eye, look, side, C, () => 0.6).p; assert.ok(Math.hypot(near2.x - eye.x, near2.y - eye.y, near2.z - eye.z) <= 0.6 - C.weaponGap + 1e-9);
+  }
+});
+test('held far out by pointing, a small turn of the wrist is no throw; a real swing is', () => {
+  const swing = (rad) => { const m = opened(), hand = { x: 0.2, y: 0.4, z: -0.3 }; grab(m, 1, { p: hand, q: Q }, C); for (let i = 1; i <= 15; i++) { const a = rad * i / 72 / 2; stepMenu(m, 1 / 72, { p: hand, q: { x: 0, y: Math.sin(a), z: 0, w: Math.cos(a) } }, floor, C); } return letGo(m, O, O, C); };
+  assert.equal(swing(1.5), false); assert.equal(swing(6), true);
 });
 test('settings are kept; a broken save or a blocked storage changes nothing', () => {
   const box = {}, st = { getItem: (k) => box[k] ?? null, setItem: (k, v) => { box[k] = v; } }; assert.deepEqual(loadSettings(st), DEFAULTS);
@@ -64,5 +106,5 @@ test('settings are kept; a broken save or a blocked storage changes nothing', ()
   assert.deepEqual(clean({ all: 'x', web: NaN, wind: 7, numbers: 1, evil: 2 }), { ...DEFAULTS, wind: 1 });
   const no = { getItem() { throw new Error(); }, setItem() { throw new Error(); } }; assert.deepEqual(loadSettings(no), DEFAULTS); assert.equal(saveSettings(no, DEFAULTS), false);
 });
-test('the untouched settings are the game as it was', () => { assert.equal(DEFAULTS.all, CONFIG.audioVolume); assert.equal(DEFAULTS.web, 1); assert.equal(DEFAULTS.wind, 1); });
+test('the untouched settings are the game as it was', () => { for (const id of ALL) assert.equal(DEFAULTS[id], 1); assert.equal(CONFIG.audioVolume, 0.8); assert.equal(DEFAULTS.buzz, CONFIG.hapticsStrength); assert.equal(DEFAULTS.numbers, CONFIG.hudVisibleByDefault); });
 test('the menu changes no movement number', () => { assert.deepEqual(effectiveConfig(CONFIG), { ...effectiveConfig({ ...CONFIG, features: { ...CONFIG.features, menu: false } }), features: CONFIG.features }); });
