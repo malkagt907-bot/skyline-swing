@@ -336,8 +336,9 @@ renderer.setAnimationLoop((time, frame) => {
   handViews.update(handWorld);
   const eye = { x: rp.x + sim.headLocal.x, y: rp.y + sim.headLocal.y, z: rp.z + sim.headLocal.z };
   if (mic) handFx.voice = mic.update(frameDt);
-  if (arms) { arms.update(frameDt, rp, handWorld, eye, menu.use); for (let i = 0; i < 2; i++) holdKind[i] = arms.use[i] ? arms.carry.hands[i].W.use : null; handFx.holds = holdKind; }
+  if (arms) { handFx.arms = arms.pose(); for (let i = 0; i < 2; i++) holdKind[i] = arms.use[i] ? arms.carry.hands[i].W.use : null; handFx.holds = holdKind; }
   if (player) { camera.getWorldQuaternion(headQuat); updateGrabs(); player.update(frameDt, eye, sim.headFwd, headQuat, handWorld, inXR, handFx); }
+  if (arms) arms.update(frameDt, rp, handWorld, eye, menu.use);   // after the monkey: the weapon sits in the hand as it is drawn in this very picture
   const holds = player && player.ready && CONFIG.handAnim.on ? player.webHolds : null;
   const edge = webViews.update(frameDt, webs, handWorld, marks, eye, holds); if (edge >= 0) xrInput.pulse(hands[edge].side, 0.12, 12);
   if (details) {   // the loose tail hangs from the web's end under the monkey's fist

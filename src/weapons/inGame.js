@@ -4,10 +4,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { raycast } from '../physics/collision.js';
 import { createCombat } from './combat.js';
+import { CONFIG } from '../config.js';
+import { featureOn } from '../physics/features.js';
 import { createCarry } from './carry.js';
 import { createFx, createHeld } from './fx.js';
 import { createWeaponSounds } from './sounds.js';
 import { SOUNDS } from './soundList.js';
+import { GRIPS } from './grips.js';
 
 const DIR = 'assets/weapons/', STEP = 1 / 120;
 
@@ -45,16 +48,34 @@ export function createArms(scene, hands, world, C, pulse, warm = null) {
     for (let i = 0; i < 2; i++) { carry.slots[i].web = webs[i].active; if (carry.input(i, hands[i], { busy: webs[i].active, taken: menuHand === i, origin, vel })) pulse(hands[i].side, 0.6, 35); use[i] = carry.use[i]; }
   }
 
-  /** After the movement. origin = your body as it is drawn, at = the two hands in the world, onMenu[i] = this hand points at the board. */
+  // What each hand holds, for the monkey's hand (playerModel.js): it closes round the weapon and writes back where the weapon then is.
+  // q = how the weapon should be turned; kick / load = recoil and reloading (hand and weapon move together); set = the hand has answered;
+  // p1, q1 = the weapon without recoil (shots and hits), p2, q2 = as it is drawn.
+  const holds = [0, 1].map(() => ({ on: false, name: null, gun: false, grip: null, q: new THREE.Quaternion(), kick: 0, load: 0, pull: 0, set: false, p1: new THREE.Vector3(), q1: new THREE.Quaternion(), p2: new THREE.Vector3(), q2: new THREE.Quaternion() }));
+  /** Before the monkey is drawn. */
+  function pose() {
+    for (let i = 0; i < 2; i++) {
+      const h = hands[i], H = carry.hands[i], W = H.W, o = holds[i]; o.set = false; o.on = !!(W && models && h.turn); if (!o.on) continue;
+      o.name = H.name; o.gun = W.use === 'gun'; o.grip = featureOn(CONFIG, 'weaponGrip') ? GRIPS[H.name] : null; turnOf(h, W, o.q); o.on = !!o.grip;
+      o.kick = Math.min(H.recoil, 3); o.load = H.load > 0 ? Math.sin(Math.min(1, H.load / W.reload) * Math.PI) : 0; o.pull = o.gun ? h.trigger : 0;
+    }
+    return holds;
+  }
+  // guns shoot where the hand points (like the webs); the rest stands in the fist
+  function turnOf(h, W, out) {
+    if (W?.use === 'gun') return out.copy(h.turn).multiply(tilt.setFromAxisAngle(X, C.gunTilt));
+    return h.gripTurn ? out.copy(h.gripTurn).multiply(tilt.setFromAxisAngle(X, C.fistTilt + (featureOn(CONFIG, 'weaponGrip') ? C.fistLean : 0))) : out.copy(h.turn).multiply(tilt.setFromAxisAngle(X, C.deskTilt));
+  }
+
+  /** After the movement and after the monkey's hands. origin = your body as it is drawn, at = the two hands in the world, onMenu[i] = this hand points at the board. */
   function update(dt, origin, at, head, onMenu) {
     move.x = last.on ? origin.x - last.x : 0; move.y = last.on ? origin.y - last.y : 0; move.z = last.on ? origin.z - last.z : 0; last.x = origin.x; last.y = origin.y; last.z = origin.z; last.on = true;
     if (!models) return;
     awake = carry.idle() ? awake - dt : C.linger; if (awake <= 0) return;   // nothing out: no work at all (first the smoke clears)
     eye.set(head.x, head.y, head.z);
     for (let i = 0; i < 2; i++) {
-      const h = hands[i], W = carry.hands[i].W;   // guns shoot where the hand points (like the webs); the rest stands in the fist
-      if (h.turn) { if (W?.use === 'gun') turnQ.copy(h.turn).multiply(tilt.setFromAxisAngle(X, C.gunTilt)); else if (h.gripTurn) turnQ.copy(h.gripTurn).multiply(tilt.setFromAxisAngle(X, C.fistTilt)); else turnQ.copy(h.turn).multiply(tilt.setFromAxisAngle(X, C.deskTilt)); }
-      carry.hold(i, h, dt, at[i], turnQ, h.triggerDown && !onMenu[i], move);
+      const h = hands[i], o = holds[i], fist = o.on && o.set; if (h.turn) turnOf(h, carry.hands[i].W, turnQ);
+      carry.hold(i, h, dt, fist ? o.p1 : at[i], fist ? o.q1 : turnQ, h.triggerDown && !onMenu[i], move);
     }
     clock = Math.min(clock + dt, 0.1); while (clock >= STEP) { clock -= STEP; combat.step(STEP); }
     const old = carry.floatFor(dt), f = carry.float; if (old) fx.on({ type: 'poof', at: { x: origin.x + old.p.x, y: origin.y + old.p.y, z: origin.z + old.p.z } });
@@ -65,10 +86,10 @@ export function createArms(scene, hands, world, C, pulse, warm = null) {
       eyeMid.set((s.min[0] + s.max[0]) / 2, (s.min[1] + s.max[1]) / 2, (s.min[2] + s.max[2]) / 2).multiplyScalar(big).applyQuaternion(shown.quaternion);
       shown.position.set(origin.x + f.p.x, origin.y + f.p.y + Math.sin(f.t * 2.2) * 0.012, origin.z + f.p.z).sub(eyeMid);
     }
-    for (let i = 0; i < 2; i++) held[i].update(carry.hands[i], dt, false);
+    for (let i = 0; i < 2; i++) held[i].update(carry.hands[i], dt, false, holds[i].on && holds[i].set ? holds[i] : null);
     fx.update(dt, combat, carry.hands); snd.update(carry.hands, combat);
   }
   const eyeMid = new THREE.Vector3();
   function loud(k) { loudness = k; snd.loud(k); }
-  return { use, load, spawn, input, update, loud, combat, carry, get ready() { return !!models; } };
+  return { use, holds, pose, load, spawn, input, update, loud, combat, carry, get ready() { return !!models; } };
 }

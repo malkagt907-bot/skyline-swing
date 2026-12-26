@@ -1271,3 +1271,16 @@ User: "add the menu and the weapons". Merged claude/menu-control-5c3c0b (362646a
 - Checked in the browser: open the board, weapons page, take the AK-47, shoot, web with the other hand meanwhile, drop it, web again with that hand.
 - Not joined yet: the sound chat's volume groups (see its shared notes: 'Everything' is counted differently there, and M is used twice on the keyboard).
 - Tested on the computer only. To check on the Quest: where guns point (gunTilt), how blades sit in the fist (fistTilt), throwing strength (throwGain), a stutter when the weapons page opens the first time (4.9 MB).
+
+## v82 (2026-12-26) — every weapon is really held in the hand
+
+User: "fix the weapons when they are in your hand ... every single weapon ... your hands actually will grab it and it won't be lagging in your hand or out of your hand". Tag checkpoint-before-v82.
+
+- Root cause: the hand and the weapon were posed separately. The weapon sat in the middle of the palm, blades stood about 34 degrees off the fist, the fingers knew nothing about the weapon's shape, and kick and reload moved a gun up to 60 mm and 40 degrees while the hand stayed still.
+- Now the weapon is placed from the hand that is drawn, in the same picture (src/render/playerModel.js, src/weapons/inGame.js pose()). Measured in the browser with a wild arm, shooting and reloading: 0 mm and at most 0.3 degrees between hand and weapon (AK-47, Desert Eagle, katana). Kick and reload move hand and weapon together.
+- src/weapons/grips.js = for each of the 50 weapons where it lies in the hand and how every finger bends. It is WRITTEN by tools/grips.mjs, never edit it by hand: change HOW in the tool and run "node tools/grips.mjs" (all, about 1.5 minutes) or "node tools/grips.mjs glock" (one). A new weapon needs a run too.
+- Guns have the pointer at the trigger and it squeezes when you shoot. Exception: P90, all fingers round the grip. The brass knuckles are drawn 1.3 times bigger so that the fingers go through the rings.
+- To look at them: tools/gripSheet.js (only for development, how to use it stands at its top).
+- Values: CONFIG.weapons fistLean, holdIn, kickTurn, kickBack, loadTurn, loadDown, squeeze. Switch features.weaponGrip. ?mode=v27 has no weapons.
+- Known small flaws: the pointer is a bit inside the metal on the tommy gun (about 12 mm), grenade launcher (13) and uzi (8); the double barrel is held far back at its stock.
+- Nothing in src/physics changed, no movement number changed. Tested on the computer only.

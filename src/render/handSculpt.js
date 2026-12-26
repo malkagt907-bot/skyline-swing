@@ -29,8 +29,8 @@ function fingerD(f, x, y, z) {
   return Math.hypot(px - d[0] * t, py - d[1] * t, pz - d[2] * t) - r;
 }
 
-/** Signed distance to the hand (negative = inside). */
-export function handD(x, y, z) {
+/** Signed distance to the hand (negative = inside). palmOnly = without the fingers and the thumb. */
+export function handD(x, y, z, palmOnly = false) {
   // palm: a rounded slab, a little wider at the knuckles
   const w = 0.0365 + 0.012 * step(-0.03, -0.095, y);
   const qx = Math.max(Math.abs(x - 0.003) - 0.0055, 0), qy = Math.max(Math.abs(y + 0.058) - 0.036, 0), qz = Math.max(Math.abs(z - 0.01) - (w - 0.0155), 0);
@@ -42,6 +42,7 @@ export function handD(x, y, z) {
   d = smin(d, ball(x, y, z, -0.0135, -0.042, 0.0345, 0.0155, 0.033, 0.0165), 0.015);    // thumb muscle
   d = smin(d, ball(x, y, z, -0.0125, -0.046, -0.021, 0.0125, 0.036, 0.0125), 0.013);    // outer palm pad
   d = smin(d, ball(x, y, z, -0.0115, -0.094, 0.009, 0.0105, 0.0105, 0.038), 0.01);    // pad under the fingers
+  if (palmOnly) return d;
   let fing = 1;
   for (const k in FINGERS) {
     const f = FINGERS[k], fd = fingerD(f, x, y, z);

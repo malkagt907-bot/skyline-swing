@@ -38,14 +38,15 @@ export function stepHandAnim(a, inp, cfg, wallCurl, dt) {
   const P = cfg.handAnim, open = cfg._open || (cfg._open = flat(cfg.handOpen)), fist = cfg._fist || (cfg._fist = flat(cfg.handClosed));
   const shoot = P._s || (P._s = flat(P.shoot)), hold = P._h || (P._h = flat(P.hold)), wide = P._w || (P._w = flat(P.spread));
   a.t += dt; a.shootAge += dt; a.freeAge += dt; a.grabAge += dt; a.twitchAge += dt;
-  const trig = inp.trigger > 0.5, g = clamp01(inp.grip), th = clamp01(inp.thumb || 0);
+  const pose = inp.pose || null, trig = inp.trigger > 0.5, g = clamp01(inp.grip), th = clamp01(inp.thumb || 0);
   if (trig && !a.trig && !inp.grab) {
     a.shootAge = 0; a.spent = g > 0.5 && !inp.web;            // closing a fist / thumbs up that shot nothing: no shooting pose
     if (!a.spent) a.kickV += P.kick * 60;
   }
   if (a.web && !inp.web) { a.freeAge = 0; a.spent = true; }   // the web is gone: open, also while Trigger is still held
   if (inp.grab && !a.grab) a.grabAge = 0;
-  a.trig = trig; a.web = inp.web; a.grab = inp.grab;
+  a.trig = trig || !!pose; if (pose) a.spent = true;   // a hand that let a weapon go does not play the web shot
+  a.web = inp.web; a.grab = inp.grab;
 
   // 1) relaxed, with life
   const calm = 1 - clamp01(inp.grip * 2 + inp.trigger * 2 + th * 2);
@@ -86,6 +87,9 @@ export function stepHandAnim(a, inp, cfg, wallCurl, dt) {
   a.wall += ((inp.grab ? 1 : 0) - a.wall) * (1 - Math.exp(-dt * (inp.grab ? 32 : 22)));
   if (a.wall < 0.002) a.wall = 0;
   if (inp.grab) { mix(wide, SPLAY_OPEN, 1); mix(wallCurl, SPLAY_OPEN, ease((a.grabAge - 0.05) / 0.1)); }
+
+  // 7) a weapon in the hand: every finger lies on it (src/weapons/grips.js), the pointer squeezes the trigger
+  if (pose) { for (let k = 0; k < 12; k++) _goal[k] = pose.c[k]; for (let k = 0; k < 4; k++) _gs[k] = pose.s[k]; const q = inp.squeeze || 0; _goal[1] += q; _goal[2] += q; }
 
   // springs (small fixed steps: stable at any frame rate)
   if (a.fresh) { a.c.set(_goal); a.s.set(_gs); a.fresh = false; }

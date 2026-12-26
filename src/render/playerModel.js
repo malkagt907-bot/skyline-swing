@@ -39,6 +39,7 @@ const _d1 = new THREE.Vector3(), _n1 = new THREE.Vector3(), _b1 = new THREE.Vect
 const _up = new THREE.Vector3(0, 1, 0), _zero = new THREE.Vector3();
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qid = new THREE.Quaternion(), _mr = new THREE.Matrix4();
 const _np = new THREE.Vector3(), _nb = new THREE.Vector3(), _a2 = new THREE.Vector3(), _qh = new THREE.Quaternion();
+const _qg = new THREE.Quaternion(), _gp = new THREE.Vector3();   // the weapon in the hand
 const _qk = new THREE.Quaternion(), _mf = new THREE.Matrix4();
 const _ik = { elbow: { x: 0, y: 0, z: 0 }, stretch: 1 };
 const _S = { x: 0, y: 0, z: 0 }, _W = { x: 0, y: 0, z: 0 }, _pole = { x: 0, y: 0, z: 0 };
@@ -218,7 +219,7 @@ export function createPlayerModel(scene, hands) {
       if (hand.setFingers && CONFIG.life.wind) addWind(hand.material, windDir, HAND_WIND);
       arms.push({
         anim: createHandAnim(sx > 0 ? 1 : 2), windDir, side1: 0, wallP: new THREE.Vector3(), wallN: new THREE.Vector3(), wallF: new THREE.Vector3(),
-        swing: new THREE.Vector3(),
+        swing: new THREE.Vector3(), held: 0, heldQ: new THREE.Quaternion(), lastQ: new THREE.Quaternion(),
         side, sx, shoulder, L1: elbowOfs.length(), L2: wristOfs.length(),
         F1: restFrame(elbowOfs, restN), F2: restFrame(wristOfs, restN),
         d1: elbowOfs.clone().normalize(), d2: wristOfs.clone().normalize(),
@@ -300,6 +301,8 @@ export function createPlayerModel(scene, hands) {
       if (live) {
         _inp.trigger = h.trigger; _inp.grip = h.grip; _inp.thumb = h.thumb; _inp.indexTouch = h.indexTouch;
         if (fx && fx.holds && fx.holds[i]) { _inp.grip = _inp.thumb = 1; _inp.trigger = fx.holds[i] === 'gun' ? 0.3 + 0.15 * h.trigger : 1; }   // a fist round the weapon; on a gun the pointer lies on the trigger and squeezes it
+        const hold = fx && fx.arms && fx.arms[i].on ? fx.arms[i] : null;
+        _inp.pose = hold ? hold.grip : null; _inp.squeeze = hold ? hold.pull * CONFIG.weapons.squeeze : 0; if (hold) { _inp.trigger = 0; _inp.grip = 1; }
         _inp.web = !!(web && web.active); _inp.grab = !!(gr && gr.on);
         _inp.tension = _inp.web ? THREE.MathUtils.clamp((web.tension - 10) / 40, 0, 1) : 0;
         stepHandAnim(an, _inp, CONFIG, wallPose, dt);
@@ -315,12 +318,26 @@ export function createPlayerModel(scene, hands) {
           if (ang > 1e-3) _q.premultiply(_qt.setFromAxisAngle(_b1.crossVectors(_v2, _d1).normalize(), Math.min(ang, CONFIG.handAnim.webTurn) * an.hold * smooth(1.6, 1.1, ang)));
         }
       }
+      // a weapon in the hand: the hand turns to it, so that its handle lies in the fist and the barrel points where you point
+      const arm = live && fx && fx.arms && fx.arms[i].on ? fx.arms[i] : null, CW = CONFIG.weapons;
+      a.held += ((arm ? 1 : 0) - a.held) * (1 - Math.exp(-dt * CW.holdIn)); if (a.held < 0.002) a.held = 0; else if (arm && a.held > 0.995) a.held = 1;
+      if (arm) { const g = arm.grip; _qg.set(g.q[0], g.q[1] * a.sx, g.q[2] * a.sx, g.q[3]); a.heldQ.copy(_qg).invert().premultiply(arm.q).premultiply(_qm).normalize(); }
+      if (arm) _q.slerp(a.heldQ, a.held); else if (a.held) _q.slerp(_qt.copy(a.lastQ).premultiply(_qm), a.held);
+      a.lastQ.copy(root.quaternion).multiply(_q);
       // 3) wrist target (model space) = hand position minus the palm offset
       _p.set(handWorld[i].x, handWorld[i].y, handWorld[i].z).applyMatrix4(_inv);
       const hs = CONFIG.playerHandSize;
       _v.copy(a.palm).multiplyScalar(hs).applyQuaternion(_q);
       _W.x = _p.x - _v.x; _W.y = _p.y - _v.y; _W.z = _p.z - _v.z;
-      if (live) {
+      if (arm) {   // where the weapon then is: first without recoil (shots, hits), then hand and weapon kick and reload together
+        const g = arm.grip, k = hs / 0.9; _gp.set(g.p[0] * a.sx, g.p[1], g.p[2]).multiplyScalar(k);
+        arm.p1.copy(_gp).applyQuaternion(_q); arm.p1.x += _W.x; arm.p1.y += _W.y; arm.p1.z += _W.z; arm.p1.applyMatrix4(root.matrix); arm.q1.copy(a.lastQ).multiply(_qg);
+        const turn = arm.kick * CW.kickTurn - arm.load * CW.loadTurn, back = arm.kick * CW.kickBack / s, down = arm.load * CW.loadDown / s;
+        _qt.copy(_qg).multiply(_qh.setFromAxisAngle(_v.set(1, 0, 0), turn)).multiply(_qk.copy(_qg).invert()); _q.multiply(_qt);   // turned in the weapon's own frame, around the palm
+        _v.copy(a.palm).multiplyScalar(hs).applyQuaternion(_q); _W.x = _p.x - _v.x; _W.y = _p.y - _v.y; _W.z = _p.z - _v.z;
+        _v.set(0, -down, back).applyQuaternion(_qt.copy(_q).multiply(_qg)); _W.x += _v.x; _W.y += _v.y; _W.z += _v.z;
+        arm.p2.copy(_gp).applyQuaternion(_q); arm.p2.x += _W.x; arm.p2.y += _W.y; arm.p2.z += _W.z; arm.p2.applyMatrix4(root.matrix); arm.q2.copy(root.quaternion).multiply(_q).multiply(_qg); arm.set = true;
+      } else if (live) {
         _v.set(0, 1, 0).applyQuaternion(_q).multiplyScalar(an.kick * CONFIG.handAnim.kickBack);   // recoil: jumps back
         _W.x += _v.x; _W.y += _v.y; _W.z += _v.z;
         // Grip on a wall: the hand lies on the real surface, palm to the wall, and stays planted while you move
