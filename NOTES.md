@@ -1383,3 +1383,16 @@ User: "it's not sticking like the pool video"; crosshair on the pull; "do webs o
 - **groundPull** (trueWeb.js groundPull, step.js floorPull): web on the floor you stand on + haul = a low, quick glide to that spot. One hand 7.6 → 13.2 m far, 2.6 → 1.1 m high, 4.9 → 10 m/s; two hands 16.5 m, 12.5 m/s; five in a row stay at 1.1 m (were 7.9 m up, 29.7 m/s). Street = roof, all sides. A near spot gives a small one. Holding a floor web without a haul still does nothing. Webs on the floor from high in the air are unchanged. Measure with tests/v86ground.mjs.
 - **weaponHold** (carry.js): a blade or club is held where you grab it on the handle and the way round your fist is; Trigger turns it round; the second hand's Grip on the handle or the gun's front = two hands (weapon lies on the line between the hands, half the recoil); let go with the first hand = it passes to the second, with its shots. Thrown blades stick in a held frying pan, stop sign, guitar or keyboard. Tests: tests/weaponHold.test.js.
 - No swing or air pull number changed. Seen on the computer only, not on a headset.
+
+## v87 (in work): a weapon on the web lies still, and flies past you when you let go
+
+User on v86: the weapon must not hang in the air when the web is on it; it stays on the ground and comes only when you pull; let go during the
+pull and it flies on behind you, "not stuck to your hand like a robot". Seen in the BattleGlide video at 0:55 to 0:59 (rifle pulled out of the air, let go, lands far behind).
+
+- Switch `pullFree`, values CONFIG.featureValues.pullFree (off = v86). src/weapons/fetch.js launch() and input(), src/weapons/combat.js stepItem().
+- The web on a weapon does nothing to it. A thrown one flies on as it was thrown.
+- The yank is one throw towards the hand: quicker with a quicker arm (read for 0.15 s), tumbling, with just enough lift not to drop on the way.
+  While Trigger is held the web bends its way to the hand; it turns into the fist only for the last 1.6 m.
+- Let go of Trigger on the way = plain flight with the speed it has. Never add homing after that. Within 0.35 m of the hand it still counts as caught.
+- Measured (arm 3 m/s at most): held, in the hand after 0.33 s from 4 m, 0.67 s from 10 m, 0.93 s from 25 m. Let go after 0 to 0.25 s: it lies 3 to 31 m behind you.
+- Still to join before publishing: slingshot with two hands and real nunchucks (Weapons chat, branch claude/weapons-535718).

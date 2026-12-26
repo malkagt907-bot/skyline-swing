@@ -1,12 +1,13 @@
 // v84 (user, BattleGlide video: "throw it, then the web, pull it, and it comes to my hand"): an empty hand shoots its web at a loose weapon,
 // a pull of the arm brings it flying into that hand. Lying, flying, a live grenade, a blade stuck in the ground (needs a harder pull): all the same.
 // PURE (no three.js). Your own movement is never touched: this web only moves the weapon. Numbers: CONFIG.featureValues.webFetch.
-import { WEAPONS } from './specs.js';
+import { WEAPONS, RULES } from './specs.js';
 
 const len = (a) => Math.hypot(a.x, a.y, a.z);
 
 /** on(what, hand, item): 'stick' (the web is on it), 'tug' (pulled, but it is stuck too hard), 'pull' (it comes), 'lost'. */
-export function createFetch(combat, carry, C, on = () => {}) {
+/** free (v87, CONFIG.featureValues.pullFree) or null: it lies still until you pull, and flies on past you when you let go of the web on the way. */
+export function createFetch(combat, carry, C, on = () => {}, free = null) {
   const hands = [0, 1].map(() => ({ aim: null, item: null, age: 0, reach: 0, rope: 0, tug: 0, trail: [], clock: 0, web: { active: false, visualAnchor: { x: 0, y: 0, z: 0 }, onWeapon: true, normal: { x: 0, y: 1, z: 0 }, nWraps: 0, wraps: [], net: 0.35, taut: true, length: 0, tension: 20 } }));
   const busy = [false, false];
 
@@ -33,6 +34,8 @@ export function createFetch(combat, carry, C, on = () => {}) {
     if (!k.item && free && h.connected) {
       k.aim = target(h, was, speed);
       if (k.aim && h.triggerPressed) { k.item = k.aim; k.aim = null; k.age = 0; k.trail.length = 0; k.clock = 0; k.reach = -1; k.pulled = false; on('stick', i, k.item); }
+    } else if (free && k.pulled && k.item.fetch?.k === k && !h.triggerDown) {   // let go on the way: no hand gets it, it flies on with the speed it has
+      const n = k.item, f = n.fetch; if (Math.hypot(f.to.x - n.p.x, f.to.y - n.p.y, f.to.z - n.p.z) < free.late) f.here = true; else { n.fetch = null; n.t = 0; on('free', i, n); drop(k); }
     } else if (k.item && !h.triggerDown && !k.pulled) drop(k);   // let go before you pulled: the web comes off
     busy[i] = !!(k.item || k.aim); return busy[i];
   }
@@ -44,6 +47,10 @@ export function createFetch(combat, carry, C, on = () => {}) {
     k.web.active = h.triggerDown || k.age < 0.15; stick(k, at);
     if (k.pulled) {
       if (!n.fetch) { on('lost', i, n); drop(k); return; }   // something was in the way: it falls
+      if (free && n.fetch.t < free.read) {   // your arm is still getting quicker: a hard yank is a hard throw
+        k.trail.push({ x: h.gripPos.x, y: h.gripPos.y, z: h.gripPos.z, t: k.clock }); while (k.trail.length > 2 && k.clock - k.trail[0].t > C.over) k.trail.shift();
+        const a = k.trail[0], T = k.clock - a.t; if (T > 0.02) n.fetch.top = Math.max(n.fetch.top, Math.min(free.most, n.fetch.base * hardness(Math.hypot(h.gripPos.x - a.x, h.gripPos.y - a.y, h.gripPos.z - a.z) / T)));
+      }
       Object.assign(n.fetch.to, at); Object.assign(n.fetch.move, vel); n.fetch.q = q;
       if (n.fetch.here) { const g = n; drop(k); g.dead = true; carry.give(i, g); }
       return;
@@ -54,12 +61,22 @@ export function createFetch(combat, carry, C, on = () => {}) {
     const mx = h.gripPos.x - a.x, my = h.gripPos.y - a.y, mz = h.gripPos.z - a.z, back = -(mx * x + my * y + mz * z) / l + Math.max(0, my) * C.upToo, s = T > 0.02 ? back / T : 0;
     if (back > C.way && s > C.from) {
       if (n.stuck && s < C.fromStuck) { if (k.tug <= 0) { k.tug = 0.35; on('tug', i, n); } }
-      else { Object.assign(n, { stuck: false, npc: null, inPan: null, rest: false, calm: 0, dart: false, how: 'bounce', hits: [], t: 0 }); n.hover = null; n.fetch = { k, to: { ...at }, move: { ...vel }, q, v: C.start + s, top: Math.max(C.top, l * C.topPerM), t: 0, here: false }; k.pulled = true; on('pull', i, n); return; }
+      else { Object.assign(n, { stuck: false, npc: null, inPan: null, rest: false, calm: 0, dart: false, how: 'bounce', hits: [], t: 0 }); n.hover = null; n.fetch = { k, to: { ...at }, move: { ...vel }, q, v: C.start + s, top: Math.max(C.top, l * C.topPerM), t: 0, here: false }; if (free) launch(n, n.fetch, x / l, y / l, z / l, l, s, vel); k.pulled = true; on('pull', i, n); return; }
     }
+    if (free) {   // v87: it lies where it lies (or flies on as it was thrown); a flying one takes the web along, only you going away drags it
+      const o = n.rest || n.stuck ? 0 : (n.vel.x * x + n.vel.y * y + n.vel.z * z) / l; if (o > 0) k.rope += o * dt;
+    } else
     // v86: the web has it: it lifts off the floor and hangs there (a stuck blade stays where it is)
     if (!n.stuck && !n.hover) { Object.assign(n, { rest: false, calm: 0, dart: false, how: 'bounce', npc: null }); n.hover = { k, y: n.p.y + C.hover }; }
     // you go away with it on the web: it comes along behind you
     if (l > k.rope + 0.6 && !n.stuck) { const v = Math.min(25, (l - k.rope) * 6); Object.assign(n, { rest: false, calm: 0, how: 'bounce', dart: false }); n.vel.x = -x / l * v; n.vel.y = -y / l * v; n.vel.z = -z / l * v; } else k.rope = Math.max(k.rope, n.stuck ? l : 0);
+  }
+  const hardness = (arm) => Math.max(free.soft, Math.min(free.hard, 0.6 + arm * 0.15));
+  /** The yank: one push towards your hand, harder when your arm is quicker, and it starts to tumble. ux, uy, uz = from the hand to the weapon. */
+  function launch(n, f, ux, uy, uz, l, arm, vel) {
+    const hard = hardness(arm); f.free = free; f.base = Math.max(free.top, l * free.topPerM); f.top = Math.min(free.most, f.base * hard); f.v = Math.max(free.start, f.top * free.startToo);
+    const up = Math.min(free.loft, RULES.gravity * l / f.v / 2), side = Math.hypot(ux, uz) || 1, a = free.spin * hard; n.vel.x = vel.x - ux * f.v; n.vel.y = vel.y - uy * f.v + up; n.vel.z = vel.z - uz * f.v;
+    n.w.x = -uz / side * a; n.w.y = a * 0.25; n.w.z = ux / side * a;
   }
   /** The web's end sits on the weapon as it is drawn, whatever it does. at = the hand in the world. */
   function stick(k, at) {

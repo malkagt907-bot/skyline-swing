@@ -218,6 +218,16 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
   function stepItem(i, dt) {
     i.t += dt; if (i.fuse !== undefined) { i.fuse -= dt; if (i.fuse <= 0) { i.dead = true; boom({ ...i.p }, i.W.boom, i.W.dmg, i.W.push, i.name); return; } }
     if (i.t > i.life && i.fuse === undefined && !i.fetch) { i.dead = true; say('fade', { at: { ...i.p } }); return; }
+    if (i.fetch && i.fetch.free) {      // v87: a real throw towards your hand. The web only bends its way; let go (fetch.js) and it simply flies on
+      const f = i.fetch, F = f.free, x = f.to.x - i.p.x, y = f.to.y - i.p.y, z = f.to.z - i.p.z, l = Math.hypot(x, y, z) || 1e-6; f.t += dt; f.v = Math.min(f.top, f.v + F.faster * dt); if (l < F.grab) { f.here = true; return; }
+      const up = Math.min(F.loft, G * l / f.v / 2), k = 1 - Math.exp(-(F.turn + F.turnNear / Math.max(l, 0.3)) * dt);
+      i.vel.x += (x / l * f.v + f.move.x - i.vel.x) * k; i.vel.y += (y / l * f.v + up + f.move.y - i.vel.y) * k; i.vel.z += (z / l * f.v + f.move.z - i.vel.z) * k;
+      const s = len(i.vel) || 1e-6, d = v(i.vel.x / s, i.vel.y / s, i.vel.z / s), w = f.t > 0.08 && cast(i.p, d, s * dt + 0.02);
+      if (w && w.t < l - 0.25 || f.t > 3) { i.fetch = null; if (w) { const b = i.vel.x * w.n.x + i.vel.y * w.n.y + i.vel.z * w.n.z; i.vel = v((i.vel.x - w.n.x * b * 1.3) * 0.5, (i.vel.y - w.n.y * b * 1.3) * 0.5, (i.vel.z - w.n.z * b * 1.3) * 0.5); } return; }
+      const rx = (i.vel.x - f.move.x) * dt, ry = (i.vel.y - f.move.y) * dt, rz = (i.vel.z - f.move.z) * dt, q = clamp((x * rx + y * ry + z * rz) / (rx * rx + ry * ry + rz * rz || 1e-9), 0, 1);
+      if (Math.hypot(x - rx * q, y - ry * q, z - rz * q) < F.grab) f.here = true;      // it went by the hand within this step
+      i.p.x += i.vel.x * dt; i.p.y += i.vel.y * dt; i.p.z += i.vel.z * dt; i.q = f.q && l < F.fist ? mixQ(i.q, f.q, Math.min(1, dt * (4 + 6 / Math.max(l, 0.3)))) : spinQ(i.q, i.w, dt); return;
+    }
     if (i.fetch) {      // on its way to your hand (fetch.js): faster and faster, turning into your fist; a wall in between stops it
       const f = i.fetch, x = f.to.x - i.p.x, y = f.to.y - i.p.y, z = f.to.z - i.p.z, l = Math.hypot(x, y, z) || 1e-6; f.t += dt; f.v = Math.min(f.top, f.v + 70 * dt); if (l < 0.14) { f.here = true; return; }
       const s = Math.min(l, f.v * dt), w = f.t > 0.08 && cast(i.p, v(x / l, y / l, z / l), s + 0.02); i.vel = v(x / l * f.v + f.move.x, y / l * f.v + f.move.y, z / l * f.v + f.move.z);

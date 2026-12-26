@@ -32,7 +32,7 @@ export function createArms(scene, hands, world, C, pulse, warm = null, tell = ()
   const carry = createCarry(combat, C, ways), folk = featureOn(CONFIG, 'testFolk') && featureOn(CONFIG, 'testCity') ? createFolk(scene, combat, CONFIG.featureValues.testFolk, featureOn(CONFIG, 'folkTalk') ? CONFIG.featureValues.folkTalk : null) : null; folk?.ready.then(() => warm?.());
 
   // v84: the web that pulls a loose weapon into your hand
-  const fetching = featureOn(CONFIG, 'webFetch') ? createFetch(combat, carry, CONFIG.featureValues.webFetch, (what, i, item) => { const b = { stick: [0.7, 40], tug: [0.5, 30], pull: [0.9, 60] }[what]; if (b) pulse(hands[i].side, b[0], b[1]); tell(what, i, item); }) : null, tags = fetching ? [0, 1].map(() => makeTag(scene)) : null;
+  const fetching = featureOn(CONFIG, 'webFetch') ? createFetch(combat, carry, CONFIG.featureValues.webFetch, (what, i, item) => { const b = { stick: [0.7, 40], tug: [0.5, 30], pull: [0.9, 60] }[what]; if (b) pulse(hands[i].side, b[0], b[1]); tell(what, i, item); }, featureOn(CONFIG, 'pullFree') ? CONFIG.featureValues.pullFree : null) : null, tags = fetching ? [0, 1].map(() => makeTag(scene)) : null;
 
   /** Fetches the 50 models (once). Called when the weapons page opens, so they are there when you press. */
   function load() {
