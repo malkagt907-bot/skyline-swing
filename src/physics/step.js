@@ -12,7 +12,7 @@ import { applyWeb, pullInput, yankBack, zipThrowSpeed, zipPlanTime, zipSolve, zi
 import { updateWrap } from './ropeWrap.js';
 import { raycast } from './collision.js';
 import { featureOn, effectiveConfig, gorillaConfig } from './features.js';
-import { truePull, middleAccel } from './trueWeb.js';
+import { truePull, groundPull, middleAccel } from './trueWeb.js';
 import { haulSpeed, haulWant, haulStep, haulShare } from './handAim.js';
 import { createMomentum, momentumStep } from './momentum.js';
 import { sideOpen } from './circleWeb.js';
@@ -264,8 +264,24 @@ function hauledOff(s) {
   if (off.length) { s.dropEvent = off.length === 2 ? 2 : off[0]; s.dropPull = true; }
 }
 
+/** v86 groundPull: true = this haul belongs to a web on the floor you stand on (or fly just above). */
+function floorPull(s, i, back, both) {
+  const { rig, webs, cfg } = s, ks = both ? [i, 1 - i] : [i], arm = armVelocity(s, s.hands[i]); let x = 0, z = 0;
+  for (const k of ks) { const a = webs[k].visualAnchor; if (!webs[k].floor || Math.abs(rig.position.y - a.y) > cfg.floorPullStep) return false; x += (a.x - _chest.x) / ks.length; z += (a.z - _chest.z) / ks.length; }
+  if (!rig.grounded) {   // skimming low: only a haul away from the spot, everything else goes where the hand goes (pullAim360)
+    if (-(arm.x * x + arm.z * z) < 0.6 * Math.hypot(arm.x, arm.y, arm.z) * Math.hypot(x, z)) return false;
+    if (back < cfg.truePullYank) return true;   // not yet a haul
+  }
+  const G = groundPull(cfg, rig.velocity, x, z, arm, back, both); if (!G) return rig.grounded;
+  for (const k of ks) webs[k].pullReady = false;
+  rig.glide = cfg.floorPullSlide;
+  s.handPull = { offHands: ks, x: G.x, y: G.y, z: G.z, dv: G.dv, t: 0, T: cfg.floorPullTime, carry: true, front: false, c: cfg };
+  s.zipGhostT = Math.max(s.zipGhostT, cfg.floorPullTime + 0.1); s.zipEvent = both ? 2 : i; s.zipKind = 'swing'; return true;
+}
+
 /** v57 trueWeb: haul the web hand back = a push toward the web, the web stays on (at a roof edge: onto that roof, as v54). */
 function doTruePull(s, i, back, both) {
+  if (featureOn(s.cfg, 'groundPull')) { const g = floorPull(s, i, back, both); if (g) return; }
   if (aimPullOn(s) && startHaul(s, i, back, both)) return;
   const { rig, webs, cfg } = s, ks = both ? [i, 1 - i] : [i], a = webs[i].visualAnchor, b = both ? webs[1 - i].visualAnchor : a;
   for (const k of ks) webs[k].pullReady = false;
@@ -950,13 +966,14 @@ export function resetMotion(s) {
   s.momentum = null; s.body = null;
   s.zip = s.swingPull = s.handPull = s.pullTurn = s.climbOver = s.zipArrive = s.roofPull = null; set(s.easeBuf, 0, 0, 0); s.easeA = 0;
   s.zipPending = -1; s.zipGhostT = 0; s.webMode = false; s.ppk[0] = s.ppk[1] = 0;
-  s.rig.boostLeft = 0; s.rig.liftLeft = 0; s.rig.webPulling = false;
+  s.rig.glide = 0; s.rig.boostLeft = 0; s.rig.liftLeft = 0; s.rig.webPulling = false;
 }
 
 const _on = [false, false], set2 = (w) => { _on[0] = w[0].active; _on[1] = w[1].active; return _on; };
 export function physicsStep(s, dt) {
   const { rig, hands, webs, world, cfg } = s;
   // Floor friction (and the heavier falling gravity) are off while a web holds or pulls you.
+  if (rig.glide > 0 && (s.hands[0].contact || s.hands[1].contact)) rig.glide = 0;   // a hand on the floor: your own hands move you again
   rig.webPull = webs[0].taut || webs[1].taut || rig.webPulling;
   const bc = s.bodyCfg || cfg;   // v30: 12-10 Gorilla settings when no web is involved (gorilla1210)
   mark(s);

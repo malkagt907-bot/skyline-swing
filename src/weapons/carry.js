@@ -2,12 +2,16 @@
 // uses it with Trigger and lets it go: a calm hand drops it, a quick hand throws it. Things on the ground can be picked up again.
 // The other hand keeps its webs. Nothing here changes how you move. Numbers: CONFIG.weapons. Shots and hits: combat.js.
 import { WEAPONS } from './specs.js';
-import { qRot } from './combat.js';
+import { qRot, qMul, qFromTo } from './combat.js';
 
 const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
-export function createCarry(combat, C) {
-  const slots = [0, 1].map(() => ({ H: combat.createHand(), grip: false, glued: false, mute: false, trail: [], clock: 0, again: null, againFor: 0 }));
+const inv = (q) => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w }), dot3 = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z, UP = { x: 0, y: 1, z: 0 }, within = (a, lo, hi) => Math.max(lo, Math.min(hi, a));
+
+/** ways = CONFIG.featureValues.weaponHold (v86) or null: always the one usual grip. Per hand: slide = m along the handle from its middle, flip = the other
+ *  way round (turn 0 … 1 = on its way), help = the other hand's slot when this is the second hand on its weapon, spot = where on the weapon it holds. */
+export function createCarry(combat, C, ways = null) {
+  const slots = [0, 1].map(() => ({ H: combat.createHand(), grip: false, glued: false, mute: false, trail: [], clock: 0, again: null, againFor: 0, slide: 0, flip: false, turn: 0, help: null, spot: null, trig: false }));
   const use = [false, false], S = { float: null };
 
   /** A weapon appears, p = its place next to you (rig-local: it comes along when you fly), yaw = which way it points. It takes the place of the one before. */
@@ -29,7 +33,28 @@ export function createCarry(combat, C) {
     }
     return best;
   }
-  function take(k, name, fuse) { k.H.take(name); k.glued = k.mute = false; if (fuse !== undefined) k.H.armed = fuse; k.trail.length = 0; k.again = null; }
+  const flips = (W) => !!W && W.use === 'melee' && W.name !== 'brass_knuckles' && W.name !== 'nunchucks';
+  /** From … to on the handle (weapon's own y) where a hand can be. */
+  function handle(name) { const W = WEAPONS[name], s = combat.sizeOf(name), lo = s.min[1] + ways.holdEnd; return [Math.min(0, lo), Math.max(0, Math.min(s.max[1] - ways.holdEnd, W.hit === 'cut' ? W.from - 0.03 : W.from))]; }
+  /** You take it where your hand is and the way round your fist is. p = its middle point (0, 0, 0), q = how it lies. */
+  function asYouGrab(k, name, p, q) {
+    if (!ways || !flips(WEAPONS[name])) return; const a = qRot(q, UP), f = qRot(k.H.q, UP), [lo, hi] = handle(name), P = k.H.p;
+    k.flip = dot3(a, f) < -0.25; k.turn = k.flip ? 1 : 0; k.slide = within((P.x - p.x) * a.x + (P.y - p.y) * a.y + (P.z - p.z) * a.z, lo, hi);
+  }
+  /** The spot on the other hand's weapon that this free hand touches, in the weapon's own frame, or null. */
+  function second(i) {
+    if (!ways) return null; const k = slots[i], o = slots[1 - i], H = o.H, W = H.W; if (!W || o.help || W.use === 'throw' || W.name === 'brass_knuckles') return null;
+    const l = qRot(inv(H.q), { x: k.H.p.x - H.p.x, y: k.H.p.y - H.p.y, z: k.H.p.z - H.p.z }), s = combat.sizeOf(H.name); let t;
+    if (W.use === 'gun') t = { x: 0, y: within(l.y, 0, W.muzzle ? W.muzzle[1] * 0.6 : 0.05), z: within(l.z, s.min[2] + 0.06, Math.max(0, s.max[2] - 0.04)) };
+    else { const [lo, hi] = handle(H.name); t = { x: 0, y: within(l.y, lo, hi), z: 0 }; const d = t.y - o.slide; if (Math.abs(d) < ways.holdApart + 0.01) { const w = ways.holdApart + 0.02, a = o.slide + (d < 0 ? -w : w), b = o.slide + (d < 0 ? w : -w); if (a >= lo && a <= hi) t.y = a; else if (b >= lo && b <= hi) t.y = b; } }
+    return far(l, t) < ways.holdNear ? t : null;
+  }
+  /** The first hand lets go while the second still holds: the weapon stays in the second hand, as that hand holds it. */
+  function pass(k, o) {
+    const H = k.H, N = o.H, a = qRot(H.q, UP), f = qRot(N.q, UP), s = { ammo: H.ammo, armed: H.armed, load: H.load, spin: H.spin }, spot = o.spot; N.take(H.name); Object.assign(N, s); o.help = null; o.spot = null; o.glued = false; o.mute = true; o.trig = true; o.again = null;
+    o.slide = 0; o.flip = false; if (flips(N.W)) { o.flip = dot3(a, f) < -0.25; o.slide = spot.y; } o.turn = o.flip ? 1 : 0; H.take(null); H.tip = null; k.trail.length = 0;
+  }
+  function take(k, name, fuse) { k.slide = 0; k.flip = false; k.turn = 0; k.help = null; k.spot = null; k.trig = true; k.H.take(name); k.glued = k.mute = false; if (fuse !== undefined) k.H.armed = fuse; k.trail.length = 0; k.again = null; }
 
   /** v84: a weapon pulled in with the web lands in the hand. It stays there without Grip until you squeeze Grip once and let go; Trigger works after you let go of it. */
   function give(i, item) { const k = slots[i]; if (k.H.W) return false; take(k, item.name, item.fuse); k.glued = !k.grip; k.mute = true; use[i] = true; return true; }
@@ -48,14 +73,16 @@ export function createCarry(combat, C) {
   function input(i, h, o) {
     const k = slots[i], down = h.connected && h.gripDown, fresh = down && !k.grip; k.grip = down; let got = false;
     if (k.mute && !h.triggerDown) k.mute = false;
-    if (k.H.W) { if (down) k.glued = false; else if (!k.glued) letGo(k, o.vel); }
+    const other = slots[1 - i]; if (k.help && (!down || !other.H.W || k.help !== other)) { k.help = null; k.spot = null; }
+    if (k.H.W) { if (down) k.glued = false; else if (!k.glued) { if (other.help === k) pass(k, other); else letGo(k, o.vel); } }
     else if (fresh && !o.busy && !o.taken) {
+      const two = second(i); if (two) { k.help = other; k.spot = two; k.trail.length = 0; use[i] = true; return true; }
       const l = lying(k.H.p);   // the hand as it is drawn: on the ground it stops at the floor, your real hand is lower
       if (atFloat(h, o.origin)) { take(k, S.float.name); S.float = null; got = true; }
-      else if (l) { l.dead = true; take(k, l.name, l.fuse); got = true; }
+      else if (l) { const o = qRot(l.q, l.c); l.dead = true; take(k, l.name, l.fuse); asYouGrab(k, l.name, { x: l.p.x - o.x, y: l.p.y - o.y, z: l.p.z - o.z }, l.q); got = true; }
       else if (k.again && !h.contact) { take(k, k.again); got = true; }
     }
-    use[i] = !!k.H.W; return got;
+    use[i] = !!k.H.W || !!k.help; return got;
   }
 
   /** After the movement. p, q = hand and weapon turn (world), move = how far your body went since the last picture (your own speed is no swing). */
@@ -64,7 +91,11 @@ export function createCarry(combat, C) {
     if (H.prev) { if (Math.hypot(move.x, move.y, move.z) > 2) H.prev = null; else for (const a of H.prev) { a.x += move.x; a.y += move.y; a.z += move.z; } }
     H.update(dt, p, q, trigger && !k.mute);
     if (k.againFor > 0 && (k.againFor -= dt) <= 0) k.again = null;
-    if (!H.W) return;
+    if (!H.W && !k.help) return;
+    if (H.W && ways) {   // Trigger turns a blade or a club round in the hand
+      if (!trigger) k.trig = false; else if (!k.trig && !k.mute && flips(H.W) && slots[1 - i].help !== k) { k.trig = true; k.flip = !k.flip; k.flipped = true; }
+      const to = k.flip ? 1 : 0; if (k.turn !== to) { k.turn += within(to - k.turn, -dt / ways.holdFlip, dt / ways.holdFlip); H.prev = null; }   // while it turns it hurts nobody
+    }
     k.clock += dt; k.trail.push({ x: h.gripPos.x, y: h.gripPos.y, z: h.gripPos.z, t: k.clock }); while (k.trail.length > 2 && k.clock - k.trail[0].t > C.throwOver) k.trail.shift();
   }
 
@@ -76,5 +107,15 @@ export function createCarry(combat, C) {
   /** true = its time is over, it goes away by itself. */
   function floatFor(dt) { const f = S.float; if (!f || (f.t += dt) < C.floatTime) return null; S.float = null; return f; }
   const idle = () => !S.float && !slots[0].H.W && !slots[1].H.W && !combat.items.length && !combat.shots.length && !combat.peels.length;
-  return { slots, use, spawn, give, input, hold, caught, floatFor, atFloat, idle, get float() { return S.float; }, hands: slots.map((k) => k.H) };
+  /** How hand i's weapon stands: q = the usual way (changed in place), at = both real hands in the world. Turned round, and lined up with two hands. */
+  function stand(i, q, at) {
+    const k = slots[i]; if (!ways) return q; if (k.turn) { const a = k.turn * Math.PI / 2, s = Math.sin(a), c = Math.cos(a); set4(q, q.x * c + q.w * s, q.y * c + q.z * s, q.z * c - q.y * s, q.w * c - q.x * s); }
+    const o = slots[1 - i]; if (o.help !== k || !at) return q; const lx = o.spot.x, ly = o.spot.y - k.slide, lz = o.spot.z, l = Math.hypot(lx, ly, lz), A = at[i], B = at[1 - i], x = B.x - A.x, y = B.y - A.y, z = B.z - A.z, d = Math.hypot(x, y, z); if (l < ways.holdApart || d < ways.holdApart) return q;
+    const w = qMul(qFromTo(qRot(q, { x: lx / l, y: ly / l, z: lz / l }), { x: x / d, y: y / d, z: z / d }), q); return set4(q, w.x, w.y, w.z, w.w);
+  }
+  const set4 = (q, x, y, z, w) => { if (q.set) return q.set(x, y, z, w); q.x = x; q.y = y; q.z = z; q.w = w; return q; };
+  /** Where the second hand sits on the weapon that hand 1 - i holds (world), as a step from that first hand. */
+  function secondAt(i, q, first, out) { const k = slots[i], s = k.spot, r = qRot(q, { x: s.x, y: s.y - k.help.slide, z: s.z }); out.x = first.x + r.x; out.y = first.y + r.y; out.z = first.z + r.z; return out; }
+  const lose = (i) => { slots[i].help = null; slots[i].spot = null; };
+  return { stand, secondAt, lose, slots, use, spawn, give, input, hold, caught, floatFor, atFloat, idle, get float() { return S.float; }, hands: slots.map((k) => k.H) };
 }

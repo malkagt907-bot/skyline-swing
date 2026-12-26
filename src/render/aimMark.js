@@ -31,7 +31,7 @@ export function createAimMark(scene, cfg) {
     const v = views[i]; v.aim.visible = !!spot; v.edge.visible = !!spot && spot.corner;
     if (!spot) { v.corner = false; return false; }
     const caught = spot.corner && !v.corner; v.corner = spot.corner;
-    const p = spot.point; e.set(eye.x - p.x, eye.y - p.y, eye.z - p.z); const d = e.length() || 1, size = d * cfg.markSize;   // always equally small in your view
+    const p = spot.point; e.set(eye.x - p.x, eye.y - p.y, eye.z - p.z); const d = e.length() || 1, size = d * cfg.markSize * (spot.big || 1);   // always equally small in your view
     v.aim.position.set(p.x, p.y, p.z); v.aim.quaternion.setFromUnitVectors(Z, e.divideScalar(d)); v.aim.scale.setScalar(size);
     if (v.edge.visible) { const q = spot.edge; v.edge.position.set(q.x, q.y, q.z); v.edge.rotation.set(0, Math.atan2(eye.x - q.x, eye.z - q.z), 0); v.edge.scale.set(size, size * cfg.markEdge, size); }
     return caught;

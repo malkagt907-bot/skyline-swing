@@ -32,9 +32,10 @@ export function integrateBody(rig, cfg, dt) {
   const f = Math.max(0, 1 - k * dt);
   scale(v, v, f);
   if (rig.grounded && !rig.webPull) {
-    const g = Math.max(0, 1 - cfg.groundFriction * dt);
+    const g = Math.max(0, 1 - cfg.groundFriction * (rig.glide > 0 ? cfg.floorPullGlide : 1) * dt);   // v86 groundPull: you slide on after a haul along the floor
     v.x *= g; v.z *= g;
   }
+  if (rig.glide > 0) rig.glide -= dt;
   addScaled(rig.position, rig.position, v, dt);
 }
 

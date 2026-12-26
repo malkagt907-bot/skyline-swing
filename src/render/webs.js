@@ -119,7 +119,7 @@ export function createWebViews(scene) {
         const pts = v.line.userData.pts;
         // v61 webSwish (user 7:04 "they got like the swish thing … when it's attaching it's keeping things straight"): it flies out
         // as a curl and pulls straight. Only drawn: the web holds you from the first moment.
-        const S = CONFIG.features?.webSwish && !CONFIG.v27Mode ? CONFIG.featureValues.webSwish : null;
+        const S = CONFIG.features?.webSwish && !CONFIG.v27Mode && !w.onWeapon ? CONFIG.featureValues.webSwish : null;
         const fly = S ? Math.min(S.swishFlyMax, d / S.swishSpeed) : CONFIG.webShootTime;   // s until it reaches the wall
         const out = fly > 0 ? Math.min(1, v.age / fly) : 1, curl = S && v.age < S.swishTime ? Math.min(S.swishSize, d * 0.03) * (1 - v.age / S.swishTime) ** 2 : 0;
         const hl = Math.hypot(dx, dz) || 1, sx = -dz / hl, sz = dx / hl, ux = -dx * dy / hl / d, uy = hl / d, uz = -dz * dy / hl / d;   // sideways / up, across the web
@@ -139,19 +139,19 @@ export function createWebViews(scene) {
           const q = k >= 0 ? w.wraps[k].p : w.visualAnchor;
           pts[3 * n] = q.x; pts[3 * n + 1] = q.y; pts[3 * n + 2] = q.z;
         }
-        if (toon && show && show.views[i].stuck) {   // v71: the web ends in the knot of the star, not behind it
+        if (toon && show && show.views[i].stuck && !w.onWeapon) {   // v71: the web ends in the knot of the star, not behind it
           const s = show.views[i].size * NET_LIFT + 0.04, m = nw ? n - 1 : 0;
           for (let k = m; k < n; k++) { const f = nw ? s : s * (k / (n - 1)) ** 2; pts[3 * k] += w.normal.x * f; pts[3 * k + 1] += w.normal.y * f; pts[3 * k + 2] += w.normal.z * f; }
         }
         const tight = w.taut ? 1 : 0;
-        ribbon(v.line, pts, n, eye, honest ? W_THIN : W_SLACK + (W_TIGHT - W_SLACK) * tight, show ? show.pulseAt(v.age, d) : -1);
+        ribbon(v.line, pts, n, eye, honest ? W_THIN * (w.onWeapon ? 0.6 : 1) : W_SLACK + (W_TIGHT - W_SLACK) * tight, show ? show.pulseAt(v.age, d) : -1);
         if (!toon) v.line.material.color.copy(C_SLACK).lerp(C_TIGHT, tight);
         v.splat.position.set(ax, ay, az);
       } else { v.felt = 0; v.shiverT = 9; if (show) { if (hang && v.hung) { show.views[i].net.visible = false; v.hung = false; } show.free(i, dt); } }
 
       // Aim reticle (only when this hand has no web)
       const tg = targets[i];
-      if (mark && mark.update(i, dt, w.active ? null : tg, eye)) edge = i;
+      if (mark && mark.update(i, dt, w.active && !w.onWeapon ? null : tg, eye)) edge = i;
       v.reticle.visible = !mark && !w.active && !!tg;
       if (v.reticle.visible) {
         v.reticle.position.set(tg.point.x, tg.point.y, tg.point.z);

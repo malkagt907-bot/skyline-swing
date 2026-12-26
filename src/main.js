@@ -209,6 +209,7 @@ const menu = featureOn(CONFIG, 'menu') ? createMenuBoard(scene, hands, CONFIG.me
 if (menu) setTimeout(menu.prepare, 400);   // the map's picture is ready before you put the headset on
 const markBeam = menu ? createMarkBeam(scene, CONFIG.menu) : null, _eye = v3();
 if (menu) Object.keys(settings).forEach(applySetting);
+const onWeapon = [null, null], markSpot = [0, 1].map(() => ({ point: null, corner: false, big: 1.5 }));   // v86: the crosshair sits on the weapon that the web will take
 const fullHand = [false, false], gripWas = [0, 0], holdKind = [null, null];
 const menuBusy = [false, false];
 const _above = v3(), floorUnder = (p) => {   // looked for from a little above: in one picture the board may already be just under the ground
@@ -363,14 +364,16 @@ renderer.setAnimationLoop((time, frame) => {
   }
   if (menu) { drawnAt.x = rp.x; drawnAt.y = rp.y; drawnAt.z = rp.z; menu.update(frameDt, drawnAt, floorUnder, sim.headLocal, sim.headFwd);
     _eye.x = drawnAt.x + sim.headLocal.x; _eye.y = drawnAt.y + sim.headLocal.y; _eye.z = drawnAt.z + sim.headLocal.z; markBeam.update(frameDt, map.mark, _eye, world.groundY, menu.state.mode !== 'closed'); }
-  handViews.update(handWorld);
+  if (arms && arms.fetching) for (let i = 0; i < 2; i++) onWeapon[i] = arms.fetching.marked(i);
+  handViews.update(handWorld, onWeapon);
   const eye = { x: rp.x + sim.headLocal.x, y: rp.y + sim.headLocal.y, z: rp.z + sim.headLocal.z };
   if (mic) handFx.voice = mic.update(frameDt);
-  if (arms) { handFx.arms = arms.pose(); for (let i = 0; i < 2; i++) holdKind[i] = arms.use[i] ? arms.carry.hands[i].W.use : null; handFx.holds = holdKind; }
+  if (arms) { handFx.arms = arms.pose(handWorld); for (let i = 0; i < 2; i++) holdKind[i] = arms.use[i] ? arms.carry.hands[i].W?.use || 'melee' : null; handFx.holds = holdKind; }
   if (arms && arms.fetching) for (let i = 0; i < 2; i++) { const w = arms.fetching.hands[i].web; handFx.webs[i] = drawnWebs[i] = w.active && !webs[i].active ? w : webs[i]; }
   if (player) { camera.getWorldQuaternion(headQuat); updateGrabs(); player.update(frameDt, eye, sim.headFwd, headQuat, handWorld, inXR, handFx); }
   if (arms) arms.update(frameDt, rp, handWorld, eye, menu.use, you);   // after the monkey: the weapon sits in the hand as it is drawn in this very picture
   const holds = player && player.ready && CONFIG.handAnim.on ? player.webHolds : null;
+  if (arms && arms.fetching) for (let i = 0; i < 2; i++) { const n = arms.fetching.marked(i); if (n) { markSpot[i].point = n.p; marks[i] = markSpot[i]; } }
   const edge = webViews.update(frameDt, drawnWebs, handWorld, marks, eye, holds); if (edge >= 0) xrInput.pulse(hands[edge].side, 0.12, 12);
   if (details) {   // the loose tail hangs from the web's end under the monkey's fist
     for (let i = 0; i < 2; i++) { const on = holds && holds[i].on, p = on ? holds[i].pts : null, h = handWorld[i], t = tailFrom[i]; t.x = on ? p[0] : h.x; t.y = on ? p[1] : h.y; t.z = on ? p[2] : h.z; }

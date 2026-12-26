@@ -321,7 +321,7 @@ export function createPlayerModel(scene, hands) {
       // a weapon in the hand: the hand turns to it, so that its handle lies in the fist and the barrel points where you point
       const arm = live && fx && fx.arms && fx.arms[i].on ? fx.arms[i] : null, CW = CONFIG.weapons;
       a.held += ((arm ? 1 : 0) - a.held) * (1 - Math.exp(-dt * CW.holdIn)); if (a.held < 0.002) a.held = 0; else if (arm && a.held > 0.995) a.held = 1;
-      if (arm) { const g = arm.grip; _qg.set(g.q[0], g.q[1] * a.sx, g.q[2] * a.sx, g.q[3]); a.heldQ.copy(_qg).invert().premultiply(arm.q).premultiply(_qm).normalize(); }
+      if (arm) { const g = arm.grip; _qg.set(g.q[0], g.q[1] * a.sx, g.q[2] * a.sx, g.q[3]); if (arm.turn) _qg.multiply(_qh.setFromAxisAngle(_v.set(1, 0, 0), arm.turn * Math.PI)); a.heldQ.copy(_qg).invert().premultiply(arm.q).premultiply(_qm).normalize(); }
       if (arm) _q.slerp(a.heldQ, a.held); else if (a.held) _q.slerp(_qt.copy(a.lastQ).premultiply(_qm), a.held);
       a.lastQ.copy(root.quaternion).multiply(_q);
       // 3) wrist target (model space) = hand position minus the palm offset
@@ -331,12 +331,12 @@ export function createPlayerModel(scene, hands) {
       _W.x = _p.x - _v.x; _W.y = _p.y - _v.y; _W.z = _p.z - _v.z;
       if (arm) {   // where the weapon then is: first without recoil (shots, hits), then hand and weapon kick and reload together
         const g = arm.grip, k = hs / 0.9; _gp.set(g.p[0] * a.sx, g.p[1], g.p[2]).multiplyScalar(k);
-        arm.p1.copy(_gp).applyQuaternion(_q); arm.p1.x += _W.x; arm.p1.y += _W.y; arm.p1.z += _W.z; arm.p1.applyMatrix4(root.matrix); arm.q1.copy(a.lastQ).multiply(_qg);
+        arm.p1.copy(_gp).applyQuaternion(_q); arm.p1.x += _W.x; arm.p1.y += _W.y; arm.p1.z += _W.z; arm.p1.applyMatrix4(root.matrix); arm.q1.copy(a.lastQ).multiply(_qg); if (arm.slide) arm.p1.add(_v.set(0, -arm.slide, 0).applyQuaternion(arm.q1));   // held further up or down the handle
         const turn = arm.kick * CW.kickTurn - arm.load * CW.loadTurn, back = arm.kick * CW.kickBack / s, down = arm.load * CW.loadDown / s;
         _qt.copy(_qg).multiply(_qh.setFromAxisAngle(_v.set(1, 0, 0), turn)).multiply(_qk.copy(_qg).invert()); _q.multiply(_qt);   // turned in the weapon's own frame, around the palm
         _v.copy(a.palm).multiplyScalar(hs).applyQuaternion(_q); _W.x = _p.x - _v.x; _W.y = _p.y - _v.y; _W.z = _p.z - _v.z;
         _v.set(0, -down, back).applyQuaternion(_qt.copy(_q).multiply(_qg)); _W.x += _v.x; _W.y += _v.y; _W.z += _v.z;
-        arm.p2.copy(_gp).applyQuaternion(_q); arm.p2.x += _W.x; arm.p2.y += _W.y; arm.p2.z += _W.z; arm.p2.applyMatrix4(root.matrix); arm.q2.copy(root.quaternion).multiply(_q).multiply(_qg); arm.set = true;
+        arm.p2.copy(_gp).applyQuaternion(_q); arm.p2.x += _W.x; arm.p2.y += _W.y; arm.p2.z += _W.z; arm.p2.applyMatrix4(root.matrix); arm.q2.copy(root.quaternion).multiply(_q).multiply(_qg); if (arm.slide) arm.p2.add(_v.set(0, -arm.slide, 0).applyQuaternion(arm.q2)); arm.set = true;
       } else if (live) {
         _v.set(0, 1, 0).applyQuaternion(_q).multiplyScalar(an.kick * CONFIG.handAnim.kickBack);   // recoil: jumps back
         _W.x += _v.x; _W.y += _v.y; _W.z += _v.z;

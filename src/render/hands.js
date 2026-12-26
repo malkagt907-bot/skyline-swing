@@ -24,7 +24,8 @@ export function createHandViews(scene, rigGroup, hands) {
     return { sphere, line };
   });
 
-  function update(handWorld) {
+  /** at[i] = what this hand's line ends on (a loose weapon), or null: a short line ahead. */
+  function update(handWorld, at = null) {
     hands.forEach((h, i) => {
       const v = views[i];
       v.line.visible = h.connected;
@@ -35,6 +36,7 @@ export function createHandViews(scene, rigGroup, hands) {
       const p = v.line.geometry.attributes.position;
       p.setXYZ(0, h.aimOrigin.x, h.aimOrigin.y, h.aimOrigin.z);
       p.setXYZ(1, h.aimOrigin.x + h.aimDir.x * AIM_LEN, h.aimOrigin.y + h.aimDir.y * AIM_LEN, h.aimOrigin.z + h.aimDir.z * AIM_LEN);
+      if (at && at[i]) p.setXYZ(1, at[i].p.x, at[i].p.y, at[i].p.z);
       p.needsUpdate = true;
       v.line.material.color.copy(h.triggerDown ? COL_TRIGGER : own ? own[i] : COL_IDLE);
     });

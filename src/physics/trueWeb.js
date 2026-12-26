@@ -224,6 +224,21 @@ export function truePull(cfg, vel, dirs, arm, back, grounded, floor = null) {
   return D < 0.05 ? null : { x: dx / D, y: dy / D, z: dz / D, dv: D };
 }
 
+/**
+ * v86 groundPull (user: "do webs on the ground … the pull method on the ground, like on the roof"): you stand or slide on a street or a
+ * roof, the web sticks to the same floor, you haul: a low, quick glide over the floor to that spot. x, z = the way to the spot (m),
+ * arm = your hand's speed (steers), back = how fast you haul. Slides already under way are carried on. Returns { x, y, z, dv } or null.
+ */
+export function groundPull(cfg, vel, x, z, arm, back, two) {
+  const D = Math.hypot(x, z); if (D < 0.8) return null;
+  const al = Math.hypot(arm.x, arm.z) || 1; let ux = x / D - arm.x / al * cfg.floorPullArm, uz = z / D - arm.z / al * cfg.floorPullArm;
+  const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l;
+  const along = vel.x * ux + vel.z * uz, haul = Math.min(cfg.floorPullMax, cfg.floorPullMin + Math.max(0, back - cfg.truePullYank) * cfg.floorPullPer) * (two ? cfg.floorPullTwo : 1);
+  const v = Math.max(along, Math.min(haul + Math.max(0, along) * cfg.floorPullKeep, cfg.floorPullMost, Math.max(4, D / cfg.floorPullShort)));   // near spot = a small one, you do not shoot past it
+  const t = Math.max(cfg.floorPullAir[0], Math.min(cfg.floorPullAir[1], D / v)), dx = ux * v - vel.x, dz = uz * v - vel.z, dy = Math.max(0, -cfg.gravity * t / 2 - vel.y), dv = Math.hypot(dx, dy, dz);
+  return dv < 0.05 ? null : { x: dx / dv, y: dy / dv, z: dz / dv, dv };
+}
+
 /** The middle-of-the-street help: flying along a street close to one side, a gentle push toward the middle (m/s², signed; + = right of travel). */
 export function middleAccel(cfg, left, right, vSide) {
   if (left == null || right == null) return 0;
