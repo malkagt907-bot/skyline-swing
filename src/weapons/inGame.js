@@ -9,6 +9,7 @@ import { featureOn } from '../physics/features.js';
 import { createCarry } from './carry.js';
 import { createMoving } from './moving.js';
 import { createFetch } from './fetch.js';
+import { createGrab } from './grab.js';
 import { createFolk } from '../render/folk.js';
 import { createFx, createHeld } from './fx.js';
 import { createWeaponSounds } from './sounds.js';
@@ -27,15 +28,17 @@ export function createArms(scene, hands, world, C, pulse, warm = null, tell = ()
   const snd = createWeaponSounds({ volume: C.volume, ear: () => eye, files }), buzz = { shoot: (e) => [Math.min(1, 0.3 + e.W.kick * 0.35), 35], clash: () => [0.7, 35], hit: (e) => (e.hand ? [0.9, 45] : null), loaded: () => [0.3, 20], arm: () => [0.4, 30], quake: () => [1, 80] };
   let moving = null, buzzT = 0, fx = null, held = null, models = null, asked = null, wanted = null, shown = null, clock = 0, awake = 0, loudness = 1; const last = { x: 0, y: 0, z: 0, on: false }, move = { x: 0, y: 0, z: 0 }, turnQ = new THREE.Quaternion(), tilt = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0);
 
-  const combat = createCombat({ boxes: world.grid.boxes, sizes, ray, drop: featureOn(CONFIG, 'weaponDrop') ? C.drop : null, floor: world.groundY, near, pan: ways, chuck, on(e) {
+  const doll = featureOn(CONFIG, 'folkHitbox') ? values('folkDoll') : null, grabs = doll && values('folkGrab');   // v89: monkeys like dolls
+  const combat = createCombat({ boxes: world.grid.boxes, sizes, ray, drop: featureOn(CONFIG, 'weaponDrop') ? C.drop : null, floor: world.groundY, near, pan: ways, chuck, doll, blade: doll && values('folkBlade'), hands: grabs, on(e) {
     if (fx) fx.on(e); snd.on(e); if (e.type === 'catch') carry.caught(e.at);
     if (e.type === 'shoot' && e.draw !== undefined) { const o = carry.hands.indexOf(e.hand); pulse(hands[1 - o].side, 0.4 + 0.6 * e.draw, 30); pulse(hands[o].side, 0.3 + 0.6 * e.draw, 45); return; }   // the band snaps: both hands feel it
     const b = buzz[e.type]?.(e), i = e.hand ? carry.hands.indexOf(e.hand) : e.type === 'clash' ? carry.hands.findIndex((H) => H.W === e.W) : -1; if (b && i >= 0) pulse(hands[i].side, b[0], b[1]);
   } });
   const carry = createCarry(combat, C, ways, sling), folk = featureOn(CONFIG, 'testFolk') && featureOn(CONFIG, 'testCity') ? createFolk(scene, combat, CONFIG.featureValues.testFolk, featureOn(CONFIG, 'folkTalk') ? CONFIG.featureValues.folkTalk : null, featureOn(CONFIG, 'folkHuman') ? CONFIG.featureValues.folkHuman : null) : null; folk?.ready.then(() => warm?.());
 
+  const grab = grabs ? createGrab(combat, grabs, (what, i) => { const b = { grab: [0.7, 40], throw: [0.5, 30], drop: [0.2, 15], slip: [0.4, 40] }[what]; pulse(hands[i].side, b[0], b[1]); if (what === 'grab') { snd.start(); snd.loud(loudness); } }) : null, rings = grab ? [0, 1].map(() => makeRing(scene)) : null, empty = [false, false];
   // v84: the web that pulls a loose weapon into your hand
-  const fetching = featureOn(CONFIG, 'webFetch') ? createFetch(combat, carry, CONFIG.featureValues.webFetch, (what, i, item) => { const b = { stick: [0.7, 40], tug: [0.5, 30], pull: [0.9, 60] }[what]; if (b) pulse(hands[i].side, b[0], b[1]); tell(what, i, item); }, featureOn(CONFIG, 'pullFree') ? CONFIG.featureValues.pullFree : null) : null, tags = fetching ? [0, 1].map(() => makeTag(scene)) : null;
+  const fetching = featureOn(CONFIG, 'webFetch') ? createFetch(combat, carry, CONFIG.featureValues.webFetch, (what, i, item) => { const b = { stick: [0.7, 40], tug: [0.5, 30], pull: [0.9, 60] }[what]; if (b) pulse(hands[i].side, b[0], b[1]); tell(what, i, item); }, featureOn(CONFIG, 'pullFree') ? CONFIG.featureValues.pullFree : null, grab ? values('folkPull') : null, grab) : null, tags = fetching ? [0, 1].map(() => makeTag(scene)) : null;
 
   /** Fetches the 50 models (once). Called when the weapons page opens, so they are there when you press. */
   function load() {
@@ -55,7 +58,7 @@ export function createArms(scene, hands, world, C, pulse, warm = null, tell = ()
 
   /** Before the webs. webs = the two webs, menuHand = the hand that holds the menu board or -1. */
   function input(origin, vel, webs, menuHand, onBoard) {
-    for (let i = 0; i < 2; i++) { carry.slots[i].web = webs[i].active; if (carry.input(i, hands[i], { busy: webs[i].active, taken: menuHand === i, board: !!onBoard?.[i], origin, vel })) pulse(hands[i].side, 0.6, 35); use[i] = carry.use[i]; if (fetching) fetching.input(i, hands[i], !use[i] && !webs[i].active && menuHand !== i && !onBoard?.[i], Math.hypot(vel.x, vel.y, vel.z)); }
+    for (let i = 0; i < 2; i++) { carry.slots[i].web = webs[i].active; if (carry.input(i, hands[i], { busy: webs[i].active || !!grab?.holds(i), taken: menuHand === i, board: !!onBoard?.[i], origin, vel })) pulse(hands[i].side, 0.6, 35); use[i] = carry.use[i]; if (grab) { empty[i] = !use[i] && !webs[i].active && menuHand !== i && !onBoard?.[i] && !(fetching && fetching.hands[i].item); if (grab.input(i, hands[i], empty[i], vel)) empty[i] = false; use[i] ||= grab.holds(i); } if (fetching) fetching.input(i, hands[i], !use[i] && !webs[i].active && menuHand !== i && !onBoard?.[i], Math.hypot(vel.x, vel.y, vel.z)); }
   }
 
   // What each hand holds, for the monkey's hand (playerModel.js): it closes round the weapon and writes back where the weapon then is.
@@ -88,18 +91,22 @@ export function createArms(scene, hands, world, C, pulse, warm = null, tell = ()
   function update(dt, origin, at, head, onMenu, you) {
     if (you) for (let i = 0; i < 2; i++) you.hands[i] = hands[i].connected && !use[i] ? at[i] : null;
     move.x = last.on ? origin.x - last.x : 0; move.y = last.on ? origin.y - last.y : 0; move.z = last.on ? origin.z - last.z : 0; last.x = origin.x; last.y = origin.y; last.z = origin.z; last.on = true;
-    const near = !!folk && Math.hypot(head.x, head.y, head.z) < CONFIG.featureValues.testFolk.awake;   // the monkeys live only while you are around
+    const far = CONFIG.featureValues.testFolk.awake, near = !!folk && (Math.hypot(head.x, head.y, head.z) < far || !!grab && combat.npcs.some((n) => n.held || n.web || Math.hypot(n.p.x - head.x, n.p.z - head.z) < 30));   // the monkeys live only while you are around
     if (models) awake = carry.idle() ? awake - dt : C.linger;
-    if (awake <= 0 || !models) { if (near) { clock = Math.min(clock + dt, 0.1); while (clock >= STEP) { clock -= STEP; combat.step(STEP); } folk.update(dt, head, you); } return; }   // nothing out: no work at all (first the smoke clears)
+    if (awake <= 0 || !models) {
+      if (near) { if (grab) for (let i = 0; i < 2; i++) { turnOf(hands[i], null, turnQ); if (hands[i].turn && fetching) fetching.hold(i, hands[i], dt, at[i], turnQ, you ? you.vel : move); bodyHand(i, dt, at[i]); } eye.set(head.x, head.y, head.z); clock = Math.min(clock + dt, 0.1); while (clock >= STEP) { clock -= STEP; combat.step(STEP); } folk.update(dt, head, you, clock); if (grab) { if (fetching) fetching.follow(at); signs(); } }
+      return;
+    }   // nothing out: no work at all (first the smoke clears)
     eye.set(head.x, head.y, head.z);
     for (let i = 0; i < 2; i++) {
       const h = hands[i], o = holds[i], fist = o.on && o.set; if (h.turn) carry.stand(i, turnOf(h, carry.hands[i].W || carry.slots[i].help?.H.W, turnQ), real);
       if (fetching) { const k = fetching.hands[i]; if (k.item) turnOf(h, k.item.W, turnQ); fetching.hold(i, h, dt, at[i], turnQ, you ? you.vel : move); if (carry.hands[i].W && !use[i]) use[i] = true; }
+      if (grab) bodyHand(i, dt, at[i]);
       carry.hold(i, h, dt, fist ? o.p1 : at[i], fist ? o.q1 : turnQ, h.triggerDown && !onMenu[i], move);
       if (carry.slots[i].flipped) { carry.slots[i].flipped = false; pulse(h.side, 0.45, 25); }
     }
     carry.draw(dt, real); buzzT -= dt; for (let i = 0; i < 2; i++) { const o = carry.slots[i].pull; if (o < 0 || buzzT > 0) continue; buzzT = 0.05; const u = carry.slots[o].band.u, k = sling.slingBuzz[0] + (sling.slingBuzz[1] - sling.slingBuzz[0]) * u; pulse(hands[i].side, k, 60); pulse(hands[o].side, k * 0.4, 60); }   // the further you pull, the more it trembles
-    clock = Math.min(clock + dt, 0.1); while (clock >= STEP) { clock -= STEP; combat.step(STEP); } if (near) folk.update(dt, head, you); if (fetching) fetching.follow(at);
+    clock = Math.min(clock + dt, 0.1); while (clock >= STEP) { clock -= STEP; combat.step(STEP); } if (near) folk.update(dt, head, you, clock); if (fetching) fetching.follow(at);
     const old = carry.floatFor(dt), f = carry.float; if (old) fx.on({ type: 'poof', at: { x: origin.x + old.p.x, y: origin.y + old.p.y, z: origin.z + old.p.z } });
     shown.visible = !!f;
     if (f) {   // floating: sways softly, a bit bigger when a hand can take it
@@ -110,14 +117,28 @@ export function createArms(scene, hands, world, C, pulse, warm = null, tell = ()
     }
     for (let i = 0; i < 2; i++) held[i].update(carry.hands[i], dt, !!moving && moving.shows(carry.hands[i]), holds[i].on && holds[i].set ? holds[i] : null);
     if (moving) moving.update(carry, holds, combat.items);
-    if (tags) for (let i = 0; i < 2; i++) { const k = fetching.hands[i], n = k.aim || (!k.pulled && k.item); tags[i].show(n && !(i && n === (fetching.hands[0].aim || fetching.hands[0].item)) ? n : null, eye); }
+    signs();
     fx.update(dt, combat, carry.hands); snd.update(carry.hands, combat);
+  }
+  /** Hand i and the monkeys: turnQ = how it is turned now. */
+  function bodyHand(i, dt, at) { if (grab.holds(i)) { use[i] = true; empty[i] = false; if (hands[i].turn) turnOf(hands[i], null, turnQ); } grab.hold(i, hands[i], dt, at, hands[i].turn ? turnQ : null, empty[i]); }
+  function signs() {
+    if (rings) for (let i = 0; i < 2; i++) { const s = grab.hands[i].near; rings[i].show(s.on && empty[i] ? s : null, eye); }
+    if (tags) for (let i = 0; i < 2; i++) { const k = fetching.hands[i], n = k.aim || (!k.pulled && k.item); tags[i].show(n && !(i && n === (fetching.hands[0].aim || fetching.hands[0].item)) ? n : null, eye); }
   }
   const eyeMid = new THREE.Vector3();
   function loud(k) { loudness = k; snd.loud(k); }
   /** For the keyboard test keys (desktopMode.js): which hand holds which of the two, and where the slingshot's pouch is (rig-local). */
   const _pouch = { x: 0, y: 0, z: 0 }; function toTry() { const n = (name) => carry.hands.findIndex((H) => H.name === name), i = sling ? n('slingshot') : -1; if (i >= 0) { const r = carry.pouchRest(i); _pouch.x = r.x - last.x; _pouch.y = r.y - last.y; _pouch.z = r.z - last.z; } return { sling: i, pouch: _pouch, chuck: chuck ? n('nunchucks') : -1 }; }
-  return { toTry, use, holds, pose, load, spawn, input, update, loud, combat, carry, folk, fetching, get ready() { return !!models; } };
+  return { toTry, use, holds, pose, load, spawn, input, update, loud, combat, carry, folk, fetching, grab, get ready() { return !!models; } };
+}
+
+/** The little sign on the very spot of a monkey that your hand would take: a white ring and GRAB. */
+function makeRing(scene) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128; const x = c.getContext('2d'); x.lineWidth = 7; x.strokeStyle = 'rgba(22, 13, 43, 0.75)'; x.beginPath(); x.arc(64, 64, 55, 0, 7); x.stroke(); x.lineWidth = 5; x.strokeStyle = '#fff'; x.beginPath(); x.arc(64, 64, 55, 0, 7); x.stroke();
+  x.font = '900 30px "Arial Black", Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 7; x.lineJoin = 'round'; x.strokeStyle = 'rgba(22, 13, 43, 0.85)'; x.strokeText('GRAB', 64, 66, 92); x.fillStyle = '#fff'; x.fillText('GRAB', 64, 66, 92);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false })); s.renderOrder = 11; s.visible = false; s.name = 'grab sign'; scene.add(s);
+  return { show(p, eye) { s.visible = !!p; if (!p) return; const d = Math.max(0.3, Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z)); s.position.set(p.x, p.y, p.z); s.scale.setScalar(0.03 + d * 0.075); } };
 }
 
 /** The little sign over a weapon that your web can pull: PULL, or PULL HARD when it is stuck. Always equally big in your view. */

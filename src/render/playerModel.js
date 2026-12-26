@@ -300,7 +300,7 @@ export function createPlayerModel(scene, hands) {
       const live = CONFIG.handAnim.on && a.hand.setFingers, an = a.anim, web = live && fx ? fx.webs[i] : null, gr = live && fx ? fx.grabs[i] : null;
       if (live) {
         _inp.trigger = h.trigger; _inp.grip = h.grip; _inp.thumb = h.thumb; _inp.indexTouch = h.indexTouch;
-        if (fx && fx.holds && fx.holds[i]) { _inp.grip = _inp.thumb = 1; _inp.trigger = fx.holds[i] === 'gun' ? 0.3 + 0.15 * h.trigger : 1; }   // a fist round the weapon; on a gun the pointer lies on the trigger and squeezes it
+        if (fx && fx.holds && fx.holds[i]) { const soft = fx.holds[i] === 'body'; _inp.grip = _inp.thumb = soft ? 0.7 : 1; _inp.trigger = soft ? 0.65 : fx.holds[i] === 'gun' ? 0.3 + 0.15 * h.trigger : 1; }   // a fist round the weapon; on a gun the pointer lies on the trigger and squeezes it
         const hold = fx && fx.arms && fx.arms[i].on ? fx.arms[i] : null;
         _inp.pose = hold ? hold.grip : null; _inp.squeeze = hold ? hold.pull * CONFIG.weapons.squeeze : 0; if (hold) { _inp.trigger = 0; _inp.grip = 1; }
         _inp.web = !!(web && web.active); _inp.grab = !!(gr && gr.on);

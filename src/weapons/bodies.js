@@ -1,0 +1,115 @@
+// What happens to a monkey with a real body (PURE, no three.js): it is hit where it is drawn, goes limp, is held, flies, lies still, gets up. For ANY monkey with a skeleton (dollRig.js).
+// combat.js calls this for every monkey that has n.body; the body itself: doll.js. The player is never touched: hands and webs only move the monkey.
+// States as before: stand → air (limp and moving) → down (limp, lies) → rise → stand, or gone. n.held = hands on it, n.web = a web is on it.
+import { createDoll, C } from './doll.js';
+import { CHEST, HIPS } from './dollRig.js';
+
+const clamp = (a, lo, hi) => Math.max(lo, Math.min(hi, a));
+
+/** env = { world: { floor, near }, cast, say, time(), G, npcs }, D = CONFIG.featureValues.folkDoll or null (only true hitboxes), blade = folkBlade or null, hands = folkGrab or null. */
+export function createBodies(env, D, blade = null, hands = null) {
+  const { world, cast, say, time, G, npcs } = env, marks = [], eye = { x: 0, y: 0, z: 0, on: false }, _d = { x: 0, y: -1, z: 0 }, near = { l: { x: 0, y: 0, z: 0 } }; let busy = 0;
+
+  function give(n, rig, size) { n.body = createDoll(rig, size, D || SOFT); n.pose = { row: rig.idle, row2: 0, blend: 1, head: 0, bend: { x: 0, z: 0 }, squash: 0 }; n.lift = n.lift0 = (rig.w.floor?.[rig.idle] || 0) / 1000 * size; n.limps = !!D && !n.child; n.home0 = { ...n.home }; n.held = 0; n.web = false; n.stamp = -1; n.bait = { npc: n, body: true, name: 'folk', p: { ...n.p }, vel: { x: 0, y: 0, z: 0 }, w: { x: 0, y: 0, z: 0 }, q: n.q, t: 9, rest: true, stuck: false, dead: false, fetch: null, tow: null, spot: { part: CHEST, l: { x: 0, y: 0, z: 0 } } }; }
+  const SOFT = { bendBack: 50, bendNeck: 50 };
+  function fresh(n) { n.body.limp = n.body.awake = false; n.body.holds.length = n.body.pins.length = n.body.touch.length = 0; n.bait.fetch = n.bait.tow = null; n.held = 0; n.web = false; n.home = { ...n.home0 }; n.stamp = -1; for (const m of marks) if (m.n === n) m.t = 1e9; }
+
+  /** The shapes stand where the monkey is drawn (only worked out when something is near it). */
+  function place(n) {
+    const b = n.body; if (b.limp) return b; if (n.stamp === time() && n.atX === n.p.x && n.atZ === n.p.z) return b; n.stamp = time(); n.atX = n.p.x; n.atZ = n.p.z;
+    const p = n.pose, c = Math.cos(n.yaw), s = Math.sin(n.yaw); p.bend.x = c * n.bend.x - s * n.bend.z; p.bend.z = s * n.bend.x + c * n.bend.z; p.squash = Math.max(n.squash, n.duck ? Math.min(0.5, n.duck) : 0); b.stand({ x: n.p.x, y: n.p.y - n.h / 2 + n.lift, z: n.p.z, yaw: n.yaw }, p); return b;
+  }
+  /** Something of radius r goes p → p + d: does it meet this monkey? Then C.s = how far (0..1), C.part, C.head. */
+  function hit(n, x, y, z, dx, dy, dz, r) {
+    const l = dx * dx + dy * dy + dz * dz, t = l > 1e-9 ? clamp(((n.p.x - x) * dx + (n.p.y - y) * dy + (n.p.z - z) * dz) / l, 0, 1) : 0; if (Math.hypot(x + dx * t - n.p.x, y + dy * t - n.p.y, z + dz * t - n.p.z) > 1.25 + r) return false;
+    const b = place(n); if (!b.hit(x, y, z, dx, dy, dz, r)) return false; C.s = b.H.s; C.part = b.H.part; C.head = b.H.head; return true;
+  }
+
+  // --- limp ---
+  function limp(n) {
+    const b = n.body; if (n.state === 'rise') { b.V.fill(0); b.W.fill(0); b.wake(); } else if (!b.limp) { place(n); b.goLimp({ x: n.vel.x + Math.sin(n.yaw) * (n.moving || 0), y: Math.max(0, n.vel.y), z: n.vel.z + Math.cos(n.yaw) * (n.moving || 0) }); }
+    if (n.state !== 'air' && n.state !== 'down') { n.state = 'air'; n.t = 0; } n.freeze = 0; n.later = n.drag = null; n.spin = n.squash = n.moving = 0; n.duck = 0; n.bend.x = n.bend.z = n.bendV.x = n.bendV.z = 0;
+  }
+  /** Hit so hard that it goes down: push = the speed it gets, at = where, part = which part or undefined. */
+  function flop(n, push, at, part) {
+    limp(n); const b = n.body; n.state = 'air'; n.t = 0; b.middle(); let x = b.vel.x + push.x, z = b.vel.z + push.z, y = push.y; const m = Math.hypot(x, z); if (m > 18) { x *= 18 / m; z *= 18 / m; } y = Math.min(b.vel.y + y, 12) - b.vel.y; const k = n.held ? 0.35 : 1;
+    if (part === undefined || part < 0) part = b.spotAt(at.x, at.y, at.z, 0, near).part; b.push((x - b.vel.x) * k, y * k, (z - b.vel.z) * k, part, at, 1); say('flop', { npc: n, at });
+  }
+  const free = (n) => !n.held && !n.web && !n.body.pins.length;
+  function put(n) { const b = n.body, p = n.p, o = CHEST * 4; p.x = b.com.x; p.y = b.com.y; p.z = b.com.z; Object.assign(n.vel, b.vel); n.q = { x: b.Q[o], y: b.Q[o + 1], z: b.Q[o + 2], w: b.Q[o + 3] }; }
+  function floorUnder(x, y, z) { const w = cast({ x, y, z }, _d, 60); return w ? y - w.t : world.floor ?? 0; }
+
+  /** One fixed step of a monkey that is limp or gets up. */
+  function step(n, dt) {
+    const b = n.body, B = n.bait;
+    if (n.state === 'rise') { const k = Math.min(1, n.t / D.riseFor), g = n.rise; b.rise(k); n.p.x += (g.x - n.p.x) * Math.min(1, dt * 6); n.p.z += (g.z - n.p.z) * Math.min(1, dt * 6); n.p.y += (g.y + n.h / 2 - n.p.y) * Math.min(1, dt * 6); n.vel.x = n.vel.y = n.vel.z = 0; if (k >= 1) stand(n); return; }
+    if (B.fetch) fly(n, dt); else if (B.tow) { const v = b.vel, k = Math.min(1, dt * 12); b.push((B.tow.x - v.x) * k, (B.tow.y - v.y) * k, (B.tow.z - v.z) * k); } B.tow = null;
+    if (b.awake) busy++; b.step(dt, G, world, busy > D.limpMost && !n.held); put(n); Object.assign(B.vel, n.vel);
+    if (b.bump > D.thudFrom && time() - (n.thudT ?? -9) > 0.16) { n.thudT = time(); say('thud', { npc: n, at: { x: b.bumpAt.x, y: b.bumpAt.y + 0.03, z: b.bumpAt.z }, speed: b.bump }); if (b.bump > 3) env.smash(b.bumpAt, b.bump * 14, n.vel); }
+    for (let k = b.pins.length - 1; k >= 0; k--) if (b.pins[k].off || b.pins[k].H.name !== b.pins[k].name) unpin(n, b.pins[k]);
+    if (!(n.p.y > (world.floor ?? -1e3) - 3) || !Number.isFinite(n.p.x)) { n.state = 'gone'; n.t = 0; return; }   // never lost under the city
+    if (b.awake) n.t0 = time();
+    if (!b.awake && n.state === 'air') { n.state = 'down'; n.t = 0; if (n.hp <= 0) say('stars', { npc: n }); }
+    if (n.state !== 'down') return; if (b.awake || !free(n)) { n.t = 0; return; }
+    if (n.hp <= 0) { if (n.t > D.koLie && !(eye.on && Math.hypot(eye.x - n.p.x, eye.y - n.p.y, eye.z - n.p.z) < D.koWatch)) { say('poof', { npc: n, at: { ...n.p } }); n.state = 'gone'; n.t = 0; env.gone(n); } }
+    else if (n.t > D.lieFor) rise(n);
+  }
+  /** From the pose it lies in back onto its hands: on its back it sits up, on its belly it pushes itself up. */
+  function rise(n) {
+    const b = n.body, u = b.world(CHEST, { x: 0, y: 1, z: 0 }, {}), f = b.world(CHEST, { x: 0, y: 0, z: 1 }, {}), X = b.P, c = CHEST * 3, h = HIPS * 3, ux = u.x - X[c], uz = u.z - X[c + 2], fy = f.y - X[c + 1], flat = Math.hypot(ux, uz); let yaw = flat > 0.35 ? Math.atan2(-ux * (fy >= 0 ? 1 : -1), -uz * (fy >= 0 ? 1 : -1)) : Math.atan2(f.x - X[c], f.z - X[c + 2]);
+    const y = floorUnder(X[c], X[c + 1] + 0.15, X[c + 2]); n.rise = { x: (X[c] + X[h]) / 2, y, z: (X[c + 2] + X[h + 2]) / 2, yaw }; b.startRise(n.rise, n.lift0); n.state = 'rise'; n.t = 0; n.yaw = yaw;
+  }
+  function stand(n) {
+    const g = n.rise; n.state = 'stand'; n.t = 0; n.body.limp = false; n.ground = g.y; n.p.x = g.x; n.p.y = g.y + n.h / 2; n.p.z = g.z; n.vel.x = n.vel.y = n.vel.z = 0; n.bend = { x: 0, y: 0, z: 0 }; n.bendV = { x: 0, y: 0, z: 0 }; n.spin = 0; n.stamp = -1; n.up = true; n.lift = n.lift0; n.goal = null;
+    Object.assign(n.pose, { row: n.body.rig.idle, row2: 0, blend: 1, head: 0 }); if (Math.hypot(g.x - n.home.x, g.z - n.home.z) > D.newPlace || g.y > (world.floor ?? 0) + 0.2) n.home = { x: g.x, z: g.z };
+  }
+
+  // --- hands ---
+  /** A hand takes it at the spot of its skin nearest to p. Gives the hold, or null. */
+  function seize(n, p) {
+    if (!n.limps || n.state === 'gone' || !hands) return null; const was = place(n).spotAt(p.x, p.y, p.z, hands.grabIn, { l: { x: 0, y: 0, z: 0 } }); limp(n); const b = n.body, o = was.part * 4, h = { part: was.part, l: was.l, at: { x: was.x, y: was.y, z: was.z }, to: { x: was.x, y: was.y, z: was.z }, left: 0, off: 0, q: null, n };
+    h.q0 = [b.Q[o], b.Q[o + 1], b.Q[o + 2], b.Q[o + 3]]; b.holds.push(h); n.held = b.holds.length; n.scared = 4; b.wake(); return h;
+  }
+  /** vel = speed of the hand (world) when it is thrown, null = it only drops. */
+  function release(h, vel = null) { const n = h.n, b = n.body, k = b.holds.indexOf(h); if (k < 0) return; n.looseT = time(); b.see(true); b.holds.splice(k, 1); n.held = b.holds.length; if (vel && !n.held) { b.fly(vel.x, vel.y, vel.z, 0.6); n.state = 'air'; } n.t = 0; }
+
+  // --- the web (fetch.js) ---
+  function hook(n, o, d, far) { const b = place(n), t = clamp((n.p.x - o.x) * d.x + (n.p.y - o.y) * d.y + (n.p.z - o.z) * d.z, 0, far), s = b.spotAt(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t, 0, near); n.bait.spot.part = s.part; Object.assign(n.bait.spot.l, s.l); hook.last.d = s.d; return bait(n); }
+  hook.last = { d: 0 };
+  function bait(n) { const b = place(n); b.world(n.bait.spot.part, n.bait.spot.l, n.bait.p); return n.bait; }
+  /** On its way to your hand: like a pulled weapon (combat.js stepItem), its limbs trail behind. */
+  function fly(n, dt) {
+    const B = n.bait, f = B.fetch, F = f.free, b = n.body; if (!f.on) { f.on = true; b.fly(B.vel.x, B.vel.y, B.vel.z, 0.4); b.spin(B.w.x * 0.35, B.w.y * 0.35, B.w.z * 0.35); if (n.state === 'down') n.state = 'air'; }
+    bait(n); if (f.here) return; const s = b.spotAt(f.to.x, f.to.y, f.to.z, 0, near), x = f.to.x - (B.p.x + s.x) / 2, y = f.to.y - (B.p.y + s.y) / 2, z = f.to.z - (B.p.z + s.z) / 2, l = Math.hypot(x, y, z) || 1e-6; f.t += dt; f.v = Math.min(f.top, f.v + F.faster * dt); if (s.d < F.grab) { f.here = true; return; }
+    const v = b.vel, up = Math.min(F.loft, G * l / f.v / 2), k = 1 - Math.exp(-(F.turn + F.turnNear / Math.max(l, 0.3)) * dt), dx = (x / l * f.v + f.move.x - v.x) * k, dy = (y / l * f.v + up + f.move.y - v.y) * k, dz = (z / l * f.v + f.move.z - v.z) * k; b.push(dx, dy, dz); const o = B.spot.part * 3; b.V[o] += dx * 0.3; b.V[o + 1] += dy * 0.3; b.V[o + 2] += dz * 0.3;
+    const sp = Math.hypot(v.x, v.y, v.z) || 1e-6, w = f.t > 0.12 && cast(n.p, { x: v.x / sp, y: v.y / sp, z: v.z / sp }, sp * dt + 0.12); if (w && w.t < l - 0.5 && v.x * w.n.x + v.y * w.n.y + v.z * w.n.z < -3 && w.n.y < 0.5 || f.t > 3.5) B.fetch = null;
+  }
+
+  // --- blades ---
+  /** The point of a blade goes in: from now on the spot sits on the blade (doll.js blades). u = along the blade. */
+  function pin(n, H, W, at, u, part, vel) {
+    limp(n); const b = n.body, t = Math.min(W.to - 0.01, (at.x - H.p.x) * u.x + (at.y - H.p.y) * u.y + (at.z - H.p.z) * u.z), x = H.p.x + u.x * t, y = H.p.y + u.y * t, z = H.p.z + u.z * t;   // exactly on the blade's line: nothing jumps
+    b.pins.push({ H, name: H.name, part, l: b.local(part, x, y, z, {}), l2: b.local(part, x + u.x * 0.12, y + u.y * 0.12, z + u.z * 0.12, {}), deep: 0.12, s: t, lo: Math.min(W.from + 0.01, W.to - 0.05), hi: W.to, from: { x: H.p.x - vel.x / 72, y: H.p.y - vel.y / 72, z: H.p.z - vel.z / 72 }, go: 1, time: 1 / 72, off: false, entry: 0.16 }); for (let k = 0; k < 27; k++) b.V[k] *= 0.25; b.wake();
+  }
+  function unpin(n, p) { const b = n.body, k = b.pins.indexOf(p); if (k < 0) return; b.pins.splice(k, 1); n.cd = Math.max(n.cd, 0.3); mark(n, p.part, p.l); say('pull', { npc: n, at: b.world(p.part, p.l, {}), W: p.H.W, soft: true }); b.wake(); }
+  /** You let go of the weapon while it is in: it stays in the body. i = the loose weapon. */
+  function leave(H, i) { for (const n of npcs) { const p = n.body && pinOf(n, H); if (!p) continue; n.body.pins.splice(n.body.pins.indexOf(p), 1); i.stuck = true; i.npc = n; stick(i, n, n.body.world(p.part, p.l, {})); i.wound.l = p.l; i.wound.part = p.part; return; } }
+  /** A thing that stuck in it is out again. */
+  function healed(i) { const w = i.wound; i.wound = null; if (w.n.state === 'gone') return; mark(w.n, w.part, w.l); say('pull', { npc: w.n, at: w.n.body.world(w.part, w.l, {}), W: i.W, soft: true }); }
+  const pinOf = (n, H) => n.body.pins.find((p) => p.H === H);
+  /** Every picture, before the steps: the blade has moved from → H.p. */
+  function carry(H, from, dt) { for (const n of npcs) if (n.body) for (const p of n.body.pins) if (p.H === H) { const x = H.p.x - from.x, y = H.p.y - from.y, z = H.p.z - from.z; Object.assign(p.from, from); if (Math.hypot(x, y, z) > 0.7) { Object.assign(p.from, H.p); if (n.body.pins[0] === p && !n.body.holds.length) n.body.shift(x, y, z); } p.go = 0; p.time = dt; } }   // you were set somewhere else: the body comes along, it is not flung
+  /** A thing stays in the body: it moves with that part. */
+  function stick(i, n, at) { const b = place(n), s = b.spotAt(at.x, at.y, at.z, 0, { l: { x: 0, y: 0, z: 0 } }), o = s.part * 4; i.part = s.part; i.lp = b.local(s.part, i.p.x, i.p.y, i.p.z, {}); const Q = b.Q, x = -Q[o], y = -Q[o + 1], z = -Q[o + 2], w = Q[o + 3], q = i.q; i.lq = { x: w * q.x + x * q.w + y * q.z - z * q.y, y: w * q.y - x * q.z + y * q.w + z * q.x, z: w * q.z + x * q.y - y * q.x + z * q.w, w: w * q.w - x * q.x - y * q.y - z * q.z }; i.wound = { n, part: s.part, l: s.l }; }
+  function stuck(i) { const b = place(i.npc), Q = b.Q, o = i.part * 4, x = Q[o], y = Q[o + 1], z = Q[o + 2], w = Q[o + 3], q = i.lq; b.world(i.part, i.lp, i.p); i.q = { x: w * q.x + x * q.w + y * q.z - z * q.y, y: w * q.y - x * q.z + y * q.w + z * q.x, z: w * q.z + x * q.y - y * q.x + z * q.w, w: w * q.w - x * q.x - y * q.y - z * q.z }; }
+  /** A cut or a shot at this point: a plaster on the skin there. */
+  function patch(n, at) { const s = place(n).spotAt(at.x, at.y, at.z); mark(n, s.part, s.l); }
+  /** A plaster where the blade was (no blood, no wound). */
+  function mark(n, part, l) { if (!blade || !n.limps) return; const b = n.body, p = b.world(part, l, {}), s = b.spotAt(p.x, p.y, p.z); part = s.part; l = s.l; for (const m of marks) if (m.n === n && m.part === part && Math.hypot(m.l.x - l.x, m.l.y - l.y, m.l.z - l.z) < 0.07) { m.t = 0; return; } if (marks.length >= blade.markMost) marks.shift(); marks.push({ n, part, l: { ...l }, l2: b.local(part, s.x + s.nx * 0.05, s.y + s.ny * 0.05, s.z + s.nz * 0.05, {}), t: 0, turn: (marks.length * 2.4) % 3 }); }
+
+  /** An open hand on it: gives { d = m from its skin (below 0 = in it), x, y, z = from the hand into the body } or null when it is far away. */
+  const _t = { d: 0, x: 0, y: 0, z: 0 };
+  function touch(n, h, r) { if (Math.hypot(n.p.x - h.x, n.p.y - h.y, n.p.z - h.z) > 1.2) return null; const b = place(n), s = b.spotAt(h.x, h.y, h.z, 0, near), k = 1 / (s.d || 1e-6); _t.d = s.d; _t.x = (s.x - h.x) * k; _t.y = (s.y - h.y) * k; _t.z = (s.z - h.z) * k; if (b.limp && n.state !== 'rise' && s.d < r) b.touch.push({ x: h.x, y: h.y, z: h.z, r }); return _t; }
+  function begin(dt) { busy = 0; for (const m of marks) m.t += dt; for (let k = marks.length - 1; k >= 0; k--) if (marks[k].t > blade.markLife || marks[k].n.state === 'gone') marks.splice(k, 1); for (const n of npcs) if (n.body) n.web = time() - (n.webT ?? -9) < 0.1; }
+  return { give, fresh, place, hit, limp, flop, step, seize, release, hook, bait, pin, pinOf, unpin, carry, stick, stuck, leave, healed, patch, mark, marks, touch, begin, floorUnder, eye };
+}

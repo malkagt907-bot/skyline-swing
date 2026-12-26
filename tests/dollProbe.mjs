@@ -1,0 +1,14 @@
+// How good is the limp body? node tests/dollProbe.mjs : numbers only (what must hold is in tests/doll.test.js).
+import { performance } from 'node:perf_hooks'; import { rigs } from './folkRigs.mjs'; import { createDoll } from '../src/weapons/doll.js'; import { CONFIG } from '../src/config.js';
+const D = CONFIG.featureValues.folkDoll, dt = 1 / 120, world = { floor: 0, near: () => [] };
+export const gap = (b) => { let e = 0; for (let l = 0; l < b.LINKS.length; l++) { const [i, j] = b.LINKS[l], a = {}, c = {}; b.world(i, { x: b.JA[l * 3], y: b.JA[l * 3 + 1], z: b.JA[l * 3 + 2] }, a); b.world(j, { x: b.JB[l * 3], y: b.JB[l * 3 + 1], z: b.JB[l * 3 + 2] }, c); e = Math.max(e, Math.hypot(a.x - c.x, a.y - c.y, a.z - c.z)); } return e; };
+export const real = (b) => { let e = 0; for (let l = 0; l < b.LINKS.length; l++) { const [i, j] = b.LINKS[l]; e = Math.max(e, Math.hypot(b.P[i * 3] - b.real[i * 3], b.P[i * 3 + 1] - b.real[i * 3 + 1], b.P[i * 3 + 2] - b.real[i * 3 + 2]), Math.hypot(b.P[j * 3] - b.real[j * 3], b.P[j * 3 + 1] - b.real[j * 3 + 1], b.P[j * 3 + 2] - b.real[j * 3 + 2])); } return e; };
+export const low = (b) => { let y = 9; for (let k = 0; k < b.K; k++) y = Math.min(y, b.E[k * 6 + 1] - b.capAt[k * 8 + 3], b.E[k * 6 + 4] - b.capAt[k * 8 + 7]); return y; };
+if (process.argv[1].endsWith('dollProbe.mjs')) for (const [name, { rig, w }] of Object.entries(rigs)) {
+  for (const [what, v, hold] of [['falls over', [0, 1, 2]], ['thrown', [5, 5, -3]], ['thrown hard', [14, 9, 6]], ['held by the hand, waved about', [0, 0, 0], 5], ['held by the head', [0, 0, 0], 2]]) {
+    const b = createDoll(rig, 0.9 * w.fit, D); b.stand({ x: 0, y: 0.02, z: 0, yaw: 0.6 }, { row: 10 }); b.goLimp({ x: v[0], y: v[1], z: v[2] }); if (!hold) b.spin(3, 1, -2); let st = 0, dr = 0, lo = 9, t = 0, ms = 0, n = 0, wmax = 0;
+    if (hold) { const s = b.spotAt(b.P[hold * 3], b.P[hold * 3 + 1], b.P[hold * 3 + 2] + 0.2); b.holds.push({ part: s.part, l: s.l, at: { x: s.x, y: s.y, z: s.z }, to: { x: s.x, y: s.y, z: s.z }, left: 0 }); }
+    while (t < 10 && b.awake) { if (hold) { const e = b.holds[0]; if (e.left <= 0) { e.to = { x: Math.sin(t * 5) * 0.4, y: 1.1 + Math.sin(t * 3) * 0.3, z: Math.cos(t * 4) * 0.3 }; e.left = 1 / 72; } } const a = performance.now(); b.step(dt, 9.81, world); ms += performance.now() - a; n++; t += dt; st = Math.max(st, gap(b)); dr = Math.max(dr, real(b)); if (t > 0.3) lo = Math.min(lo, low(b)); }
+    let e = 0; for (const x of b.W) e = Math.max(e, Math.abs(x)); console.log(name, '|', what, '| still after', t.toFixed(1), 's | drawn joints apart', (st * 1000).toFixed(2), 'mm | inner drift', (dr * 1000).toFixed(1), 'mm | deepest', (lo * 1000).toFixed(1), 'mm | ms per step', (ms / n).toFixed(3), '| at', b.com.x.toFixed(1), b.com.y.toFixed(2), b.com.z.toFixed(1), 'spin', e.toFixed(1));
+  }
+}

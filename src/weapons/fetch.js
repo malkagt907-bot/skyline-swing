@@ -7,7 +7,9 @@ const len = (a) => Math.hypot(a.x, a.y, a.z);
 
 /** on(what, hand, item): 'stick' (the web is on it), 'tug' (pulled, but it is stuck too hard), 'pull' (it comes), 'lost'. */
 /** free (v87, CONFIG.featureValues.pullFree) or null: it lies still until you pull, and flies on past you when you let go of the web on the way. */
-export function createFetch(combat, carry, C, on = () => {}, free = null) {
+/** body (CONFIG.featureValues.folkPull) or null: monkeys can be pulled too, by the same rules, into grab (grab.js). What hangs on the web is then their `bait` (bodies.js): a point on the skin. */
+export function createFetch(combat, carry, C, on = () => {}, free = null, body = null, grab = null) {
+  const F = body && free && grab ? { ...free, start: body.bodyStart, top: body.bodyTop, topPerM: body.bodyPerM, most: body.bodyMost, loft: body.bodyLoft, grab: body.bodyCatch } : null, B = combat.bodies;
   const hands = [0, 1].map(() => ({ aim: null, item: null, age: 0, reach: 0, rope: 0, tug: 0, trail: [], clock: 0, web: { active: false, visualAnchor: { x: 0, y: 0, z: 0 }, onWeapon: true, normal: { x: 0, y: 1, z: 0 }, nWraps: 0, wraps: [], net: 0.35, taut: true, length: 0, tension: 20 } }));
   const busy = [false, false];
 
@@ -23,35 +25,47 @@ export function createFetch(combat, carry, C, on = () => {}, free = null) {
       const w = combat.cast(o, { x: x / l, y: y / l, z: z / l }, l); if (w && w.t < l - 0.4) continue;
       least = off; best = i;
     }
+    if (F) for (const n of combat.npcs) {   // a monkey: the spot of its skin nearest to where you point
+      if (!n.limps || n.state === 'gone' || n.held || Math.hypot(n.p.x - o.x, n.p.y - o.y, n.p.z - o.z) > body.bodyFar) continue; const x = n.p.x - o.x, y = n.p.y - o.y, z = n.p.z - o.z, l = Math.hypot(x, y, z), i = n.bait, on = hands.some((k) => k.item === i); if (l < C.near + 0.35 || (x * d.x + y * d.y + z * d.z) / l < 0.8) continue;
+      const s = on ? B.bait(n) && { d: Math.hypot(d.y * (i.p.z - o.z) - d.z * (i.p.y - o.y), d.z * (i.p.x - o.x) - d.x * (i.p.z - o.z), d.x * (i.p.y - o.y) - d.y * (i.p.x - o.x)) - 0.25 } : B.hook(n, o, d, body.bodyFar) && B.hook.last, off = Math.max(0, Math.atan(Math.max(0, s.d) / l)) / (C.cone * tight * (i === stay ? C.stay : 1)) + 0.02; if (off >= least) continue;
+      const w = combat.cast(o, { x: x / l, y: y / l, z: z / l }, l); if (w && w.t < l - 0.4) continue; least = off; best = i;
+    }
     return best;
   }
   function drop(k) { if (k.item && k.item.hover?.k === k) k.item.hover = null; k.item = null; k.web.active = false; }
 
   /** Before the building webs. idle = nothing else is on this hand (no weapon, no web, not on the menu). busy[i] afterwards: this Trigger is taken. */
   function input(i, h, idle, speed = 0) {
-    const k = hands[i], was = k.aim; k.aim = null;
+    const k = hands[i], was = k.aim; k.aim = null; if (k.item?.body && (k.item.npc.state === 'gone' || k.item.npc.held)) { k.item.fetch = null; drop(k); }
     if (k.item && (!h.connected || k.item.dead || !idle)) { if (k.item.fetch?.k === k) k.item.fetch = null; drop(k); }
     if (!k.item && idle && h.connected) {
       k.aim = target(h, was, speed);
       if (k.aim && h.triggerPressed) { k.item = k.aim; k.aim = null; k.age = 0; k.trail.length = 0; k.clock = 0; k.reach = -1; k.pulled = false; on('stick', i, k.item); }
     } else if (free && k.pulled && k.item?.fetch?.k === k && !h.triggerDown) {   // let go on the way: no hand gets it, it flies on with the speed it has
-      const n = k.item, f = n.fetch; if (Math.hypot(f.to.x - n.p.x, f.to.y - n.p.y, f.to.z - n.p.z) < free.late) f.here = true; else { n.fetch = null; n.t = 0; on('free', i, n); drop(k); }
-    } else if (k.item && !h.triggerDown && !k.pulled) drop(k);   // let go before you pulled: the web comes off
+      const n = k.item, f = n.fetch, o = hands[1 - i]; if (f.two && o.item === n && o.pulled) { f.k = o; f.two = false; f.hand[i] = null; drop(k); }   // the other web pulls on
+      else if (Math.hypot(f.to.x - n.p.x, f.to.y - n.p.y, f.to.z - n.p.z) < free.late) f.here = true; else { n.fetch = null; n.t = 0; on('free', i, n); drop(k); }
+    } else if (k.item && !h.triggerDown && (!k.pulled || k.item.body && k.item.fetch?.k !== k)) { if (k.item.fetch?.two) { k.item.fetch.two = false; k.item.fetch.hand[i] = null; } drop(k); }   // let go before you pulled: the web comes off
     busy[i] = !!(k.item || k.aim); return busy[i];
   }
 
   /** After the movement. at = the hand in the world, q = how the weapon should lie in it, vel = your speed. Before combat.step. */
   function hold(i, h, dt, at, q, vel) {
-    const k = hands[i], n = k.item; if (!n || dt <= 0) return; k.age += dt; k.clock += dt;
+    const k = hands[i], n = k.item; if (!n || dt <= 0) return; k.age += dt; k.clock += dt; if (n.body) { B.bait(n.npc); n.npc.webT = combat.time(); }
     const x = n.p.x - at.x, y = n.p.y - at.y, z = n.p.z - at.z, l = Math.hypot(x, y, z) || 1e-6; if (k.reach < 0) { k.reach = l; k.rope = l; }
     k.web.active = h.triggerDown || k.age < 0.15; stick(k, at);
     if (k.pulled) {
       if (!n.fetch) { on('lost', i, n); drop(k); return; }   // something was in the way: it falls
       if (free && n.fetch.t < free.read) {   // your arm is still getting quicker: a hard yank is a hard throw
         k.trail.push({ x: h.gripPos.x, y: h.gripPos.y, z: h.gripPos.z, t: k.clock }); while (k.trail.length > 2 && k.clock - k.trail[0].t > C.over) k.trail.shift();
-        const a = k.trail[0], T = k.clock - a.t; if (T > 0.02) n.fetch.top = Math.max(n.fetch.top, Math.min(free.most, n.fetch.base * hardness(Math.hypot(h.gripPos.x - a.x, h.gripPos.y - a.y, h.gripPos.z - a.z) / T)));
+        const a = k.trail[0], T = k.clock - a.t; if (T > 0.02) n.fetch.top = Math.max(n.fetch.top, Math.min(n.fetch.free.most, n.fetch.base * hardness(Math.hypot(h.gripPos.x - a.x, h.gripPos.y - a.y, h.gripPos.z - a.z) / T)));
       }
-      Object.assign(n.fetch.to, at); Object.assign(n.fetch.move, vel); n.fetch.q = q;
+      Object.assign(n.fetch.move, vel); n.fetch.q = q;
+      if (n.body) {   // one hand, or the middle between two
+        const f = n.fetch, a = (f.hand[i] ||= { x: 0, y: 0, z: 0 }), b = f.hand[1 - i]; Object.assign(a, at); f.to.x = b ? (a.x + b.x) / 2 : a.x; f.to.y = b ? (a.y + b.y) / 2 : a.y; f.to.z = b ? (a.z + b.z) / 2 : a.z;
+        if (f.here) { n.fetch = null; for (const j of [i, 1 - i]) { const o = hands[j]; if (j !== i && !(o.item === n && o.pulled && f.hand[j])) continue; drop(o); grab.give(j, n.npc, f.hand[j]); } }
+        return;
+      }
+      Object.assign(n.fetch.to, at);
       if (n.fetch.here) { const g = n; drop(k); g.dead = true; carry.give(i, g); }
       return;
     }
@@ -61,6 +75,10 @@ export function createFetch(combat, carry, C, on = () => {}, free = null) {
     const mx = h.gripPos.x - a.x, my = h.gripPos.y - a.y, mz = h.gripPos.z - a.z, back = -(mx * x + my * y + mz * z) / l + Math.max(0, my) * C.upToo, s = T > 0.02 ? back / T : 0;
     if (back > C.way && s > C.from) {
       if (n.stuck && s < C.fromStuck) { if (k.tug <= 0) { k.tug = 0.35; on('tug', i, n); } }
+      else if (n.body) {
+        k.pulled = true; on('pull', i, n); if (n.fetch) { const f = n.fetch; f.two = true; f.top = Math.min(F.most, f.top * body.bodyTwo); f.v *= body.bodyTwo; f.hand[i] = { ...at }; return; }
+        n.fetch = { k, to: { ...at }, move: { ...vel }, q, v: 0, top: 0, t: 0, here: false, hand: [null, null], two: false }; n.fetch.hand[i] = { ...at }; launch(n, n.fetch, x / l, y / l, z / l, l, s, vel, F); B.limp(n.npc); return;
+      }
       else { Object.assign(n, { stuck: false, npc: null, inPan: null, rest: false, calm: 0, dart: false, how: 'bounce', hits: [], t: 0 }); n.hover = null; n.fetch = { k, to: { ...at }, move: { ...vel }, q, v: C.start + s, top: Math.max(C.top, l * C.topPerM), t: 0, here: false }; if (free) launch(n, n.fetch, x / l, y / l, z / l, l, s, vel); k.pulled = true; on('pull', i, n); return; }
     }
     if (free) {   // v87: it lies where it lies (or flies on as it was thrown); a flying one takes the web along, only you going away drags it
@@ -68,19 +86,20 @@ export function createFetch(combat, carry, C, on = () => {}, free = null) {
     } else
     // v86: the web has it: it lifts off the floor and hangs there (a stuck blade stays where it is)
     if (!n.stuck && !n.hover) { Object.assign(n, { rest: false, calm: 0, dart: false, how: 'bounce', npc: null }); n.hover = { k, y: n.p.y + C.hover }; }
+    if (n.body) { if (l > k.rope + 0.6) { const v = Math.min(18, (l - k.rope) * 6); B.limp(n.npc); n.tow = { x: -x / l * v, y: -y / l * v, z: -z / l * v }; } return; }
     // you go away with it on the web: it comes along behind you
     if (l > k.rope + 0.6 && !n.stuck) { const v = Math.min(25, (l - k.rope) * 6); Object.assign(n, { rest: false, calm: 0, how: 'bounce', dart: false }); n.vel.x = -x / l * v; n.vel.y = -y / l * v; n.vel.z = -z / l * v; } else k.rope = Math.max(k.rope, n.stuck ? l : 0);
   }
-  const hardness = (arm) => Math.max(free.soft, Math.min(free.hard, 0.6 + arm * 0.15));
+  const own = free, hardness = (arm) => Math.max(free.soft, Math.min(free.hard, 0.6 + arm * 0.15));
   /** The yank: one push towards your hand, harder when your arm is quicker, and it starts to tumble. ux, uy, uz = from the hand to the weapon. */
-  function launch(n, f, ux, uy, uz, l, arm, vel) {
+  function launch(n, f, ux, uy, uz, l, arm, vel, free = own) {
     const hard = hardness(arm); f.free = free; f.base = Math.max(free.top, l * free.topPerM); f.top = Math.min(free.most, f.base * hard); f.v = Math.max(free.start, f.top * free.startToo);
     const up = Math.min(free.loft, RULES.gravity * l / f.v / 2), side = Math.hypot(ux, uz) || 1, a = free.spin * hard; n.vel.x = vel.x - ux * f.v; n.vel.y = vel.y - uy * f.v + up; n.vel.z = vel.z - uz * f.v;
     n.w.x = -uz / side * a; n.w.y = a * 0.25; n.w.z = ux / side * a;
   }
   /** The web's end sits on the weapon as it is drawn, whatever it does. at = the hand in the world. */
   function stick(k, at) {
-    const n = k.item, w = k.web; if (!n) return; Object.assign(w.visualAnchor, n.p); const x = at.x - n.p.x, y = at.y - n.p.y, z = at.z - n.p.z, l = Math.hypot(x, y, z) || 1; w.length = l; w.normal.x = x / l; w.normal.y = y / l; w.normal.z = z / l;
+    const n = k.item, w = k.web; if (!n) return; if (n.body) B.bait(n.npc); Object.assign(w.visualAnchor, n.p); const x = at.x - n.p.x, y = at.y - n.p.y, z = at.z - n.p.z, l = Math.hypot(x, y, z) || 1; w.length = l; w.normal.x = x / l; w.normal.y = y / l; w.normal.z = z / l;
   }
   /** After combat.step: the weapons have moved. */
   function follow(at) { for (let i = 0; i < 2; i++) stick(hands[i], at[i]); }

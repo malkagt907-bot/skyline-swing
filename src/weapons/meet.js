@@ -10,10 +10,17 @@ export function createMeet(combat, C, { speak = () => true, touched = () => {}, 
 
   const sorry = (n, d, falls = false) => { const m = of(n); if (time < m.bump) return; m.bump = time + C.bumpGap; m.hi = Math.max(m.hi, time + 3); if (mind) return mind.bump(n, d, falls); n.attend = C.attend; speak(n, 'bump', d); };
 
+  /** x, y, z = from your hand into the monkey, deep = m it is in it. */
+  function push(n, m, i, h, o, dt, d, x, y, z, deep) {
+    const flat = Math.hypot(x, z), ux = flat > 0.02 ? x / flat : 0, uz = flat > 0.02 ? z / flat : 0, vx = (h.x - o.x) / dt, vy = (h.y - o.y) / dt, vz = (h.z - o.z) / dt, sp = Math.hypot(vx, vy, vz), s = Math.max(0, vx * ux + vz * uz); if (sp >= 30) return;
+    if (!m.hand[i]) { touched(i, sp); if (sp > C.slapFrom) sorry(n, d, s > C.knockFrom); else if (!(n.scared > 0)) n.attend = C.attend; }
+    combat.nudge(n, { x: ux, z: uz }, s * C.handPush, n.state === 'stand' ? deep * flat : 0, s > C.knockFrom);
+  }
   /** Every picture. eye = your eyes in the world, vel = your speed, hands = [{ x, y, z } | null, …] in the world (null: this hand holds a weapon). */
   function update(dt, eye, vel, hands) {
     time += dt; if (dt <= 0) return;
     for (const n of combat.npcs) {
+      if (n.limps) n.body.touch.length = 0;
       const m = of(n); n.attend = Math.max(0, (n.attend || 0) - dt); if (n.state === 'gone') { m.in = false; m.hand[0] = m.hand[1] = false; continue; }
       const dx = n.p.x - eye.x, dz = n.p.z - eye.z, d = Math.hypot(dx, dz), foot = n.p.y - n.h / 2, up = eye.y + C.above > foot && eye.y - C.below < foot + n.h;
       // your body
@@ -27,6 +34,10 @@ export function createMeet(combat, C, { speak = () => true, touched = () => {}, 
       // your hands: a push moves it, a quick slap makes it stagger
       for (let i = 0; i < 2; i++) {
         const h = hands[i], o = was[i]; if (!h || !o) { m.hand[i] = false; continue; }
+        if (n.limps && combat.time() - (n.looseT ?? -9) < 0.4) { m.hand[i] = true; continue; }   // just thrown: the hand that let go gives nothing on top
+        if (n.body && (n.limps || n.state === 'stand')) {   // a real body: your hand meets the skin where it is drawn
+          const b = combat.bodies.touch(n, h, C.hand), on = !!b && b.d < C.hand; if (on) push(n, m, i, h, o, dt, d, b.x, b.y, b.z, C.hand - b.d); m.hand[i] = on; continue;
+        }
         const a = qRot(n.q, { x: 0, y: 1, z: 0 }), e = n.h / 2 - n.r, rx = h.x - n.p.x, ry = h.y - n.p.y, rz = h.z - n.p.z, t = Math.max(-e, Math.min(e, rx * a.x + ry * a.y + rz * a.z));
         const qx = rx - a.x * t, qy = ry - a.y * t, qz = rz - a.z * t, q = Math.hypot(qx, qy, qz), r = n.r * C.thick + C.hand, on = q < r;
         if (on) {

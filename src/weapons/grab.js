@@ -1,0 +1,44 @@
+// Holding a monkey with your hands (PURE, no three.js): Grip takes it by the very spot you touch, one or two hands, from hand to hand. Let go = it falls;
+// a quick hand throws it, exactly as quick as the hand was (nothing on top, no aiming help). YOU are never pushed or slowed. Numbers: CONFIG.featureValues.folkGrab. The body: doll.js.
+
+const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+/** on(what, hand, npc): 'grab', 'throw', 'drop', 'slip' (it got stuck behind something and slipped out of your hand). */
+export function createGrab(combat, C, on = () => {}) {
+  const hands = [0, 1].map(() => ({ hold: null, grip: false, glued: false, at: { x: 0, y: 0, z: 0 }, known: false, trail: [], clock: 0, off: { x: 0, y: 0, z: 0 }, ease: 0, time: 0, near: { on: false, n: null, x: 0, y: 0, z: 0 }, first: null })), found = { l: { x: 0, y: 0, z: 0 } };
+
+  /** The monkey whose skin is nearest to p, at most `most` m away: found.n, found.d and the spot. */
+  function touch(p, most) {
+    found.n = null; let least = most; for (const n of combat.npcs) { if (!n.limps || n.state === 'gone' || far(n.p, p) > 1.1 + most) continue; const s = combat.bodies.place(n).spotAt(p.x, p.y, p.z); if (s.d < least) { least = s.d; found.n = n; found.d = s.d; found.x = s.x; found.y = s.y; found.z = s.z; } } return found.n;
+  }
+  function take(i, n, glued = false) {
+    const k = hands[i], h = combat.bodies.seize(n, k.at); if (!h) return false; k.hold = h; k.glued = glued; k.off.x = h.to.x - k.at.x; k.off.y = h.to.y - k.at.y; k.off.z = h.to.z - k.at.z; k.time = Math.max(C.grabEase, Math.hypot(k.off.x, k.off.y, k.off.z) / 4); k.ease = k.time; k.trail.length = 0; k.first = null; k.near.on = false; on('grab', i, n); return true;
+  }
+  function letGo(i, bodyV, what = null) {
+    const k = hands[i], h = k.hold; if (!h) return; k.hold = null; const a = k.trail[0], b = k.trail[k.trail.length - 1], t = a && b ? b.t - a.t : 0; let v = null;
+    if (!what && t > 0.01) { const x = (b.x - a.x) / t, y = (b.y - a.y) / t, z = (b.z - a.z) / t; if (Math.hypot(x, y, z) >= C.grabThrow) v = { x: x + bodyV.x, y: y + bodyV.y, z: z + bodyV.z }; }
+    combat.bodies.release(h, v); k.trail.length = 0; on(what || (v && !h.n.held ? 'throw' : 'drop'), i, h.n);
+  }
+  /** Before the webs are fired, after carry.input. free = this hand is empty: no weapon, no web, not on the menu. vel = your speed. true = it has just taken one. */
+  function input(i, h, free, vel) {
+    const k = hands[i], down = h.connected && h.gripDown, fresh = down && !k.grip; k.grip = down;
+    if (k.hold) { if (k.hold.n.state === 'gone' || !k.hold.n.body.holds.includes(k.hold)) { k.hold = null; return false; } if (down) k.glued = false; else if (!k.glued) letGo(i, vel); return false; }
+    return !!(free && fresh && k.known && touch(k.at, C.bodyNear) && take(i, found.n));
+  }
+  /** Pulled in with the web (fetch.js): it stays in the hand without Grip until you squeeze Grip once and let go, like a weapon. */
+  function give(i, n, at) { const k = hands[i]; if (k.hold) return false; Object.assign(k.at, at); return take(i, n, !k.grip); }
+
+  /** After the movement, before combat.step. at = the hand in the world as it is drawn, q = its turn (or null), free = as above (for the sign). */
+  function hold(i, h, dt, at, q, free) {
+    const k = hands[i], jx = at.x - k.at.x, jy = at.y - k.at.y, jz = at.z - k.at.z, jump = k.known && Math.hypot(jx, jy, jz) > 2; Object.assign(k.at, at); k.known = true; k.near.on = false; if (dt <= 0) return;
+    if (!k.hold) { if (free && touch(k.at, C.grabSign)) { k.near.on = true; k.near.n = found.n; k.near.x = found.x; k.near.y = found.y; k.near.z = found.z; } return; }
+    const e = k.hold, b = e.n.body; if (jump && b.holds[0] === e) b.shift(jx, jy, jz);   // you were set somewhere else: it comes along
+    k.ease = Math.max(0, k.ease - dt); const s = k.ease / k.time; e.to.x = at.x + k.off.x * s; e.to.y = at.y + k.off.y * s; e.to.z = at.z + k.off.z * s; if (jump) Object.assign(e.at, e.to); e.left = dt;
+    if (q && b.holds.length === 1) { if (!k.first) k.first = { x: -q.x, y: -q.y, z: -q.z, w: q.w }; const a = q, c = k.first, x = a.w * c.x + a.x * c.w + a.y * c.z - a.z * c.y, y = a.w * c.y - a.x * c.z + a.y * c.w + a.z * c.x, z = a.w * c.z + a.x * c.y - a.y * c.x + a.z * c.w, w = a.w * c.w - a.x * c.x - a.y * c.y - a.z * c.z, p = e.q0, o = (e.q ||= [0, 0, 0, 1]);
+      o[0] = w * p[0] + x * p[3] + y * p[2] - z * p[1]; o[1] = w * p[1] - x * p[2] + y * p[3] + z * p[0]; o[2] = w * p[2] + x * p[1] - y * p[0] + z * p[3]; o[3] = w * p[3] - x * p[0] - y * p[1] - z * p[2]; e.turn = C.grabTurn; } else e.q = null;
+    k.clock += dt; k.trail.push({ x: h.gripPos.x, y: h.gripPos.y, z: h.gripPos.z, t: k.clock }); while (k.trail.length > 2 && k.clock - k.trail[0].t > C.grabOver) k.trail.shift();
+    k.stuck = e.off > C.grabLose && !k.ease ? (k.stuck || 0) + dt : 0; if (k.stuck > 0.15) { k.stuck = 0; letGo(i, NONE, 'slip'); }
+  }
+  const NONE = { x: 0, y: 0, z: 0 };
+  return { hands, input, hold, give, letGo, touch, holds: (i) => !!hands[i].hold };
+}

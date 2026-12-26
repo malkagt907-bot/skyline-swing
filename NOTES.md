@@ -1415,3 +1415,14 @@ Root causes: every monkey had only two lines and its own greeting clock, so nobo
 - Voices: 10 more lines for each of the 12 people (sounds/city/voice_*, texts in sounds/city/voices.json), made by the sound chat. citySounds.js: say / hush / prepare; a line that loads too late is not said.
 - For the big map: give createMind the list of its monkeys (fields: name, p, h, hp, state, scared, mouth) and use its n.attend, n.wave, n.goal, n.hold, n.gaze.
 - Tests: tests/folkMind.test.js, tests/folkVoice.test.js. No movement number of the player changed.
+
+## v89: monkeys like dolls (hold, throw, pull, blades)
+- **Switches:** folkHitbox → folkDoll → folkGrab → folkPull, and folkBlade (each needs the one before). Numbers in CONFIG.featureValues under the same names. All off in ?mode=v27. No movement number of the player changed; nothing here pushes or slows the player.
+- **Hitboxes:** 9 parts (hips, chest, head, 2 × upper arm, forearm, hand) = 31 round shapes, measured from the model by `node tools/folkDoll.mjs` → assets/npcs/doll.json (run it again for a NEW monkey file, also for the big map). They follow the very picture that is drawn. Skin to shape: middle 7-9 mm, 95 % under 28 mm, worst 54-70 mm (chin, collar, hat).
+- **Limp body:** src/weapons/doll.js (pure): joints with limits, floor, boxes, holds, blades, sleep. bodies.js = the monkeys' side of it, grab.js = the hands, fetch.js = the web. The drawn pose is always pulled together exactly (`see`), so a joint never opens; a body that is waved about hard drifts up to 7 cm inside, which is hidden that way.
+- **The monkeys had no waist bone:** splitWaist gives the hips one at load time. The shader stops at the first weight under 2/255, so no crumbs and no gaps between the four weights (that made the shirt a spike).
+- **Blades:** the body is pinned on the blade's line at the very spot; it slides off slowly, one pull takes the blade out. A teleport or a lost controller moves the body along or is cut off (bladeFling), else it was shot 26 m away.
+- **GRAB sign and Grip have the same reach** (0.16 m from the skin); with a shorter Grip the sign lied.
+- **For the big map:** addNpc({ ..., rig: createRig(w, doll[w.name], poses), size }). At most limpMost bodies get full care at once; the others are counted more roughly.
+- **Look at it:** `node tests/dollProbe.mjs` (numbers), `node tools/dollShot.mjs folder grab pull blade plaster` (pictures of the running game). Tests: tests/folkDoll.test.js.
+- **Not good yet / not tried:** no headset test. The monkeys have no legs. A hand that presses a held monkey into the floor gets it up to 1 cm under. Dust and puffs only show once the weapon models are loaded.

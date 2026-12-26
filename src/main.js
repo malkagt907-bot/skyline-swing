@@ -369,7 +369,7 @@ renderer.setAnimationLoop((time, frame) => {
   handViews.update(handWorld, onWeapon);
   const eye = { x: rp.x + sim.headLocal.x, y: rp.y + sim.headLocal.y, z: rp.z + sim.headLocal.z };
   if (mic) handFx.voice = mic.update(frameDt);
-  if (arms) { handFx.arms = arms.pose(handWorld); for (let i = 0; i < 2; i++) holdKind[i] = arms.use[i] ? arms.carry.hands[i].W?.use || 'melee' : null; handFx.holds = holdKind; }
+  if (arms) { handFx.arms = arms.pose(handWorld); for (let i = 0; i < 2; i++) holdKind[i] = arms.use[i] ? arms.carry.hands[i].W?.use || 'melee' : arms.grab && arms.grab.holds(i) ? 'body' : null; handFx.holds = holdKind; }
   if (arms && arms.fetching) for (let i = 0; i < 2; i++) { const w = arms.fetching.hands[i].web; handFx.webs[i] = drawnWebs[i] = w.active && !webs[i].active ? w : webs[i]; }
   if (player) { camera.getWorldQuaternion(headQuat); updateGrabs(); player.update(frameDt, eye, sim.headFwd, headQuat, handWorld, inXR, handFx); }
   if (arms) arms.update(frameDt, rp, handWorld, eye, menu.use, you);   // after the monkey: the weapon sits in the hand as it is drawn in this very picture

@@ -10,7 +10,7 @@ export function createMind(list, H, { speak = () => true, hush = () => {}, ready
   const person = (n) => { let p = people.get(n.name); if (!p) people.set(n.name, (p = { named: false, last: -1e9, lines: new Map() })); return p; };
   const of = (n) => (n.mind ||= { hi: 0, met: false, grudge: 0, todo: null, seen: 0, wait: rr(H.react), hp: n.hp, scared: 0, state: n.state, ouch: 0, back: 0, sore: false, bumps: 0, bumpAt: -1e9, told: -1e9, glance: 0, next: rr(H.rest), watch: null, ready: false, d: 99, up: false });
   /** On its feet and in its right mind: only then it speaks, waves or walks up to you. */
-  const calm = (n) => n.state === 'stand' && !(n.freeze > 0) && !(n.dizzy > 0) && !(n.squash > 0.01) && !(n.duck > 0) && !n.drag && !n.later && !n.spin;
+  const calm = (n) => n.state === 'stand' && !n.held && !n.web && !(n.freeze > 0) && !(n.dizzy > 0) && !(n.squash > 0.01) && !(n.duck > 0) && !n.drag && !n.later && !n.spin;
   const speaking = () => time < floor || list().some((n) => n.mouth !== undefined);
 
   /** One of these lines, the one not heard for the longest time. Gives the line, or false. */
