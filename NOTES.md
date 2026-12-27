@@ -1452,3 +1452,10 @@ User on v90: "when I'm shooting them, they're just like flying back and they bec
 - Now: moves 0.32 m (middle), 0.66 m at most; lies after 0.84 s (middle); 96 % thickness at least; longest pulled edge 4.3 cm lying, 10 cm when held at the chest and waved hard (v90: 19). Ten bullets into a lying body move it 2 cm. Grenade at 0.9 m: 4 to 5 m.
 - Look at it: `node tests/hitProbe.mjs` (OLD=1 = without), `WHO=1 GUN=ak47 node tools/dollShot.mjs out shoot` (UP=1 = getting up). Tests: tests/folkHits.test.js (LOD=1 = the far model).
 - Not good yet: no legs on these monkeys, so no knees; they lie down a little faster than the video (0.9 to 1.4 s); lying bodies are lit flatly; the dust puff is cut off at the floor; untested on the headset. No movement number changed.
+
+## v91 chop: cleaver and axe stay in (2026-12-27, branch claude/npc-hits)
+- Switch folkChop (needs folkStab). combat.js chopStep: from 1 m/s with the edge first it goes in, 4 to 10 cm by speed (at most 12 cm against the floor), stays, comes out when the hand pulls back. A pin with p.chop runs from the handle along local -z instead of along the weapon (bodies.js root, doll.js sticks). contact.js needed no change: it skips a pinned weapon.
+- Not in: slow touch, flat side, children, smash weapons. Damage as before; the axe no longer pushes the body away on such a hit.
+- Pitfall: a blade that presses a body on the floor bends its joints past their limits; when it came out they sprang back and the body hopped up to 71 cm. Now chopPress (softer on the floor) and chopEase/chopSlow (joints go back slowly): at most 20 cm. Curling up again was NOT the cause.
+- Look: `GUN=axe WHO=0 node tools/dollShot.mjs out chop`. Tests: tests/folkChop.test.js.
+- Open: a weapon left in a body goes through the floor with its handle when the body rolls onto it; untested on the headset.

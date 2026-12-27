@@ -78,7 +78,7 @@ export function createFolk(scene, combat, C, talk = null, human = null, random =
       const n = combat.addNpc({ name: w.name, x, z, h: w.height * size, speed: w.speed, yaw: 0, rig, size }); n.id = 'folk' + i; if (n.limps && featureOn(CONFIG, 'folkBlood')) { const p = g.attributes.position.array, f = new Float32Array(p.length); for (let k = 0; k < p.length; k++) f[k] = p[k] / 16383.5; n.skin = { pos: f, bone: g.attributes.aBone.array, wei: g.attributes.aWei.array }; } all.push({ w, size, shapes, n, m, blob, clip: null, mix: 1, old: 0, lift: 0, head: 0, open: 0, t: random() * 5, think: random() * 3, flash: 0, hp: n.hp, hello: 0, poses, own: null });
     }
   }
-  const has = (k) => (featureOn(CONFIG, k) ? CONFIG.featureValues[k] : null); Object.assign(combat.bodies.how, { collapse: has('folkCollapse'), curl: has('folkCurl'), rise: has('folkRise'), flee: has('folkFlee') });   // v91
+  const has = (k) => (featureOn(CONFIG, k) ? CONFIG.featureValues[k] : null); Object.assign(combat.bodies.how, { collapse: has('folkCollapse'), curl: has('folkCurl'), rise: has('folkRise'), flee: has('folkFlee'), chop: has('folkChop') });   // v91
   const ready = load().catch((e) => console.warn('the monkeys did not load', e));
 
   /** eye = your eyes in the world. After combat.step. */
