@@ -124,6 +124,7 @@ export const CONFIG = {
     folkReach: true,     // v90: a hand that reaches for a monkey slowly does not push it away
     folkPalm: true,      // v91: a hand on a monkey lies on its skin: palm to the body, every finger closes until it touches (src/weapons/bodyGrip.js). Drawing and where the body hangs, no movement number
     folkQuiet: true,     // v91 (user): nobody speaks because of a hit, a stab, a shot or a fall, also not afterwards (src/weapons/mind.js); hello stays
+    folkLoose: true,     // v93: a monkey pulled in with the web hangs in your hand only while you hold Trigger or Grip; let go of both and it falls (src/weapons/grab.js). Before: glued to the hand
     folkSolid: true,     // v91: a weapon in your hand pushes a monkey instead of going through it (src/weapons/contact.js); stabbing along the blade stays
     folkTalk: true,      // v84: the monkeys say hello, their mouth moves, they give way when you bump into them (src/weapons/meet.js). Never touches your own movement
     weaponGrip: true, weaponDrop: true, testFolk: true, realSound: true,    // v82: visual only: the monkey's fingers close round each weapon (src/weapons/grips.js) and the weapon is fixed to the drawn hand

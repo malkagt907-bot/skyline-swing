@@ -43,7 +43,8 @@ export function createFetch(combat, carry, C, on = () => {}, free = null, body =
       if (k.aim && h.triggerPressed) { k.item = k.aim; k.aim = null; k.age = 0; k.trail.length = 0; k.clock = 0; k.reach = -1; k.pulled = false; on('stick', i, k.item); }
     } else if (free && k.pulled && k.item?.fetch?.k === k && !h.triggerDown) {   // let go on the way: no hand gets it, it flies on with the speed it has
       const n = k.item, f = n.fetch, o = hands[1 - i]; if (f.two && o.item === n && o.pulled) { f.k = o; f.two = false; f.hand[i] = null; drop(k); }   // the other web pulls on
-      else if (Math.hypot(f.to.x - n.p.x, f.to.y - n.p.y, f.to.z - n.p.z) < free.late) f.here = true; else { n.fetch = null; n.t = 0; on('free', i, n); drop(k); }
+      else if (Math.hypot(f.to.x - n.p.x, f.to.y - n.p.y, f.to.z - n.p.z) < free.late && !(n.body && grab.loose && !h.gripDown)) f.here = true;   // (a monkey only if Grip catches it: folkLoose)
+      else { n.fetch = null; n.t = 0; on('free', i, n); drop(k); }
     } else if (k.item && !h.triggerDown && (!k.pulled || k.item.body && k.item.fetch?.k !== k)) { if (k.item.fetch?.two) { k.item.fetch.two = false; k.item.fetch.hand[i] = null; } drop(k); }   // let go before you pulled: the web comes off
     busy[i] = !!(k.item || k.aim); return busy[i];
   }

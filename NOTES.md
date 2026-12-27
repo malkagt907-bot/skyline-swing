@@ -1460,3 +1460,17 @@ User on v90: "when I'm shooting them, they're just like flying back and they bec
 - Pitfall: a blade that presses a body on the floor bends its joints past their limits; when it came out they sprang back and the body hopped up to 71 cm. Now chopPress (softer on the floor) and chopEase/chopSlow (joints go back slowly): at most 20 cm. Curling up again was NOT the cause.
 - Look: `GUN=axe WHO=0 node tools/dollShot.mjs out chop`. Tests: tests/folkChop.test.js.
 - Open: a weapon left in a body goes through the floor with its handle when the body rolls onto it; untested on the headset.
+
+## v93 (2026-12-27): a pulled monkey no longer sticks to the hand, and the hand of v91 really shows
+
+User on v92: "nothing has been changed ... when I'm pulling them still sticking to my hand for no reason".
+
+Root causes (both reproduced in v92 through the VR code path):
+1. Sticking: grab.js `give` glued a monkey that came on the web to the hand until Grip was squeezed once and let go. Now (switch `folkLoose`) the finger that pulled it holds it: Trigger or Grip. Let go of both and it falls. Trigger let go during the haul without Grip: it flies on past you.
+2. The finger pose of v91 never reached the drawn hand: main.js asked "is the hand taken?" before "does it hold a monkey?", and a hand with a monkey counts as taken, so the kind was 'melee' = a closed fist. Now `heldKind` (bodyGrip.js) asks for the monkey first. The v91 checks had missed it because they tested the parts and not the picture.
+
+New tool: `node tools/vrPlay.mjs outFolder scene` plays the real VR path with a pretend headset and arms that move like a person's (scenes pull, pullquick, pullgrip, grab-chest / head / arm / back, shoot, stab; env GUN, WHO, TIME, ROOT = another copy to compare with). Use it for everything the hands do, before telling the user that it works.
+
+Measured: v92 held the pulled monkey for ever, v93 lets go with the Trigger; katana, knife and machete go in, stay and come out; one shot moves a monkey 2-3 cm on average (4 shots: 9-12 cm). Hand points inside the round body shapes: at most 25-53 mm in v93, 26-45 mm in v92 (the shapes are rounder than the drawn skin), so the difference is the open hand and the fingers, not the depth.
+Unchanged on purpose: a WEAPON pulled in with the web still stays in the hand without Grip (asked the user). No movement number changed. Not tested on a headset. Tests: tests/folkLoose.test.js. Tag checkpoint-before-v93.
+

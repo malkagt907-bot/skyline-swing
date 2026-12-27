@@ -7,15 +7,16 @@ const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const layOf = () => ({ on: false, n: { x: 0, y: 1, z: 0 }, ln: null, off: { x: 0, y: 0, z: 0 }, curls: new Float32Array(12), lift: 0, want: 0, job: 9, age: 0, was: null, ids: null, pts: null, q: { x: 0, y: 0, z: 0, w: 1 }, pad: { x: 0, y: 0, z: 0 }, k: 1, side: 1, set: false });
 /** palm = CONFIG.featureValues.folkPalm + { fist: the 12 angles of a closed hand } (v91): the hand lies on the skin. hands[i].lay goes to the drawn hand (render/playerModel.js), which answers with q, pad, k, side.
  * on(what, hand, npc): 'grab', 'throw', 'drop', 'slip' (it got stuck behind something and slipped out of your hand). */
-export function createGrab(combat, C, on = () => {}, palm = null) {
-  const hands = [0, 1].map(() => ({ hold: null, grip: false, glued: false, at: { x: 0, y: 0, z: 0 }, known: false, trail: [], clock: 0, off: { x: 0, y: 0, z: 0 }, ease: 0, time: 0, near: { on: false, n: null, x: 0, y: 0, z: 0 }, first: null, lay: layOf(), goal: { x: 0, y: 0, z: 0 } })), found = { l: { x: 0, y: 0, z: 0 } };
+/** loose (v93, switch folkLoose): a monkey pulled in with the web hangs in your hand only while Trigger or Grip is held. Without it: glued until Grip was squeezed once. */
+export function createGrab(combat, C, on = () => {}, palm = null, loose = false) {
+  const hands = [0, 1].map(() => ({ hold: null, grip: false, glued: false, tied: false, at: { x: 0, y: 0, z: 0 }, known: false, trail: [], clock: 0, off: { x: 0, y: 0, z: 0 }, ease: 0, time: 0, near: { on: false, n: null, x: 0, y: 0, z: 0 }, first: null, lay: layOf(), goal: { x: 0, y: 0, z: 0 } })), found = { l: { x: 0, y: 0, z: 0 } };
 
   /** The monkey whose skin is nearest to p, at most `most` m away: found.n, found.d and the spot. */
   function touch(p, most) {
     found.n = null; let least = most; for (const n of combat.npcs) { if (!n.limps || n.state === 'gone' || far(n.p, p) > 1.1 + most) continue; const s = combat.bodies.place(n).spotAt(p.x, p.y, p.z); if (s.d < least) { least = s.d; found.n = n; found.d = s.d; found.x = s.x; found.y = s.y; found.z = s.z; } } return found.n;
   }
   function take(i, n, glued = false) {
-    const k = hands[i], L = k.lay, h = combat.bodies.seize(n, palm && L.set ? L.pad : k.at); if (!h) return false; if (palm) lay(k, h); k.hold = h; k.glued = glued; goal(k); k.off.x = h.to.x - k.goal.x; k.off.y = h.to.y - k.goal.y; k.off.z = h.to.z - k.goal.z; k.time = Math.max(C.grabEase, Math.hypot(k.off.x, k.off.y, k.off.z) / 4); k.ease = k.time; k.trail.length = 0; k.first = null; k.near.on = false; on('grab', i, n); return true;
+    const k = hands[i], L = k.lay, h = combat.bodies.seize(n, palm && L.set ? L.pad : k.at); if (!h) return false; if (palm) lay(k, h); k.hold = h; k.glued = glued; k.tied = false; goal(k); k.off.x = h.to.x - k.goal.x; k.off.y = h.to.y - k.goal.y; k.off.z = h.to.z - k.goal.z; k.time = Math.max(C.grabEase, Math.hypot(k.off.x, k.off.y, k.off.z) / 4); k.ease = k.time; k.trail.length = 0; k.first = null; k.near.on = false; on('grab', i, n); return true;
   }
   // --- v91: the hand on the skin ---
   function lay(k, h) { const L = k.lay, b = h.n.body, s = b.spotAt(h.to.x, h.to.y, h.to.z, 0, found.s ||= { l: {} }); L.on = true; L.ln = b.local(h.part, h.to.x + s.nx, h.to.y + s.ny, h.to.z + s.nz, {}); L.n = { x: s.nx, y: s.ny, z: s.nz }; L.job = -1; L.age = 0; L.was = L.ids = null; L.lift = L.want = 0; L.off.x = L.off.y = L.off.z = 0; for (let j = 0; j < 12; j++) L.curls[j] = palm.fist[j] * 0.3; }
@@ -41,11 +42,11 @@ export function createGrab(combat, C, on = () => {}, palm = null) {
   /** Before the webs are fired, after carry.input. free = this hand is empty: no weapon, no web, not on the menu. vel = your speed. true = it has just taken one. */
   function input(i, h, free, vel) {
     const k = hands[i], down = h.connected && h.gripDown, fresh = down && !k.grip; k.grip = down;
-    if (k.hold) { if (k.hold.n.state === 'gone' || !k.hold.n.body.holds.includes(k.hold)) { k.hold = null; k.lay.on = k.lay.fit = false; return false; } if (down) k.glued = false; else if (!k.glued) letGo(i, vel); return false; }
+    if (k.hold) { if (k.hold.n.state === 'gone' || !k.hold.n.body.holds.includes(k.hold)) { k.hold = null; k.lay.on = k.lay.fit = false; return false; } if (down) k.glued = k.tied = false; else if (k.tied && h.connected && h.triggerDown) return false; else if (!k.glued) letGo(i, vel); return false; }
     return !!(free && fresh && k.known && touch(k.at, C.bodyNear) && take(i, found.n));
   }
-  /** Pulled in with the web (fetch.js): it stays in the hand without Grip until you squeeze Grip once and let go, like a weapon. */
-  function give(i, n, at) { const k = hands[i]; if (k.hold) return false; Object.assign(k.at, at); return take(i, n, !k.grip); }
+  /** Pulled in with the web (fetch.js). loose: the finger that pulled it holds it; squeeze Grip to keep it, let go of both and it falls. */
+  function give(i, n, at) { const k = hands[i]; if (k.hold) return false; Object.assign(k.at, at); const got = take(i, n, !loose && !k.grip); if (got && loose && !k.grip) k.tied = true; return got; }
 
   /** After the movement, before combat.step. at = the hand in the world as it is drawn, q = its turn (or null), free = as above (for the sign). */
   function hold(i, h, dt, at, q, free) {
@@ -62,5 +63,5 @@ export function createGrab(combat, C, on = () => {}, palm = null) {
   function rest(i, at, free) { const L = hands[i].lay; if (L.on) return; L.off.x = L.off.y = L.off.z = 0; if (!palm || !free || !L.set) return; keepOut(combat.bodies, combat.npcs, at, TIPS.map((t) => { const r = rotBy(L.q, t[0] * L.side * L.k, t[1] * L.k, t[2] * L.k); return { x: r[0], y: r[1], z: r[2] }; }), palm.layTip * L.k, palm.layFar, L.off); }
   const TIPS = [[0, 0, 0], [0, -0.055, 0.03], [0, -0.055, -0.02], [0, -0.115, 0], [0, 0.05, 0]];   // from the middle of the palm: knuckles, fingertips, wrist
   const NONE = { x: 0, y: 0, z: 0 };
-  return { rest, hands, input, hold, give, letGo, touch, holds: (i) => !!hands[i].hold };
+  return { loose, rest, hands, input, hold, give, letGo, touch, holds: (i) => !!hands[i].hold };
 }

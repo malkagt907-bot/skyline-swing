@@ -7,6 +7,8 @@ import { WALL_POINT, fingerPoints } from '../render/handAnim.js';
 const NAMES = ['index', 'middle', 'pinky', 'thumb'], rotBack = (q, x, y, z) => { const a = -q.x, b = -q.y, c = -q.z, u = 2 * (b * z - c * y), v = 2 * (c * x - a * z), t = 2 * (a * y - b * x); return [x + q.w * u + b * t - c * v, y + q.w * v + c * u - a * t, z + q.w * t + a * v - b * u]; };
 export const rotBy = (q, x, y, z) => rotBack({ x: -q.x, y: -q.y, z: -q.z, w: q.w }, x, y, z);
 
+/** What the drawn hand holds: 'body' (a monkey), the kind of weapon, or null. busy = the hand is taken (also by a monkey!), so the monkey is asked first. */
+export const heldKind = (monkey, weapon, busy) => (monkey ? 'body' : busy ? weapon || 'melee' : null);
 /** The points of the drawn skin within `far` m of a spot, in the world. skin = n.skin, body = doll.js. list = only these points are asked (from the last call), fresh list = null. */
 export function skinNear(skin, body, p, far, list = null, fine = 0.007) {
   const seen = new Set();   // one point per 7 mm is enough
