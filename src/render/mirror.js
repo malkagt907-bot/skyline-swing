@@ -3,15 +3,17 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { CONFIG } from '../config.js';
+import { featureOn } from '../physics/features.js';
 import { MIRROR_LAYER } from './playerModel.js';
 
 export function buildMirror(scene) {
-  const { x, z, width: w, height: h, size } = CONFIG.mirror;
+  const { x, z, width: w, height: h, size, far } = CONFIG.mirror;
   const group = new THREE.Group();
   group.position.set(x, 0, z);                       // faces +z (toward the spawn)
   const glass = new Reflector(new THREE.PlaneGeometry(w, h), {
     textureWidth: size, textureHeight: Math.round(size * h / w), color: 0xc8c8c8,
   });
+  if (featureOn(CONFIG, 'noFreeze')) { const draw = glass.onBeforeRender, me = new THREE.Vector3(), you = new THREE.Vector3(); let first = true; glass.onBeforeRender = (r, s, c) => { if (!first && you.setFromMatrixPosition(c.matrixWorld).distanceTo(me.setFromMatrixPosition(glass.matrixWorld)) > far) return; first = false; draw.call(glass, r, s, c); }; }   // v95: it draws the whole city a second time: only while you stand at it, else it keeps its last picture
   glass.position.y = h / 2 + 0.05;
   glass.camera.layers.enable(MIRROR_LAYER);          // the mirror sees your head
   group.add(glass);

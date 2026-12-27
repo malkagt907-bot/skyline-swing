@@ -101,6 +101,8 @@ export function createFx(THREE, scene, { models, mat, eye = () => null, gory = n
   const trails = new Map(), TN = 14;
   function trail(H) { let t = trails.get(H); if (!t) { const g = new THREE.BufferGeometry(), idx = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TN * 6), 3)); g.setAttribute('a', new THREE.BufferAttribute(new Float32Array(TN * 2), 1)); for (let k = 0; k < TN - 1; k++) { const q = k * 2; idx.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); } g.setIndex(idx); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...pre, side: THREE.DoubleSide, uniforms: { col: { value: new THREE.Color(1, 1, 1) } }, vertexShader: 'attribute float a; varying float v; void main() { v = a; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float v; uniform vec3 col; void main() { float a = v * v * 0.55; gl_FragColor = vec4(col * a, a * 0.5); }' })); m.frustumCulled = false; m.renderOrder = 4; scene.add(m); t = { m, h: [] }; trails.set(H, t); } return t; }
 
+  trail(trails).m.visible = false;   // (v95: made once now, so that its program is there before the first swing)
+
   // --- comic words
   const words = Array.from({ length: 5 }, () => { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false, depthTest: false })); s.visible = false; s.t = 9; s.renderOrder = 8; s.c = c; scene.add(s); return s; }); let wi = 0, lastWord = -9;
   function word(text, p, color = '#ffd83a', size = 0.62) { if (now - lastWord < 0.16) return; lastWord = now; const s = words[wi]; wi = (wi + 1) % words.length; if (s.text !== text + color) { const x = s.c.getContext('2d'); x.clearRect(0, 0, 256, 96); const face = 'px "Arial Black", Impact, sans-serif'; x.font = '900 60' + face; x.font = `900 ${Math.min(60, Math.floor(60 * 226 / x.measureText(text).width))}${face}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 13; x.strokeStyle = '#2b1d3a'; x.strokeText(text, 128, 50); x.fillStyle = color; x.fillText(text, 128, 50); s.material.map.needsUpdate = true; s.text = text + color; } s.t = 0; s.size = size; s.position.set(p.x + R(0.12), p.y + 0.35, p.z); s.material.rotation = R(0.2); s.visible = true; }
@@ -165,7 +167,7 @@ export function createFx(THREE, scene, { models, mat, eye = () => null, gory = n
   };
   function sh_(e, n, color) { for (let k = 0; k < n; k++) { const H = e.hand, m = e.W.muzzle, s = shells[si]; si = (si + 1) % 70; D.set(0.03, m[1], m[2] * 0.12).applyQuaternion(Q.set(H.q.x, H.q.y, H.q.z, H.q.w)); P.set(1.4 + Math.random() * 0.8, 1.6 + Math.random() * 0.8, 0.3 + R(0.3)).applyQuaternion(Q); Object.assign(s, { t: 0, x: H.p.x + D.x, y: H.p.y + D.y, z: H.p.z + D.z, vx: P.x, vy: P.y, vz: P.z, r: Math.random() * 6, w: 12 + R(8), big: color ? 1.9 : 1 }); } }
 
-  function update(dt, combat, hands = []) {
+  function update(dt, combat, hands = [], late = 0) {   // late = s since the last small step (v95): moving things are drawn where they are now, they do not shake
     now += dt; pm.uniforms.now.value = now; if (dirty) { for (const a of [aP, aV, aK, aC]) a.needsUpdate = true; dirty = false; } pmesh.visible = now - lastP < 2.5;
     let n = 0; const flash = (now * 60) | 0;
     // shots
@@ -183,7 +185,7 @@ export function createFx(THREE, scene, { models, mat, eye = () => null, gory = n
     for (const i of combat.items) {
       Q.set(i.q.x, i.q.y, i.q.z, i.q.w); if (i.name === 'bolt') { const k = cnt.bolt; if (k < 20) { cnt.bolt++; D.copy(cBolt).applyQuaternion(Q); kinds.bolt.setMatrixAt(k, M.compose(P.set(i.p.x, i.p.y, i.p.z).sub(D), Q, S.setScalar(1))); } continue; }
       if (i.chuck) continue;   // drawn by moving.js
-      const m = thing(i); D.set(i.c.x, i.c.y, i.c.z).applyQuaternion(Q); m.position.set(i.p.x - D.x, i.p.y - D.y, i.p.z - D.z); m.quaternion.copy(Q);
+      const m = thing(i); D.set(i.c.x, i.c.y, i.c.z).applyQuaternion(Q); { const f = i.rest || i.stuck || i.inPan ? 0 : late; m.position.set(i.p.x - D.x + i.vel.x * f, i.p.y - D.y + i.vel.y * f, i.p.z - D.z + i.vel.z * f); } m.quaternion.copy(Q);
       if (!i.stuck) { const l = Math.hypot(i.vel.x, i.vel.y, i.vel.z); if (i.how === 'star' || i.dart || i.how === 'stick') bit(1, i.p.x, i.p.y, i.p.z, i.vel.x * 0.03, i.vel.y * 0.03, i.vel.z * 0.03, i.how === 'star' ? 0.05 : 0.035, 0.14, 0, i.name === 'kunai' ? 0xff6a5a : 0xe8f4ff); else if (l > 6 && flash % 3 === 0) bit(0, i.p.x, i.p.y, i.p.z, 0, 0, 0, 0.08, 0.25, 0, 0xffffff); }
       if (i.fuse !== undefined) fuse(i, i.p, i.q, i.fuse, i.c);
     }

@@ -60,13 +60,17 @@ export function createFetch(combat, carry, C, on = () => {}, free = null, body =
       if (!both) { if (!k.went) { k.went = true; k.since = 0; if (l > two.goStop + 0.6) { N.attend = two.goLook; on('go', i, n); } else on('tug', i, n); } return; }
       k.since = o.since = 0; k.went = o.went = false; k.trail.length = o.trail.length = 0; k.flew = o.flew = true; k.rope = o.rope = l;
       const b = o.at || at, a = Math.hypot(x, z) || 1, sx = -z / a, sz = x / a, side = (b.x - at.x) * sx + (b.z - at.z) * sz > 0 ? 1 : -1; mid.x = (at.x + b.x) / 2 + sx * side * two.tossBeside * -1; mid.z = (at.z + b.z) / 2 + sz * side * two.tossBeside * -1; mid.y = Math.max(at.y, b.y) + two.tossOver;   // it passes beside your head, never through it
+      if (two.sendRamp) { B.send(N, mid, hardness(s), vel); on('pull', i, n); return; }
       tossSpeed(N.p, mid, hardness(s), RULES.gravity, two, v); v.x += vel.x; v.y += Math.max(0, vel.y); v.z += vel.z; B.toss(N, v); on('pull', i, n); return;
     }
     k.rope = Math.max(two.leash, Math.min(k.rope, l)); if (k.went && l < two.goStop + 0.6) { drop(k); return; }   // you are there: the web comes off
-    if (k.flew && both && o.web.active && k.web.active && N.state === 'air' && l < two.arrive) {   // both webs still on: it comes to a stop in front of you and sinks down
+    if (N.send && both && o.web.active && k.web.active) {   // v95: both webs still on: this is where it stops (bodies.js guide)
+      const S = N.send, b = o.at || at, mx = (at.x + b.x) / 2, mz = (at.z + b.z) / 2, dx = N.p.x - mx, dz = N.p.z - mz, d = Math.hypot(dx, dz) || 1; if (!S.stop || !S.brake) { S.ux = dx / d; S.uz = dz / d; } S.stop ||= {}; S.stop.x = mx + S.ux * two.sendStop; S.stop.y = (at.y + b.y) / 2 - two.sendLow; S.stop.z = mz + S.uz * two.sendStop; S.move = vel; S.seen = combat.time(); return;
+    }
+    if (!two.sendRamp && k.flew && both && o.web.active && k.web.active && N.state === 'air' && l < two.arrive) {   // both webs still on: it comes to a stop in front of you and sinks down
       const f = Math.min(1, two.arriveBrake * dt), V = N.vel; n.tow = { x: vel.x + (V.x - vel.x) * (1 - f), y: V.y, z: vel.z + (V.z - vel.z) * (1 - f), all: true }; return;
     }
-    if (l > k.rope + 0.6 && !k.went) { const w = Math.min(18, (l - k.rope) * 6); B.limp(N); n.tow = { x: -x / l * w, y: -y / l * w, z: -z / l * w }; }
+    if (l > k.rope + 0.6 && !k.went) { const w = Math.min(18, two.leashEase ? (l - k.rope - 0.6) * two.leashEase : (l - k.rope) * 6); B.limp(N); n.tow = { x: -x / l * w, y: -y / l * w, z: -z / l * w }; }
   }
   /** After the movement. at = the hand in the world, q = how the weapon should lie in it, vel = your speed. Before combat.step. */
   function hold(i, h, dt, at, q, vel) {
@@ -119,11 +123,11 @@ export function createFetch(combat, carry, C, on = () => {}, free = null, body =
     n.w.x = -uz / side * a; n.w.y = a * 0.25; n.w.z = ux / side * a;
   }
   /** The web's end sits on the weapon as it is drawn, whatever it does. at = the hand in the world. */
-  function stick(k, at) {
-    const n = k.item, w = k.web; if (!n) return; if (n.body) B.bait(n.npc); Object.assign(w.visualAnchor, n.p); const x = at.x - n.p.x, y = at.y - n.p.y, z = at.z - n.p.z, l = Math.hypot(x, y, z) || 1; w.length = l; w.normal.x = x / l; w.normal.y = y / l; w.normal.z = z / l;
+  function stick(k, at, late = 0) {
+    const n = k.item, w = k.web; if (!n) return; if (n.body) B.bait(n.npc); const a = w.visualAnchor; Object.assign(a, n.p); if (late) { const m = n.body ? B.drift(n.npc, late) : !n.rest && !n.stuck && !n.inPan ? { x: n.vel.x * late, y: n.vel.y * late, z: n.vel.z * late } : null; if (m) { a.x += m.x; a.y += m.y; a.z += m.z; } } const x = at.x - a.x, y = at.y - a.y, z = at.z - a.z, l = Math.hypot(x, y, z) || 1; w.length = l; w.normal.x = x / l; w.normal.y = y / l; w.normal.z = z / l;
   }
   /** After combat.step: the weapons have moved. */
-  function follow(at) { for (let i = 0; i < 2; i++) stick(hands[i], at[i]); }
+  function follow(at, late = 0) { for (let i = 0; i < 2; i++) stick(hands[i], at[i], late); }   // late = s since the last small step: the web ends where the thing is DRAWN
   /** What the crosshair of this hand sits on: the weapon it points at or has on its web. */
   const marked = (i) => { const k = hands[i], n = k.aim || (k.pulled ? null : k.item); return n && !n.dead ? n : null; };
   return { hands, busy, input, hold, target, follow, marked };

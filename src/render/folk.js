@@ -7,6 +7,7 @@ import { createMind } from '../weapons/mind.js';
 import { createRig, splitWaist, calmSkin } from '../weapons/dollRig.js';
 import { CONFIG } from '../config.js';
 import { featureOn } from '../physics/features.js';
+import { twoWebs } from '../physics/goTo.js';
 
 const DIR = 'assets/npcs/';
 const VERT = `
@@ -78,7 +79,7 @@ export function createFolk(scene, combat, C, talk = null, human = null, random =
       const n = combat.addNpc({ name: w.name, x, z, h: w.height * size, speed: w.speed, yaw: 0, rig, size }); n.id = 'folk' + i; if (n.limps && featureOn(CONFIG, 'folkBlood')) { const p = g.attributes.position.array, f = new Float32Array(p.length); for (let k = 0; k < p.length; k++) f[k] = p[k] / 16383.5; n.skin = { pos: f, bone: g.attributes.aBone.array, wei: g.attributes.aWei.array }; } all.push({ w, size, shapes, n, m, blob, clip: null, mix: 1, old: 0, lift: 0, head: 0, open: 0, t: random() * 5, think: random() * 3, flash: 0, hp: n.hp, hello: 0, poses, own: null });
     }
   }
-  const has = (k) => (featureOn(CONFIG, k) ? CONFIG.featureValues[k] : null); Object.assign(combat.bodies.how, { two: has('folkTwoWebs'), collapse: has('folkCollapse'), curl: has('folkCurl'), rise: has('folkRise'), flee: has('folkFlee'), chop: has('folkChop') });   // v91
+  const has = (k) => (featureOn(CONFIG, k) ? CONFIG.featureValues[k] : null); Object.assign(combat.bodies.how, { two: twoWebs(CONFIG), collapse: has('folkCollapse'), curl: has('folkCurl'), rise: has('folkRise'), flee: has('folkFlee'), chop: has('folkChop') });   // v91
   const ready = load().catch((e) => console.warn('the monkeys did not load', e));
 
   /** eye = your eyes in the world. After combat.step. */
@@ -126,13 +127,17 @@ export function createFolk(scene, combat, C, talk = null, human = null, random =
     let k = 0; for (const e of L) { const b = e.n.limps && combat.bodies.place(e.n); if (!b) continue; b.world(e.part, e.l, P1); b.world(e.part, e.l2, P2); dir.set(P2.x - P1.x, P2.y - P1.y, P2.z - P1.z).normalize(); const s = CONFIG.featureValues.folkBlade.plasterSize * Math.min(1, e.t * 8 + 0.2, (CONFIG.featureValues.folkBlade.markLife - e.t) * 2); M.compose(foot.set(P1.x + dir.x * 0.006, P1.y + dir.y * 0.006, P1.z + dir.z * 0.006), q.setFromUnitVectors(Z, dir).multiply(roll.setFromAxisAngle(Z, e.turn)), one.setScalar(Math.max(0.001, s))); stickers.setMatrixAt(k++, M); }
     stickers.count = k; stickers.visible = k > 0; stickers.instanceMatrix.needsUpdate = true;
   }
+  function boneMap(a) { if (!a.own) { const k = a.n.body.bones * 3; a.own = new THREE.DataTexture(new Float32Array(k * 2 * 4), k, 2, THREE.RGBAFormat, THREE.FloatType); a.seen = null; } }
+  const smooth = featureOn(CONFIG, 'smoothPull');
   /** A limp one: its bones come from the body itself (weapons/doll.js), no recorded movement at all. late = s since the last small step. */
   function drawLimp(a, d, late) {
-    const { n, m, blob, size } = a, b = n.body, u = m.material.uniforms; if (!a.own) { a.own = new THREE.DataTexture(new Float32Array(b.bones * 3 * 2 * 4), b.bones * 3, 2, THREE.RGBAFormat, THREE.FloatType); a.seen = null; }
+    const { n, m, blob, size } = a, b = n.body, u = m.material.uniforms; boneMap(a);
     if (b.awake || n.state === 'rise' || a.seen !== n.t0) { if (b.holds.length) b.see(true); b.draw(a.own.image.data, n.p.x, n.p.y - n.h / 2, n.p.z); a.own.needsUpdate = true; a.seen = b.awake || n.state === 'rise' ? null : n.t0; a.ox = n.p.x; a.oy = n.p.y - n.h / 2; a.oz = n.p.z; }
     const f = b.awake && n.state === 'air' && !b.holds.length && !b.onFloor && !b.pins.length ? late : 0; u.poses.value = a.own; u.row.value = u.row2.value = 0; u.blend.value = 1; u.head.value = 0; u.bend.value.set(0, 0); a.head = 0;
-    m.quaternion.identity(); m.position.set(a.ox + n.vel.x * f, a.oy + n.vel.y * f, a.oz + n.vel.z * f); m.scale.setScalar(size); m.geometry = a.shapes[d < C.fine + 0.4 ? 0 : 1];
+    const go = smooth ? combat.bodies.drift(n, late) : { x: n.vel.x * f, y: n.vel.y * f, z: n.vel.z * f }; m.quaternion.identity(); m.position.set(a.ox + go.x, a.oy + go.y, a.oz + go.z); m.scale.setScalar(size); m.geometry = a.shapes[d < C.fine + 0.4 ? 0 : 1];
     const y = n.p.y > 0.1 ? combat.bodies.floorUnder(n.p.x, n.p.y, n.p.z) : 0, k = Math.max(0.3, 1 - (n.p.y - y) * 0.25), s = 1.15 * k * size / 1.45; blob.position.set(n.p.x, y + 0.006, n.p.z); blob.scale.set(s, 1, s);
   }
-  return { update, ready, all };
+  /** v95: what the graphics chip should have before you need it: every shape of every monkey, and the picture of its limp bones. */
+  const later = () => { for (const a of all) if (a.n.limps) boneMap(a); return all.map((a) => ({ mesh: a.m, list: a.shapes })); };
+  return { update, ready, all, later };
 }

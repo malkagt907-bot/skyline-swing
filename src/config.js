@@ -126,6 +126,8 @@ export const CONFIG = {
     folkQuiet: true,     // v91 (user): nobody speaks because of a hit, a stab, a shot or a fall, also not afterwards (src/weapons/mind.js); hello stays
     folkLoose: true,     // v93: a monkey pulled in with the web hangs in your hand only while you hold Trigger or Grip; let go of both and it falls (src/weapons/grab.js). Before: glued to the hand
     folkTwoWebs: true,   // v94, as in the user's videos: ONE web on a monkey + arm back = you fly to it; BOTH webs + arm back = it is thrown to you and flies past, it never sticks to a hand (only a fresh Grip takes it); a monkey you hold stays upright (src/physics/goTo.js, src/weapons/fetch.js)
+    noFreeze: true,      // v95: everything is built and loaded before you need it (src/render/warmUp.js), the sounds of the weapons start with the game, the mirror only draws while you stand at it
+    smoothPull: true,    // v95, on top of folkTwoWebs, as in the videos: you fly to a monkey and it flies to you with a soft start and a soft stop (src/physics/goTo.js), the web's end and flying things are drawn without shaking
     folkSoak: true,      // v94: blood at once, in big wet blotches that join up, more spray; bigger muzzle flash and smoke; needs folkBlood. Never on children
     folkSolid: true,     // v91: a weapon in your hand pushes a monkey instead of going through it (src/weapons/contact.js); stabbing along the blade stays
     folkTalk: true,      // v84: the monkeys say hello, their mouth moves, they give way when you bump into them (src/weapons/meet.js). Never touches your own movement
@@ -235,6 +237,8 @@ export const CONFIG = {
     folkTwoWebs: { webFar: 45, goStop: 0.95, goPerM: 2.2, goSlow: 9, goFast: 25, goUp: 260, goBrake: 110, goHigh: 0.1, goMost: 2.6, goLook: 2.5,   // m a web reaches a monkey; m in front of it you stop; m/s per m of the way, least, most; m/s² you start and brake with; m your chest ends over its middle; s at most; s it looks at you then
       tossTime: 0.6, tossPerM: 0.032, tossHigh: 14, tossBeside: 0.42, tossOver: 0.55, again: 0.3, leash: 1.2, arrive: 2.1, arriveBrake: 9,   // s it flies, more per m; m/s up at most; m it passes beside and over your hands; s until the next haul counts; m of web left at least; m from you it is stopped when both webs are still on, 1/s how firmly
       catchTime: 0.25, catchNear: 0.3, braceRate: 9, braceHold: 10, braceFade: 1.4 },   // s, m: a Grip pressed a little early / away still catches one that flies by; 1/s: how firmly it holds its arms up and itself upright; s its strength goes
+    smoothPull: { goPerM: 1.75, goFast: 24, goSlow: 5, goUp: 70, goBrake: 42, goMost: 3.4, goEase: 9, goLand: 0.03, goHop: 0.22,   // m/s² most when you start and brake; 1/s how softly the last metre goes; m over the monkey's floor your feet arrive, m you are lifted on the way
+      sendRamp: 0.16, sendBrake: 24, sendEase: 6, sendStop: 0.72, sendLow: 0.12, sendTurn: 12, sendRise: 7, sendHang: 0.5, sendMost: 1.6, leashEase: 6 },   // a monkey on both webs: s until it has its speed; m/s² and 1/s it is stopped with; m in front of your hands, m under them; 1/s it turns to that place, 1/s its height comes; s it hangs there before it sinks down; s the stopping may take; m/s per m a web that is too long pulls
     folkSoak: { stainStart: 0.095, stainMore: 0.035, stainMax: 0.2, stainNear: 0.1, stainTime: 0.22, stainWay: 0.1, soakSpray: 2.2, soakFlash: 1.7 },   // on top of folkBlood; spray and flash: times as much
     folkBlade: { markLife: 14, markMost: 10, plasterSize: 0.055 },   // the plaster: s it stays, how many at most, m
     folkStab: { stabFrom: 0.12, stabAlong: 0.45, stabAgain: 0.12, stabGrip: 1200 },   // m/s the point must move into the body; how much of the movement must go along the blade (0..1); s after it came out until it can go in again; m/s² the blade holds the body with
@@ -780,7 +784,7 @@ export const CONFIG = {
     drop: { bounce: 0.28, bounceFrom: 0.6, grip: 0.55, roll: 1.6, tip: 0.03, still: 0.06, settle: 0.6, life: 60, most: 14, batAll: true, outSpeed: 2.5, spinMax: 25 },   // weaponDrop: how much speed a bump gives back (only harder ones than m/s), how much the ground holds, how fast rolling dies out, m = the lever that tips it over when it balances on an edge, m/s = lies still, s in the same place = lies still too, m/s it comes out of a wall you held it into, rad/s
     volume: 0.5, linger: 10 },                                         // loudness of all weapons; s the smoke is still drawn after the last one is gone
   // Test mirror in front of the spawn (?mirror=off in the link hides it). Picture only, you can pass through it.
-  mirror: { on: true, x: 0, z: 1.7, width: 1.3, height: 1.7, size: 1024 },
+  mirror: { on: true, x: 0, z: 1.7, width: 1.3, height: 1.7, size: 1024, far: 3 },
 
   // --- Sound (src/audio.js). Changes nothing about movement. ---
   audio: {
