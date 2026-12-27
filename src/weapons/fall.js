@@ -36,8 +36,9 @@ export function createFall(me, g) {
   }
   const GUARD = [[0.10, 0.76, 0.33], [0.16, 0.66, 0.34]], FOLD = [[0.03, 0.44, 0.27], [0.12, 0.70, 0.30]], OUT = [[0.10, 0.64, 0.33], [0.42, 0.50, 0.26]];
   /** The joints turn towards what they want: rate 1/s. */
-  function muscles(h, rate) {
-    const k = 1 - Math.exp(-rate * h), most = 14 * h; for (let l = 0; l < LINKS.length; l++) {   // e = B * inverse(A * want), written out: no arrays, it runs 480 times a second
+  function muscles(h, rate, held = null) {   // held = the hands on it: an arm that you hold hangs loose, and held by the head everything does, else it would push into your hand
+    const k = 1 - Math.exp(-rate * h), most = 14 * h; for (let l = 0; l < LINKS.length; l++) {
+      if (held) { let mine = false; for (const e of held) if (e.part === HEAD || e.part > 2 && LINKS[l][1] > 2 && (e.part > 5) === (LINKS[l][1] > 5)) mine = true; if (mine) continue; }   // e = B * inverse(A * want), written out: no arrays, it runs 480 times a second
       const a = LINKS[l][0], b = LINKS[l][1], o = a * 4, p = b * 4, w = want[l], ax = Q[o], ay = Q[o + 1], az = Q[o + 2], aw = Q[o + 3], gx = aw * w[0] + ax * w[3] + ay * w[2] - az * w[1], gy = aw * w[1] - ax * w[2] + ay * w[3] + az * w[0], gz = aw * w[2] + ax * w[1] - ay * w[0] + az * w[3], gw = aw * w[3] - ax * w[0] - ay * w[1] - az * w[2], bx = Q[p], by = Q[p + 1], bz = Q[p + 2], bw = Q[p + 3];
       const f = (bw * gw + bx * gx + by * gy + bz * gz < 0 ? -2 : 2) * k; untwist(a, b, (bx * gw - bw * gx - by * gz + bz * gy) * f, (by * gw - bw * gy - bz * gx + bx * gz) * f, (bz * gw - bw * gz - bx * gy + by * gx) * f, most);
     }
@@ -59,8 +60,18 @@ export function createFall(me, g) {
     const m = F.mirror ? 1 : 0, two = (a) => (m ? [a[1], a[0]] : a), s = m ? -1 : 1; if (falling) aim({ bend: 16, twist: 8 * s, nod: 26, tilt: 6 * s, look: 0, hands: two(GUARD) });
     else aim({ bend: 30, twist: 24 * s, nod: 14, tilt: 8 * s, look: 14 * s, hands: two(F.pose < 0.5 ? FOLD : OUT) });
   }
+  // v94: it keeps itself upright, hands up in front of the chest, although a hand, a web or a blade holds it: from `on` 1 (strong) to 0 (limp)
+  const B = { on: 0, to: 0, fade: 1, rate: 9, hold: 10, set: false };
+  /** to = how strong, C = folkTwoWebs. Fades out in C.braceFade seconds when to = 0. */
+  function brace(to, C, quick = false) { B.to = to; B.fade = quick ? 0.12 : C.braceFade; B.rate = C.braceRate; B.hold = C.braceHold; if (to > 0) { B.on = Math.max(B.on, to); F.on = F.curls = false; if (!B.set) { aim({ bend: 6, twist: 0, nod: 4, tilt: 0, look: 0, hands: UPHELD }); B.set = true; } } }
+  const UPHELD = [[0.13, 0.62, 0.26], [0.17, 0.58, 0.27]];
+  function upright(h) {
+    if (B.on > B.to) B.on = Math.max(B.to, B.on - h / B.fade); if (B.on <= 0) { B.set = false; return; } muscles(h, B.rate * B.on, me.holds);
+    const c = CHEST * 4, up = turn([Q[c], Q[c + 1], Q[c + 2], Q[c + 3]], turn(inv(q0[CHEST]), [0, 1, 0])), e = cross(up, [0, 1, 0]), a = 1 - Math.exp(-B.hold * B.on * h); if (up[1] < -0.95) e[0] += 0.3; for (const i of [CHEST, HIPS, HEAD]) { let mine = false; for (const g of me.holds) if (g.part === i && i === HEAD) mine = true; if (!mine) spinPart(i, e[0] * a, e[1] * a, e[2] * a); }
+  }
   /** One tiny step, before the joints are closed. free = nothing holds it. */
   function tiny(h, free) {
+    if (B.on > 0) upright(h);
     if (!free) { F.on = false; F.curls = false; return; }
     if (!F.on) { if (F.curls && F.U && me.onFloor) { settle(h); muscles(h, F.U.curlRate * (F.lies > F.C2 ? 3 : 1)); } return; }
     const C = F.C, c = CHEST * 4, up = turn([Q[c], Q[c + 1], Q[c + 2], Q[c + 3]], turn(inv(q0[CHEST]), [0, 1, 0])), D = F.dir, was = F.t; F.t += h;
@@ -102,5 +113,5 @@ export function createFall(me, g) {
     put(CHEST, slerp(R.q[CHEST], T[CHEST], s0)); for (let i = 0; i < 3; i++) S[3 + i] = at[i];
     for (const b of [HIPS, HEAD, 3, 4, 5, 6, 7, 8]) { const a = b < 3 || b === 3 || b === 6 ? CHEST : b - 1; put(b, mul([Q[a * 4], Q[a * 4 + 1], Q[a * 4 + 2], Q[a * 4 + 3]], first(a, b, mul(inv(T[a]), T[b])))); }
   }
-  return { F, start, stop, curl, tiny, calm, jerk, startRise, rise };
+  return { F, B, brace, start, stop, curl, tiny, calm, jerk, startRise, rise };
 }

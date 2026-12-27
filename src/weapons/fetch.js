@@ -2,13 +2,16 @@
 // a pull of the arm brings it flying into that hand. Lying, flying, a live grenade, a blade stuck in the ground (needs a harder pull): all the same.
 // PURE (no three.js). Your own movement is never touched: this web only moves the weapon. Numbers: CONFIG.featureValues.webFetch.
 import { WEAPONS, RULES } from './specs.js';
+import { tossSpeed } from '../physics/goTo.js';
 
 const len = (a) => Math.hypot(a.x, a.y, a.z);
 
 /** on(what, hand, item): 'stick' (the web is on it), 'tug' (pulled, but it is stuck too hard), 'pull' (it comes), 'lost'. */
 /** free (v87, CONFIG.featureValues.pullFree) or null: it lies still until you pull, and flies on past you when you let go of the web on the way. */
 /** body (CONFIG.featureValues.folkPull) or null: monkeys can be pulled too, by the same rules, into grab (grab.js). What hangs on the web is then their `bait` (bodies.js): a point on the skin. */
-export function createFetch(combat, carry, C, on = () => {}, free = null, body = null, grab = null) {
+/** two (v94, CONFIG.featureValues.folkTwoWebs) or null: one web on a monkey + haul = on('go'): YOU fly to it; both webs + haul = it is thrown to you and flies on past; it never sticks to a hand. The webs stay on while the Triggers are held. */
+export function createFetch(combat, carry, C, on = () => {}, free = null, body = null, grab = null, two = null) {
+  if (body && two) body = { ...body, bodyFar: two.webFar };
   const F = body && free && grab ? { ...free, start: body.bodyStart, top: body.bodyTop, topPerM: body.bodyPerM, most: body.bodyMost, loft: body.bodyLoft, grab: body.bodyCatch } : null, B = combat.bodies;
   const hands = [0, 1].map(() => ({ aim: null, item: null, age: 0, reach: 0, rope: 0, tug: 0, trail: [], clock: 0, web: { active: false, visualAnchor: { x: 0, y: 0, z: 0 }, onWeapon: true, normal: { x: 0, y: 1, z: 0 }, nWraps: 0, wraps: [], net: 0.35, taut: true, length: 0, tension: 20 } }));
   const busy = [false, false];
@@ -40,7 +43,7 @@ export function createFetch(combat, carry, C, on = () => {}, free = null, body =
     if (k.item && (!h.connected || k.item.dead || !idle)) { if (k.item.fetch?.k === k) k.item.fetch = null; drop(k); }
     if (!k.item && idle && h.connected) {
       k.aim = target(h, was, speed);
-      if (k.aim && h.triggerPressed) { k.item = k.aim; k.aim = null; k.age = 0; k.trail.length = 0; k.clock = 0; k.reach = -1; k.pulled = false; on('stick', i, k.item); }
+      if (k.aim && h.triggerPressed) { k.item = k.aim; k.aim = null; k.age = 0; k.trail.length = 0; k.clock = 0; k.reach = -1; k.pulled = k.went = k.flew = false; k.since = 9; on('stick', i, k.item); }
     } else if (free && k.pulled && k.item?.fetch?.k === k && !h.triggerDown) {   // let go on the way: no hand gets it, it flies on with the speed it has
       const n = k.item, f = n.fetch, o = hands[1 - i]; if (f.two && o.item === n && o.pulled) { f.k = o; f.two = false; f.hand[i] = null; drop(k); }   // the other web pulls on
       else if (Math.hypot(f.to.x - n.p.x, f.to.y - n.p.y, f.to.z - n.p.z) < free.late && !(n.body && grab.loose && !h.gripDown)) f.here = true;   // (a monkey only if Grip catches it: folkLoose)
@@ -49,6 +52,22 @@ export function createFetch(combat, carry, C, on = () => {}, free = null, body =
     busy[i] = !!(k.item || k.aim); return busy[i];
   }
 
+  /** v94: a monkey on the web of hand i. at = the hand, l = how far it is, s = m/s your arm came back (0 = no haul). */
+  const mid = { x: 0, y: 0, z: 0 }, v = {};
+  function onWeb(i, k, n, at, l, x, y, z, hauled, s, vel, dt) {
+    const N = n.npc, o = hands[1 - i], both = o.item === n; k.since = (k.since ?? 9) + dt; k.at = at; if (k.went && k.since > 1.5) k.went = false;
+    if (hauled && k.since > two.again) {
+      if (!both) { if (!k.went) { k.went = true; k.since = 0; if (l > two.goStop + 0.6) { N.attend = two.goLook; on('go', i, n); } else on('tug', i, n); } return; }
+      k.since = o.since = 0; k.went = o.went = false; k.trail.length = o.trail.length = 0; k.flew = o.flew = true; k.rope = o.rope = l;
+      const b = o.at || at, a = Math.hypot(x, z) || 1, sx = -z / a, sz = x / a, side = (b.x - at.x) * sx + (b.z - at.z) * sz > 0 ? 1 : -1; mid.x = (at.x + b.x) / 2 + sx * side * two.tossBeside * -1; mid.z = (at.z + b.z) / 2 + sz * side * two.tossBeside * -1; mid.y = Math.max(at.y, b.y) + two.tossOver;   // it passes beside your head, never through it
+      tossSpeed(N.p, mid, hardness(s), RULES.gravity, two, v); v.x += vel.x; v.y += Math.max(0, vel.y); v.z += vel.z; B.toss(N, v); on('pull', i, n); return;
+    }
+    k.rope = Math.max(two.leash, Math.min(k.rope, l)); if (k.went && l < two.goStop + 0.6) { drop(k); return; }   // you are there: the web comes off
+    if (k.flew && both && o.web.active && k.web.active && N.state === 'air' && l < two.arrive) {   // both webs still on: it comes to a stop in front of you and sinks down
+      const f = Math.min(1, two.arriveBrake * dt), V = N.vel; n.tow = { x: vel.x + (V.x - vel.x) * (1 - f), y: V.y, z: vel.z + (V.z - vel.z) * (1 - f), all: true }; return;
+    }
+    if (l > k.rope + 0.6 && !k.went) { const w = Math.min(18, (l - k.rope) * 6); B.limp(N); n.tow = { x: -x / l * w, y: -y / l * w, z: -z / l * w }; }
+  }
   /** After the movement. at = the hand in the world, q = how the weapon should lie in it, vel = your speed. Before combat.step. */
   function hold(i, h, dt, at, q, vel) {
     const k = hands[i], n = k.item; if (!n || dt <= 0) return; k.age += dt; k.clock += dt; if (n.body) { B.bait(n.npc); n.npc.webT = combat.time(); }
@@ -74,6 +93,7 @@ export function createFetch(combat, carry, C, on = () => {}, free = null, body =
     k.trail.push({ x: h.gripPos.x, y: h.gripPos.y, z: h.gripPos.z, t: k.clock }); while (k.trail.length > 2 && k.clock - k.trail[0].t > C.over) k.trail.shift();
     const a = k.trail[0], T = k.clock - a.t; k.tug -= dt; if (k.age < k.reach / C.fly) return;   // the web is still on its way
     const mx = h.gripPos.x - a.x, my = h.gripPos.y - a.y, mz = h.gripPos.z - a.z, back = -(mx * x + my * y + mz * z) / l + Math.max(0, my) * C.upToo, s = T > 0.02 ? back / T : 0;
+    if (n.body && two) { onWeb(i, k, n, at, l, x, y, z, back > C.way && s > C.from, s, vel, dt); return; }
     if (back > C.way && s > C.from) {
       if (n.stuck && s < C.fromStuck) { if (k.tug <= 0) { k.tug = 0.35; on('tug', i, n); } }
       else if (n.body) {

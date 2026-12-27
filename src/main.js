@@ -10,6 +10,7 @@ import { setupXR } from './xr.js';
 import { createGrid, raycast } from './physics/collision.js';
 import { createWeb, attachWeb, detachWeb, releaseWeb, findWebTarget, landingSpot, createLanding } from './physics/web.js';
 import { createSimState, resetMotion, runFrame } from './physics/step.js';
+import { startGo } from './physics/goTo.js';
 import { v3, len } from './physics/vec.js';
 import { arenaBoxes } from './world/arenaLayout.js';
 import { buildArena } from './world/arena.js';
@@ -181,7 +182,10 @@ renderer.xr.addEventListener('sessionend', () => {
 
 // --- The menu board (Y or B; Y on the keyboard). It never touches the movement: it only takes the Trigger / Grip of a hand that is on it. ---
 const arms = featureOn(CONFIG, 'menu') && featureOn(CONFIG, 'weapons') ? createArms(scene, hands, world, CONFIG.weapons, xrInput.pulse, () => renderer.compileAsync(scene, camera),
-  (what) => { if (what === 'stick') { audio.shoot(); audio.attach(); } else if (what === 'pull') audio.pull(); }) : null;   // the menu's weapons; the sounds of the web that pulls one into your hand
+  (what, i, item) => {
+    if (what === 'stick') { audio.shoot(); audio.attach(); } else if (what === 'pull') audio.pull();
+    else if (what === 'go') { const r = rig.position, l = sim.headLocal; sim.goTo = startGo(item.npc.p, { x: r.x + l.x, y: r.y + l.y - CONFIG.chestOffset, z: r.z + l.z }, CONFIG.featureValues.folkTwoWebs); audio.pull(); }   // v94: you fly to it
+  }) : null;   // the menu's weapons; the sounds of the web that pulls one into your hand
 if (arms) desktop.tools(arms.toTry);
 const drawnWebs = [webs[0], webs[1]];   // what is drawn in each hand: its building web, or the web on a loose weapon (v84)
 const drawnAt = v3(CONFIG.spawn.x, CONFIG.spawn.y, CONFIG.spawn.z), _menuRay = {};   // drawnAt: where your body was drawn (the hands' rays start there)

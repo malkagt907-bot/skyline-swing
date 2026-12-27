@@ -1474,3 +1474,14 @@ New tool: `node tools/vrPlay.mjs outFolder scene` plays the real VR path with a 
 Measured: v92 held the pulled monkey for ever, v93 lets go with the Trigger; katana, knife and machete go in, stay and come out; one shot moves a monkey 2-3 cm on average (4 shots: 9-12 cm). Hand points inside the round body shapes: at most 25-53 mm in v93, 26-45 mm in v92 (the shapes are rounder than the drawn skin), so the difference is the open hand and the fingers, not the depth.
 Unchanged on purpose: a WEAPON pulled in with the web still stays in the hand without Grip (asked the user). No movement number changed. Not tested on a headset. Tests: tests/folkLoose.test.js. Tag checkpoint-before-v93.
 
+
+## v94 (2026-12-27): one web = you fly to the monkey, two webs = it flies past you, a held monkey stays upright, blood at once
+
+User on v93: "nothing has been changed", with four BattleGlide videos (docs/VIDEO_ANALYSIS_v94_one_web_two_webs.md). Checkpoint tag checkpoint-before-v94.
+
+- Switch **folkTwoWebs**. One web + haul: fetch.js says 'go', main.js sets sim.goTo, src/physics/goTo.js (pure) flies you there (12 m in about 0.6 s, 25 m/s at most) and stops 0.95 m in front. A building web, a wall or 2.6 s end it. This is the only thing that moves the player; swings and pulls are untouched.
+- Both webs on the same monkey + haul: bodies.js toss() throws it in one arc (tossSpeed), nothing steers it afterwards. Triggers let go: past you, lands behind. Triggers held: stopped about 1.1 m in front, webs stay on, haul again. A pull NEVER puts a monkey into a hand (v93 still did while Trigger or a squeezed Grip was held). A Grip pressed within 0.25 s before it is 0.3 m away catches it.
+- fall.js brace(): a monkey that was standing when you take it (hand, blade, webs) keeps itself upright with its hands up; it sinks down when its health is gone (1.4 s) or you let go. Before, it folded like a rag at the first touch, so the knife mostly missed. The arm you hold hangs loose, and held by the head everything does: with muscles there the hand sank up to 74 mm into it.
+- Switch **folkSoak** (on top of folkBlood): stains start at 9.5 cm instead of 4.5 and are there after 0.2 s, more spray, muzzle flash x 1.7, smoke and sparks.
+- Measured with tools/vrPlay.mjs (new scenes oneweb, twowebs, twolet, twofist, knife, shootlie, pictures from the player's eyes): pictures with a monkey stuck in the hand 0 in all three two-web scenes; four of four stabs go in and the knife stays. Hand in the body while shaken: chest 33, head 33 to 40, arm 44 mm (v92: head 31, arm 34).
+- Pulled WEAPONS still stay in the hand (the user has not answered that question).

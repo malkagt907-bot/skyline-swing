@@ -8,7 +8,8 @@ const layOf = () => ({ on: false, n: { x: 0, y: 1, z: 0 }, ln: null, off: { x: 0
 /** palm = CONFIG.featureValues.folkPalm + { fist: the 12 angles of a closed hand } (v91): the hand lies on the skin. hands[i].lay goes to the drawn hand (render/playerModel.js), which answers with q, pad, k, side.
  * on(what, hand, npc): 'grab', 'throw', 'drop', 'slip' (it got stuck behind something and slipped out of your hand). */
 /** loose (v93, switch folkLoose): a monkey pulled in with the web hangs in your hand only while Trigger or Grip is held. Without it: glued until Grip was squeezed once. */
-export function createGrab(combat, C, on = () => {}, palm = null, loose = false) {
+/** two (v94) = CONFIG.featureValues.folkTwoWebs or null: only a fresh Grip takes a monkey; a little early and a little further away also counts while it flies by. */
+export function createGrab(combat, C, on = () => {}, palm = null, loose = false, two = null) {
   const hands = [0, 1].map(() => ({ hold: null, grip: false, glued: false, tied: false, at: { x: 0, y: 0, z: 0 }, known: false, trail: [], clock: 0, off: { x: 0, y: 0, z: 0 }, ease: 0, time: 0, near: { on: false, n: null, x: 0, y: 0, z: 0 }, first: null, lay: layOf(), goal: { x: 0, y: 0, z: 0 } })), found = { l: { x: 0, y: 0, z: 0 } };
 
   /** The monkey whose skin is nearest to p, at most `most` m away: found.n, found.d and the spot. */
@@ -43,6 +44,8 @@ export function createGrab(combat, C, on = () => {}, palm = null, loose = false)
   function input(i, h, free, vel) {
     const k = hands[i], down = h.connected && h.gripDown, fresh = down && !k.grip; k.grip = down;
     if (k.hold) { if (k.hold.n.state === 'gone' || !k.hold.n.body.holds.includes(k.hold)) { k.hold = null; k.lay.on = k.lay.fit = false; return false; } if (down) k.glued = k.tied = false; else if (k.tied && h.connected && h.triggerDown) return false; else if (!k.glued) letGo(i, vel); return false; }
+    k.press = fresh ? combat.time() : down ? k.press : -9;
+    if (two && free && down && k.known && combat.time() - k.press < two.catchTime && touch(k.at, two.catchNear) && found.n.state === 'air') return take(i, found.n);
     return !!(free && fresh && k.known && touch(k.at, C.bodyNear) && take(i, found.n));
   }
   /** Pulled in with the web (fetch.js). loose: the finger that pulled it holds it; squeeze Grip to keep it, let go of both and it falls. */

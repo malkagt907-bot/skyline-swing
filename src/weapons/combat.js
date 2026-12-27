@@ -136,7 +136,7 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
     }
     if (n.limps && n.state !== 'stand') { bodies.step(n, dt); return; }
     if (n.state === 'stand') {
-      if (n.web) n.goal = null;
+      if (n.web) n.goal = bodies.how.two && bodies.eye.on ? { x: n.p.x, z: n.p.z, face: Math.atan2(bodies.eye.x - n.p.x, bodies.eye.z - n.p.z) } : null;
       if (n.ground > 0.05) { const y = bodies.floorUnder(n.p.x, n.p.y, n.p.z); if (y < n.ground - 0.25) { flop(n, v(Math.sin(n.yaw) * 0.5, 0, Math.cos(n.yaw) * 0.5), n.p); return; } n.ground = y; }   // it got up on something high: one step too far and it falls
       for (const a of ['x', 'z']) { n.bendV[a] += (-120 * n.bend[a] - 9 * n.bendV[a]) * dt; n.bend[a] = clamp(n.bend[a] + n.bendV[a] * dt, -0.8, 0.8); }
       n.spin *= Math.exp(-1.1 * dt); if (Math.abs(n.spin) < 0.6) n.spin = 0; n.yaw += n.spin * dt;

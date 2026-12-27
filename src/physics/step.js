@@ -13,6 +13,7 @@ import { updateWrap } from './ropeWrap.js';
 import { raycast } from './collision.js';
 import { featureOn, effectiveConfig, gorillaConfig } from './features.js';
 import { truePull, groundPull, middleAccel } from './trueWeb.js';
+import { goStep } from './goTo.js';
 import { haulSpeed, haulWant, haulStep, haulShare } from './handAim.js';
 import { createMomentum, momentumStep } from './momentum.js';
 import { sideOpen } from './circleWeb.js';
@@ -963,6 +964,7 @@ function doZip(s, i, back, both) {
 
 /** v49: forget every push in progress (respawn): a pull, throw, jump or climb no longer carries on at the spawn. */
 export function resetMotion(s) {
+  s.goTo = null;
   s.momentum = null; s.body = null;
   s.zip = s.swingPull = s.handPull = s.pullTurn = s.climbOver = s.zipArrive = s.roofPull = null; set(s.easeBuf, 0, 0, 0); s.easeA = 0;
   s.zipPending = -1; s.zipGhostT = 0; s.webMode = false; s.ppk[0] = s.ppk[1] = 0;
@@ -977,6 +979,10 @@ export function physicsStep(s, dt) {
   rig.webPull = webs[0].taut || webs[1].taut || rig.webPulling;
   const bc = s.bodyCfg || cfg;   // v30: 12-10 Gorilla settings when no web is involved (gorilla1210)
   mark(s);
+  if (s.goTo) {   // v94: one web on a monkey: you fly to it (a building web takes over at once)
+    set(_chest, rig.position.x + s.headLocal.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z + s.headLocal.z);
+    if (webs[0].active || webs[1].active || !goStep(s.goTo, rig, _chest, cfg, dt)) s.goTo = null;
+  }
   integrateBody(rig, bc, dt);
   book(s, 'grav');
   set(_chest, rig.position.x + s.headLocal.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z + s.headLocal.z);
@@ -1123,7 +1129,7 @@ export function runFrame(s, frameDt) {
   if (s.zipGhostT > 0) s.zipGhostT -= frameDt;
   // While a web pulls you, your hands slide over floors and walls instead of stopping you (a
   // touching Gorilla hand sets your speed — it used to cancel the pull every frame). Same just after a throw.
-  s.rig.webPulling = pulling > 0 || s.zipGhostT > 0;
+  s.rig.webPulling = pulling > 0 || s.zipGhostT > 0 || !!s.goTo;
   const trueW = featureOn(cfg, 'trueWeb'), two = s.webs[0].active && s.webs[1].active;
   if (trueW) {                                        // two webs: the nearer one pulls more (v58: 15:35, 19:18)
     const q = (w) => 1 / Math.max(4, Math.hypot(w.anchor.x - s.rig.position.x, w.anchor.y - s.rig.position.y, w.anchor.z - s.rig.position.z)), a = two ? q(s.webs[0]) : 1, b = two ? q(s.webs[1]) : 1;
@@ -1132,7 +1138,7 @@ export function runFrame(s, frameDt) {
   for (const w of s.webs) w.pullShare = pulling > 1 ? 1 / pulling : 1;   // two webs share one pull strength
   // v30 gorilla1210: is a web carrying you? (a web on, a throw/pull in progress, or flying after one
   // until you land or plant a hand). Yes = the v27 web physics; no = the approved 12-10 Gorilla settings.
-  if (s.webs[0].active || s.webs[1].active || s.zip || s.swingPull || s.handPull || s.roofPull) s.webMode = true;
+  if (s.webs[0].active || s.webs[1].active || s.zip || s.swingPull || s.handPull || s.roofPull || s.goTo) s.webMode = true;
   else if (s.rig.grounded || s.planted > 0) s.webMode = false;
   s.bodyCfg = s.cfgG && !s.webMode ? s.cfgG : cfg;
   // v30 swingMiddle: a web shot while standing becomes a swing rope once you leave the ground moving

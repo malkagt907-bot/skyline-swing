@@ -36,7 +36,7 @@ export function createHeld(THREE, scene, models, mat, gory = null) {
   } };
 }
 
-export function createFx(THREE, scene, { models, mat, eye = () => null, gory = null }) {
+export function createFx(THREE, scene, { models, mat, eye = () => null, gory = null, soak = null }) {
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = V(), S = V(), D = V(), C = new THREE.Color(), Y = V(0, 1, 0), F = V(0, 0, -1), hide = new THREE.Matrix4().makeScale(0, 0, 0); let now = 0;
   const pre = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
   const inst = (geo, material, n, name) => { const m = new THREE.InstancedMesh(geo, material, n); m.frustumCulled = false; m.name = 'fx ' + name; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < n; i++) m.setMatrixAt(i, hide); m.count = 0; scene.add(m); return m; };
@@ -111,7 +111,7 @@ export function createFx(THREE, scene, { models, mat, eye = () => null, gory = n
   }
   /** v90: a blade goes in, moves or comes out: many fine dark drops and a little mist fly out of the wound, for a moment. dir = out of the body. */
   function spray(p, dir, k) {
-    k *= RULES.blood; if (k <= 0) return; for (let i = 0, n = Math.round(16 * k); i < n; i++) { const s = 0.4 + Math.random() * 1.5, q = dir || UP; bit(2, p.x + R(0.02), p.y + R(0.02), p.z + R(0.02), q.x * s + R(0.75), q.y * s + R(0.75) + 0.35, q.z * s + R(0.75), 0.008 + Math.random() * 0.012, 0.28 + Math.random() * 0.22, 6, i % 3 ? 0x7c1210 : 0x9a2018); }
+    if (soak) k *= soak.soakSpray; k *= RULES.blood; if (k <= 0) return; for (let i = 0, n = Math.round(16 * k); i < n; i++) { const s = 0.4 + Math.random() * 1.5, q = dir || UP; bit(2, p.x + R(0.02), p.y + R(0.02), p.z + R(0.02), q.x * s + R(0.75), q.y * s + R(0.75) + 0.35, q.z * s + R(0.75), 0.008 + Math.random() * 0.012, 0.28 + Math.random() * 0.22, 6, i % 3 ? 0x7c1210 : 0x9a2018); }
     for (let i = 0; i < 3 * k; i++) bit(0, p.x, p.y, p.z, (dir ? dir.x : 0) * 0.5 + R(0.3), (dir ? dir.y : 0) * 0.5 + R(0.3), (dir ? dir.z : 0) * 0.5 + R(0.3), 0.05 + Math.random() * 0.04, 0.26, 0, 0x7a2018);
   }
   function mess(kind, p, dir, k = 1) {
@@ -127,8 +127,11 @@ export function createFx(THREE, scene, { models, mat, eye = () => null, gory = n
   const act = {
     shoot(e) {
       const W = e.W, T = SHOTS[W.shot], d = e.dir, a = e.at, f = flashes[fi]; fi = (fi + 1) % 3;
-      if (W.flash) { f.t = 0; f.big = W.flash * (e.boss ? 1.8 : 1) * (0.85 + Math.random() * 0.4); f.hand = e.hand; f.muzzle = W.muzzle; f.material.color.set(W.tint); f.roll = Math.random() * 6; bit(5, a.x, a.y, a.z, 0, 0, 0, 0.3 * f.big, 0.05, 0, W.tint); }
+      if (W.flash) { f.t = 0; f.big = W.flash * (e.boss ? 1.8 : 1) * (0.85 + Math.random() * 0.4) * (soak ? soak.soakFlash : 1); f.hand = e.hand; f.muzzle = W.muzzle; f.material.color.set(W.tint); f.roll = Math.random() * 6; bit(5, a.x, a.y, a.z, 0, 0, 0, 0.3 * f.big, 0.05, 0, W.tint); }
       if (T.look === 'tracer' && W.sound !== 'shotgun' && W.sound !== 'pop') { sh_(e, W.shells || 1); if (Math.random() < 0.4) bit(0, a.x, a.y, a.z, d.x * 0.6, 0.35, d.z * 0.6, 0.1, 0.5, 0, 0xe8e2d8); }
+      if (soak && W.flash && T.look === 'tracer') {   // v94: a cloud of smoke that stays for a moment, sparks
+        for (let k = 0; k < 2; k++) bit(0, a.x + d.x * 0.08 + R(0.03), a.y + d.y * 0.08 + R(0.03), a.z + d.z * 0.08 + R(0.03), d.x * (0.8 + k * 0.7) + R(0.25), d.y * (0.8 + k * 0.7) + 0.25 + R(0.15), d.z * (0.8 + k * 0.7) + R(0.25), 0.16 + Math.random() * 0.12, 0.7 + Math.random() * 0.4, -0.25, 0xd9d4cc); burst(4, 1, a, 1.2, 0.03, 0.16, 2, [0xfff0a0, 0xff9a2a], d, 6);
+      }
       if (W.sound === 'shotgun') { sh_(e, 1, 0xe04a3a); burst(7, 1, a, 1.4, 0.035, 0.22, 0, [0xffe08a, 0xff8a2a], d, 7); burst(4, 0, a, 0.3, 0.2, 0.8, -0.3, 0xe8e2d8, d, 1.6); }
       if (W.sound === 'sniper') { for (let k = 0; k < 14; k++) bit(0, a.x + d.x * (0.3 + k * 0.9), a.y + d.y * (0.3 + k * 0.9), a.z + d.z * (0.3 + k * 0.9), 0, 0.1, 0, 0.1, 0.8, 0, 0xe4f4ff); sh_(e, 1); }
       if (W.shot === 'rocket') burst(9, 0, { x: a.x - d.x * 0.95, y: a.y - d.y * 0.95, z: a.z - d.z * 0.95 }, 0.4, 0.24, 0.9, -0.2, [0xffffff, 0xd8d2cc], d, -2.6);
