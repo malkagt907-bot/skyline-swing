@@ -1442,9 +1442,10 @@ User on v90: "kind of good", but the hand goes through the monkey (picture), "ou
 - Wrist armour: the model file has cracks (21 left, 37 right), you could see through them. src/render/closeHoles.js puts lids on them when the monkey is loaded.
 - Switch hitSounds (sound chat; src/weapons/hitPick.js, hitSounds.js, sounds/hits): thump of a body, an arm or leg after it, things that fall by what they are made of, a dull tick of a bullet in a body, blade in / out / stuck, a hand on clothes.
 - Tests: tests/folkPalm.test.js, tests/hitSounds.test.js. Pictures: `node tools/dollShot.mjs out hold cuff`.
+- Not yet: the cleaver and the axe do not stay in after a chop (the NPC chat works on it).
 - No movement number changed. Tag checkpoint-before-v91.
 - Later (user: "not closely"): bad guy or hero, hostages, police, more side quests.
-## v91 NPC hits (2026-12-27, branch claude/npc-hits)
+### v91, part of the NPC chat: shot monkeys
 User on v90: "when I'm shooting them, they're just like flying back and they becoming a paper". Table: docs/VIDEO_ANALYSIS_v91_npc_hits.md.
 - Measured cause: the body never got thin (chest, belly, head kept at least 94 % of their standing thickness). It LOOKED like paper because every shot threw it 3 to 19 m with the arms spread, and because single shirt, collar and hair points hung on the head bone and were pulled 12 to 23 cm out into flat triangles.
 - src/weapons/fall.js: muscles for the limp body. Slump, tip over (45 % away from the shot, else sideways), arms to the face, curl up, then every joint holds as it lies. Getting up is a drawn pose the body blends into joint by joint.
