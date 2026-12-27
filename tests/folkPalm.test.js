@@ -37,3 +37,7 @@ test('the cracks in the wrist armour are closed, both sides', () => {
   for (const s of ['L', 'R']) { const P = j.meshes[j.nodes.find((n) => n.name === 'Gauntlet_' + s).mesh].primitives[0], pos = read(P.attributes.POSITION), idx = read(P.indices), r = closeHoles(pos, idx); assert.ok(r.loops > 10); assert.equal(closeHoles(pos, [...idx, ...r.tris.flat()]).loops, 0); }
 });
 test('own switches, off in v27', () => { for (const k of ['folkPalm', 'folkQuiet', 'folkSolid']) { assert.equal(featureOn(CONFIG, k), true, k); assert.equal(featureOn({ ...CONFIG, v27Mode: true }, k), false, k); } });
+test('an open hand that reaches into a monkey is drawn on its skin, a hand away from it is not moved', () => {
+  const { c, n } = room(), g = createGrab(c, F.folkGrab, () => {}, PALM), L = g.hands[1].lay, s = { ...c.bodies.place(n).spotAt(n.p.x, n.p.y + 0.05, n.p.z + 0.4) }, at = (d) => ({ x: s.x + s.nx * d, y: s.y + s.ny * d, z: s.z + s.nz * d }), deep = (p) => n.body.spotAt(p.x + L.off.x, p.y + L.off.y, p.z + L.off.z).d;
+  draw({ ...L, n: { x: s.nx, y: s.ny, z: s.nz }, q: L.q, pad: L.pad }, at(0), 1); L.set = true; const p = at(-0.06); assert.ok(n.body.spotAt(p.x, p.y, p.z).d < -0.05); g.rest(1, p, true); assert.ok(deep(p) > -0.008, `${deep(p)}`); g.rest(1, at(0.4), true); assert.equal(Math.hypot(L.off.x, L.off.y, L.off.z), 0); g.rest(1, p, false); assert.equal(L.off.x, 0);
+});

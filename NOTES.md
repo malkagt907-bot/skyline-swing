@@ -1433,3 +1433,14 @@ User on v89: "the interact with the NPCs is absolutely bad and trash ... be like
 - Switches: folkStab (combat.js stabStep, doll.js sticks: the blade slides exactly as far as the hand moves along it, your own flying does not count), folkBlood (bodies.js stain, copy.js skinSpot, folk.js shader, fx.js goreMats + spray), folkHeavy, folkStay, folkReach. copy.js puts their numbers on top of v89's; all off = v89, ?mode=v27 has none.
 - The user asked for the blood himself; the plaster of v89 is only there when folkBlood is off.
 - At more than about 20 m/s a body slips off a knife after a second or so. No movement number changed.
+
+## v91 (2026-12-27): your hand on the monkey, shot monkeys, no complaining
+User on v90: "kind of good", but the hand goes through the monkey (picture), "ouch, ouch" is annoying, shot monkeys fly back and "become a paper", wants the thump on the ground and every sharp weapon to stick. New video: docs/VIDEO_ANALYSIS_v91_npc_hits.md.
+- Root cause of the hand: the held spot of the skin sat in the MIDDLE of your hand and the fingers were always half closed, so the skin was 7-32 mm deep in the palm. Switch folkPalm (src/weapons/bodyGrip.js, grab.js, layHand in playerModel.js): the drawn palm turns to the skin, the body hangs under the palm, every finger closes until it touches the real skin (palm about 4 mm in the fur, fingers 3 mm). The fit is made when you take hold and again when the hand has turned about 11°, one small piece per picture (about 2 ms on the PC). An open hand that reaches into a monkey is drawn on its skin. No line from a hand that holds a monkey.
+- Switch folkSolid (src/weapons/contact.js): a gun, a bat or a blade moved sideways pushes the monkey instead of going through it. A blade moved along its own length still goes in. The machete has a point now too.
+- Switch folkQuiet (mind.js hitQuiet): nobody speaks because of a hit, a stab, a shot or a fall, also not afterwards and not the friends. Hello and a light bump stay.
+- Wrist armour: the model file has cracks (21 left, 37 right), you could see through them. src/render/closeHoles.js puts lids on them when the monkey is loaded.
+- Switch hitSounds (sound chat; src/weapons/hitPick.js, hitSounds.js, sounds/hits): thump of a body, an arm or leg after it, things that fall by what they are made of, a dull tick of a bullet in a body, blade in / out / stuck, a hand on clothes.
+- Tests: tests/folkPalm.test.js, tests/hitSounds.test.js. Pictures: `node tools/dollShot.mjs out hold cuff`.
+- No movement number changed. Tag checkpoint-before-v91.
+- Later (user: "not closely"): bad guy or hero, hostages, police, more side quests.
