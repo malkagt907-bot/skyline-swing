@@ -19,7 +19,8 @@ export function createContact(combat, sizes, C) {
       const H = hands[i], W = H.W; if (!W || !(dt > 0) || off && off[i] || H.chuck) { tips[i] = null; continue; }
       const balls = known[H.name] ||= ballsOf(W, sizes[H.name], C); if (!balls.length) continue;
       const u = qRot(H.q, { x: 0, y: 1, z: 0 }), e = balls[balls.length - 1], t = qRot(H.q, { x: e[0], y: e[1], z: e[2] }), old = tips[i]; t.x += H.p.x; t.y += H.p.y; t.z += H.p.z; tips[i] = t;
-      let along = false; if (W.stab) { if (!old) continue; const x = t.x - old.x, y = t.y - old.y, z = t.z - old.z, l = Math.hypot(x, y, z); along = l < C.solidStill * dt || Math.abs(x * u.x + y * u.y + z * u.z) > C.solidAlong * l; }
+      const chop = W.swing === 'chop' && W.hit === 'cut', w = chop ? qRot(H.q, { x: 0, y: 0, z: -1 }) : u;   // the way it cuts: its point, or the edge of cleaver and axe
+      let along = false; if (W.stab || chop) { if (!old) continue; const x = t.x - old.x, y = t.y - old.y, z = t.z - old.z, l = Math.hypot(x, y, z); along = l < C.solidStill * dt || Math.abs(x * w.x + y * w.y + z * w.z) > C.solidAlong * l; }
       if (along) continue;   // pushed or pulled along the blade, or held still: it goes in and out
       for (const n of combat.npcs) {
         if (n.state === 'gone' || !n.body || Math.hypot(n.p.x - H.p.x, n.p.y - H.p.y, n.p.z - H.p.z) > 2.4 || combat.bodies.pinOf(n, H) || n.inside === H && W.hit === 'cut') continue;

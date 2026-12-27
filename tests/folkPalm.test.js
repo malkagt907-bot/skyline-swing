@@ -17,8 +17,8 @@ test('a hand that holds a monkey lies on its skin: palm and fingers no deeper th
   }
 });
 /** The weapon goes at the monkey with v m/s; how deep it ends in the skin (m). */
-function press(name, q, v, held, solid = true) {
-  const { c, n, run } = room(), sizes = { pistol: GUN, ak47: GUN }, H = c.createHand(), con = createContact(c, sizes, F.folkSolid), p = { x: q === SIDE ? 0.3 : 0.02, y: n.p.y + 0.05, z: 0.8 }; H.take(name); let h = null; if (held) { h = c.bodies.seize(n, { x: 0, y: n.p.y + 0.2, z: -0.15 }); run(0.8, () => { h.left = DT; }); }
+function press(name, q, v, held, solid = true, chop = null) {
+  const { c, n, run } = room(), sizes = { pistol: GUN, ak47: GUN }, H = (c.bodies.how.chop = chop, c.createHand()), con = createContact(c, sizes, F.folkSolid), p = { x: q === SIDE ? 0.3 : 0.02, y: n.p.y + 0.05, z: 0.8 }; H.take(name); let h = null; if (held) { h = c.bodies.seize(n, { x: 0, y: n.p.y + 0.2, z: -0.15 }); run(0.8, () => { h.left = DT; }); }
   const u = () => { if (h) h.left = DT; n.body.touch.length = 0; H.update(DT, p, q, false); if (solid) con.update(DT, [H, { W: null }]); }; run(0.2, u); let deep = 0; const balls = ballsOf(H.W, sizes[name], F.folkSolid), rot = (b) => { const t = c.bodies; return t && [q.w, q.x, q.y, q.z] && b; };
   run(0.75 / v, () => { p.z -= v * DT; u(); }); run(0.2, u); const b = c.bodies.place(n); for (const [x, y, z] of balls) { const tx = 2 * (q.y * z - q.z * y), ty = 2 * (q.z * x - q.x * z), tz = 2 * (q.x * y - q.y * x), s = b.spotAt(p.x + x + q.w * tx + q.y * tz - q.z * ty, p.y + y + q.w * ty + q.z * tx - q.x * tz, p.z + z + q.w * tz + q.x * ty - q.y * tx); deep = Math.max(deep, -s.d); } return { deep, n, c };
 }
@@ -35,6 +35,9 @@ test('the cracks in the wrist armour are closed, both sides', () => {
   const b = fs.readFileSync(new URL('../assets/monkey.glb', import.meta.url)), jl = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + jl)), at = 28 + jl, T = { 5126: Float32Array, 5123: Uint16Array, 5125: Uint32Array };
   const read = (i) => { const a = j.accessors[i], v = j.bufferViews[a.bufferView], n = a.type === 'VEC3' ? 3 : 1, A = T[a.componentType], z = A.BYTES_PER_ELEMENT, st = v.byteStride || n * z, out = []; for (let k = 0; k < a.count * n; k++) { const o = b.byteOffset + at + (v.byteOffset || 0) + (a.byteOffset || 0) + Math.floor(k / n) * st + (k % n) * z; out.push(new A(b.buffer.slice(o, o + z))[0]); } return out; };
   for (const s of ['L', 'R']) { const P = j.meshes[j.nodes.find((n) => n.name === 'Gauntlet_' + s).mesh].primitives[0], pos = read(P.attributes.POSITION), idx = read(P.indices), r = closeHoles(pos, idx); assert.ok(r.loops > 10); assert.equal(closeHoles(pos, [...idx, ...r.tris.flat()]).loops, 0); }
+});
+test('cleaver and axe go in with the edge and stay, also with contact.js', () => {
+  for (const name of ['cleaver', 'axe']) for (const held of [false, true]) { const r = press(name, { x: 0, y: 0, z: 0, w: 1 }, 2, held, true, F.folkChop); assert.equal(r.n.body.pins.length, 1, `${name} ${held}`); }
 });
 test('own switches, off in v27', () => { for (const k of ['folkPalm', 'folkQuiet', 'folkSolid']) { assert.equal(featureOn(CONFIG, k), true, k); assert.equal(featureOn({ ...CONFIG, v27Mode: true }, k), false, k); } });
 test('an open hand that reaches into a monkey is drawn on its skin, a hand away from it is not moved', () => {
