@@ -121,6 +121,7 @@ export const CONFIG = {
     folkSolid: true,     // v91: a weapon in your hand pushes a monkey instead of going through it (src/weapons/contact.js); stabbing along the blade stays
     folkTalk: true,      // v84: the monkeys say hello, their mouth moves, they give way when you bump into them (src/weapons/meet.js). Never touches your own movement
     weaponGrip: true, weaponDrop: true, testFolk: true, realSound: true,    // v82: visual only: the monkey's fingers close round each weapon (src/weapons/grips.js) and the weapon is fixed to the drawn hand
+    hitSounds: true,     // sound only: bodies and things that fall, bullets in bodies, blades in / out / stuck, taking hold of a monkey (src/weapons/hitPick.js; values: audio.hits)
     weapons: true,       // the menu's weapons can be taken, used and thrown (src/weapons/carry.js, inGame.js). No movement number.
     menu: true,          // the menu board (src/ui): Y or B opens it, point + Trigger, take it by its handle (Grip) and throw it away. No movement number.
   },
@@ -778,6 +779,14 @@ export const CONFIG = {
       smooth: 0.15,           // s: how quickly the wind follows your speed
     },
     fx: { stick: 0.6, release: 0.3, pull: 0.7, drop: 0.25, tap: 0.25, slap: 0.45, landAir: 0.5, landTap: 0.8, jump: 0.55, respawn: 0.45 },  // loudness of each sound
+    hits: {                 // bodies and things that hit the ground (src/weapons/hitPick.js)
+      loud: { body: 1, floor: 0.4, limb: 0.6, drop: 0.6, tick: 0.45, blade: 0.5, tock: 0.6, grab: 0.4 },   // loudness of each kind
+      quiet: 0.35,            // a very slow touch still has this share of the full loudness
+      hardFrom: 4.5, fullFall: 9, fullDrop: 7, fullStab: 9,   // m/s: from here on the hard thump; loudest fall, dropped thing, stab
+      fallFor: 0.9, harder: 1.2, again: 0.6, partGap: 0.24, limbs: 2, limbAfter: [0.3, 0.48], limbSoft: 0.8,   // s without a touch = the fall is over; × the speed of the landing: a touch this fast is a new thump, soon after it / later (a body that only rolls on is not); s between two parts; parts after the body at most; s until an arm or leg follows by itself, how loud
+      rattle: 4, rattleGap: 0.11, rattleFade: 0.62, rattleRest: 0.8,   // a thing that bounces: sounds at most, s between them, each one this much quieter, s of rest = a new fall
+      tickGap: 0.06, grassLow: 1500, pitch: 0.04, most: 14,   // s between two bullet ticks; Hz: things on grass are muffled above; each one a little higher or lower; sounds at once
+    },
     stickDelay: 0.09,       // s: the web sticks just after the shot
     slapFull: 3,            // m/s: a hand hit this fast is a full slap
     landFrom: 4,            // m/s falling: softer landings are silent
