@@ -58,7 +58,7 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
   }
 
   // monkeys with a real body (bodies.js): only those that folk.js gives a skeleton. doll, blade, hands = CONFIG.featureValues.folkDoll, folkBlade, folkGrab or null
-  const bodies = createBodies({ world, cast, say, time: () => S.time, G, npcs, gone: (n) => { for (const i of items) if (i.npc === n) i.dead = true; }, smash: (p, dmg, push) => { for (const b of boxes) if (b.crate && !b.gone && p.x > b.min.x - 0.1 && p.x < b.max.x + 0.1 && p.y > b.min.y - 0.1 && p.y < b.max.y + 0.1 && p.z > b.min.z - 0.1 && p.z < b.max.z + 0.1) smashBox(b, dmg, push); } }, doll, blade, hands);
+  const bodies = createBodies({ random, world, cast, say, time: () => S.time, G, npcs, gone: (n) => { for (const i of items) if (i.npc === n) i.dead = true; }, smash: (p, dmg, push) => { for (const b of boxes) if (b.crate && !b.gone && p.x > b.min.x - 0.1 && p.x < b.max.x + 0.1 && p.y > b.min.y - 0.1 && p.y < b.max.y + 0.1 && p.z > b.min.z - 0.1 && p.z < b.max.z + 0.1) smashBox(b, dmg, push); } }, doll, blade, hands);
   /** Something of radius r goes p → p + d: does it meet n? Then C.s = how far (0..1), C.t > 0.8 = the head, C.part = which part of a real body. */
   function meets(n, x, y, z, dx, dy, dz, r) {
     if (n.body && (n.limps || n.state === 'stand')) { if (!bodies.hit(n, x, y, z, dx, dy, dz, r)) return false; C.s = BC.s; C.t = BC.head ? 1 : 0; C.part = BC.part; return true; }
@@ -95,7 +95,14 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
     say('hit', { npc: n, ...o, ko: dead && was > 0 });
     if (dead && was > 0) say('ko', { npc: n });
     if (o.calm) return true;   // a blade that is only pushed in knocks nobody about
-    if (sp === 'late' && n.state === 'stand') { n.later = { t: 0.55, push: v(o.push.x * 0.8, 1.2, o.push.z * 0.8), at: o.at }; n.freeze = 0.55; return true; }
+    const C = n.limps && bodies.how.collapse, soft = C && (o.shot || o.cut || o.stab) && !o.big;   // v91: bullets and blades do not throw it back
+    if (soft && sp !== 'late') {
+      const d = len(o.dir || v()) > 0.1 ? o.dir : v(o.push.x / (power || 1), 0, o.push.z / (power || 1)), j = C.hitJerk * Math.sqrt(Math.min(power, 6)), body = Math.max(0, Math.min(C.hitBody * power, C.hitBodyMost - (n.sum - power) * C.hitBody));
+      if (dead || n.state === 'air' || n.state === 'down' || n.state === 'rise' && o.shot || n.sum > RULES.flopPush) bodies.collapse(n, { dir: d, at: o.at, part: o.part, jerk: j, body });
+      else if (n.state === 'stand') { const k = Math.min(1, 1.6 / Math.max(0.5, f)); n.vel.x += o.push.x * k * C.hitStep; n.vel.z += o.push.z * k * C.hitStep; n.bendV.x += o.push.x * k * C.hitLean; n.bendV.z += o.push.z * k * C.hitLean; }
+      return true;
+    }
+    if (sp === 'late' && n.state === 'stand') { n.later = { t: 0.55, push: v(o.push.x * 0.8, 1.2, o.push.z * 0.8), at: o.at, soft: soft ? v(o.push.x / (f || 1), 0, o.push.z / (f || 1)) : null }; n.freeze = 0.55; return true; }
     if (sp === 'stop' && n.state === 'stand') { n.freeze = 1; n.later = { t: 1, push: v(o.push.x * 1.35, o.push.y + 1.5, o.push.z * 1.35), at: o.at }; say('stop', { npc: n }); return true; }
     if (sp === 'squash' && n.state === 'stand' && o.down) { n.squash = 1; n.dizzy = 2; if (dead) n.later = { t: 1.1, push: v(rnd(1), 1.5, rnd(1)), at: o.at }; say('squash', { npc: n }); return true; }
     if (sp === 'suck' && n.state === 'stand') { n.drag = { t: 0.8, push: o.push, tip: o.at }; say('suck', { npc: n, at: o.at }); return true; }
@@ -121,7 +128,7 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
     if (n.duck) n.duck = Math.max(0, n.duck - dt);
     n.squash = n.squash > 0.001 ? (n.t, Math.max(0, n.squash - dt * (n.squash > 0.6 ? 0.45 : 3.5))) : 0;
     if (n.state === 'gone') { if (n.t > 1.2) { if (respawn) respawn(n); fresh(n); say('new', { npc: n }); } return; }
-    if (n.later) { n.later.t -= dt; if (n.later.t <= 0) { const l = n.later; n.later = null; n.freeze = 0; n.squash = 0; flop(n, l.push, l.at); return; } }
+    if (n.later) { n.later.t -= dt; if (n.later.t <= 0) { const l = n.later; n.later = null; n.freeze = 0; n.squash = 0; if (l.soft) bodies.collapse(n, { dir: l.soft, at: l.at, jerk: 0.5, body: 0 }); else flop(n, l.push, l.at); return; } }
     if (n.freeze > 0) { n.freeze -= dt; return; }
     if (n.drag) {
       const d = n.drag; d.t -= dt; const w = d.hand && d.hand.tip; if (w) { n.p.x += (w.x - n.p.x) * Math.min(1, dt * 14); n.p.z += (w.z - n.p.z) * Math.min(1, dt * 14); }
@@ -170,7 +177,7 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
       const dx = n.p.x - at.x, dy = n.p.y - at.y, dz = n.p.z - at.z, d = Math.hypot(dx, dy, dz), k = clamp(1.15 - d / R, 0, 1); if (k <= 0 || n.state === 'gone') { if (d < R * 2) n.scared = 4; continue; }
       const w = cast(at, v(dx / d, dy / d, dz / d), d - 0.2); if (w && w.t > 0.25 && !(w.box && w.box.crate)) continue;      // a wall protects
       if (!n.child) n.soot = Math.max(n.soot, 0.35 + k * 0.6);
-      hurt(n, { dmg: dmg * k, push: v(dx / d * push * k, push * k * 0.65 + 1, dz / d * push * k), at: v(n.p.x - dx / d * 0.2, n.p.y - 0.3, n.p.z - dz / d * 0.2), blood: 0 });
+      const C = n.limps && bodies.how.collapse, p = C ? Math.min(push * k * C.boomPush, C.boomMost) : push * k; hurt(n, { dmg: dmg * k, push: v(dx / d * p, p * (C ? C.boomUp : 0.65) + (C ? 0.4 : 1), dz / d * p), at: v(n.p.x - dx / d * 0.2, n.p.y - 0.3, n.p.z - dz / d * 0.2), blood: 0 });
     }
     for (const b of boxes) if (b.crate && !b.gone) { const c = v((b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2), d = Math.hypot(c.x - at.x, c.y - at.y, c.z - at.z); if (d < R) smashBox(b, dmg * (1.2 - d / R), v((c.x - at.x) / d * push, push * 0.6, (c.z - at.z) / d * push)); }
     for (const i of items) if (!i.dead) { const dx = i.p.x - at.x, dy = i.p.y - at.y + 0.3, dz = i.p.z - at.z, d = Math.hypot(dx, dy, dz) || 1; if (d < R) { if (i.fuse !== undefined) i.fuse = Math.min(i.fuse, 0.12); i.stuck = false; i.npc = null; const k = push * (1 - d / R) / d; i.rest = false; i.calm = 0; i.vel.x += dx * k; i.vel.y += dy * k + 1; i.vel.z += dz * k; i.w = v(rnd(12), rnd(12), rnd(12)); i.how = 'bounce'; } }
@@ -208,7 +215,7 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
       const p = v(s.p.x + dx * at - d.x * 0.1, s.p.y + dy * at - d.y * 0.1, s.p.z + dz * at - d.z * 0.1); s.hits.push(hit);
       if (hit.child) { hurt(hit, { dmg: 0, push: v(), at: p }); return; }
       if (!s.T.boom || s.left < s.T.bounce || s.T.popOnHit) {
-        if (!s.T.boom) hurt(hit, { dmg: s.dmg, push: v(d.x * s.push, d.y * s.push + (s.size > 1 ? 3 : 0), d.z * s.push), at: p, dir: d, blood: s.T.blood || 0, mess: s.T.splat ? 'banana' : null, bonk: s.kind === 'ball', head: tt > 0.8, weapon: s.spec.name, part });
+        if (!s.T.boom) hurt(hit, { dmg: s.dmg, push: v(d.x * s.push, d.y * s.push + (s.size > 1 ? 3 : 0), d.z * s.push), at: p, dir: d, shot: true, big: s.size > 1, blood: s.T.blood || 0, mess: s.T.splat ? 'banana' : null, bonk: s.kind === 'ball', head: tt > 0.8, weapon: s.spec.name, part });
       }
       if (s.T.stick) { const u = qInv(hit.q); items.push({ name: 'bolt', p: { ...p }, q: s.q, stuck: true, npc: hit, lp: qRot(u, v(p.x - hit.p.x, p.y - hit.p.y, p.z - hit.p.z)), lq: qMul(u, s.q), t: 0, life: 6, vel: v(), w: v() }); if (hit.limps) bodies.stick(items[items.length - 1], hit, p); s.dead = true; return; }
       if (s.through > 1) { s.through--; } else if (s.T.bounce && !s.T.boom) { s.vel.x *= -0.4; s.vel.z *= -0.4; s.vel.y = 2; s.hits.length = 0; s.hits.push(hit); if (--s.left < 0) s.dead = true; return; } else { endShot(s, p, v(-d.x, -d.y, -d.z), hit); return; }

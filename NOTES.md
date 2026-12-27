@@ -1444,3 +1444,11 @@ User on v90: "kind of good", but the hand goes through the monkey (picture), "ou
 - Tests: tests/folkPalm.test.js, tests/hitSounds.test.js. Pictures: `node tools/dollShot.mjs out hold cuff`.
 - No movement number changed. Tag checkpoint-before-v91.
 - Later (user: "not closely"): bad guy or hero, hostages, police, more side quests.
+## v91 NPC hits (2026-12-27, branch claude/npc-hits)
+User on v90: "when I'm shooting them, they're just like flying back and they becoming a paper". Table: docs/VIDEO_ANALYSIS_v91_npc_hits.md.
+- Measured cause: the body never got thin (chest, belly, head kept at least 94 % of their standing thickness). It LOOKED like paper because every shot threw it 3 to 19 m with the arms spread, and because single shirt, collar and hair points hung on the head bone and were pulled 12 to 23 cm out into flat triangles.
+- src/weapons/fall.js: muscles for the limp body. Slump, tip over (45 % away from the shot, else sideways), arms to the face, curl up, then every joint holds as it lies. Getting up is a drawn pose the body blends into joint by joint.
+- Switches (all off in ?mode=v27, which has no monkeys at all): folkCollapse, folkCurl, folkSkin (dollRig.js calmSkin), folkRise, folkFlee. They reach the bodies through combat.bodies.how, set in folk.js. With how empty it is v90.
+- Now: moves 0.32 m (middle), 0.66 m at most; lies after 0.84 s (middle); 96 % thickness at least; longest pulled edge 4.3 cm lying, 10 cm when held at the chest and waved hard (v90: 19). Ten bullets into a lying body move it 2 cm. Grenade at 0.9 m: 4 to 5 m.
+- Look at it: `node tests/hitProbe.mjs` (OLD=1 = without), `WHO=1 GUN=ak47 node tools/dollShot.mjs out shoot` (UP=1 = getting up). Tests: tests/folkHits.test.js (LOD=1 = the far model).
+- Not good yet: no legs on these monkeys, so no knees; they lie down a little faster than the video (0.9 to 1.4 s); lying bodies are lit flatly; the dust puff is cut off at the floor; untested on the headset. No movement number changed.

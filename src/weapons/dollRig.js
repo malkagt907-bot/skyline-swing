@@ -13,6 +13,19 @@ export function splitWaist(pos, bone, wei, trunk, n, waist, soft, scale = 1) {
   }
 }
 
+/** v91: the model has single points of shirt and hair that hang almost wholly on the head while their neighbour hangs on the chest: a bent neck pulls them out into flat triangles. The weights flow a little into each other there.
+ * Only where trunk, head and shoulders meet, only on edges that jump. bone, wei (4 per point) change in place. S = { skinRounds, skinJump }. */
+export function calmSkin(pos, bone, wei, idx, d, S, scale = 1) {
+  const N = bone.length / 4, at = new Map(), id = new Int32Array(N), list = []; for (let v = 0; v < N; v++) { const k = pos[v * 3] + ',' + pos[v * 3 + 1] + ',' + pos[v * 3 + 2]; let g = at.get(k); if (g === undefined) { at.set(k, g = list.length); list.push(v); } id[v] = g; }   // points that lie on each other stay together
+  const slot = new Map(), names = [], G = list.length; for (let i = 0; i < bone.length; i++) if (wei[i] >= 2 && !slot.has(bone[i])) { slot.set(bone[i], names.length); names.push(bone[i]); } const B = names.length; let w = new Float32Array(G * B); list.forEach((v, g) => { for (let i = 0; i < 4; i++) { const x = wei[v * 4 + i]; if (x < 2) break; w[g * B + slot.get(bone[v * 4 + i])] += x / 255; } });
+  const heads = names.map((b, i) => (d.of[b] === HEAD ? i : -1)).filter((i) => i >= 0), head = (g) => { let s = 0; for (const i of heads) s += w[g * B + i]; return s; }, next = Array.from({ length: G }, () => []), E = []; for (let i = 0; i < idx.length; i += 3) for (let k = 0; k < 3; k++) { const a = id[idx[i + k]], b = id[idx[i + (k + 1) % 3]]; if (a !== b) { next[a].push(b); next[b].push(a); E.push(a, b); } }
+  const near = new Uint8Array(G); for (let i = 0; i < E.length; i += 2) { const a = E[i], b = E[i + 1], u = list[a] * 3, v = list[b] * 3, l = Math.hypot(pos[u] - pos[v], pos[u + 1] - pos[v + 1], pos[u + 2] - pos[v + 2]) * scale; if (Math.abs(head(a) - head(b)) * l > S.skinJump) near[a] = near[b] = 1; }
+  for (let r = 0; r < S.skinWide; r++) { const was = near.slice(); for (let i = 0; i < E.length; i += 2) if (was[E[i]] || was[E[i + 1]]) near[E[i]] = near[E[i + 1]] = 1; }
+  for (let r = 0; r < S.skinRounds; r++) { const o = w.slice(); for (let g = 0; g < G; g++) { if (!near[g] || !next[g].length) continue; for (let i = 0; i < B; i++) { let s = 0; for (const n of next[g]) s += w[n * B + i]; o[g * B + i] = w[g * B + i] * 0.4 + s / next[g].length * 0.6; } } w = o; }
+  let changed = 0; for (let v = 0; v < N; v++) { const g = id[v]; if (!near[g]) continue; changed++; const best = Array.from({ length: B }, (_, i) => i).sort((a, b) => w[g * B + b] - w[g * B + a]).slice(0, 4).filter((i) => w[g * B + i] > 0.012), all = best.reduce((s, i) => s + w[g * B + i], 0); let left = 255; for (let i = 0; i < 4; i++) { const n = best.length - 1 - i, x = i < best.length ? (n ? Math.min(left, Math.round(w[g * B + best[i]] / all * 255)) : left) : 0; left -= x; bone[v * 4 + i] = i < best.length ? names[best[i]] : 0; wei[v * 4 + i] = x; } }
+  return changed;
+}
+
 export function quatOf(m, o, out, at) {   // the turn in a 3 × 4 matrix (rows), its size taken out
   const s = Math.hypot(m[o], m[o + 4], m[o + 8]) || 1, a = m[o] / s, b = m[o + 1] / s, c = m[o + 2] / s, d = m[o + 4] / s, e = m[o + 5] / s, f = m[o + 6] / s, g = m[o + 8] / s, h = m[o + 9] / s, k = m[o + 10] / s, t = a + e + k; let x, y, z, w;
   if (t > 0) { const q = Math.sqrt(t + 1) * 2; w = q / 4; x = (h - f) / q; y = (c - g) / q; z = (d - b) / q; } else if (a > e && a > k) { const q = Math.sqrt(1 + a - e - k) * 2; w = (h - f) / q; x = q / 4; y = (b + d) / q; z = (c + g) / q; } else if (e > k) { const q = Math.sqrt(1 + e - a - k) * 2; w = (c - g) / q; x = (b + d) / q; y = q / 4; z = (f + h) / q; } else { const q = Math.sqrt(1 + k - a - e) * 2; w = (d - b) / q; x = (c + g) / q; y = (f + h) / q; z = q / 4; }

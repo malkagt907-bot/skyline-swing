@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { createMeet } from '../weapons/meet.js';
 import { createMind } from '../weapons/mind.js';
-import { createRig, splitWaist } from '../weapons/dollRig.js';
+import { createRig, splitWaist, calmSkin } from '../weapons/dollRig.js';
 import { CONFIG } from '../config.js';
 import { featureOn } from '../physics/features.js';
 
@@ -70,13 +70,15 @@ export function createFolk(scene, combat, C, talk = null, human = null, random =
       const map = new THREE.Texture(await createImageBitmap(new Blob([part(w.tex)], { type: 'image/webp' }))); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true;
       const mask = new THREE.Texture(await createImageBitmap(new Blob([part(w.mask)], { type: 'image/webp' }))); mask.flipY = false; mask.needsUpdate = true;
       const shapes = w.lods.map((l) => { const g = new THREE.BufferGeometry(), set = (k, a, s, norm) => g.setAttribute(k, new THREE.BufferAttribute(a, s, norm)), sp = new Int16Array(part(l.pos)), bo = new Uint8Array(part(l.bone)), we = new Uint8Array(part(l.wei)); if (rig && limp) splitWaist(sp, bo, we, d.trunk, rig.B, d.waist, d.soft, 1 / 16383.5);
-      set('position', sp, 3, true); set('normal', new Int8Array(part(l.nor)), 3, true); set('uv', new Uint16Array(part(l.uv)), 2, true); set('aCol', new Uint8Array(part(l.col)), 4, true); set('aMask', new Uint8Array(part(l.mask)), 2, true); set('aBone', bo, 4); set('aWei', we, 4, true); g.setIndex(new THREE.BufferAttribute(new Uint16Array(part(l.idx)), 1));
+      const ix = new Uint16Array(part(l.idx)); if (rig && limp && featureOn(CONFIG, 'folkSkin')) calmSkin(sp, bo, we, ix, d, CONFIG.featureValues.folkSkin, 1 / 16383.5);   // v91: no single points of the shirt that hang on the head
+      set('position', sp, 3, true); set('normal', new Int8Array(part(l.nor)), 3, true); set('uv', new Uint16Array(part(l.uv)), 2, true); set('aCol', new Uint8Array(part(l.col)), 4, true); set('aMask', new Uint8Array(part(l.mask)), 2, true); set('aBone', bo, 4); set('aWei', we, 4, true); g.setIndex(new THREE.BufferAttribute(ix, 1));
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, w.height / 2, 0), w.height); return g; }), g = shapes[shapes.length - 1], size = C.size * w.fit;
       const f = scene.fog, m = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG, uniforms: { map: { value: map }, poses: { value: poses }, row: { value: 0 }, row2: { value: 0 }, blend: { value: 1 }, head: { value: 0 }, open: { value: 0 }, mouth: { value: new THREE.Vector2(...LIPS) }, neck: { value: new THREE.Vector3(...w.neck) }, mask: { value: mask }, bend: { value: new THREE.Vector2() }, squash: { value: 0 }, stains: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, bleeds: { value: 0 }, soot: { value: 0 }, hit: { value: 0 }, tall: { value: w.height }, near: { value: f ? f.near : 1e6 }, far: { value: f ? f.far : 2e6 }, mist: { value: f ? f.color : new THREE.Color() } } }));
       const blob = new THREE.Mesh(spot, dark), [x, z] = C.places[i]; m.name = blob.name = 'folk'; scene.add(m, blob);
       const n = combat.addNpc({ name: w.name, x, z, h: w.height * size, speed: w.speed, yaw: 0, rig, size }); n.id = 'folk' + i; if (n.limps && featureOn(CONFIG, 'folkBlood')) { const p = g.attributes.position.array, f = new Float32Array(p.length); for (let k = 0; k < p.length; k++) f[k] = p[k] / 16383.5; n.skin = { pos: f, bone: g.attributes.aBone.array, wei: g.attributes.aWei.array }; } all.push({ w, size, shapes, n, m, blob, clip: null, mix: 1, old: 0, lift: 0, head: 0, open: 0, t: random() * 5, think: random() * 3, flash: 0, hp: n.hp, hello: 0, poses, own: null });
     }
   }
+  const has = (k) => (featureOn(CONFIG, k) ? CONFIG.featureValues[k] : null); Object.assign(combat.bodies.how, { collapse: has('folkCollapse'), curl: has('folkCurl'), rise: has('folkRise'), flee: has('folkFlee') });   // v91
   const ready = load().catch((e) => console.warn('the monkeys did not load', e));
 
   /** eye = your eyes in the world. After combat.step. */
@@ -92,6 +94,7 @@ export function createFolk(scene, combat, C, talk = null, human = null, random =
         a.think = n.scared > 0 ? 1 + random() : 4 + random() * 5;
       }
       if (n.attend > 0 && n.state === 'stand' && !(n.scared > 0) && !(n.hold > 0)) { n.goal = { x: n.p.x, z: n.p.z, face: Math.atan2(dx, dz) }; a.think = Math.max(a.think, 0.8); }   // you are here: it stands and turns to you
+      if (n.flee > 0 && n.state === 'stand') { n.flee -= dt; n.scared = Math.max(n.scared, 0.5); const l = Math.hypot(dx, dz) || 1; n.goal = { x: n.p.x - dx / l * 2, z: n.p.z - dz / l * 2 }; a.think = 1; a.hello = 0; if (n.flee <= 0) { n.goal = null; n.home = { x: n.p.x, z: n.p.z }; } }   // v91: it has just got up: away from here
       if (n.wave) { n.wave = false; a.hello = w.clips.wave.sec; }
       if (n.moving > 0 || (mind && !mind.calm(n))) a.hello = 0;   // hit or lying: the wave stops at once
       if (n.up) { n.up = false; a.clip = 'idle'; a.t = 0; a.mix = 1; a.old = w.clips.idle.start; a.head = 0; }   // it has just stood up: the picture goes on from exactly there
