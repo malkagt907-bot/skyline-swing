@@ -2,6 +2,7 @@
 // Also the true hitboxes of a monkey that stands: the same shapes, placed where the recorded pose is drawn. Numbers: CONFIG.featureValues.folkDoll.
 // How it moves: many tiny steps; each step moves the parts, puts them back onto their joints, off the floor and into the hands that hold them, and takes the speed from that.
 import { CHEST, HEAD, HIPS, PARENT, quatOf } from './dollRig.js';
+import { createFall } from './fall.js';
 
 const N = 9, clamp = (a, lo, hi) => Math.max(lo, Math.min(hi, a)), PI = Math.PI;
 /** Closest points of segments p→p+d and a→a+e: writes s, t (0..1) and the distance. */
@@ -167,6 +168,7 @@ export function createDoll(rig, size, D) {
   function tiny(h, g, floor, boxes) {
     const air = Math.exp(-D.air * h);
     for (let i = 0; i < N; i++) { const o = i * 3; for (let k = 0; k < 3; k++) PP[o + k] = P[o + k]; for (let k = 0; k < 4; k++) QQ[i * 4 + k] = Q[i * 4 + k]; V[o + 1] -= g * h; P[o] += V[o] * h; P[o + 1] += V[o + 1] * h; P[o + 2] += V[o + 2] * h; turn(i, W[o] * h, W[o + 1] * h, W[o + 2] * h); }
+    if (me.fall) me.fall.tiny(h, !me.holds.length && !me.pins.length);
     limits(D.limitSpeed * h); if ((odd = !odd)) ownBody(h * 2);
     for (let n = 0; n < (me.holds.length ? D.heldRounds : 1); n++) { for (const e of me.holds) e.off = bring(e.part, e.l, e.at.x, e.at.y, e.at.z); joints(); }
     const g0 = me.holds.length === 1 && me.holds[0].q && me.holds[0]; if (g0) { const o = g0.part * 4, a = g0.q, s = a[0] * Q[o] + a[1] * Q[o + 1] + a[2] * Q[o + 2] + a[3] * Q[o + 3] < 0 ? -2 : 2, X0 = -Q[o], Y0 = -Q[o + 1], Z0 = -Q[o + 2], W0 = Q[o + 3], f = Math.min(1, 12 * h) * g0.turn * s; turn(g0.part, (a[3] * X0 + a[0] * W0 + a[1] * Z0 - a[2] * Y0) * f, (a[3] * Y0 - a[0] * Z0 + a[1] * W0 + a[2] * X0) * f, (a[3] * Z0 + a[0] * Y0 - a[1] * X0 + a[2] * W0) * f); }   // the held part turns a little with your hand
@@ -182,7 +184,7 @@ export function createDoll(rig, size, D) {
       const o = i * 3, a = i * 4; for (let k = 0; k < 3; k++) V[o + k] = (P[o + k] - PP[o + k]) / h * air; const l = Math.hypot(V[o], V[o + 1], V[o + 2]); if (l > top) for (let k = 0; k < 3; k++) V[o + k] *= top / l;
       const x = Q[a], y = Q[a + 1], z = Q[a + 2], w = Q[a + 3], X0 = -QQ[a], Y0 = -QQ[a + 1], Z0 = -QQ[a + 2], W0 = QQ[a + 3], s = (w * W0 - x * X0 - y * Y0 - z * Z0 < 0 ? -2 : 2) / h * air * lie; W[o] = (w * X0 + x * W0 + y * Z0 - z * Y0) * s; W[o + 1] = (w * Y0 - x * Z0 + y * W0 + z * X0) * s; W[o + 2] = (w * Z0 + x * Y0 - y * X0 + z * W0) * s; const t = Math.hypot(W[o], W[o + 1], W[o + 2]); if (t > D.spinTop) for (let k = 0; k < 3; k++) W[o + k] *= D.spinTop / t;
     }
-    const held = me.holds.length + me.pins.length > 0; if (held && D.heldCalm) calmed(h);
+    const held = me.holds.length + me.pins.length > 0; if (held && D.heldCalm) calmed(h); else if (me.fall) me.fall.calm(h);
     const soft = 1 - Math.exp(-(held && D.heldJoint || D.jointCalm) * h); for (const [a, b] of LINKS) for (let k = 0; k < 3; k++) { const e = (W[b * 3 + k] - W[a * 3 + k]) * soft / (ii[a] + ii[b]); W[a * 3 + k] += e * ii[a]; W[b * 3 + k] -= e * ii[b]; }
   }
 
@@ -195,7 +197,7 @@ export function createDoll(rig, size, D) {
     for (let k = 0; k < n; k++) {
       for (const e of me.holds) { const f = e.left > 1e-6 ? Math.min(1, h / e.left) : 1; e.left -= h; e.at.x += (e.to.x - e.at.x) * f; e.at.y += (e.to.y - e.at.y) * f; e.at.z += (e.to.z - e.at.z) * f; } for (const p of me.pins) p.go = Math.min(1, p.go + h / Math.max(p.time, h)); tiny(h, g, world.floor, list);
     }
-    middle(); see(); let far = 0; for (let i = 0; i < N * 3; i++) far = Math.max(far, Math.abs(P[i] - mark[i])); markT += dt; if (far > D.stillWay) { mark.set(P); markT = 0; } me.still = markT;   // it has not left its place for a while: it lies, and sleeps
+    middle(); see(); let far = 0; for (let i = 0; i < N * 3; i++) far = Math.max(far, Math.abs(P[i] - mark[i])); markT += dt; if (far > D.stillWay * (me.fall && me.fall.F.lies > 1 ? 4 : 1)) { mark.set(P); markT = 0; } me.still = markT;   // it has not left its place for a while: it lies, and sleeps
     if (me.onFloor && markT > D.stillTime && !me.holds.length && !me.pins.length && !me.touch.length) { me.awake = false; V.fill(0); W.fill(0); middle(); }
   }
   function middle() { com.x = com.y = com.z = vel.x = vel.y = vel.z = 0; for (let i = 0; i < N; i++) { const m = d.mass[i] / all; com.x += P[i * 3] * m; com.y += P[i * 3 + 1] * m; com.z += P[i * 3 + 2] * m; vel.x += V[i * 3] * m; vel.y += V[i * 3 + 1] * m; vel.z += V[i * 3 + 2] * m; } }
@@ -245,9 +247,9 @@ export function createDoll(rig, size, D) {
     const p = ip.subarray(3, 6); goal[0] = at.x + (p[0] * c + p[2] * s) * size; goal[1] = at.y + lift + p[1] * size; goal[2] = at.z + (p[2] * c - p[0] * s) * size; rise0 = at; rest = lift - floorOf; me.awake = false; me.holds.length = me.pins.length = 0; foot.x = at.x; foot.y = at.y; foot.z = at.z;
   }
   function rise(k) {
-    const s = k * k * (3 - 2 * k), m = CHEST; mix(Q0, m * 4, QT, m * 4, s, Q, m * 4); for (let i = 0; i < 24; i++) { JA[i] = JA1[i] + (JA0[i] - JA1[i]) * s; JB[i] = JB1[i] + (JB0[i] - JB1[i]) * s; } for (let i = 0; i < rel.length; i++) rel[i] = rel1[i] + (rel0[i] - rel1[i]) * s; for (let i = 0; i < d.follow.length * 2; i++) mix(fq1, i * 4, fq0, i * 4, s, fq, i * 4);
-    for (const [a, b] of WAYS[CHEST]) { mul(Q0, a * 4, Q0, b * 4, ra, 0, -1); mul(QT, a * 4, QT, b * 4, rb, 0, -1); mix(ra, 0, rb, 0, s, rc, 0); mul(Q, a * 4, rc, 0, Q, b * 4); }
-    for (let i = 0; i < 3; i++) X[3 + i] = from[i] + (goal[i] - from[i]) * s; chain(WAYS[CHEST], JA, JB); shapes(); let low = 0; for (let i = 0; i < K; i++) low = Math.max(low, rise0.y + capAt[i * 8 + 3] - E[i * 6 + 1], rise0.y + capAt[i * 8 + 7] - E[i * 6 + 4]); low = Math.max(0, low - Math.max(0, -rest) * s); if (low > 0) { for (let i = 0; i < N; i++) X[i * 3 + 1] += low; shapes(); } P.set(X);
+    const s = k * k * (3 - 2 * k), m = CHEST; if (!me.up) mix(Q0, m * 4, QT, m * 4, s, Q, m * 4); for (let i = 0; i < 24; i++) { JA[i] = JA1[i] + (JA0[i] - JA1[i]) * s; JB[i] = JB1[i] + (JB0[i] - JB1[i]) * s; } for (let i = 0; i < rel.length; i++) rel[i] = rel1[i] + (rel0[i] - rel1[i]) * s; for (let i = 0; i < d.follow.length * 2; i++) mix(fq1, i * 4, fq0, i * 4, s, fq, i * 4);
+    if (me.up) me.fall.rise(k, goal[1] - rise0.y - ip[4] * size); else for (const [a, b] of WAYS[CHEST]) { mul(Q0, a * 4, Q0, b * 4, ra, 0, -1); mul(QT, a * 4, QT, b * 4, rb, 0, -1); mix(ra, 0, rb, 0, s, rc, 0); mul(Q, a * 4, rc, 0, Q, b * 4); }
+    if (!me.up) for (let i = 0; i < 3; i++) X[3 + i] = from[i] + (goal[i] - from[i]) * s; chain(WAYS[CHEST], JA, JB); shapes(); let low = 0; for (let i = 0; i < K; i++) low = Math.max(low, rise0.y + capAt[i * 8 + 3] - E[i * 6 + 1], rise0.y + capAt[i * 8 + 7] - E[i * 6 + 4]); low = Math.max(0, low - Math.max(0, -rest) * s); if (low > 0) { for (let i = 0; i < N; i++) X[i * 3 + 1] += low; shapes(); } P.set(X);
   }
 
   /** The bones as the graphics chip wants them: two equal rows of 3 × 4 numbers per bone, seen from (ox, oy, oz), model units. */
@@ -260,5 +262,7 @@ export function createDoll(rig, size, D) {
     }
     return out;
   }
-  return Object.assign(me, { shift, stand, goLimp, wake, step, see, push, fly, spin, hit, H, spotAt, local, world, bindOf, startRise, rise, draw, com, vel, middle, bones: B1, real: P });
+  /** v91: it falls, lies and gets up like in the video (fall.js). */
+  function lively() { me.fall ||= createFall(me, { P, Q, V, W, X, iq, ip, JA0, JB0, LINKS, size, mass: d.mass, all, elbow: d.elbow, untwist, spinPart: turn }); return me.fall; }
+  return Object.assign(me, { lively, up: false, shift, stand, goLimp, wake, step, see, push, fly, spin, hit, H, spotAt, local, world, bindOf, startRise, rise, draw, com, vel, middle, bones: B1, real: P });
 }

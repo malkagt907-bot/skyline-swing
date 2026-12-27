@@ -115,6 +115,11 @@ export const CONFIG = {
     folkBlood: true,     // v90: wet dark stains that grow with every stab, a short fine spray, a bloody blade; no plasters (user: "the blood and everything"). Never on children
     folkHeavy: true,     // v90: a held body hangs calm and heavy instead of dangling about
     folkStay: true,      // v90: who lies stays lying while you are near
+    folkCollapse: true,  // v91: a shot or cut monkey gives way on the spot instead of flying back (src/weapons/fall.js); needs folkDoll
+    folkCurl: true,      // v91: arms up to the face while it falls, it lies curled up, never spread out flat; needs folkDoll
+    folkSkin: true,      // v91: no shirt or collar points pulled out into flat triangles (dollRig.js calmSkin); needs folkDoll
+    folkRise: true,      // v91: it pushes itself up on its hands, stands bent with a hand on its head, then straight; needs folkDoll
+    folkFlee: true,      // v91: then it runs away from you
     folkReach: true,     // v90: a hand that reaches for a monkey slowly does not push it away
     folkTalk: true,      // v84: the monkeys say hello, their mouth moves, they give way when you bump into them (src/weapons/meet.js). Never touches your own movement
     weaponGrip: true, weaponDrop: true, testFolk: true, realSound: true,    // v82: visual only: the monkey's fingers close round each weapon (src/weapons/grips.js) and the weapon is fixed to the drawn hand
@@ -224,6 +229,12 @@ export const CONFIG = {
     folkBlood: { stainMost: 8, stainStart: 0.045, stainMore: 0.024, stainMax: 0.13, stainNear: 0.085, stainTime: 0.9, stainWay: 0.16 },   // stains per monkey (the shader has 8); m: the first stab, what each more adds, at most, nearer than this = the same stain; s it takes to soak through; m the blade moves in the body until it bleeds again
     folkHeavy: { heldCalm: 5, heldJoint: 22 },   // 1/s: how fast a held body comes to rest, how stiff its joints then are
     folkStay: { lieFor: 6, lieNear: 7 },   // s it lies at least; m: while you are nearer it stays lying
+    folkCollapse: { fallSlump: 0.34, fallLean: 20, fallHold: 14, fallOver: 0.5, fallStay: 5, fallCalm: 7,   // s it is still half held up; degrees it leans by then; 1/s how firmly; s it then takes to tip over; 1/s: how firmly it stays on its spot, how fast the lying body comes to rest
+      hitJerk: 1.1, hitBody: 0.12, hitBodyMost: 1.1, hitStep: 0.12, hitLean: 1, boomPush: 0.5, boomMost: 4.2, boomUp: 0.5 },   // m/s the hit part jumps (× root of the shot's push); of the push: how much the whole body gets, m/s at most per blast; a shot that it survives standing: how much it steps back, leans; explosions: share of the old push, m/s at most, how much of it goes up
+    folkCurl: { guardRate: 11, curlRate: 5 },   // 1/s: how fast the arms come up, how fast it curls up
+    folkSkin: { skinJump: 0.012, skinWide: 3, skinRounds: 10 },   // m: from this jump on a place is smoothed; how many points around it; how often
+    folkRise: { riseLong: 3.4 },   // s (video: 4.8)
+    folkFlee: { fleeFor: 3.5 },   // s
     folkReach: { reachSoft: 1.4, reachDeep: 0.05 },   // m/s: a slower hand does not push it; m the hand may sink into the fur until it does
     folkTalk: { voice: 0.9, hello: 3.2, hiGap: 25, between: 1.6, attend: 6, bumpGap: 2.5, body: 0.19, above: 0.12, below: 0.55, hand: 0.06, thick: 0.75, handPush: 0.8, softFrom: 0.5, fallFrom: 6, slapFrom: 2.2, knockFrom: 6 },   // how loud they speak; m: they greet you; s before the same one greets again, between two of them, s it keeps looking at you, s between two complaints; m: your body, over / under your eyes, your hand; share of their width that is solid; how much of the hand's speed they get; m/s: a bump, one that throws them over, a slap, one that throws them over
     testCity: { cityFogNear: 60, cityFogFar: 300 },   // v73: m: you see further than on the old street (25 / 110), so that you can choose where to go
