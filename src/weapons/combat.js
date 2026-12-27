@@ -353,6 +353,7 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
   function meleeStep(H, W, dt) {
     const N = 7, S = H.chuck, now = S ? points(S) : [], up = S ? S.u : qRot(H.q, v(0, 1, 0)), fw = W.swing === 'chop' ? qRot(H.q, v(0, 0, -1)) : v(); let quick = 0;
     if (!S) for (let k = 0; k < N; k++) { const y = W.from + (W.to - W.from) * k / (N - 1), f = W.swing === 'chop' ? W.r * 0.8 : 0; now.push(v(H.p.x + up.x * y + fw.x * f, H.p.y + up.y * y + fw.y * f, H.p.z + up.z * y + fw.z * f)); }
+    const cut = blade?.stabGrip && !S && bodies.how.chop, edge = cut && W.swing === 'chop' && W.hit === 'cut' && cut.chopEdge[W.name]; if (edge) now.edge = now.map((p) => { const f = edge - W.r * 0.8; return v(p.x + fw.x * f, p.y + fw.y * f, p.z + fw.z * f); });
     const old = H.prev; H.prev = now; H.tip = now[N - 1]; if (!old) return;
     const near = new Map();
     for (let k = 0; k < N; k++) {
@@ -373,10 +374,12 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
       }
     }
     if (blade?.stabGrip && W.stab && !S) stabStep(H, W, old[N - 1], now[N - 1], up, dt);
+    if (edge && old.edge) chopStep(H, W, old.edge, now.edge, fw, dt, cut);
     H.speed = quick; if (quick > 4 && (H.whooshT ?? 0) < time()) { H.whooshT = time() + (S ? clamp(2.6 / quick, 0.13, 0.5) : 0.35); say('whoosh', { hand: H, speed: quick, W }); }
     for (const n of npcs) if (n.inside === H && !(n.limps && bodies.pinOf(n, H))) { if (near.has(n)) n.outT = 0; else { n.outT = (n.outT || 0) + dt; if (n.outT > 0.05) { n.inside = null; if (n.stabbed) { say('pull', { npc: n, at: { ...H.tip }, W }); n.stabbed = false; } } } }
     for (const [n, o] of near) {
       if (n.limps && (bodies.pinOf(n, H) || blade?.stabGrip && W.stab && !S && Math.abs(o.vel.x * up.x + o.vel.y * up.y + o.vel.z * up.z) > 0.6 * o.sp)) continue;   // along the blade = a stab: stabStep
+      if (n.limps && edge && o.sp >= cut.chopFrom && o.vel.x * fw.x + o.vel.y * fw.y + o.vel.z * fw.z > cut.chopAlong * o.sp) continue;   // with the edge first = a chop: chopStep, when the edge is there
       if (o.sp < (S ? chuck.chuckFrom : RULES.swingMin) || n.inside === H && W.rest > 0.1 || n.cd > 0) continue;
       const k = S ? clamp(o.sp / chuck.chuckFull, 0.25, chuck.chuckMost) : clamp(o.sp / RULES.swingFull, 0.35, RULES.swingMax), d = v(o.vel.x / o.sp, o.vel.y / o.sp, o.vel.z / o.sp), stab = !!W.stab && d.x * up.x + d.y * up.y + d.z * up.z > 0.75; n.inside = H; n.outT = 0; n.stabbed = stab; n.cd = W.rest;
       let p = W.push * k, py = d.y * p * 0.5; if (W.special === 'homerun' && o.sp > 8) { p *= 1.8; py = p * 0.55; say('homerun', { npc: n, at: o.at }); } if (W.special === 'uppercut' && d.y > 0.5) { py = 7 * k; p *= 0.4; }
@@ -391,6 +394,20 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
     const R = H.ride || NOWHERE; for (const n of npcs) {
       if (!n.limps || n.state === 'gone' || S.time < (n.outAt ?? -9) || bodies.pinOf(n, H)) continue; const x = b.x - a.x + R.x, y = b.y - a.y + R.y, z = b.z - a.z + R.z, vx = x - n.vel.x * dt, vy = y - n.vel.y * dt, vz = z - n.vel.z * dt, in1 = vx * u.x + vy * u.y + vz * u.z; if (in1 < blade.stabFrom * dt || in1 < blade.stabAlong * Math.hypot(vx, vy, vz) || !meets(n, b.x - x, b.y - y, b.z - z, x, y, z, 0.003)) continue;
       const at = v(b.x - x + x * C.s, b.y - y + y * C.s, b.z - z + z * C.s), part = C.part, sp = in1 / dt, first = n.inside !== H; n.inside = H; n.outT = 0; n.stabbed = false; hurt(n, { dmg: W.dmg * clamp(sp / RULES.swingFull, 0.35, 1.25), push: v(), at, dir: { ...u }, blood: W.mess ? 0 : 1, mess: W.mess, bonk: false, cut: true, stab: true, calm: true, head: C.t > 0.8, speed: sp, weapon: W.name, hand: H, part }); bodies.pin(n, H, W, at, u, part, v(x / dt, y / dt, z / dt)); if (first) n.vel.x = n.vel.z = 0;
+    }
+  }
+  /** v91: cleaver and axe go in with their edge. a → b = the way of points along the edge without your own movement, u = the way the edge looks. */
+  function chopStep(H, W, a, b, u, dt, K) {
+    const R = H.ride || NOWHERE; for (const n of npcs) {
+      if (!n.limps || n.state === 'gone' || S.time < (n.outAt ?? -9) || bodies.pinOf(n, H)) continue; let best = null;
+      for (let k = 0; k < b.length; k++) {
+        const x = b[k].x - a[k].x + R.x, y = b[k].y - a[k].y + R.y, z = b[k].z - a[k].z + R.z, vx = x - n.vel.x * dt, vy = y - n.vel.y * dt, vz = z - n.vel.z * dt, in1 = vx * u.x + vy * u.y + vz * u.z;
+        if (in1 < K.chopFrom * dt || in1 < K.chopAlong * Math.hypot(vx, vy, vz) || !meets(n, b[k].x - x, b[k].y - y, b[k].z - z, x, y, z, 0.003) || best && C.s >= best.s) continue;
+        best = { s: C.s, k, part: C.part, t: C.t, sp: in1 / dt, at: v(b[k].x - x + x * C.s, b[k].y - y + y * C.s, b[k].z - z + z * C.s), vel: v(x / dt, y / dt, z / dt) };
+      }
+      if (!best) continue; const first = n.inside !== H, { at, part, sp } = best; n.inside = H; n.outT = 0; n.stabbed = false; n.cd = W.rest;
+      hurt(n, { dmg: W.dmg * clamp(sp / RULES.swingFull, 0.35, RULES.swingMax), push: v(), at, dir: { ...u }, blood: 1, bonk: false, cut: true, stab: true, calm: true, down: u.y < -0.5, head: best.t > 0.8, speed: sp, weapon: W.name, hand: H, part });
+      bodies.pin(n, H, W, at, u, part, best.vel, { up: W.from + (W.to - W.from) * best.k / (b.length - 1), edge: K.chopEdge[W.name], deep: K.chopDeep[W.name] * clamp(sp / K.chopFull, K.chopLeast, 1), press: K.chopPress, ease: K.chopEase, slow: K.chopSlow }); if (first) n.vel.x = n.vel.z = 0;
     }
   }
   const NOWHERE = v();

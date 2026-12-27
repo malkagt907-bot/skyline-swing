@@ -120,6 +120,7 @@ export const CONFIG = {
     folkSkin: true,      // v91: no shirt or collar points pulled out into flat triangles (dollRig.js calmSkin); needs folkDoll
     folkRise: true,      // v91: it pushes itself up on its hands, stands bent with a hand on its head, then straight; needs folkDoll
     folkFlee: true,      // v91: then it runs away from you
+    folkChop: true,      // v91: a chop with the cleaver or the axe goes in with its edge and stays in until you pull it back; needs folkStab
     folkReach: true,     // v90: a hand that reaches for a monkey slowly does not push it away
     folkPalm: true,      // v91: a hand on a monkey lies on its skin: palm to the body, every finger closes until it touches (src/weapons/bodyGrip.js). Drawing and where the body hangs, no movement number
     folkQuiet: true,     // v91 (user): nobody speaks because of a hit, a stab, a shot or a fall, also not afterwards (src/weapons/mind.js); hello stays
@@ -239,6 +240,7 @@ export const CONFIG = {
     folkSkin: { skinJump: 0.012, skinWide: 3, skinRounds: 10 },   // m: from this jump on a place is smoothed; how many points around it; how often
     folkRise: { riseLong: 3.4 },   // s (video: 4.8)
     folkFlee: { fleeFor: 3.5 },   // s
+    folkChop: { chopFrom: 1, chopAlong: 0.6, chopFull: 5, chopLeast: 0.4, chopEdge: { cleaver: 0.11, axe: 0.126 }, chopDeep: { cleaver: 0.1, axe: 0.1 }, chopPress: 5, chopEase: 0.6, chopSlow: 0.12 },   // m/s the edge must move into the body; how much of the movement must go along the edge's way (0..1); m/s it is in as deep as it goes; share of the depth of the slowest chop; m from the handle's middle to the edge; m it goes in at most; m/s it presses a lying body at most; s after it the joints go back slowly; how slowly (share of limitSpeed)
     folkReach: { reachSoft: 1.4, reachDeep: 0.05 },   // m/s: a slower hand does not push it; m the hand may sink into the fur until it does
     folkPalm: { palmReach: 0.06, palmPress: 0.004, fingerPress: 0.003, wrapSteps: 14, wrapBack: 0.6, wrapMost: 1, layIn: 22, layFar: 0.3, layNear: 0.24, layAgain: 0.2, layTurn: 0.995, layTip: 0.016 },   // m the body can be moved to meet the palm; m palm / fingers press into the fur; steps a finger closes in; rad it can bend back; share of a full fist; 1/s how fast the hand lies down; m it is drawn away from your real hand at most; m of skin that is looked at; s, cos(half the turn) until it is fitted again; m a fingertip is thick
     folkSolid: { solidBalls: 6, solidThick: 0.03, solidStill: 0.12, solidAlong: 0.6, solidFast: 2.5 },   // balls along a weapon, m thick at most; m/s under which a blade counts as still; share along the blade that is a stab; m/s a standing monkey gives way

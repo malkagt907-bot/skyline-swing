@@ -149,14 +149,15 @@ export function createDoll(rig, size, D) {
   }
   /** v90: the blade slides through the body exactly as far as your hand moves along it (in and out, no push, no pull); otherwise it holds it. At the handle the fist pushes (not against the floor: there it only sinks in, or the body would be squeezed away). */
   const HV = { x: 0, y: 0, z: 0 };
+  let eased = 0, easy = 1;   // a chop into a lying body presses softly (else the joints bend too far against the floor and spring back), and after it they go back slowly
   function sticks(h) {
     for (const p of me.pins) {
-      const H = p.H; if (p.off) continue; BQ[0] = H.q.x; BQ[1] = H.q.y; BQ[2] = H.q.z; BQ[3] = H.q.w; const u = rot(BQ, 0, 0, 1, 0, U3), ux = u[0], uy = u[1], uz = u[2], on = p.left > 1e-6, f = on ? Math.min(1, h / p.left) : 0, w = p.v, rv = p.rv; if (on) { w.x = (H.p.x - p.at.x) * f / h; w.y = (H.p.y - p.at.y) * f / h; w.z = (H.p.z - p.at.z) * f / h; rv.x = p.ride.x * f / h; rv.y = p.ride.y * f / h; rv.z = p.ride.z * f / h; }   // between two pictures it moves on as it did: no stop and go
+      const H = p.H; if (p.off) continue; BQ[0] = H.q.x; BQ[1] = H.q.y; BQ[2] = H.q.z; BQ[3] = H.q.w; const c = p.chop, o = rot(BQ, 0, 0, c ? c.up : 0, 0, U3), hx = H.p.x + o[0], hy = H.p.y + o[1], hz = H.p.z + o[2], u = rot(BQ, 0, 0, c ? 0 : 1, c ? -1 : 0, U3), ux = u[0], uy = u[1], uz = u[2], on = p.left > 1e-6, f = on ? Math.min(1, h / p.left) : 0, w = p.v, rv = p.rv; if (on) { w.x = (hx - p.at.x) * f / h; w.y = (hy - p.at.y) * f / h; w.z = (hz - p.at.z) * f / h; rv.x = p.ride.x * f / h; rv.y = p.ride.y * f / h; rv.z = p.ride.z * f / h; }   // between two pictures it moves on as it did: no stop and go
       const x0 = w.x * h, y0 = w.y * h, z0 = w.z * h, bx = p.at.x += x0, by = p.at.y += y0, bz = p.at.z += z0, R = p.ride, e = me.holds[0]; p.left -= h; rot(Q, p.part * 4, p.l.x, p.l.y, p.l.z, A3);
       const s = (P[p.part * 3] + A3[0] - bx) * ux + (P[p.part * 3 + 1] + A3[1] - by) * uy + (P[p.part * 3 + 2] + A3[2] - bz) * uz; HV.x = rv.x * h; HV.y = rv.y * h; HV.z = rv.z * h; R.x -= HV.x; R.y -= HV.y; R.z -= HV.z; if (e) { HV.x = e.vx * h; HV.y = e.vy * h; HV.z = e.vz * h; }   // what the body does anyway: it goes with you, or with the other hand that holds it
       const go = (x0 - HV.x) * ux + (y0 - HV.y) * uy + (z0 - HV.z) * uz; HV.x /= h; HV.y /= h; HV.z /= h; p.way += Math.abs(go);
-      const lo = p.lo - (me.onFloor ? 0.15 : 0), to = Math.max(lo, p.s - go), hold = D.stabGrip * all * im[p.part] * h * h, want = Math.max(lo, s + clamp(to - s, -hold, hold)); p.s = want; if (want > p.hi) { p.off = true; continue; }
-      bring(p.part, p.l, bx + ux * want, by + uy * want, bz + uz * want, 1, 14 * h); if (want + p.deep < p.hi + 0.05) bring(p.part, p.l2, bx + ux * (want + p.deep), by + uy * (want + p.deep), bz + uz * (want + p.deep), 0.3, 6 * h);
+      const lo = p.lo - (me.onFloor ? c ? 0.02 : 0.15 : 0), to = Math.max(lo, p.s - go), hold = D.stabGrip * all * im[p.part] * h * h, want = Math.max(lo, s + clamp(to - s, -hold, hold)); p.s = want; if (want > p.hi) { p.off = true; continue; }
+      bring(p.part, p.l, bx + ux * want, by + uy * want, bz + uz * want, 1, (c && me.onFloor ? c.press : 14) * h); if (c) { eased = c.ease; easy = c.slow; } if (want + p.deep < p.hi + 0.05 && !(c && me.onFloor)) bring(p.part, p.l2, bx + ux * (want + p.deep), by + uy * (want + p.deep), bz + uz * (want + p.deep), 0.3, 6 * h);
     }
   }
   /** v90: a held body comes to rest quickly, seen from the hand (or blade) that holds it: your own flying does not brake it. */
@@ -169,7 +170,7 @@ export function createDoll(rig, size, D) {
     const air = Math.exp(-D.air * h);
     for (let i = 0; i < N; i++) { const o = i * 3; for (let k = 0; k < 3; k++) PP[o + k] = P[o + k]; for (let k = 0; k < 4; k++) QQ[i * 4 + k] = Q[i * 4 + k]; V[o + 1] -= g * h; P[o] += V[o] * h; P[o + 1] += V[o + 1] * h; P[o + 2] += V[o + 2] * h; turn(i, W[o] * h, W[o + 1] * h, W[o + 2] * h); }
     if (me.fall) me.fall.tiny(h, !me.holds.length && !me.pins.length);
-    limits(D.limitSpeed * h); if ((odd = !odd)) ownBody(h * 2);
+    limits(D.limitSpeed * h * (eased > 0 ? easy : 1)); eased -= h; if ((odd = !odd)) ownBody(h * 2);
     for (let n = 0; n < (me.holds.length ? D.heldRounds : 1); n++) { for (const e of me.holds) e.off = bring(e.part, e.l, e.at.x, e.at.y, e.at.z); joints(); }
     const g0 = me.holds.length === 1 && me.holds[0].q && me.holds[0]; if (g0) { const o = g0.part * 4, a = g0.q, s = a[0] * Q[o] + a[1] * Q[o + 1] + a[2] * Q[o + 2] + a[3] * Q[o + 3] < 0 ? -2 : 2, X0 = -Q[o], Y0 = -Q[o + 1], Z0 = -Q[o + 2], W0 = Q[o + 3], f = Math.min(1, 12 * h) * g0.turn * s; turn(g0.part, (a[3] * X0 + a[0] * W0 + a[1] * Z0 - a[2] * Y0) * f, (a[3] * Y0 - a[0] * Z0 + a[1] * W0 + a[2] * X0) * f, (a[3] * Z0 + a[0] * Y0 - a[1] * X0 + a[2] * W0) * f); }   // the held part turns a little with your hand
     if (me.pins.length) { blades(h); joints(); }
