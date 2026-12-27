@@ -2,6 +2,9 @@
 // Real files (soundList.js) are used as soon as they are there: files = { 'ak47_shot_1.mp3': ArrayBuffer or () => Promise<ArrayBuffer>, ... }. What is missing is made in code (S below).
 import { WEAPONS } from './specs.js';
 import { SOUNDS } from './soundList.js';
+import { CONFIG } from '../config.js';
+import { featureOn } from '../physics/features.js';
+import { createHitSounds } from './hitSounds.js';
 import { pick, pickTake, loops, ticking, tickGap, BORROWED } from './soundPick.js';
 
 /** Plays the real files. on(event) says whether it had the file for the main sound of that moment. */
@@ -17,7 +20,7 @@ function createFiles(ctx, out, files, ear) {
     voices.push(n); n.onended = () => { g.disconnect(); voices.splice(voices.indexOf(n), 1); }; if (voices.length > 28) voices[0].stop(); return true;
   }
   return {
-    has: (id) => !!bufs[id],
+    far, has: (id) => !!bufs[id],
     on(e) {
       if (e.weapon) load(e.weapon); const l = pick(e); if (!l.length) return false; if (l[0].loop) { if (!bufs[l[0].id]) return false; fireT = ctx.currentTime; return true; }
       const main = l[0].k <= 0 || !!bufs[l[0].id]; if (main && l[0].instead) mutes[l[0].instead] = ctx.currentTime + 0.1; for (const s of l) play(s); return main;
@@ -34,12 +37,12 @@ function createFiles(ctx, out, files, ear) {
 }
 
 export function createWeaponSounds({ volume = 0.5, ear = () => null, files = null } = {}) {
-  let real = null, realOut = null, ctx = null, out = null, noise = null, spin = null, vol = 1; const last = {};
+  let real = null, hits = null, realOut = null, ctx = null, out = null, noise = null, spin = null, vol = 1; const last = {};
   function start() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; } const A = globalThis.AudioContext || globalThis.webkitAudioContext; if (!A) return; try { ctx = new A(); } catch { return; }
     const c = ctx.createDynamicsCompressor(); c.threshold.value = -16; c.ratio.value = 7; c.attack.value = 0.002; c.release.value = 0.12; out = ctx.createGain(); out.gain.value = volume; out.connect(c); c.connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = 40; f.type = 'bandpass'; f.frequency.value = 500; f.Q.value = 1.4; g.gain.value = 0; o.connect(f); f.connect(g); g.connect(out); o.start(); spin = { o, f, g }; if (files) { const l = ctx.createDynamicsCompressor(); l.threshold.value = -3; l.knee.value = 0; l.ratio.value = 20; l.attack.value = 0.001; l.release.value = 0.08; realOut = ctx.createGain(); realOut.gain.value = volume * 1.3; realOut.connect(l); l.connect(ctx.destination); real = createFiles(ctx, realOut, files, ear); }      // real files are not squashed, only caught when too many come at once
+    const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = 40; f.type = 'bandpass'; f.frequency.value = 500; f.Q.value = 1.4; g.gain.value = 0; o.connect(f); f.connect(g); g.connect(out); o.start(); spin = { o, f, g }; if (files) { const l = ctx.createDynamicsCompressor(); l.threshold.value = -3; l.knee.value = 0; l.ratio.value = 20; l.attack.value = 0.001; l.release.value = 0.08; realOut = ctx.createGain(); realOut.gain.value = volume * 1.3; realOut.connect(l); l.connect(ctx.destination); real = createFiles(ctx, realOut, files, ear); if (featureOn(CONFIG, 'hitSounds')) hits = createHitSounds(ctx, realOut, real.far, CONFIG.audio.hits); }      // real files are not squashed, only caught when too many come at once
   }
   const env = (g, t, v, d, a = 0.002) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v * vol), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
   function hiss(f0, f1, d, v, type = 'lowpass', q = 0.8, wait = 0, a) { const t = ctx.currentTime + wait, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d); env(g, t, v, d, a); s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random()); s.stop(t + d + 0.1); }
@@ -62,7 +65,7 @@ export function createWeaponSounds({ volume = 0.5, ear = () => null, files = nul
   };
   /** 0 (silent) … 1: the menu's volume. Call it again after start(). */
   function loud(k) { if (out) out.gain.value = volume * k; if (realOut) realOut.gain.value = volume * 1.3 * k; }
-  return { start, loud, on(e) { if (ctx && !real?.on(e) && !(e.type === 'loaded' && real?.has(e.name + '_reload'))) act[e.type]?.(e); }, mute(m) { if (out) out.gain.value = m ? 0 : volume; if (realOut) realOut.gain.value = m ? 0 : volume * 1.3; },
+  return { start, loud, on(e) { if (ctx && !hits?.on(e) && !real?.on(e) && !(e.type === 'loaded' && real?.has(e.name + '_reload'))) act[e.type]?.(e); }, mute(m) { if (out) out.gain.value = m ? 0 : volume; if (realOut) realOut.gain.value = m ? 0 : volume * 1.3; },
     /** The minigun's motor and the hissing fuse. */
-    update(hands, combat) { if (!ctx) return; real?.update(hands, combat); let s = 0, f = false; for (const H of hands) { if (H.W?.spinUp && !real?.has('minigun_motor')) s = Math.max(s, H.spin); if (H.armed !== undefined && H.name === 'dynamite' && !real?.has('dynamite_fuse')) f = true; } const t = ctx.currentTime; spin.g.gain.setTargetAtTime(s * 0.13, t, 0.04); spin.o.frequency.setTargetAtTime(35 + s * 150, t, 0.05); spin.f.frequency.setTargetAtTime(300 + s * 900, t, 0.05); if (f && t - (last.fz ?? -9) > 0.07) { last.fz = t; vol = 1; hiss(6000, 5000, 0.09, 0.1, 'highpass', 0.7); } } };
+    update(hands, combat) { if (!ctx) return; real?.update(hands, combat); hits?.update(combat?.npcs); let s = 0, f = false; for (const H of hands) { if (H.W?.spinUp && !real?.has('minigun_motor')) s = Math.max(s, H.spin); if (H.armed !== undefined && H.name === 'dynamite' && !real?.has('dynamite_fuse')) f = true; } const t = ctx.currentTime; spin.g.gain.setTargetAtTime(s * 0.13, t, 0.04); spin.o.frequency.setTargetAtTime(35 + s * 150, t, 0.05); spin.f.frequency.setTargetAtTime(300 + s * 900, t, 0.05); if (f && t - (last.fz ?? -9) > 0.07) { last.fz = t; vol = 1; hiss(6000, 5000, 0.09, 0.1, 'highpass', 0.7); } } };
 }
