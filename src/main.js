@@ -365,11 +365,11 @@ renderer.setAnimationLoop((time, frame) => {
   }
   if (menu) { drawnAt.x = rp.x; drawnAt.y = rp.y; drawnAt.z = rp.z; menu.update(frameDt, drawnAt, floorUnder, sim.headLocal, sim.headFwd);
     _eye.x = drawnAt.x + sim.headLocal.x; _eye.y = drawnAt.y + sim.headLocal.y; _eye.z = drawnAt.z + sim.headLocal.z; markBeam.update(frameDt, map.mark, _eye, world.groundY, menu.state.mode !== 'closed'); }
-  if (arms && arms.fetching) for (let i = 0; i < 2; i++) onWeapon[i] = arms.fetching.marked(i);
+  if (arms && arms.fetching) for (let i = 0; i < 2; i++) onWeapon[i] = arms.lays && arms.grab.holds(i) ? false : arms.fetching.marked(i);
   handViews.update(handWorld, onWeapon);
   const eye = { x: rp.x + sim.headLocal.x, y: rp.y + sim.headLocal.y, z: rp.z + sim.headLocal.z };
   if (mic) handFx.voice = mic.update(frameDt);
-  if (arms) { handFx.arms = arms.pose(handWorld); for (let i = 0; i < 2; i++) holdKind[i] = arms.use[i] ? arms.carry.hands[i].W?.use || 'melee' : arms.grab && arms.grab.holds(i) ? 'body' : null; handFx.holds = holdKind; }
+  if (arms) { handFx.arms = arms.pose(handWorld); for (let i = 0; i < 2; i++) holdKind[i] = arms.use[i] ? arms.carry.hands[i].W?.use || 'melee' : arms.grab && arms.grab.holds(i) ? 'body' : null; handFx.holds = holdKind; handFx.lays = arms.lays; }
   if (arms && arms.fetching) for (let i = 0; i < 2; i++) { const w = arms.fetching.hands[i].web; handFx.webs[i] = drawnWebs[i] = w.active && !webs[i].active ? w : webs[i]; }
   if (player) { camera.getWorldQuaternion(headQuat); updateGrabs(); player.update(frameDt, eye, sim.headFwd, headQuat, handWorld, inXR, handFx); }
   if (arms) arms.update(frameDt, rp, handWorld, eye, menu.use, you);   // after the monkey: the weapon sits in the hand as it is drawn in this very picture

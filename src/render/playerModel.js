@@ -16,6 +16,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CONFIG } from '../config.js';
 import { solveArm, followYaw } from './armIK.js';
 import { createFace, stepFace } from './faceAnim.js';
+import { closeHoles } from './closeHoles.js';
 import { createHandAnim, stepHandAnim, wallCurls, WALL_POINT } from './handAnim.js';
 import { buildPaw, rigPaw, buildSmoothPaw, buildSculptHand } from './paw.js';
 
@@ -149,6 +150,7 @@ export function createPlayerModel(scene, hands) {
   let effort = 0, breathT = 0;             // breathing: faster and deeper after moving fast
   const webHolds = [0, 1].map(() => ({ on: false, pts: new Float32Array(15) }));   // the web inside each fist (world), read by webs.js
   const wallPose = wallCurls(CONFIG.handAnim.wallBend, CONFIG.handAnim.wallTilt);
+  const _lay = { c: null, s: [0, 0, 0, 0] };
   const _inp = { trigger: 0, grip: 0, web: false, tension: 0, grab: false };
   let blinkT = 0, nextBlink = 2, blinkDouble = false;
 
@@ -219,11 +221,11 @@ export function createPlayerModel(scene, hands) {
       if (hand.setFingers && CONFIG.life.wind) addWind(hand.material, windDir, HAND_WIND);
       arms.push({
         anim: createHandAnim(sx > 0 ? 1 : 2), windDir, side1: 0, wallP: new THREE.Vector3(), wallN: new THREE.Vector3(), wallF: new THREE.Vector3(),
-        swing: new THREE.Vector3(), held: 0, heldQ: new THREE.Quaternion(), lastQ: new THREE.Quaternion(),
+        swing: new THREE.Vector3(), held: 0, laid: 0, layF: new THREE.Vector3(0, 1, 0), heldQ: new THREE.Quaternion(), lastQ: new THREE.Quaternion(),
         side, sx, shoulder, L1: elbowOfs.length(), L2: wristOfs.length(),
         F1: restFrame(elbowOfs, restN), F2: restFrame(wristOfs, restN),
         d1: elbowOfs.clone().normalize(), d2: wristOfs.clone().normalize(),
-        upper: skinShoulder(sculptArm(src.getObjectByName('UpperArm_' + tag).geometry, elbowOfs, sx, UPPER_MUSCLE), armMat, shoulder, elbowOfs, root), fore: skinElbow(sculptArm(src.getObjectByName('Forearm_' + tag).geometry, wristOfs, sx, FORE_MUSCLE), armMat, elbowRest, wristOfs, root), gaunt: take('Gauntlet_' + tag), hand,
+        upper: skinShoulder(sculptArm(src.getObjectByName('UpperArm_' + tag).geometry, elbowOfs, sx, UPPER_MUSCLE), armMat, shoulder, elbowOfs, root), fore: skinElbow(sculptArm(src.getObjectByName('Forearm_' + tag).geometry, wristOfs, sx, FORE_MUSCLE), armMat, elbowRest, wristOfs, root), gaunt: lids(take('Gauntlet_' + tag)), hand,
         palm: new THREE.Vector3(PALM[0] * sx, PALM[1], PALM[2]).multiplyScalar(CONFIG.pawFromFile ? CONFIG.pawFileScale : 1),
         curl: { f: 0, i: 0, t: 0 },
         elbowRest, shOfs: new THREE.Vector3(), foreM: new THREE.Matrix4(),
@@ -231,6 +233,20 @@ export function createPlayerModel(scene, hands) {
     }
     ready = true;
   }, undefined, (e) => console.warn('player model failed to load, keeping simple hands', e));
+
+  /** v91: a hand on a monkey (weapons/grab.js): the palm turns to the skin, the fingers point where yours point. p = your hand (model space). Answers where the palm then is. */
+  function layHand(a, L, dt, hs, s, p) {
+    a.laid += ((L.on ? 1 : 0) - a.laid) * (1 - Math.exp(-dt * CONFIG.featureValues.folkPalm.layIn)); if (a.laid < 0.003) a.laid = 0; else if (L.on && a.laid > 0.997) a.laid = 1;
+    if (a.laid) {
+      const n = (a.layN ||= new THREE.Vector3()).set(L.n.x, L.n.y, L.n.z), f = _v2.set(0, -1, 0).applyQuaternion(_q).applyQuaternion(root.quaternion).addScaledVector(a.layF, 0.25); f.addScaledVector(n, -f.dot(n)); if (f.lengthSq() < 1e-4) f.set(n.y, n.z, n.x).addScaledVector(n, -(n.y * n.x + n.z * n.y + n.x * n.z)); a.layF.copy(f.normalize());
+      _d1.copy(n).multiplyScalar(a.sx); _n1.copy(f).negate(); _b1.crossVectors(_d1, _n1); _qt.setFromRotationMatrix(_m.makeBasis(_d1, _n1, _b1));   // world
+      L.q.x = _qt.x; L.q.y = _qt.y; L.q.z = _qt.z; L.q.w = _qt.w; _q.slerp(_qt.premultiply(_qm), a.laid);
+    }
+    if (!L.on) { _qt.copy(root.quaternion).multiply(_q); L.q.x = _qt.x; L.q.y = _qt.y; L.q.z = _qt.z; L.q.w = _qt.w; }
+    _v.copy(a.palm).multiplyScalar(hs).applyQuaternion(_q); if (a.laid) { _W.x = p.x - _v.x; _W.y = p.y - _v.y; _W.z = p.z - _v.z; }
+    _v.set(WALL_POINT[0] * a.sx, WALL_POINT[1], WALL_POINT[2]).multiplyScalar(hs).applyQuaternion(_q); _v.x += _W.x; _v.y += _W.y; _v.z += _W.z; _v.applyMatrix4(root.matrix); L.pad.x = _v.x; L.pad.y = _v.y; L.pad.z = _v.z; L.k = hs * s; L.side = a.sx; L.set = true;
+    _v.set(L.off.x, L.off.y, L.off.z).applyQuaternion(_qm).divideScalar(s); _W.x += _v.x; _W.y += _v.y; _W.z += _v.z;
+  }
 
   /** XR: the controller grip object (its pose = your real hand). */
   function setGrip(side, grip) { grips[side] = grip; }
@@ -303,6 +319,7 @@ export function createPlayerModel(scene, hands) {
         if (fx && fx.holds && fx.holds[i]) { const soft = fx.holds[i] === 'body'; _inp.grip = _inp.thumb = soft ? 0.7 : 1; _inp.trigger = soft ? 0.65 : fx.holds[i] === 'gun' ? 0.3 + 0.15 * h.trigger : 1; }   // a fist round the weapon; on a gun the pointer lies on the trigger and squeezes it
         const hold = fx && fx.arms && fx.arms[i].on ? fx.arms[i] : null;
         _inp.pose = hold ? hold.grip : null; _inp.squeeze = hold ? hold.pull * CONFIG.weapons.squeeze : 0; if (hold) { _inp.trigger = 0; _inp.grip = 1; }
+        const lay = fx && fx.lays && fx.holds[i] === 'body' && fx.lays[i].on ? fx.lays[i] : null; if (lay) { _inp.pose = _lay; _lay.c = lay.curls; }   // a hand on a monkey: every finger lies on its skin (weapons/bodyGrip.js)
         _inp.web = !!(web && web.active); _inp.grab = !!(gr && gr.on);
         _inp.tension = _inp.web ? THREE.MathUtils.clamp((web.tension - 10) / 40, 0, 1) : 0;
         stepHandAnim(an, _inp, CONFIG, wallPose, dt);
@@ -350,6 +367,7 @@ export function createPlayerModel(scene, hands) {
           if (f.lengthSq() < 1e-4) f.set(headFwd.x, 0.3, headFwd.z).addScaledVector(a.wallN, -(headFwd.x * gr.n.x + 0.3 * gr.n.y + headFwd.z * gr.n.z));
           f.normalize();
         }
+        if (fx && fx.lays) layHand(a, fx.lays[i], dt, hs, s, _p);
         if (an.wall > 0) {
           const t = CONFIG.handAnim.wallTilt, c = Math.cos(t), s1 = Math.sin(t);
           _v.copy(a.wallN).applyQuaternion(_qm); _v2.copy(a.wallF).applyQuaternion(_qm);            // normal, fingers (model space)
@@ -525,6 +543,14 @@ function matchedPawMat(pawMap, bodyMap, armGeo) {
   return mat;
 }
 
+/** The cracks in the wrist armour get lids (closeHoles.js), each in the colour of the armour next to it. */
+function lids(mesh) {
+  const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry, p = g.attributes.position.array, { tris } = closeHoles(p, Uint32Array.from({ length: p.length / 3 }, (_, i) => i)); if (!tris.length) return mesh;
+  const n = p.length / 3, out = new THREE.BufferGeometry(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (const [k, at] of Object.entries(g.attributes)) { const s = at.itemSize, arr = new Float32Array((n + tris.length * 3) * s); for (let i = 0; i < n * s; i++) arr[i] = at.array[i]; tris.forEach((t, j) => t.forEach((v, e) => { const from = k === 'position' ? v : t[0]; for (let q = 0; q < s; q++) arr[(n + j * 3 + e) * s + q] = at.array[from * s + q]; })); out.setAttribute(k, new THREE.BufferAttribute(arr, s)); }
+  tris.forEach((t, j) => { a.fromArray(p, t[0] * 3); b.fromArray(p, t[1] * 3).sub(a); c.fromArray(p, t[2] * 3).sub(a); b.cross(c).normalize(); for (let e = 0; e < 3; e++) b.toArray(out.attributes.normal.array, (n + j * 3 + e) * 3); });
+  mesh.geometry = out; return mesh;
+}
 // Rest frame of a bone: columns (bone dir, hinge normal, dir × normal), as a Matrix4 (transposed later).
 function restFrame(dir, n) {
   const d = dir.clone().normalize();

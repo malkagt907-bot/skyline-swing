@@ -1,6 +1,7 @@
 // v88: how a monkey behaves with you (PURE, no three.js): who of a group speaks, what it says, when it keeps quiet. For EVERY monkey, also the big map's.
 // Rules: one speaks, the others wave, look or do nothing; a name is said once per person, ever; the same person never repeats a line soon;
 // a monkey that is hit stops talking and waving at once, says "ow", gets up, complains, and is not friendly for a while; the others notice.
+// v91 (user: "get rid of the voices when they get hit"): hitQuiet = a hit, a stab, a shot or a fall never makes anybody speak, also not afterwards and not the friends; hello and a light bump still do.
 // Numbers: CONFIG.featureValues.folkHuman. Lines: citySoundMap.js (VOICE_LINES). It sets only n.attend, n.wave, n.goal, n.hold, n.gaze: it never moves you.
 
 /** list() → the monkeys (combat.js addNpc, or the same fields). speak(n, line, metres, urgent) → false = it could not; hush(n) = its voice stops now; ready(n) = load its lines. */
@@ -29,7 +30,7 @@ export function createMind(list, H, { speak = () => true, hush = () => {}, ready
     const m = of(v); if (time < m.told + H.toldGap) return; m.told = time;
     const seen = list().filter((o) => o !== v && calm(o) && flat(o.p, v.p) < H.see); let brave = null;
     for (const o of seen) { const q = of(o); quiet(o); q.grudge = Math.max(q.grudge, time + rr(H.wary)); q.watch = { n: v, t: rr(H.watch) }; }
-    if (time > nextFriend && random() < H.friend) { const can = seen.filter((o) => o.name !== v.name); brave = can[Math.floor(random() * can.length)]; }
+    if (!H.hitQuiet && time > nextFriend && random() < H.friend) { const can = seen.filter((o) => o.name !== v.name); brave = can[Math.floor(random() * can.length)]; }
     if (brave) { nextFriend = time + H.friendGap; of(brave).todo = { t: rr(H.friendWait), what: 'friend' }; }
   }
 
@@ -38,7 +39,7 @@ export function createMind(list, H, { speak = () => true, hush = () => {}, ready
     const m = of(n); m.d = d; if (falls || !calm(n)) return;
     m.bumps = time - m.bumpAt < H.bumpFor ? m.bumps + 1 : 1; m.bumpAt = time; const cross = m.bumps >= H.bumpMost || m.grudge > time;
     quiet(n); n.attend = H.attend; m.hi = Math.max(m.hi, time + H.afterBump);
-    if (cross) { m.grudge = Math.max(m.grudge, time + rr(H.wary)); if (time > m.back) { m.back = time + rr(H.backGap); say(n, ['back'], true); } } else say(n, ['bump', 'bump2'], true);
+    if (cross) { m.grudge = Math.max(m.grudge, time + rr(H.wary)); if (time > m.back && !(H.hitQuiet && m.grudge > time)) { m.back = time + rr(H.backGap); say(n, ['back'], true); } } else say(n, ['bump', 'bump2'], true);
   }
 
   /** You came near: one greets you, the others do something else or nothing. */
@@ -60,7 +61,7 @@ export function createMind(list, H, { speak = () => true, hush = () => {}, ready
 
   function doIt(n, what) {
     const m = of(n);
-    if (what === 'up') { if (m.d < H.hear) { n.attend = rr(H.stay); say(n, ['up1', 'up2'], true); } }
+    if (what === 'up') { if (m.d < H.hear && !H.hitQuiet) { n.attend = rr(H.stay); say(n, ['up1', 'up2'], true); } }
     else if (what === 'friend') { if (m.d < H.hear) { m.watch = null; n.attend = rr(H.stay); say(n, ['friend'], true); } }
     else if (what === 'hey') { n.attend = rr(H.stay); if (speaking()) m.todo = { t: 0.4, what: 'hey', n: (m.tries = (m.tries || 0) + 1) }; else m.tries = 0; if (m.tries > 6) { m.todo = null; m.tries = 0; } if (!m.todo && !say(n, ['hey1', 'hey2'])) n.wave = true; }
     else if (what === 'wave') { n.attend = rr(H.stay); n.wave = true; }
@@ -75,7 +76,7 @@ export function createMind(list, H, { speak = () => true, hush = () => {}, ready
       const m = of(n), hit = n.hp < m.hp - 0.01, over = n.state === 'air' && m.state !== 'air', scare = (n.scared || 0) > m.scared + 0.5;
       if (hit || over) {
         quiet(n); m.watch = null; m.sore = true; m.grudge = Math.max(m.grudge, time + rr(H.grudge));
-        if (!n.child && time >= m.ouch) { m.ouch = time + H.ouchGap; say(n, ['ouch1', 'ouch2'], true); }
+        if (!H.hitQuiet && !n.child && time >= m.ouch) { m.ouch = time + H.ouchGap; say(n, ['ouch1', 'ouch2'], true); }
         noticed(n);
       } else if (scare) { quiet(n); m.grudge = Math.max(m.grudge, time + rr(H.wary)); }
       if (n.state === 'gone' && m.state !== 'gone') { quiet(n); m.sore = false; }
@@ -89,7 +90,7 @@ export function createMind(list, H, { speak = () => true, hush = () => {}, ready
       if (m.todo && (m.todo.t -= dt) <= 0) { const w = m.todo.what; m.todo = null; doIt(n, w); }
       const angry = m.grudge > time, near = m.up && m.d < H.hello;
       if (angry && m.up && m.d < H.keep && !m.todo && n.mouth === undefined) {   // you hurt it: it keeps away from you
-        if (time > m.back) { m.back = time + rr(H.backGap); say(n, ['back'], true); } if (!(n.hold > 0)) leave(n, eye, H.away);
+        if (time > m.back && !H.hitQuiet) { m.back = time + rr(H.backGap); say(n, ['back'], true); } if (!(n.hold > 0)) leave(n, eye, H.away);
       }
       if (m.watch) { m.watch.t -= dt; const v = m.watch.n; if (m.watch.t <= 0 || v.state === 'gone') m.watch = null; else { n.gaze = v.p; if (!(n.hold > 0) && !(n.attend > 0)) n.goal = { x: n.p.x, z: n.p.z, face: Math.atan2(v.p.x - n.p.x, v.p.z - n.p.z) }; } }
       // its eyes: on you while it has to do with you, else only a glance now and then

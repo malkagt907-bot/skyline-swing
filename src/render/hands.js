@@ -28,7 +28,7 @@ export function createHandViews(scene, rigGroup, hands) {
   function update(handWorld, at = null) {
     hands.forEach((h, i) => {
       const v = views[i];
-      v.line.visible = h.connected;
+      v.line.visible = h.connected && !(at && at[i] === false);   // false = it holds a monkey: no line through its body (v91)
       v.sphere.visible = h.connected && !CONFIG.playerModel;
       if (!h.connected) return;
       v.sphere.position.set(handWorld[i].x, handWorld[i].y, handWorld[i].z);

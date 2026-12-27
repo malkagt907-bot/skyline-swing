@@ -10,6 +10,7 @@ import { createCarry } from './carry.js';
 import { copyOf } from './copy.js';
 import { createMoving } from './moving.js';
 import { createFetch } from './fetch.js';
+import { createContact } from './contact.js';
 import { createGrab } from './grab.js';
 import { createFolk } from '../render/folk.js';
 import { createFx, createHeld, goreMats } from './fx.js';
@@ -35,9 +36,10 @@ export function createArms(scene, hands, world, C, pulse, warm = null, tell = ()
     if (e.type === 'shoot' && e.draw !== undefined) { const o = carry.hands.indexOf(e.hand); pulse(hands[1 - o].side, 0.4 + 0.6 * e.draw, 30); pulse(hands[o].side, 0.3 + 0.6 * e.draw, 45); return; }   // the band snaps: both hands feel it
     const b = buzz[e.type]?.(e), i = e.hand ? carry.hands.indexOf(e.hand) : e.type === 'clash' ? carry.hands.findIndex((H) => H.W === e.W) : -1; if (b && i >= 0) pulse(hands[i].side, b[0], b[1]);
   } });
-  const carry = createCarry(combat, C, ways, sling), folk = featureOn(CONFIG, 'testFolk') && featureOn(CONFIG, 'testCity') ? createFolk(scene, combat, CONFIG.featureValues.testFolk, featureOn(CONFIG, 'folkTalk') ? CONFIG.featureValues.folkTalk : null, featureOn(CONFIG, 'folkHuman') ? CONFIG.featureValues.folkHuman : null) : null; folk?.ready.then(() => warm?.());
+  const carry = createCarry(combat, C, ways, sling), folk = featureOn(CONFIG, 'testFolk') && featureOn(CONFIG, 'testCity') ? createFolk(scene, combat, CONFIG.featureValues.testFolk, featureOn(CONFIG, 'folkTalk') ? CONFIG.featureValues.folkTalk : null, featureOn(CONFIG, 'folkHuman') ? { ...CONFIG.featureValues.folkHuman, hitQuiet: on('folkQuiet') } : null) : null; folk?.ready.then(() => warm?.());
 
-  const grab = grabs ? createGrab(combat, grabs, (what, i) => { const b = { grab: [0.7, 40], throw: [0.5, 30], drop: [0.2, 15], slip: [0.4, 40] }[what]; pulse(hands[i].side, b[0], b[1]); if (what === 'grab') { snd.start(); snd.loud(loudness); } }) : null, rings = grab ? [0, 1].map(() => makeRing(scene)) : null, empty = [false, false];
+  const grab = grabs ? createGrab(combat, grabs, (what, i) => { const b = { grab: [0.7, 40], throw: [0.5, 30], drop: [0.2, 15], slip: [0.4, 40] }[what]; pulse(hands[i].side, b[0], b[1]); if (what === 'grab') { snd.start(); snd.loud(loudness); } }, on('folkPalm') ? { ...CONFIG.featureValues.folkPalm, fist: ['index', 'middle', 'pinky', 'thumb'].flatMap((k) => CONFIG.handClosed[k]) } : null) : null, lays = grab && on('folkPalm') ? grab.hands.map((k) => k.lay) : null, rings = grab ? [0, 1].map(() => makeRing(scene)) : null, empty = [false, false];
+  const contact = grab && on('folkSolid') ? createContact(combat, sizes, CONFIG.featureValues.folkSolid) : null;   // v91: weapons do not go through monkeys
   // v84: the web that pulls a loose weapon into your hand
   const fetching = featureOn(CONFIG, 'webFetch') ? createFetch(combat, carry, CONFIG.featureValues.webFetch, (what, i, item) => { const b = { stick: [0.7, 40], tug: [0.5, 30], pull: [0.9, 60] }[what]; if (b) pulse(hands[i].side, b[0], b[1]); tell(what, i, item); }, featureOn(CONFIG, 'pullFree') ? CONFIG.featureValues.pullFree : null, grab ? values('folkPull') : null, grab) : null, tags = fetching ? [0, 1].map(() => makeTag(scene)) : null;
 
@@ -69,6 +71,7 @@ export function createArms(scene, hands, world, C, pulse, warm = null, tell = ()
   /** Before the monkey is drawn. at = the two hands in the world: a second hand on a weapon is moved onto it (only drawn there). */
   function pose(at) {
     if (at) for (let i = 0; i < 2; i++) { real[i].x = at[i].x; real[i].y = at[i].y; real[i].z = at[i].z; }
+    if (lays && at) for (let i = 0; i < 2; i++) grab.rest(i, at[i], empty[i]);
     for (let i = 0; i < 2; i++) {
       const h = hands[i], H = carry.hands[i], W = H.W, o = holds[i]; o.set = false; o.on = !!(W && models && h.turn); if (!o.on) { if (carry.slots[i].pull >= 0 && at) carry.pullAt(i, at); second(i, h, o); continue; }
       o.name = H.name; o.slide = carry.slots[i].slide; o.turn = carry.slots[i].turn; o.gun = W.use === 'gun'; o.grip = featureOn(CONFIG, 'weaponGrip') ? GRIPS[H.name] : null; carry.stand(i, turnOf(h, W, o.q), real); o.on = !!o.grip;
@@ -107,7 +110,7 @@ export function createArms(scene, hands, world, C, pulse, warm = null, tell = ()
       if (carry.slots[i].flipped) { carry.slots[i].flipped = false; pulse(h.side, 0.45, 25); }
     }
     carry.draw(dt, real); buzzT -= dt; for (let i = 0; i < 2; i++) { const o = carry.slots[i].pull; if (o < 0 || buzzT > 0) continue; buzzT = 0.05; const u = carry.slots[o].band.u, k = sling.slingBuzz[0] + (sling.slingBuzz[1] - sling.slingBuzz[0]) * u; pulse(hands[i].side, k, 60); pulse(hands[o].side, k * 0.4, 60); }   // the further you pull, the more it trembles
-    clock = Math.min(clock + dt, 0.1); while (clock >= STEP) { clock -= STEP; combat.step(STEP); } if (near) folk.update(dt, head, you, clock); if (fetching) fetching.follow(at);
+    clock = Math.min(clock + dt, 0.1); while (clock >= STEP) { clock -= STEP; combat.step(STEP); } if (near) { folk.update(dt, head, you, clock); if (contact) contact.update(dt, carry.hands); } if (fetching) fetching.follow(at);
     const old = carry.floatFor(dt), f = carry.float; if (old) fx.on({ type: 'poof', at: { x: origin.x + old.p.x, y: origin.y + old.p.y, z: origin.z + old.p.z } });
     shown.visible = !!f;
     if (f) {   // floating: sways softly, a bit bigger when a hand can take it
@@ -131,7 +134,7 @@ export function createArms(scene, hands, world, C, pulse, warm = null, tell = ()
   function loud(k) { loudness = k; snd.loud(k); }
   /** For the keyboard test keys (desktopMode.js): which hand holds which of the two, and where the slingshot's pouch is (rig-local). */
   const _pouch = { x: 0, y: 0, z: 0 }; function toTry() { const n = (name) => carry.hands.findIndex((H) => H.name === name), i = sling ? n('slingshot') : -1; if (i >= 0) { const r = carry.pouchRest(i); _pouch.x = r.x - last.x; _pouch.y = r.y - last.y; _pouch.z = r.z - last.z; } return { sling: i, pouch: _pouch, chuck: chuck ? n('nunchucks') : -1 }; }
-  return { toTry, use, holds, pose, load, spawn, input, update, loud, combat, carry, folk, fetching, grab, get ready() { return !!models; } };
+  return { toTry, use, lays, holds, pose, load, spawn, input, update, loud, combat, carry, folk, fetching, grab, get ready() { return !!models; } };
 }
 
 /** The little sign on the very spot of a monkey that your hand would take: a white ring and GRAB. */

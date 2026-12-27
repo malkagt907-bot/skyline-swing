@@ -116,6 +116,9 @@ export const CONFIG = {
     folkHeavy: true,     // v90: a held body hangs calm and heavy instead of dangling about
     folkStay: true,      // v90: who lies stays lying while you are near
     folkReach: true,     // v90: a hand that reaches for a monkey slowly does not push it away
+    folkPalm: true,      // v91: a hand on a monkey lies on its skin: palm to the body, every finger closes until it touches (src/weapons/bodyGrip.js). Drawing and where the body hangs, no movement number
+    folkQuiet: true,     // v91 (user): nobody speaks because of a hit, a stab, a shot or a fall, also not afterwards (src/weapons/mind.js); hello stays
+    folkSolid: true,     // v91: a weapon in your hand pushes a monkey instead of going through it (src/weapons/contact.js); stabbing along the blade stays
     folkTalk: true,      // v84: the monkeys say hello, their mouth moves, they give way when you bump into them (src/weapons/meet.js). Never touches your own movement
     weaponGrip: true, weaponDrop: true, testFolk: true, realSound: true,    // v82: visual only: the monkey's fingers close round each weapon (src/weapons/grips.js) and the weapon is fixed to the drawn hand
     weapons: true,       // the menu's weapons can be taken, used and thrown (src/weapons/carry.js, inGame.js). No movement number.
@@ -225,6 +228,8 @@ export const CONFIG = {
     folkHeavy: { heldCalm: 5, heldJoint: 22 },   // 1/s: how fast a held body comes to rest, how stiff its joints then are
     folkStay: { lieFor: 6, lieNear: 7 },   // s it lies at least; m: while you are nearer it stays lying
     folkReach: { reachSoft: 1.4, reachDeep: 0.05 },   // m/s: a slower hand does not push it; m the hand may sink into the fur until it does
+    folkPalm: { palmReach: 0.06, palmPress: 0.004, fingerPress: 0.003, wrapSteps: 14, wrapBack: 0.6, wrapMost: 1, layIn: 22, layFar: 0.3, layNear: 0.24, layAgain: 0.2, layTurn: 0.995, layTip: 0.016 },   // m the body can be moved to meet the palm; m palm / fingers press into the fur; steps a finger closes in; rad it can bend back; share of a full fist; 1/s how fast the hand lies down; m it is drawn away from your real hand at most; m of skin that is looked at; s, cos(half the turn) until it is fitted again; m a fingertip is thick
+    folkSolid: { solidBalls: 6, solidThick: 0.03, solidStill: 0.12, solidAlong: 0.6, solidFast: 2.5 },   // balls along a weapon, m thick at most; m/s under which a blade counts as still; share along the blade that is a stab; m/s a standing monkey gives way
     folkTalk: { voice: 0.9, hello: 3.2, hiGap: 25, between: 1.6, attend: 6, bumpGap: 2.5, body: 0.19, above: 0.12, below: 0.55, hand: 0.06, thick: 0.75, handPush: 0.8, softFrom: 0.5, fallFrom: 6, slapFrom: 2.2, knockFrom: 6 },   // how loud they speak; m: they greet you; s before the same one greets again, between two of them, s it keeps looking at you, s between two complaints; m: your body, over / under your eyes, your hand; share of their width that is solid; how much of the hand's speed they get; m/s: a bump, one that throws them over, a slap, one that throws them over
     testCity: { cityFogNear: 60, cityFogFar: 300 },   // v73: m: you see further than on the old street (25 / 110), so that you can choose where to go
     webToon: { toonLight: 0xffffff, toonShade: 0x6f93c6, toonWide: 0.036, toonPitch: 0.24, toonTail: 0.008, toonNet: 0.85, toonNetMax: 2.4 },   // web look: lit / shaded side; m the braid is wide in all (the cord in it a third), m per turn of the braid, m thick the loose end; m size of the star on the wall
