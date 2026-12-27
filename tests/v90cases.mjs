@@ -1,9 +1,11 @@
 // How a monkey behaves in your hands, measured like in the user's video (docs/VIDEO_ANALYSIS_v90_copy_npc.md): node tests/v90cases.mjs [old]
 // A knife is pushed in with slow and quick hands, stays in, comes out; a held body is moved about and has to come to rest. "old" = v89.
 import { rigs } from './folkRigs.mjs'; import { createCombat } from '../src/weapons/combat.js'; import { CONFIG } from '../src/config.js'; import { copyOf } from '../src/weapons/copy.js';
-const F = CONFIG.featureValues, DT = 1 / 72, name = Object.keys(rigs)[0], { rig, w } = rigs[name], len = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const F = CONFIG.featureValues, DT = 1 / 72, name = process.env.WHO || Object.keys(rigs)[0], { rig, w } = rigs[name], len = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+/** More switches for copyOf (v96: { through: true, firm: true }). */
+room.more = {};
 export function room(old = false, on = () => {}) {
-  const o = old ? { doll: F.folkDoll, blade: F.folkBlade } : copyOf(F, { stab: true, heavy: true, stay: true, blood: true }), c = createCombat({ boxes: [], sizes: {}, on, random: () => 0.5, drop: CONFIG.weapons.drop, floor: 0, doll: o.doll, blade: o.blade, hands: F.folkGrab }), size = 0.9 * w.fit, n = c.addNpc({ name, x: 0, z: 0, h: w.height * size, speed: 0, yaw: 0, rig, size }); let left = 0;
+  const o = old ? { doll: F.folkDoll, blade: F.folkBlade } : copyOf(F, { stab: true, heavy: true, stay: true, blood: true, ...room.more }), c = createCombat({ boxes: [], sizes: {}, on, random: () => 0.5, drop: CONFIG.weapons.drop, floor: 0, doll: o.doll, blade: o.blade, hands: F.folkGrab }), size = 0.9 * w.fit, n = c.addNpc({ name, x: 0, z: 0, h: w.height * size, speed: 0, yaw: 0, rig, size }); let left = 0;
   const run = (s, f) => { for (let t = 0; t < s; t += DT) { f?.(DT, t); left += DT; while (left > 1 / 120) { left -= 1 / 120; c.step(1 / 120); } } }; run(0.3); return { c, n, run };
 }
 /** The knife goes at the belly with v m/s (blade first), rests, comes out with vo. */

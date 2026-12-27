@@ -156,14 +156,16 @@ export function createDoll(rig, size, D) {
       const x0 = w.x * h, y0 = w.y * h, z0 = w.z * h, bx = p.at.x += x0, by = p.at.y += y0, bz = p.at.z += z0, R = p.ride, e = me.holds[0]; p.left -= h; rot(Q, p.part * 4, p.l.x, p.l.y, p.l.z, A3);
       const s = (P[p.part * 3] + A3[0] - bx) * ux + (P[p.part * 3 + 1] + A3[1] - by) * uy + (P[p.part * 3 + 2] + A3[2] - bz) * uz; HV.x = rv.x * h; HV.y = rv.y * h; HV.z = rv.z * h; R.x -= HV.x; R.y -= HV.y; R.z -= HV.z; if (e) { HV.x = e.vx * h; HV.y = e.vy * h; HV.z = e.vz * h; }   // what the body does anyway: it goes with you, or with the other hand that holds it
       const go = (x0 - HV.x) * ux + (y0 - HV.y) * uy + (z0 - HV.z) * uz; HV.x /= h; HV.y /= h; HV.z /= h; p.way += Math.abs(go);
-      const lo = p.lo - (me.onFloor ? c ? 0.02 : 0.15 : 0), to = Math.max(lo, p.s - go), hold = D.stabGrip * all * im[p.part] * h * h, want = Math.max(lo, s + clamp(to - s, -hold, hold)); p.s = want; if (want > p.hi) { p.off = true; continue; }
-      bring(p.part, p.l, bx + ux * want, by + uy * want, bz + uz * want, 1, (c && me.onFloor ? c.press : 14) * h); if (c) { eased = c.ease; easy = c.slow; } if (want + p.deep < p.hi + 0.05 && !(c && me.onFloor)) bring(p.part, p.l2, bx + ux * (want + p.deep), by + uy * (want + p.deep), bz + uz * (want + p.deep), 0.3, 6 * h);
+      const v = Math.abs(go) / h, more = p.gain > 1 && !e && !me.onFloor ? 1 + (p.gain - 1) * clamp((v - D.throughSlow) / (D.throughFull - D.throughSlow), 0, 1) : 1;   // v96: a long blade: the body slides further on it than your arm reaches; a still or slow hand moves it 1:1
+      const lo = p.lo - (me.onFloor ? c ? 0.02 : 0.15 : 0), to = Math.max(lo, p.s - go * more), hold = D.stabGrip * all * im[p.part] * h * h, want = Math.max(lo, s + clamp(to - s, -hold, hold)); p.s = want; if (want > p.hi) { p.off = true; continue; }
+      const both = e && D.firmShare; bring(p.part, p.l, bx + ux * want, by + uy * want, bz + uz * want, both || 1, (both ? D.firmFast : c && me.onFloor ? c.press : 14) * h); if (c) { eased = c.ease; easy = c.slow; } if (want + p.deep < p.hi + 0.05 && !(c && me.onFloor)) bring(p.part, p.l2, bx + ux * (want + p.deep), by + uy * (want + p.deep), bz + uz * (want + p.deep), both ? both * 0.3 : 0.3, (both ? D.firmFast : 6) * h);
     }
   }
   /** v90: a held body comes to rest quickly, seen from the hand (or blade) that holds it: your own flying does not brake it. */
   function calmed(h) {
     const e = me.holds[0], k = 1 - Math.exp(-D.heldCalm * h); if (e) { HV.x = e.vx; HV.y = e.vy; HV.z = e.vz; } else if (!D.stabGrip) HV.x = HV.y = HV.z = 0;   // on a blade: sticks has just worked it out
     for (let i = 0; i < N; i++) { const o = i * 3; V[o] += (HV.x - V[o]) * k; V[o + 1] += (HV.y - V[o + 1]) * k; V[o + 2] += (HV.z - V[o + 2]) * k; }
+    if (D.firmTurn) { const t = Math.exp(-D.firmTurn * h); for (let i = 0; i < N * 3; i++) W[i] *= t; }   // v96: it does not swing on like a pendulum
   }
   let odd = false;
   function tiny(h, g, floor, boxes) {

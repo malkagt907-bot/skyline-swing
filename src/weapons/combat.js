@@ -123,6 +123,7 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
     n.vel.x += dir.x * more; n.vel.z += dir.z * more; if (n.state === 'stand') { n.bendV.x += dir.x * more * 0.9; n.bendV.z += dir.z * more * 0.9; }
   }
 
+  const sway = doll?.firmBend || 9;   // 1/s: how fast a standing one stops swaying after a push (v96: it does not swing past)
   function stepNpc(n, dt) {
     n.age += dt; n.t += dt; n.cd -= dt; n.scared = Math.max(0, n.scared - dt); n.dizzy = Math.max(0, n.dizzy - dt); n.soot = Math.max(0, n.soot - dt * 0.12);
     if (n.duck) n.duck = Math.max(0, n.duck - dt);
@@ -138,7 +139,7 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
     if (n.state === 'stand') {
       if (n.web) n.goal = bodies.how.two && bodies.eye.on ? { x: n.p.x, z: n.p.z, face: Math.atan2(bodies.eye.x - n.p.x, bodies.eye.z - n.p.z) } : null;
       if (n.ground > 0.05) { const y = bodies.floorUnder(n.p.x, n.p.y, n.p.z); if (y < n.ground - 0.25) { flop(n, v(Math.sin(n.yaw) * 0.5, 0, Math.cos(n.yaw) * 0.5), n.p); return; } n.ground = y; }   // it got up on something high: one step too far and it falls
-      for (const a of ['x', 'z']) { n.bendV[a] += (-120 * n.bend[a] - 9 * n.bendV[a]) * dt; n.bend[a] = clamp(n.bend[a] + n.bendV[a] * dt, -0.8, 0.8); }
+      for (const a of ['x', 'z']) { n.bendV[a] += (-120 * n.bend[a] - sway * n.bendV[a]) * dt; n.bend[a] = clamp(n.bend[a] + n.bendV[a] * dt, -0.8, 0.8); }
       n.spin *= Math.exp(-1.1 * dt); if (Math.abs(n.spin) < 0.6) n.spin = 0; n.yaw += n.spin * dt;
       const g = n.goal; let sp = 0; n.moving = 0;
       if (n.dizzy > 0 && !n.spin && !n.squash) { n.yaw += dt * 1.9; sp = 0.45; }
@@ -315,7 +316,8 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
     i.stuck = true; i.t = 0; i.life = loose?.life ?? 6; i.fuse = undefined;
     if (i.how === 'star') i.p = v(at.x - d.x * 0.05, at.y - d.y * 0.05, at.z - d.z * 0.05);
     else if (i.W.swing === 'chop') { const yaw = Math.atan2(-d.x, -d.z); i.q = qMul(qAxis(0, 1, 0, yaw), qAxis(1, 0, 0, 0.35)); const o = qRot(i.q, v(0, (i.W.from + i.W.to) / 2 - i.c.y, -i.W.r - i.c.z)); i.p = v(at.x - o.x + d.x * 0.03, at.y - o.y, at.z - o.z + d.z * 0.03); }
-    else { i.q = qFromTo(v(0, 1, 0), d); const k = i.half - 0.07; i.p = v(at.x - d.x * k, at.y - d.y * k, at.z - d.z * k); }
+    else { i.q = qFromTo(v(0, 1, 0), d); const long = i.W.to - i.W.from, k = i.half - (n && blade?.throughThrown && long > blade.throughLong ? long * blade.throughThrown : 0.07);   // v96: a long one goes through
+      i.p = v(at.x - d.x * k, at.y - d.y * k, at.z - d.z * k); }
     if (n) { const u = qInv(n.q); i.npc = n; i.lp = qRot(u, v(i.p.x - n.p.x, i.p.y - n.p.y, i.p.z - n.p.z)); i.lq = qMul(u, i.q); if (n.limps) bodies.stick(i, n, at); }
   }
   function drop(at) { if (peels.length < 14) peels.push({ x: at.x + rnd(0.25), z: at.z + rnd(0.25), t: 0 }); }
