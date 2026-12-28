@@ -45,7 +45,8 @@ export function createArms(scene, hands, world, C, pulse, warm = null, tell = ()
   const grab = grabs ? createGrab(combat, grabs, (what, i) => { const b = { grab: [0.7, 40], throw: [0.5, 30], drop: [0.2, 15], slip: [0.4, 40] }[what]; pulse(hands[i].side, b[0], b[1]); if (what === 'grab') { snd.start(); snd.loud(loudness); } }, on('folkPalm') ? { ...CONFIG.featureValues.folkPalm, fist: ['index', 'middle', 'pinky', 'thumb'].flatMap((k) => CONFIG.handClosed[k]) } : null, on('folkLoose'), two) : null, lays = grab && on('folkPalm') ? grab.hands.map((k) => k.lay) : null, rings = grab ? [0, 1].map(() => makeRing(scene)) : null, empty = [false, false];
   const contact = grab && on('folkSolid') ? createContact(combat, sizes, CONFIG.featureValues.folkSolid) : null;   // v91: weapons do not go through monkeys
   // v84: the web that pulls a loose weapon into your hand
-  const fetching = featureOn(CONFIG, 'webFetch') ? createFetch(combat, carry, CONFIG.featureValues.webFetch, (what, i, item) => { const b = { stick: [0.7, 40], tug: [0.5, 30], pull: [0.9, 60], go: [1, 90] }[what]; if (b) pulse(hands[i].side, b[0], b[1]); tell(what, i, item); }, featureOn(CONFIG, 'pullFree') ? CONFIG.featureValues.pullFree : null, grab ? values('folkPull') : null, grab, grab ? two : null) : null, tags = fetching ? [0, 1].map(() => makeTag(scene)) : null;
+  const pulls = featureOn(CONFIG, 'pullSounds');
+  const fetching = featureOn(CONFIG, 'webFetch') ? createFetch(combat, carry, CONFIG.featureValues.webFetch, (what, i, item) => { const b = { feel: [0.2, 12], stick: [0.7, 40], tug: [0.5, 30], pull: [0.9, 60], go: [1, 90] }[what]; if (b) pulse(hands[i].side, b[0], b[1]); const s = item?.body && pulls ? { stick: 'web', pull: 'yank', go: 'flyto', tug: 'yank' }[what] : null; if (s) snd.on({ type: s, at: { ...item.p } }); if (what !== 'feel') tell(what, i, item); }, featureOn(CONFIG, 'pullFree') ? CONFIG.featureValues.pullFree : null, grab ? values('folkPull') : null, grab, grab ? two : null) : null, tags = fetching ? [0, 1].map(() => makeTag(scene)) : null;
 
   /** Fetches the 50 models (once). Called when the weapons page opens, so they are there when you press. */
   function load() {
@@ -64,7 +65,8 @@ export function createArms(scene, hands, world, C, pulse, warm = null, tell = ()
   function spawn(name, p, yaw) { snd.start(); snd.loud(loudness); if (models) carry.spawn(name, p, yaw); else { wanted = { name, p, yaw }; load(); } return true; }
 
   /** Before the webs. webs = the two webs, menuHand = the hand that holds the menu board or -1. */
-  function input(origin, vel, webs, menuHand, onBoard) {
+  function input(origin, vel, webs, menuHand, onBoard, look = null) {
+    if (fetching) fetching.see(look);
     for (let i = 0; i < 2; i++) { carry.slots[i].web = webs[i].active; if (carry.input(i, hands[i], { busy: webs[i].active || !!grab?.holds(i), taken: menuHand === i, board: !!onBoard?.[i], origin, vel })) pulse(hands[i].side, 0.6, 35); use[i] = carry.use[i]; if (grab) { empty[i] = !use[i] && !webs[i].active && menuHand !== i && !onBoard?.[i] && !(fetching && fetching.hands[i].item && !(fetching.hands[i].item.body && on('folkTwoWebs'))); if (grab.input(i, hands[i], empty[i], vel)) empty[i] = false; use[i] ||= grab.holds(i); } if (fetching) fetching.input(i, hands[i], !use[i] && !webs[i].active && menuHand !== i && !onBoard?.[i], Math.hypot(vel.x, vel.y, vel.z)); }
   }
 
@@ -102,7 +104,7 @@ export function createArms(scene, hands, world, C, pulse, warm = null, tell = ()
     const far = CONFIG.featureValues.testFolk.awake, near = !!folk && (Math.hypot(head.x, head.y, head.z) < far || !!grab && combat.npcs.some((n) => n.held || n.web || Math.hypot(n.p.x - head.x, n.p.z - head.z) < 30));   // the monkeys live only while you are around
     if (models) awake = carry.idle() ? awake - dt : C.linger;
     if (awake <= 0 || !models) {
-      if (near) { if (grab) for (let i = 0; i < 2; i++) { turnOf(hands[i], null, turnQ); if (hands[i].turn && fetching) fetching.hold(i, hands[i], dt, at[i], turnQ, you ? you.vel : move); bodyHand(i, dt, at[i]); } eye.set(head.x, head.y, head.z); clock = Math.min(clock + dt, 0.1); while (clock >= STEP) { clock -= STEP; combat.step(STEP); } folk.update(dt, head, you, clock); if (grab) { if (fetching) fetching.follow(at, soft ? clock : 0); signs(); } }
+      if (near) { if (grab) for (let i = 0; i < 2; i++) { turnOf(hands[i], null, turnQ); if (hands[i].turn && fetching) fetching.hold(i, hands[i], dt, at[i], turnQ, you ? you.vel : move); bodyHand(i, dt, at[i]); } eye.set(head.x, head.y, head.z); clock = Math.min(clock + dt, 0.1); while (clock >= STEP) { clock -= STEP; combat.step(STEP); } folk.update(dt, head, you, clock); if (grab) { if (fetching) fetching.follow(at, soft ? clock : 0); signs(); } if (pulls) snd.update(carry.hands, combat); }
       return;
     }   // nothing out: no work at all (first the smoke clears)
     eye.set(head.x, head.y, head.z);

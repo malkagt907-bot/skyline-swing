@@ -14,7 +14,19 @@ export function createFetch(combat, carry, C, on = () => {}, free = null, body =
   if (body && two) body = { ...body, bodyFar: two.webFar };
   const F = body && free && grab ? { ...free, start: body.bodyStart, top: body.bodyTop, topPerM: body.bodyPerM, most: body.bodyMost, loft: body.bodyLoft, grab: body.bodyCatch } : null, B = combat.bodies;
   const hands = [0, 1].map(() => ({ aim: null, item: null, age: 0, reach: 0, rope: 0, tug: 0, trail: [], clock: 0, web: { active: false, visualAnchor: { x: 0, y: 0, z: 0 }, onWeapon: true, normal: { x: 0, y: 1, z: 0 }, nWraps: 0, wraps: [], net: 0.35, taut: true, length: 0, tension: 20 } }));
-  const busy = [false, false];
+  const busy = [false, false]; let look = null;   // v98: look = { head, fwd } (rig-local head, where you look)
+  /** v98: how far (rad) your hand may point beside this monkey. u = the way to it. Without looking nobody points exactly. */
+  function coneTo(ux, uy, uz, d, speed) {
+    const base = C.cone * (speed > C.flying ? 0.5 : 1); if (!two?.blindCone || !look || d.y - uy > two.aroundOver) return base;
+    const f = look.fwd, a = Math.acos(Math.max(-1, Math.min(1, (ux * f.x + uy * f.y + uz * f.z) / (Math.hypot(f.x, f.y, f.z) || 1)))), b = Math.max(0, Math.min(1, (a - two.seenTo) / (two.blindFrom - two.seenTo))), fast = speed > C.flying; return Math.max(base, ((fast ? base : two.seenCone) * (1 - b) + two.blindCone * b) * (fast ? 0.6 : 1));
+  }
+  /** v98: m your arm went to the side of the web (any side, also up). What your own turning does to the hand does not count. */
+  function sideways(a, h, ux, uy, uz) {
+    const of = (x, y, z) => { const l = x * ux + y * uy + z * uz; return { s: Math.hypot(x - l * ux, y - l * uy, z - l * uz), l }; }, g = h.gripPos, m = of(g.x - a.x, g.y - a.y, g.z - a.z); if (m.l > two.sideBack * m.s) return 0; let s = m.s;
+    if (look && a.hx !== undefined) { const t = yawNow() - a.yaw, c = Math.cos(t), n = Math.sin(t), rx = a.x - a.hx, rz = a.z - a.hz; s = Math.min(s, of(g.x - look.head.x - (rx * c + rz * n), g.y - a.y, g.z - look.head.z - (rz * c - rx * n)).s); }
+    return s * two.sideHaul;
+  }
+  const yawNow = () => Math.atan2(look.fwd.x, look.fwd.z);
 
   /** The loose weapon this hand points at: the one nearest to the line, never through a wall. v86: once marked it stays marked (stay = the one
    *  before: a wider cone); while you fly fast you must point better, so that your swing webs still go to the buildings. */
@@ -30,11 +42,12 @@ export function createFetch(combat, carry, C, on = () => {}, free = null, body =
     }
     if (F) for (const n of combat.npcs) {   // a monkey: the spot of its skin nearest to where you point
       if (!n.limps || n.state === 'gone' || n.held || Math.hypot(n.p.x - o.x, n.p.y - o.y, n.p.z - o.z) > body.bodyFar) continue; const x = n.p.x - o.x, y = n.p.y - o.y, z = n.p.z - o.z, l = Math.hypot(x, y, z), i = n.bait, on = hands.some((k) => k.item === i); if (l < C.near + 0.35 || (x * d.x + y * d.y + z * d.z) / l < 0.8) continue;
-      const s = on ? B.bait(n) && { d: Math.hypot(d.y * (i.p.z - o.z) - d.z * (i.p.y - o.y), d.z * (i.p.x - o.x) - d.x * (i.p.z - o.z), d.x * (i.p.y - o.y) - d.y * (i.p.x - o.x)) - 0.25 } : B.hook(n, o, d, body.bodyFar) && B.hook.last, off = Math.max(0, Math.atan(Math.max(0, s.d) / l)) / (C.cone * tight * (i === stay ? C.stay : 1)) + 0.02; if (off >= least) continue;
+      const s = on ? B.bait(n) && { d: Math.hypot(d.y * (i.p.z - o.z) - d.z * (i.p.y - o.y), d.z * (i.p.x - o.x) - d.x * (i.p.z - o.z), d.x * (i.p.y - o.y) - d.y * (i.p.x - o.x)) - 0.25 } : B.hook(n, o, d, body.bodyFar) && B.hook.last, off = Math.max(0, Math.atan(Math.max(0, s.d) / l)) / (coneTo(x / l, y / l, z / l, d, speed) * (i === stay ? C.stay : 1)) + 0.02; if (off >= least) continue;
       const w = combat.cast(o, { x: x / l, y: y / l, z: z / l }, l); if (w && w.t < l - 0.4) continue; least = off; best = i;
     }
     return best;
   }
+  const hidden = (n, h) => { const x = n.p.x - h.aimOrigin.x, y = n.p.y - h.aimOrigin.y, z = n.p.z - h.aimOrigin.z, f = look.fwd; return (x * f.x + y * f.y + z * f.z) / ((Math.hypot(x, y, z) || 1) * (Math.hypot(f.x, f.y, f.z) || 1)) < Math.cos(two.seenTo); };
   function drop(k) { if (k.item && k.item.hover?.k === k) k.item.hover = null; k.item = null; k.web.active = false; }
 
   /** Before the building webs. idle = nothing else is on this hand (no weapon, no web, not on the menu). busy[i] afterwards: this Trigger is taken. */
@@ -43,6 +56,7 @@ export function createFetch(combat, carry, C, on = () => {}, free = null, body =
     if (k.item && (!h.connected || k.item.dead || !idle)) { if (k.item.fetch?.k === k) k.item.fetch = null; drop(k); }
     if (!k.item && idle && h.connected) {
       k.aim = target(h, was, speed);
+      if (two?.blindCone && look && k.aim?.body && k.aim !== was && hidden(k.aim, h)) on('feel', i, k.aim);   // one you do not see: your hand feels it
       if (k.aim && h.triggerPressed) { k.item = k.aim; k.aim = null; k.age = 0; k.trail.length = 0; k.clock = 0; k.reach = -1; k.pulled = k.went = k.flew = false; k.since = 9; on('stick', i, k.item); }
     } else if (free && k.pulled && k.item?.fetch?.k === k && !h.triggerDown) {   // let go on the way: no hand gets it, it flies on with the speed it has
       const n = k.item, f = n.fetch, o = hands[1 - i]; if (f.two && o.item === n && o.pulled) { f.k = o; f.two = false; f.hand[i] = null; drop(k); }   // the other web pulls on
@@ -57,7 +71,7 @@ export function createFetch(combat, carry, C, on = () => {}, free = null, body =
   function onWeb(i, k, n, at, l, x, y, z, hauled, s, vel, dt) {
     const N = n.npc, o = hands[1 - i], both = o.item === n; k.since = (k.since ?? 9) + dt; k.at = at; if (k.went && k.since > 1.5) k.went = false;
     if (hauled && k.since > two.again) {
-      if (!both) { if (!k.went) { k.went = true; k.since = 0; if (l > two.goStop + 0.6) { N.attend = two.goLook; on('go', i, n); } else on('tug', i, n); } return; }
+      if (!both) { if (!k.went) { k.went = true; k.since = 0; if (l > two.goStop + 0.6) { N.attend = two.goLook; if (two.tugLean && N.state === 'stand') { N.bendV.x -= x / l * two.tugLean * 3; N.bendV.z -= z / l * two.tugLean * 3; } on('go', i, n); } else on('tug', i, n); } return; }
       k.since = o.since = 0; k.went = o.went = false; k.trail.length = o.trail.length = 0; k.flew = o.flew = true; k.rope = o.rope = l;
       const b = o.at || at, a = Math.hypot(x, z) || 1, sx = -z / a, sz = x / a, side = (b.x - at.x) * sx + (b.z - at.z) * sz > 0 ? 1 : -1; mid.x = (at.x + b.x) / 2 + sx * side * two.tossBeside * -1; mid.z = (at.z + b.z) / 2 + sz * side * two.tossBeside * -1; mid.y = Math.max(at.y, b.y) + two.tossOver;   // it passes beside your head, never through it
       if (two.sendRamp) { B.send(N, mid, hardness(s), vel); on('pull', i, n); return; }
@@ -94,9 +108,9 @@ export function createFetch(combat, carry, C, on = () => {}, free = null, body =
       return;
     }
     // your arm, measured against your own body
-    k.trail.push({ x: h.gripPos.x, y: h.gripPos.y, z: h.gripPos.z, t: k.clock }); while (k.trail.length > 2 && k.clock - k.trail[0].t > C.over) k.trail.shift();
+    k.trail.push({ x: h.gripPos.x, y: h.gripPos.y, z: h.gripPos.z, t: k.clock, ...(look && two?.sideHaul ? { hx: look.head.x, hz: look.head.z, yaw: yawNow() } : null) }); while (k.trail.length > 2 && k.clock - k.trail[0].t > C.over) k.trail.shift();
     const a = k.trail[0], T = k.clock - a.t; k.tug -= dt; if (k.age < k.reach / C.fly) return;   // the web is still on its way
-    const mx = h.gripPos.x - a.x, my = h.gripPos.y - a.y, mz = h.gripPos.z - a.z, back = -(mx * x + my * y + mz * z) / l + Math.max(0, my) * C.upToo, s = T > 0.02 ? back / T : 0;
+    const mx = h.gripPos.x - a.x, my = h.gripPos.y - a.y, mz = h.gripPos.z - a.z, straight = -(mx * x + my * y + mz * z) / l + Math.max(0, my) * C.upToo, back = n.body && two?.sideHaul ? Math.max(straight, sideways(a, h, x / l, y / l, z / l)) : straight, s = T > 0.02 ? back / T : 0;
     if (n.body && two) { onWeb(i, k, n, at, l, x, y, z, back > C.way && s > C.from, s, vel, dt); return; }
     if (back > C.way && s > C.from) {
       if (n.stuck && s < C.fromStuck) { if (k.tug <= 0) { k.tug = 0.35; on('tug', i, n); } }
@@ -130,5 +144,5 @@ export function createFetch(combat, carry, C, on = () => {}, free = null, body =
   function follow(at, late = 0) { for (let i = 0; i < 2; i++) stick(hands[i], at[i], late); }   // late = s since the last small step: the web ends where the thing is DRAWN
   /** What the crosshair of this hand sits on: the weapon it points at or has on its web. */
   const marked = (i) => { const k = hands[i], n = k.aim || (k.pulled ? null : k.item); return n && !n.dead ? n : null; };
-  return { hands, busy, input, hold, target, follow, marked };
+  return { hands, busy, see(l) { look = l; }, input, hold, target, follow, marked };
 }

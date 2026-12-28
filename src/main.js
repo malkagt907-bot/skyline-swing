@@ -184,11 +184,12 @@ renderer.xr.addEventListener('sessionend', () => {
 // --- The menu board (Y or B; Y on the keyboard). It never touches the movement: it only takes the Trigger / Grip of a hand that is on it. ---
 const arms = featureOn(CONFIG, 'menu') && featureOn(CONFIG, 'weapons') ? createArms(scene, hands, world, CONFIG.weapons, xrInput.pulse, () => { const ready = renderer.compileAsync(scene, camera); if (featureOn(CONFIG, 'noFreeze')) ready.then(() => { const l = arms.later(); warmDraw(renderer, scene, camera, l.more, l.shapes); }); return ready; },
   (what, i, item) => {
-    if (what === 'stick') { audio.shoot(); audio.attach(); } else if (what === 'pull') audio.pull();
-    else if (what === 'go') { const r = rig.position, l = sim.headLocal; sim.goTo = startGo(item.npc.p, { x: r.x + l.x, y: r.y + l.y - CONFIG.chestOffset, z: r.z + l.z }, arms.two, l.y - CONFIG.chestOffset, () => (item.npc.state === 'stand' ? item.npc.ground || 0 : Math.max(world.groundY, item.npc.p.y - 0.4))); audio.pull(); }   // v94: you fly to it
+    if (what === 'stick') { audio.shoot(); if (!item?.body || !featureOn(CONFIG, 'pullSounds')) audio.attach(); } else if (what === 'pull') audio.pull();
+    else if (what === 'go') { if (arms.two.goSteep) webs.forEach((w, j) => { if (w.active) { webViews.showHang(j, w, webEnd(j)); w.active = false; } }); const r = rig.position, l = sim.headLocal; sim.goTo = startGo(item.npc.p, { x: r.x + l.x, y: r.y + l.y - CONFIG.chestOffset, z: r.z + l.z }, arms.two, l.y - CONFIG.chestOffset, () => (item.npc.state === 'stand' ? item.npc.ground || 0 : Math.max(world.groundY, item.npc.p.y - 0.4))); audio.pull(); }   // v94: you fly to it
   }) : null;   // the menu's weapons; the sounds of the web that pulls one into your hand
 if (arms) desktop.tools(arms.toTry);
 if (arms && featureOn(CONFIG, 'noFreeze')) { for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, arms.wake, { capture: true }); renderer.xr.addEventListener('sessionstart', arms.wake); }   // v95: the weapons' sounds start with the game, not in the middle of your first grab
+const youLook = { head: sim.headLocal, fwd: sim.headFwd };
 const drawnWebs = [webs[0], webs[1]];   // what is drawn in each hand: its building web, or the web on a loose weapon (v84)
 const drawnAt = v3(CONFIG.spawn.x, CONFIG.spawn.y, CONFIG.spawn.z), _menuRay = {};   // drawnAt: where your body was drawn (the hands' rays start there)
 /** Metres from your eyes to the first wall along d. */
@@ -312,7 +313,7 @@ renderer.setAnimationLoop((time, frame) => {
     if (!inXR) { drawnAt.x = rig.position.x; drawnAt.y = rig.position.y; drawnAt.z = rig.position.z; }
     if (actions.menu) menuButton();
     menuBusy[0] = webs[0].active; menuBusy[1] = webs[1].active; menu.input(drawnAt, rig.velocity, menuBusy);
-    if (arms) arms.input(drawnAt, rig.velocity, webs, menu.hand, menu.use);
+    if (arms) arms.input(drawnAt, rig.velocity, webs, menu.hand, menu.use, youLook);
   }
 
   updateWebs(frameDt);

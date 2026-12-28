@@ -189,7 +189,7 @@ export function createDoll(rig, size, D) {
       const x = Q[a], y = Q[a + 1], z = Q[a + 2], w = Q[a + 3], X0 = -QQ[a], Y0 = -QQ[a + 1], Z0 = -QQ[a + 2], W0 = QQ[a + 3], s = (w * W0 - x * X0 - y * Y0 - z * Z0 < 0 ? -2 : 2) / h * air * lie; W[o] = (w * X0 + x * W0 + y * Z0 - z * Y0) * s; W[o + 1] = (w * Y0 - x * Z0 + y * W0 + z * X0) * s; W[o + 2] = (w * Z0 + x * Y0 - y * X0 + z * W0) * s; const t = Math.hypot(W[o], W[o + 1], W[o + 2]); if (t > D.spinTop) for (let k = 0; k < 3; k++) W[o + k] *= D.spinTop / t;
     }
     const held = me.holds.length + me.pins.length > 0; if (held && D.heldCalm) calmed(h); else if (me.fall) me.fall.calm(h);
-    const soft = 1 - Math.exp(-(held && D.heldJoint || D.jointCalm) * h); for (const [a, b] of LINKS) for (let k = 0; k < 3; k++) { const e = (W[b * 3 + k] - W[a * 3 + k]) * soft / (ii[a] + ii[b]); W[a * 3 + k] += e * ii[a]; W[b * 3 + k] -= e * ii[b]; }
+    const soft = 1 - Math.exp(-(held && D.heldJoint || me.fall?.B.live?.C.swayJoint || D.jointCalm) * h); for (const [a, b] of LINKS) for (let k = 0; k < 3; k++) { const e = (W[b * 3 + k] - W[a * 3 + k]) * soft / (ii[a] + ii[b]); W[a * 3 + k] += e * ii[a]; W[b * 3 + k] -= e * ii[b]; }
   }
 
   let under = null; const list = [], com = { x: 0, y: 0, z: 0 }, vel = { x: 0, y: 0, z: 0 };
@@ -219,6 +219,11 @@ export function createDoll(rig, size, D) {
   function push(x, y, z, i = -1, at = null, more = 0) {
     wake(); for (let k = 0; k < N; k++) { V[k * 3] += x; V[k * 3 + 1] += y; V[k * 3 + 2] += z; } if (i < 0) return; const m = Math.min(more * all * im[i] * 0.25, 2.5), jx = x * m, jy = y * m, jz = z * m, rx = at.x - P[i * 3], ry = at.y - P[i * 3 + 1], rz = at.z - P[i * 3 + 2], q = im[i] ? ii[i] / im[i] * 0.35 : 0;
     V[i * 3] += jx; V[i * 3 + 1] += jy; V[i * 3 + 2] += jz; W[i * 3] += clamp((ry * jz - rz * jy) * q, -14, 14); W[i * 3 + 1] += clamp((rz * jx - rx * jz) * q, -14, 14); W[i * 3 + 2] += clamp((rx * jy - ry * jx) * q, -14, 14);
+  }
+  /** v98: a yank: the arms (3..8) get only a part of it at first and trail behind, the rest of the body so much more that the whole still gets x, y, z; the hooked part i is pulled a little harder. */
+  function yank(x, y, z, lag, i, at, more) {
+    let arms = 0; for (let k = 3; k < 9; k++) arms += d.mass[k] / all; const rest = 1 + lag * arms / (1 - arms); wake(); for (let k = 0; k < N; k++) { const s = k > 2 && k < 9 ? 1 - lag : rest; V[k * 3] += x * s; V[k * 3 + 1] += y * s; V[k * 3 + 2] += z * s; }
+    if (more && at) { const q = im[i] ? ii[i] / im[i] * 0.35 * more : 0, rx = at.x - P[i * 3], ry = at.y - P[i * 3 + 1], rz = at.z - P[i * 3 + 2]; W[i * 3] += clamp((ry * z - rz * y) * q, -2, 2); W[i * 3 + 1] += clamp((rz * x - rx * z) * q, -2, 2); W[i * 3 + 2] += clamp((rx * y - ry * x) * q, -2, 2); }
   }
   /** The whole body then moves with this speed; its limbs keep `keep` of their own swinging. */
   function fly(x, y, z, keep = 1) { wake(); middle(); for (let k = 0; k < N; k++) { V[k * 3] = x + (V[k * 3] - vel.x) * keep; V[k * 3 + 1] = y + (V[k * 3 + 1] - vel.y) * keep; V[k * 3 + 2] = z + (V[k * 3 + 2] - vel.z) * keep; } middle(); }
@@ -268,5 +273,5 @@ export function createDoll(rig, size, D) {
   }
   /** v91: it falls, lies and gets up like in the video (fall.js). */
   function lively() { me.fall ||= createFall(me, { P, Q, V, W, X, iq, ip, JA0, JB0, LINKS, size, mass: d.mass, all, elbow: d.elbow, untwist, spinPart: turn }); return me.fall; }
-  return Object.assign(me, { lively, up: false, shift, stand, goLimp, wake, step, see, push, fly, spin, hit, H, spotAt, local, world, bindOf, startRise, rise, draw, com, vel, middle, bones: B1, real: P });
+  return Object.assign(me, { lively, up: false, shift, stand, goLimp, wake, step, see, push, yank, fly, spin, hit, H, spotAt, local, world, bindOf, startRise, rise, draw, com, vel, middle, bones: B1, real: P });
 }

@@ -63,11 +63,22 @@ export function createFall(me, g) {
   // v94: it keeps itself upright, hands up in front of the chest, although a hand, a web or a blade holds it: from `on` 1 (strong) to 0 (limp)
   const B = { on: 0, to: 0, fade: 1, rate: 9, hold: 10, set: false };
   /** to = how strong, C = folkTwoWebs. Fades out in C.braceFade seconds when to = 0. */
-  function brace(to, C, quick = false) { B.to = to; B.fade = quick ? 0.12 : C.braceFade; B.rate = C.braceRate; B.hold = C.braceHold; if (to > 0) { B.on = Math.max(B.on, to); F.on = F.curls = false; if (!B.set) { aim({ bend: 6, twist: 0, nod: 4, tilt: 0, look: 0, hands: UPHELD }); B.set = true; } } }
+  function brace(to, C, quick = false) { if (to > 0) B.live = null; B.to = to; B.fade = quick ? 0.12 : C.braceFade; B.rate = C.braceRate; B.hold = C.braceHold; if (to > 0) { B.on = Math.max(B.on, to); F.on = F.curls = false; if (!B.set) { aim({ bend: 6, twist: 0, nod: 4, tilt: 0, look: 0, hands: UPHELD }); B.set = true; } } }
+  /** v98: it is thrown through the air by two webs: it leans back from the yank and swings (a pendulum that feels its own speeding up and slowing down), turns a little and throws its arms about. C = folkAlive in folkTwoWebs. */
+  function fling(C, dice, stands) {
+    const s = () => (dice() < 0.5 ? -1 : 1), turn = s() * C.swayTurn * (0.4 + dice() * 0.6); if (!stands) return turn; B.live = { C, t: 0, x: 0, z: 0, vx: 0, vz: 0, was: null, a: dice() * 6.28, b: dice() * 6.28, beat: 0.85 + dice() * 0.3, next: 0, side: (dice() * 2 - 1) * 0.5 }; return turn;   // rad/s it turns
+  }
+  function alive(h) {
+    const L = B.live, C = L.C; L.t += h; let vx = 0, vz = 0; for (let i = 0; i < 9; i++) { const m = mass[i] / all; vx += V[i * 3] * m; vz += V[i * 3 + 2] * m; }
+    const f = C.swayFast, k = 2 * C.swayCalm * f, got = L.was ? [clamp(vx - L.was[0], -0.6, 0.6), clamp(vz - L.was[1], -0.6, 0.6)] : [0, 0]; L.was = [vx, vz];
+    L.vx += (-f * f * L.x - k * L.vx) * h - (got[0] - got[1] * L.side * 0.4) * C.swayGain * f; L.vz += (-f * f * L.z - k * L.vz) * h - (got[1] + got[0] * L.side * 0.4) * C.swayGain * f; L.x += L.vx * h; L.z += L.vz * h; const l = Math.hypot(L.x, L.z); if (l > C.swayMost) { L.x *= C.swayMost / l; L.z *= C.swayMost / l; }
+    if (L.t < L.next) return; L.next = L.t + 0.008; const w = C.armBeat * 6.28 * L.beat, wild = C.armWild * (L.t < C.armUntil ? 1 : Math.max(0.35, 1 - (L.t - C.armUntil) * 1.6)), hand = (p, o) => [0.24 + Math.sin(w * L.t + p) * wild, 0.68 + Math.sin(w * 0.8 * L.t + p + 1.9) * wild, 0.2 + Math.cos(w * L.t + p + o) * wild * 0.7];
+    aim({ bend: 10 + 12 * Math.sin(w * 0.5 * L.t + L.a), twist: 10 * Math.sin(w * 0.4 * L.t + L.b), nod: 6 + 10 * Math.sin(w * 0.45 * L.t + L.b), tilt: 8 * Math.sin(w * 0.35 * L.t + L.a), look: 16 * Math.sin(w * 0.3 * L.t + L.b), hands: [hand(L.a, 0.4), hand(L.b, -0.5)] });
+  }
   const UPHELD = [[0.13, 0.62, 0.26], [0.17, 0.58, 0.27]];
   function upright(h) {
-    if (B.on > B.to) B.on = Math.max(B.to, B.on - h / B.fade); if (B.on <= 0) { B.set = false; return; } muscles(h, B.rate * B.on, me.holds);
-    const c = CHEST * 4, up = turn([Q[c], Q[c + 1], Q[c + 2], Q[c + 3]], turn(inv(q0[CHEST]), [0, 1, 0])), e = cross(up, [0, 1, 0]), a = 1 - Math.exp(-B.hold * B.on * h); if (up[1] < -0.95) e[0] += 0.3; for (const i of [CHEST, HIPS, HEAD]) { let mine = false; for (const g of me.holds) if (g.part === i && i === HEAD) mine = true; if (!mine) spinPart(i, e[0] * a, e[1] * a, e[2] * a); }
+    if (B.on > B.to) B.on = Math.max(B.to, B.on - h / B.fade); if (B.on <= 0) { B.set = false; B.live = null; return; } const L = B.live; if (L) alive(h); muscles(h, (L ? L.C.armRate : B.rate) * B.on, me.holds);
+    const c = CHEST * 4, up = turn([Q[c], Q[c + 1], Q[c + 2], Q[c + 3]], turn(inv(q0[CHEST]), [0, 1, 0])), e = cross(up, L ? unit([L.x, 1, L.z]) : [0, 1, 0]), a = 1 - Math.exp(-B.hold * B.on * h); if (up[1] < -0.95) e[0] += 0.3; for (const i of [CHEST, HIPS, HEAD]) { let mine = false; for (const g of me.holds) if (g.part === i && i === HEAD) mine = true; if (!mine) spinPart(i, e[0] * a, e[1] * a, e[2] * a); }
   }
   /** One tiny step, before the joints are closed. free = nothing holds it. */
   function tiny(h, free) {
@@ -83,6 +94,7 @@ export function createFall(me, g) {
   }
   /** After a tiny step: it stays where it is. */
   function calm(h) {
+    if (B.live) { const k = Math.exp(-B.live.C.swayStill * h); for (const i of [CHEST, HIPS, HEAD]) { W[i * 3] *= k; W[i * 3 + 2] *= k; } }   // v98: it swings, it does not shake
     if (!F.on) { if (F.curls && F.lies > F.C2 && (me.onFloor || !F.air)) rest3(h, 5); return; } let x = 0, z = 0; for (let i = 0; i < 9; i++) { x += V[i * 3] * mass[i] / all; z += V[i * 3 + 2] * mass[i] / all; } const k = 1 - Math.exp(-F.C.fallStay * h); x *= k; z *= k; for (let i = 0; i < 9; i++) { V[i * 3] -= x; V[i * 3 + 2] -= z; }   // v97 (air): only while it lies: this also braked a lying one that was pulled through the air
     if (F.lies > 0.15) rest3(h, F.C.fallCalm);
   }
@@ -113,5 +125,5 @@ export function createFall(me, g) {
     put(CHEST, slerp(R.q[CHEST], T[CHEST], s0)); for (let i = 0; i < 3; i++) S[3 + i] = at[i];
     for (const b of [HIPS, HEAD, 3, 4, 5, 6, 7, 8]) { const a = b < 3 || b === 3 || b === 6 ? CHEST : b - 1; put(b, mul([Q[a * 4], Q[a * 4 + 1], Q[a * 4 + 2], Q[a * 4 + 3]], first(a, b, mul(inv(T[a]), T[b])))); }
   }
-  return { F, B, brace, start, stop, curl, tiny, calm, jerk, startRise, rise };
+  return { F, B, brace, fling, start, stop, curl, tiny, calm, jerk, startRise, rise };
 }

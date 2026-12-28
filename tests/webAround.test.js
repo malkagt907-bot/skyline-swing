@@ -1,0 +1,21 @@
+// v98: one web on a monkey in every direction, a pull that looks alive, sounds of a pulled body.
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import { around, alive, K97, K98 } from './v98cases.mjs'; import { CONFIG } from '../src/config.js'; import { featureOn } from '../src/physics/features.js';
+import { startGo, goStep } from '../src/physics/goTo.js'; import { createHits, HITS, takesOf } from '../src/weapons/hitPick.js';
+const D = Math.PI / 180, SIX = ['webAround', 'folkAlive', 'pullSounds'];
+test('own switches, off in v27', () => { for (const k of SIX) { assert.equal(featureOn(CONFIG, k), true, k); assert.equal(featureOn({ ...CONFIG, v27Mode: true }, k), false, k); } });
+test('without looking, a hand that points 14 degrees beside the monkey still gets it, on every side and distance', () => { for (const eyes of [90, 180, -120]) for (const side of [-14, 14]) for (const far of [4, 12, 25]) assert.ok(around({ eyes: eyes * D, side: side * D, far }).on, `${eyes} ${side} ${far}`); assert.equal(around({ K: K97, eyes: 180 * D, side: 14 * D }).on, false, 'before'); });
+test('one you look at must be aimed at; a web clearly over a monkey is for a building; flying fast you aim as before at one you see', () => { assert.equal(around({ side: 16 * D, far: 15 }).on, false); assert.equal(around({ eyes: Math.PI, up: 14 * D, far: 15 }).on, false); assert.equal(around({ side: 6 * D, far: 15, speed: 15 }).on, around({ K: K97, side: 6 * D, far: 15, speed: 15 }).on); });
+test('a yank to any side takes you there; holding still, turning round or a slow hand does not', () => { for (const way of ['back', 'left', 'right', 'up']) assert.ok(around({ way }).go, way); assert.ok(!around({ way: 'none' }).go); assert.ok(!around({ way: 'left', arm: 0.7 }).go); for (const turn of [-3, 3]) assert.ok(!around({ way: 'none', turn }).go, 'turning'); });
+test('you arrive from every direction, also from high above and from below, and never faster than before', () => {
+  for (const [x, y, z] of [[0, 0, 12], [-9, 0, -9], [15, 0, 0], [0.4, 14, 0.3], [6, 9, 2], [3, -8, 5]]) { const goal = { x: 0, y: 0.45, z: 0 }, rig = { velocity: { x: 0, y: 0, z: 0 } }, c = { x, y: y + 0.9, z }, g = startGo(goal, c, K98, 0.9, () => 0); assert.ok(g, 'starts'); let t = 0, top = 0; while (goStep(g, rig, c, K98, 1 / 120) && t < 5) { t += 1 / 120; const v = rig.velocity; c.x += v.x / 120; c.y += v.y / 120; c.z += v.z / 120; top = Math.max(top, Math.hypot(v.x, v.y, v.z)); } assert.ok(t < 2.5, `${t}`); assert.ok(Math.hypot(c.x, c.z) < K98.goStop + 0.1 && Math.abs(c.y - 0.93) < 0.3, JSON.stringify(c)); assert.ok(top <= K98.goFast + 0.01); }
+});
+test('a pulled monkey leans back, swings and turns; before it was as stiff as a board', () => {
+  const was = alive({ K: K97 }), now = alive(); assert.ok(was.lean[1] - was.lean[0] < 20); assert.ok(now.lean[1] - now.lean[0] > 50 && now.lean[1] < 60 && now.lean[0] > -60, JSON.stringify(now)); assert.ok(now.jump < 12, 'no shaking ' + now.jump); assert.ok(Math.abs(now.near - was.near) < 0.15, 'it still ends in front of you');
+  const a = alive({ K: K97, lie: true }), b = alive({ lie: true }); assert.ok(a.hands[0] < 0.2 && b.hands[0] > 1, JSON.stringify([a, b]));
+});
+test('the sounds: web on clothes, yank, a body flying past once, your flight, a blade sliding on; all files are there; silent without the switch', () => {
+  const at = { x: 0, y: 1, z: 0 }, h = createHits(CONFIG.audio.hits, () => 0.5, true), id = (type, t = 0) => h.on({ type, at }, t)?.[0]?.id; assert.deepEqual(['web', 'yank', 'flyto', 'bleed'].map((k) => id(k)), ['web_body', 'yank_body', 'fly_to', 'blade_deep']); assert.equal(createHits(CONFIG.audio.hits).on({ type: 'web', at }, 0), null);
+  const n = { state: 'air', p: { x: 0.5, y: 1.5, z: -8 }, vel: { x: 0, y: 0, z: 11 } }; let c = 0; for (let t = 0; t < 1.5; t += 1 / 72) { n.p.z += 11 / 72; c += h.step(t, [n], { x: 0, y: 1.3, z: 0 }).filter((s) => s.id === 'fly_by').length; } assert.equal(c, 1);
+  for (const k of ['web_body', 'yank_body', 'blade_deep', 'fly_by', 'fly_to']) for (let i = 1; i <= takesOf(k); i++) assert.ok(fs.statSync(`sounds/hits/${k}_${i}.mp3`).size > 1500, k); assert.ok(HITS.web_body);
+});

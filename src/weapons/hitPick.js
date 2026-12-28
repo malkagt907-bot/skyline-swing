@@ -11,6 +11,7 @@ export const HITS = {
   floor_grass: [2, 'under the body: grass'], floor_stone: [2, 'under the body: grit on stone'], floor_wood: [2, 'under the body: boards'], floor_metal: [2, 'under the body: sheet metal'],
   drop_blade: [3, 'knife on stone, short and bright'], drop_wood: [3, 'bat on stone'], drop_gun: [3, 'gun on stone, heavy with a small rattle'], drop_metal: [3, 'iron tool on stone'], drop_soft: [2, 'light or soft thing'],
   body_tick: [3, 'bullet in a body, dull'], blade_in: [3, 'blade slides in, cloth'], blade_out: [3, 'blade slides out'], blade_tock: [3, 'blade sticks in the ground or in wood'], grab_cloth: [3, 'a hand takes hold of clothes'],
+  web_body: [3, 'the web slaps onto clothes'], yank_body: [3, 'a body is torn away by the webs'], blade_deep: [3, 'the blade slides on inside'], fly_by: [2, 'a body flies past you: air, flapping clothes'], fly_to: [2, 'you fly to a monkey'],   // v98, made by sounds/build-pull.cjs
 };
 export const takesOf = (id) => HITS[id][0];
 
@@ -31,8 +32,8 @@ const isBlade = (name) => DROP[name]?.id === 'drop_blade' || name === 'axe';
 
 const SHOT = new Set(['ball', 'nade', 'bat']);   // slingshot ball, launched grenade, a grenade hit back
 /** One per game. rnd = 0..1. */
-export function createHits(C, rnd = Math.random) {
-  const falls = new Map(), rattles = {}, lastTake = {}, held = new WeakMap(); let tickT = -9;
+export function createHits(C, rnd = Math.random, pulls = false) {   // pulls = CONFIG.features.pullSounds
+  const falls = new Map(), rattles = {}, lastTake = {}, held = new WeakMap(), by = new WeakMap(); let tickT = -9, deepT = -9;
   const V = C.loud, loud = (speed, full) => C.quiet + (1 - C.quiet) * Math.min(1, speed / full);
   const limb = (f, k) => { f.due = null; return { id: 'body_limb', k: V.limb * k, at: f.at }; };
 
@@ -57,10 +58,14 @@ export function createHits(C, rnd = Math.random) {
   function hit(e, t) {
     const W = WEAPONS[e.weapon]; if (!W || e.mess || e.bonk) return null;
     if (W.use === 'gun' && e.weapon !== 'slingshot') { if (t - tickT < C.tickGap) return []; tickT = t; return [{ id: 'body_tick', k: V.tick, at: e.at }]; }
-    if (e.stab && isBlade(e.weapon)) return [{ id: 'blade_in', k: V.blade * loud(e.speed ?? 6, C.fullStab), at: e.at, rate: Math.sqrt(dropOf(e.weapon).rate) }];
+    if (e.stab && isBlade(e.weapon)) return [{ id: 'blade_in', k: V.blade * (pulls ? Math.max(C.bladeLeast, loud(e.speed ?? 6, C.fullStab)) : loud(e.speed ?? 6, C.fullStab)), at: e.at, rate: Math.sqrt(dropOf(e.weapon).rate) }];
     return null;
   }
-  const ON = { thud, bounce, hit,
+  const near = (n, ear) => Math.hypot(n.p.x - ear.x, n.p.y - ear.y, n.p.z - ear.z);
+  const PULL = !pulls ? null : {
+    web: (e) => [{ id: 'web_body', k: V.web, at: e.at }], yank: (e) => [{ id: 'yank_body', k: V.yank, at: e.at }], flyto: () => [{ id: 'fly_to', k: V.flyTo }],
+    bleed: (e, t) => { if (t - deepT < C.deepGap) return []; deepT = t; return [{ id: 'blade_deep', k: V.blade * 0.8, at: e.at }]; } };
+  const ON = { ...PULL, thud, bounce, hit,
     pull: (e) => (e.W?.hit === 'cut' ? [{ id: 'blade_out', k: V.blade, at: e.at, rate: Math.sqrt(dropOf(e.W.name).rate) }] : null),
     stick: (e) => (e.name && OWN[e.name]?.land ? null : [{ id: 'blade_tock', k: V.tock, at: e.at, rate: e.name ? Math.sqrt(dropOf(e.name).rate) : 1.1 }]) };
 
@@ -68,10 +73,14 @@ export function createHits(C, rnd = Math.random) {
     /** t = seconds, any clock that only runs forward. */
     on: (e, t) => (ON[e.type] ? ON[e.type](e, t) : null),
     /** Every picture: the limbs that still follow, and monkeys a hand has just taken hold of (n.held = hands on it). */
-    step(t, npcs = []) {
+    step(t, npcs = [], ear = null) {
       const out = [];
       for (const [n, f] of falls) { if (f.due !== null && t >= f.due) { f.parts++; f.heard = t; out.push(limb(f, f.k * C.limbSoft)); } if (t - f.touch > C.fallFor) falls.delete(n); }
       for (const n of npcs) { const h = n.held || 0; if (h > (held.get(n) || 0)) out.push({ id: 'grab_cloth', k: V.grab, at: n.p }); if (h || held.has(n)) held.set(n, h); }
+      if (pulls && ear) for (const n of npcs) {   // it comes flying: heard once, just before it is beside you
+        if (n.state !== 'air' || n.held) { by.delete(n); continue; } if (by.has(n)) continue; const v = n.vel, d = near(n, ear), fast = Math.hypot(v.x, v.y, v.z); if (fast < C.byFrom || d > fast * C.byLead + 1) continue;
+        if ((n.p.x - ear.x) * v.x + (n.p.z - ear.z) * v.z < 0) { by.set(n, true); out.push({ id: 'fly_by', k: V.flyBy * Math.min(1, fast / C.byFull) }); }
+      }
       return out;
     },
     /** Which recording, 1 …: never the same one twice in a row. */

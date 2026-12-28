@@ -3,8 +3,8 @@
 import { HITS, takesOf, createHits } from './hitPick.js';
 
 /** out = where the sound goes, far(at) = how much of it is left at that place, 0..1. */
-export function createHitSounds(ctx, out, far, C) {
-  const hits = createHits(C), bufs = {}, voices = [];
+export function createHitSounds(ctx, out, far, C, pulls = false, ear = () => null) {
+  const hits = createHits(C, Math.random, pulls), bufs = {}, voices = [];
   for (const id in HITS) for (let i = 1; i <= takesOf(id); i++) {
     fetch(new URL(`../../sounds/hits/${id}_${i}.mp3`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(id); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b)).then((b) => { bufs[`${id}_${i}`] = b; }).catch(() => {});
   }
@@ -18,6 +18,6 @@ export function createHitSounds(ctx, out, far, C) {
   return {
     /** true = this moment is ours; false = the older sound may play. */
     on(e) { const l = hits.on(e, ctx.currentTime); if (!l || l.length && !ready(l[0].id)) return false; for (const s of l) play(s); return true; },
-    update(npcs) { for (const s of hits.step(ctx.currentTime, npcs)) play(s); },
+    update(npcs) { for (const s of hits.step(ctx.currentTime, npcs, ear())) play(s); },
   };
 }
