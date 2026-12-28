@@ -1,7 +1,7 @@
 // v96: a blade in a body: how far it is out behind, and does the body come to rest? node tests/v96cases.mjs
 // The hand moves like an arm (soft start and stop), then stays still; "way" = cm the part that moves most travels after that, "turns" = how often it reverses.
 import { room } from './v90cases.mjs'; import { CONFIG } from '../src/config.js'; import { WEAPONS } from '../src/weapons/specs.js'; import { twoWebs } from '../src/physics/goTo.js';
-room.more = process.env.OLD ? {} : { through: true, firm: true };
+room.more = process.env.OLD ? {} : { through: true, firm: true, ...(process.env.V96 ? {} : { smooth: true, deep: true }) };
 const DT = 1 / 72, F = CONFIG.featureValues; export const PART = ['belly', 'chest', 'head', 'armR', 'foreR', 'handR', 'armL', 'foreL', 'handL'];
 /** o = { push m, time s, still s, side m (then moved aside), hurt: it is out of strength, shake: m the real hand trembles } */
 export function blade(weapon, { push = 0.4, time = 0.4, still = 1.5, side = 0, held = false, shake = 0, high = 0.02, weak = false, tune = null, pitch = 0, off = 0.01 } = {}) {

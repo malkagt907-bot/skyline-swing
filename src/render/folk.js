@@ -106,7 +106,7 @@ export function createFolk(scene, combat, C, talk = null, human = null, random =
       const F = w.floor, low = (r) => { const i = Math.floor(r); return F[i] + (F[i + 1] - F[i]) * (r - i); }; a.lift = (low(u.row.value) * u.blend.value + low(a.old) * (1 - u.blend.value)) / 1000 * size;   // no hand goes into the ground
       const eyes = mind ? n.gaze : eye, see = eyes && d < C.look && n.state === 'stand' && !(n.dizzy > 0) ? Math.max(-1, Math.min(1, turnTo(Math.atan2(eyes.x - n.p.x, eyes.z - n.p.z) - n.yaw))) : 0; a.head += (Math.abs(see) >= 1 && d > 3 ? -a.head : see - a.head) * Math.min(1, dt * 5); u.head.value = a.head;   // the head follows you
       a.open += ((n.mouth || (n.state === 'air' && !(lies && (n.held || n.hp <= 0)) ? 0.8 : 0)) - a.open) * Math.min(1, dt * 30); u.open.value = a.open;
-      if (n.hp < a.hp) a.flash = 1; a.hp = n.hp; a.flash = Math.max(0, a.flash - dt * 9);
+      if (n.hp < a.hp) a.flash = whiter; a.hp = n.hp; a.flash = Math.max(0, a.flash - dt * 9);
       m.visible = blob.visible = n.state !== 'gone'; if (!m.visible) continue;
       if (n.pose && !lies) { const p = n.pose; p.row = u.row.value; p.row2 = a.old; p.blend = u.blend.value; p.head = a.head; n.lift = n.state === 'stand' ? a.lift : 0; n.stamp = -1; }   // the hitboxes follow this very picture
       const L = n.stains; u.bleeds.value = L ? L.length : 0; if (L) for (let i = 0; i < L.length; i++) u.stains.value[i].set(L[i].x, L[i].y, L[i].z, Math.max(0.004, L[i].r));
@@ -128,7 +128,7 @@ export function createFolk(scene, combat, C, talk = null, human = null, random =
     stickers.count = k; stickers.visible = k > 0; stickers.instanceMatrix.needsUpdate = true;
   }
   function boneMap(a) { if (!a.own) { const k = a.n.body.bones * 3; a.own = new THREE.DataTexture(new Float32Array(k * 2 * 4), k, 2, THREE.RGBAFormat, THREE.FloatType); a.seen = null; } }
-  const smooth = featureOn(CONFIG, 'smoothPull');
+  const smooth = featureOn(CONFIG, 'smoothPull'), whiter = featureOn(CONFIG, 'bladeSmooth') ? CONFIG.featureValues.bladeSmooth.steadyFlash : 1;
   /** A limp one: its bones come from the body itself (weapons/doll.js), no recorded movement at all. late = s since the last small step. */
   function drawLimp(a, d, late) {
     const { n, m, blob, size } = a, b = n.body, u = m.material.uniforms; boneMap(a);

@@ -1,9 +1,9 @@
 // v90: monkeys behave in your hands like the people in the user's video (docs/VIDEO_ANALYSIS_v90_copy_npc.md). PURE.
 // Its switches add numbers to those of v89 (doll.js, bodies.js, combat.js ask for them); without them everything is v89 again.
-/** F = CONFIG.featureValues, on = { stab, heavy, stay, blood, soak, through, firm }: which switches are on. */
-export function copyOf(F, { stab, heavy, stay, blood, soak, through, firm }) {
-  const doll = { ...F.folkDoll, ...(heavy ? F.folkHeavy : null), ...(stay ? F.folkStay : null), ...(stab ? F.folkStab : null), ...(stab && through ? F.folkThrough : null), ...(heavy && firm ? { ...F.folkFirm, heldCalm: F.folkFirm.firmCalm, heldJoint: F.folkFirm.firmJoint, jointCalm: F.folkFirm.firmLimp } : null) };
-  return { doll, blade: { ...F.folkBlade, ...(stab ? F.folkStab : null), ...(stab && through ? F.folkThrough : null), ...(blood ? F.folkBlood : null), ...(blood && soak ? F.folkSoak : null) } };
+/** F = CONFIG.featureValues, on = { stab, heavy, stay, blood, soak, through, firm, smooth, deep }: which switches are on. */
+export function copyOf(F, { stab, heavy, stay, blood, soak, through, firm, smooth, deep }) {
+  const doll = { ...F.folkDoll, ...(heavy ? F.folkHeavy : null), ...(stay ? F.folkStay : null), ...(stab ? F.folkStab : null), ...(stab && through ? F.folkThrough : null), ...(stab && smooth ? F.bladeSmooth : null), ...(heavy && firm ? { ...F.folkFirm, heldCalm: F.folkFirm.firmCalm, heldJoint: F.folkFirm.firmJoint, jointCalm: F.folkFirm.firmLimp } : null) };
+  return { doll, blade: { ...F.folkBlade, ...(stab ? F.folkStab : null), ...(stab && through ? F.folkThrough : null), ...(stab && smooth ? F.bladeSmooth : null), ...(stab && deep ? F.throwDeep : null), ...(blood ? F.folkBlood : null), ...(blood && soak ? F.folkSoak : null) } };
 }
 
 /** Which point of the skin is nearest to a spot in the world? g = { pos (model units), bone, wei (0..255) } of a drawn model, m = its bones (doll.js draw, seen from 0, 0, 0), p = the spot in model units.

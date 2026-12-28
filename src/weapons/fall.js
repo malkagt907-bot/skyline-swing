@@ -46,14 +46,14 @@ export function createFall(me, g) {
 
   /** It lies: from now on every joint stays as it is (else it would creep about, or its arms would fall flat again). */
   function settle(h) { const was = F.lies; F.lies += h; if (was < F.C2 && F.lies >= F.C2) for (let l = 0; l < LINKS.length; l++) { const [a, b] = LINKS[l]; want[l] = mul(inv([Q[a * 4], Q[a * 4 + 1], Q[a * 4 + 2], Q[a * 4 + 3]]), [Q[b * 4], Q[b * 4 + 1], Q[b * 4 + 2], Q[b * 4 + 3]]); } }
-  const F = { C2: 0.7, on: false, t: 0, lies: 0, dir: [0, 0, 1], C: null, U: null, sink: 0.35, pose: 0, mirror: false };
+  const F = { C2: 0.7, on: false, t: 0, lies: 0, dir: [0, 0, 1], C: null, U: null, sink: 0.35, pose: 0, mirror: false, air: false };
   /** It is hit and gives way. dir = the way of the shot (world x, z), C / U = folkCollapse / folkCurl (or null), dice() 0..1. */
   function start(dir, C, U, dice) {
     F.C = C; F.U = U; F.on = true; F.t = F.lies = 0; const r = dice(), away = Math.atan2(dir.x, dir.z), a = away + (r < 0.45 ? (dice() - 0.5) * 0.9 : (r < 0.725 ? 1 : -1) * (1.2 + dice() * 0.8)); F.dir = [Math.sin(a), 0, Math.cos(a)]; F.sink = C.fallSlump * (0.85 + dice() * 0.3); F.pose = dice(); F.mirror = dice() < 0.5; F.turned = 0;
     pose(true); for (let i = 0; i < 27; i++) { V[i] *= 0.3; W[i] *= 0.3; }
   }
   /** Something else moves it now (a hand, a web, a blade, a bang). */
-  function stop() { F.on = false; }
+  function stop() { F.on = false; if (F.air) { F.curls = false; F.lies = 0; } }
   /** It comes to lie after a flight: arms and hips curl up too. */
   function curl(U, dice) { if (!U || F.U === U && F.lies >= 0 && !F.on && F.curls) return; F.U = U; F.curls = true; F.lies = 0; F.pose = dice(); F.mirror = dice() < 0.5; pose(false); }
   function pose(falling) {
@@ -83,7 +83,7 @@ export function createFall(me, g) {
   }
   /** After a tiny step: it stays where it is. */
   function calm(h) {
-    if (!F.on) { if (F.curls && F.lies > F.C2) rest3(h, 5); return; } let x = 0, z = 0; for (let i = 0; i < 9; i++) { x += V[i * 3] * mass[i] / all; z += V[i * 3 + 2] * mass[i] / all; } const k = 1 - Math.exp(-F.C.fallStay * h); x *= k; z *= k; for (let i = 0; i < 9; i++) { V[i * 3] -= x; V[i * 3 + 2] -= z; }
+    if (!F.on) { if (F.curls && F.lies > F.C2 && (me.onFloor || !F.air)) rest3(h, 5); return; } let x = 0, z = 0; for (let i = 0; i < 9; i++) { x += V[i * 3] * mass[i] / all; z += V[i * 3 + 2] * mass[i] / all; } const k = 1 - Math.exp(-F.C.fallStay * h); x *= k; z *= k; for (let i = 0; i < 9; i++) { V[i * 3] -= x; V[i * 3 + 2] -= z; }   // v97 (air): only while it lies: this also braked a lying one that was pulled through the air
     if (F.lies > 0.15) rest3(h, F.C.fallCalm);
   }
   function rest3(h, k) { const r = Math.exp(-k * h); for (let i = 0; i < 27; i++) { W[i] *= r; if (i % 3 !== 1) V[i] *= r; } }

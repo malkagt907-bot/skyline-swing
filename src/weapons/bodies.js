@@ -50,25 +50,31 @@ export function createBodies(env, D, blade = null, hands = null) {
   function toss(n, v) { const was = n.state; limp(n); const b = n.body; if (b.fall) b.fall.stop(); brace(n, was); n.tossed = was === 'stand'; b.see(); b.fly(v.x, v.y, v.z, 0.25); n.state = 'air'; n.t = 0; n.scared = 4; }
   /** v95: the same throw with a soft start: it speeds up within sendRamp, then nothing steers it. While fetch.js keeps S.stop fresh (both webs still on) it is stopped softly there, hangs for a moment and sinks down. aim = where it flies to, T = s, vel = your speed. */
   function send(n, aim, hard, vel) {
-    const was = n.state, T = tossSpeed(n.p, aim, hard, G, how.two, _v).T; limp(n); const b = n.body; if (b.fall) b.fall.stop(); brace(n, was); n.tossed = was === 'stand'; b.see(); n.state = 'air'; n.t = 0; n.scared = 4; n.send = { t: 0, T, aim: { ...aim }, vel: { ...vel }, stop: null, seen: -9, brake: 0, hang: 0 };
+    const was = n.state, old = how.two.liftKeep && n.send, v0 = how.two.liftKeep ? { ...n.vel } : null; let T = tossSpeed(n.p, aim, hard, G, how.two, _v).T; if (old && old.T - old.t > 0.2) T = Math.min(T, old.T - old.t); limp(n); const b = n.body; if (v0) b.lively().F.air = true; if (b.fall) b.fall.stop(); brace(n, was); n.tossed = was === 'stand'; b.see(); n.state = 'air'; n.t = 0; n.scared = 4; n.send = { t: 0, T, aim: { ...aim }, vel: { ...vel }, v0, stop: null, seen: -9, brake: 0, hang: 0 };   // v97: another tug on the way: it stays as quick as it is and still comes in time
   }
-  const _v = {};
+  const _v = {}, O = { x: 0, y: 0, z: 0 };
   function guide(n, dt) {
     const S = n.send, K = how.two, b = n.body, v = b.vel; S.t += dt; if (n.held || b.pins.length || S.t > S.T + K.sendMost + K.sendHang) { n.send = null; return; }
-    if (S.t < K.sendRamp) { tossSpeed(n.p, S.aim, 1, G, K, _v, S.T - S.t); const u = S.t / K.sendRamp, k = u * u * (3 - 2 * u); b.push((_v.x + S.vel.x) * k - v.x, (_v.y + Math.max(0, S.vel.y)) * k - v.y + G * dt, (_v.z + S.vel.z) * k - v.z); return; }
+    if (S.t < K.sendRamp) { tossSpeed(n.p, S.aim, 1, G, K, _v, S.T - S.t); const u = S.t / K.sendRamp, k = u * u * (3 - 2 * u), o = S.v0 || O, r = 1 - k; b.push((_v.x + S.vel.x) * k + o.x * r - v.x, (_v.y + Math.max(0, S.vel.y)) * k + o.y * r - v.y + G * dt, (_v.z + S.vel.z) * k + o.z * r - v.z); return; }
     if (!S.stop || time() - S.seen > 0.04) { if (S.brake) n.send = null; return; }   // a web is off: it flies on by itself
     const x = S.stop.x - n.p.x, z = S.stop.z - n.p.z, d = Math.hypot(x, z) || 1e-6, s = softSpeed(d, K.sendBrake, K.sendEase), m = S.move, now = ((v.x - m.x) * x + (v.z - m.z) * z) / d; if (!S.brake && s > now && d > 0.35) return; S.brake += dt; if (d < 0.12) S.hang += dt; if (S.hang > K.sendHang || S.brake > K.sendMost) { n.send = null; return; }
     const w = 1 - Math.exp(-K.sendTurn * Math.min(1, S.brake * 6) * dt), to = Math.min(s, Math.max(now, 1.5)), e = 1 - Math.max(0, S.hang / K.sendHang - 0.5) * 2, r = K.sendRise; b.push((x / d * to + m.x - v.x) * w, (((S.stop.y - n.p.y) * r * r - 2 * r * (v.y - m.y)) * Math.min(1, S.brake * 6) + G) * e * dt, (z / d * to + m.z - v.z) * w);
   }
   /** v95: how far a moving body is drawn ahead of its last small step (so that it does not shake), late = s since that step. */
-  const _m = { x: 0, y: 0, z: 0 }; function drift(n, late) { const b = n.body, on = late && b.limp && b.awake && n.state === 'air' && !b.holds.length && !b.pins.length; _m.x = on ? n.vel.x * late : 0; _m.y = on && !b.onFloor ? n.vel.y * late : 0; _m.z = on ? n.vel.z * late : 0; return _m; }
+  const _m = { x: 0, y: 0, z: 0 }; function drift(n, late) { const b = n.body; if (blade?.steadyDraw && b.limp && (b.holds.length || b.pins.length)) return withHand(n, late); const on = late && b.limp && b.awake && n.state === 'air' && !b.holds.length && !b.pins.length; _m.x = on ? n.vel.x * late : 0; _m.y = on && !b.onFloor ? n.vel.y * late : 0; _m.z = on ? n.vel.z * late : 0; return _m; }
+  /** v97: held or on a blade: the hand is drawn where it is now, the body was one small step behind it, each picture a different part of one (it shook by 5-8 mm). Along the blade it goes at its own speed. */
+  const _r = { x: 0, y: 0, z: 0 }; function withHand(n, late) {
+    const b = n.body, e = b.holds[0], p = b.pins[0]; if (e) { _m.x = e.to.x - e.at.x; _m.y = e.to.y - e.at.y; _m.z = e.to.z - e.at.z; }
+    else { root(p.H, p.chop, _r); const u = along(p.H, 1, p.chop), x = _r.x - p.at.x, y = _r.y - p.at.y, z = _r.z - p.at.z, a = (n.vel.x * u.x + n.vel.y * u.y + n.vel.z * u.z) * late - x * u.x - y * u.y - z * u.z; _m.x = x + u.x * a; _m.y = y + u.y * a; _m.z = z + u.z * a; }
+    const l = Math.hypot(_m.x, _m.y, _m.z); if (l > blade.steadyMost) _m.x = _m.y = _m.z = 0; return _m;
+  }
   const free = (n) => !n.held && !n.web && !n.body.pins.length;
   function put(n) { const b = n.body, p = n.p, o = CHEST * 4; p.x = b.com.x; p.y = b.com.y; p.z = b.com.z; Object.assign(n.vel, b.vel); n.q = { x: b.Q[o], y: b.Q[o + 1], z: b.Q[o + 2], w: b.Q[o + 3] }; }
   function floorUnder(x, y, z) { const w = cast({ x, y, z }, _d, 60); return w ? y - w.t : world.floor ?? 0; }
 
   /** One fixed step of a monkey that is limp or gets up. */
   function step(n, dt) {
-    const b = n.body, B = n.bait; if (how.two && b.fall && b.fall.B.to > 0 && (n.hp <= 0 || !n.held && !b.pins.length && (!n.tossed || n.t > 0.15 && b.onFloor))) { n.tossed = false; b.fall.brace(0, how.two, n.hp > 0); } if (b.fall && (B.fetch || B.tow)) b.fall.stop(); else if (how.curl && n.state !== 'rise' && b.onFloor && free(n) && !(b.fall && b.fall.F.on)) b.lively().curl(how.curl, dice);
+    const b = n.body, B = n.bait; if (how.two && b.fall && b.fall.B.to > 0 && (n.hp <= 0 || !n.held && !b.pins.length && (!n.tossed || n.t > 0.15 && b.onFloor))) { n.tossed = false; b.fall.brace(0, how.two, n.hp > 0); } if (b.fall && (B.fetch || B.tow)) b.fall.stop(); else if (how.curl && !(n.send && how.two?.liftKeep) && n.state !== 'rise' && b.onFloor && free(n) && !(b.fall && b.fall.F.on)) b.lively().curl(how.curl, dice);
     if (n.state === 'rise') { const k = Math.min(1, n.t / (b.up ? how.rise.riseLong : D.riseFor)), g = n.rise; b.rise(k); n.p.x += (g.x - n.p.x) * Math.min(1, dt * 6); n.p.z += (g.z - n.p.z) * Math.min(1, dt * 6); n.p.y += (g.y + n.h / 2 - n.p.y) * Math.min(1, dt * 6); n.vel.x = n.vel.y = n.vel.z = 0; if (k >= 1) stand(n); return; }
     if (n.send) guide(n, dt); if (B.fetch) fly(n, dt); else if (B.tow) { const v = b.vel, k = B.tow.all ? 1 : Math.min(1, dt * 12); b.push((B.tow.x - v.x) * k, (B.tow.y - v.y) * k, (B.tow.z - v.z) * k); } B.tow = null;
     if (b.awake) busy++; b.step(dt, G, world, busy > D.limpMost && !n.held); put(n); Object.assign(B.vel, n.vel);

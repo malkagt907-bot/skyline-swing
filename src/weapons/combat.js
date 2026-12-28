@@ -312,12 +312,17 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
     i.p.x += i.vel.x * dt; i.p.y += i.vel.y * dt; i.p.z += i.vel.z * dt; i.q = i.dart && l > 1 ? qFromTo(v(0, 1, 0), v(i.vel.x / l, i.vel.y / l, i.vel.z / l)) : spinQ(i.q, i.w, dt);
   }
   /** The thing stays stuck where it hit, tip (or edge) first. */
+  /** v97: a throw that only grazes (hair, the edge of an arm) would leave the blade hanging in the air beside the body: it is moved sideways by the few cm that are missing, so that it sits in the body. */
+  function inside(n, at, d, deep) {
+    const b = bodies.place(n); let best = null; for (let s = 0.02; s <= deep; s += 0.02) { const q = b.spotAt(at.x + d.x * s, at.y + d.y * s, at.z + d.z * s); if (!best || q.d < best.d) best = { d: q.d, nx: q.nx, ny: q.ny, nz: q.nz }; }
+    const by = best ? best.d + blade.throwSit : 0; return by > 0 && by < 0.2 ? v(at.x - best.nx * by, at.y - best.ny * by, at.z - best.nz * by) : at;
+  }
   function land(i, at, d, n) {
     i.stuck = true; i.t = 0; i.life = loose?.life ?? 6; i.fuse = undefined;
     if (i.how === 'star') i.p = v(at.x - d.x * 0.05, at.y - d.y * 0.05, at.z - d.z * 0.05);
     else if (i.W.swing === 'chop') { const yaw = Math.atan2(-d.x, -d.z); i.q = qMul(qAxis(0, 1, 0, yaw), qAxis(1, 0, 0, 0.35)); const o = qRot(i.q, v(0, (i.W.from + i.W.to) / 2 - i.c.y, -i.W.r - i.c.z)); i.p = v(at.x - o.x + d.x * 0.03, at.y - o.y, at.z - o.z + d.z * 0.03); }
-    else { i.q = qFromTo(v(0, 1, 0), d); const long = i.W.to - i.W.from, k = i.half - (n && blade?.throughThrown && long > blade.throughLong ? long * blade.throughThrown : 0.07);   // v96: a long one goes through
-      i.p = v(at.x - d.x * k, at.y - d.y * k, at.z - d.z * k); }
+    else { i.q = qFromTo(v(0, 1, 0), d); const long = i.W.to - i.W.from, k = i.half - (n && blade?.throughThrown && long > blade.throughLong ? long * blade.throughThrown : n && blade?.throwIn && i.W.stab ? Math.max(0.07, long * blade.throwIn) : 0.07);   // v96: a long one goes through
+      if (n?.limps && blade?.throwIn) at = inside(n, at, d, i.half - k); i.p = v(at.x - d.x * k, at.y - d.y * k, at.z - d.z * k); }
     if (n) { const u = qInv(n.q); i.npc = n; i.lp = qRot(u, v(i.p.x - n.p.x, i.p.y - n.p.y, i.p.z - n.p.z)); i.lq = qMul(u, i.q); if (n.limps) bodies.stick(i, n, at); }
   }
   function drop(at) { if (peels.length < 14) peels.push({ x: at.x + rnd(0.25), z: at.z + rnd(0.25), t: 0 }); }
@@ -394,7 +399,7 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
   /** v90: the point of a blade is pushed into a body, however slowly. a → b = the way of the point without your own movement, u = along the blade. */
   function stabStep(H, W, a, b, u, dt) {
     const R = H.ride || NOWHERE; for (const n of npcs) {
-      if (!n.limps || n.state === 'gone' || S.time < (n.outAt ?? -9) || bodies.pinOf(n, H)) continue; const x = b.x - a.x + R.x, y = b.y - a.y + R.y, z = b.z - a.z + R.z, vx = x - n.vel.x * dt, vy = y - n.vel.y * dt, vz = z - n.vel.z * dt, in1 = vx * u.x + vy * u.y + vz * u.z; if (in1 < blade.stabFrom * dt || in1 < blade.stabAlong * Math.hypot(vx, vy, vz) || !meets(n, b.x - x, b.y - y, b.z - z, x, y, z, 0.003)) continue;
+      if (!n.limps || n.state === 'gone' || S.time < (n.outAt ?? -9) || bodies.pinOf(n, H)) continue; const x = b.x - a.x + R.x, y = b.y - a.y + R.y, z = b.z - a.z + R.z, vx = x - n.vel.x * dt, vy = y - n.vel.y * dt, vz = z - n.vel.z * dt, in1 = vx * u.x + vy * u.y + vz * u.z; if (in1 < blade.stabFrom * dt || in1 < (n.body.limp && blade.steadyAlong || blade.stabAlong) * Math.hypot(vx, vy, vz) || !meets(n, b.x - x, b.y - y, b.z - z, x, y, z, 0.003)) continue;
       const at = v(b.x - x + x * C.s, b.y - y + y * C.s, b.z - z + z * C.s), part = C.part, sp = in1 / dt, first = n.inside !== H; n.inside = H; n.outT = 0; n.stabbed = false; hurt(n, { dmg: W.dmg * clamp(sp / RULES.swingFull, 0.35, 1.25), push: v(), at, dir: { ...u }, blood: W.mess ? 0 : 1, mess: W.mess, bonk: false, cut: true, stab: true, calm: true, head: C.t > 0.8, speed: sp, weapon: W.name, hand: H, part }); bodies.pin(n, H, W, at, u, part, v(x / dt, y / dt, z / dt)); if (first) n.vel.x = n.vel.z = 0;
     }
   }

@@ -3,7 +3,7 @@
 import { featureOn } from './features.js';
 
 /** The numbers of the two-web pulls: folkTwoWebs, with smoothPull on top; null = off. */
-export const twoWebs = (cfg) => (featureOn(cfg, 'folkTwoWebs') ? { ...cfg.featureValues.folkTwoWebs, ...(featureOn(cfg, 'smoothPull') ? cfg.featureValues.smoothPull : null) } : null);
+export const twoWebs = (cfg) => (featureOn(cfg, 'folkTwoWebs') ? { ...cfg.featureValues.folkTwoWebs, ...(featureOn(cfg, 'smoothPull') ? cfg.featureValues.smoothPull : null), ...(featureOn(cfg, 'folkLift') ? cfg.featureValues.folkLift : null) } : null);
 
 /** v95: the speed for a soft stop: braking with a m/s², the last bit eases out with k 1/s. */
 export const softSpeed = (left, a, k) => (left <= 0 ? 0 : left <= a / (k * k) ? k * left : Math.sqrt(2 * a * (left - a / (2 * k * k))));
