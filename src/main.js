@@ -185,7 +185,7 @@ renderer.xr.addEventListener('sessionend', () => {
 const arms = featureOn(CONFIG, 'menu') && featureOn(CONFIG, 'weapons') ? createArms(scene, hands, world, CONFIG.weapons, xrInput.pulse, () => { const ready = renderer.compileAsync(scene, camera); if (featureOn(CONFIG, 'noFreeze')) ready.then(() => { const l = arms.later(); warmDraw(renderer, scene, camera, l.more, l.shapes); }); return ready; },
   (what, i, item) => {
     if (what === 'stick') { audio.shoot(); if (!item?.body || !featureOn(CONFIG, 'pullSounds')) audio.attach(); } else if (what === 'pull') audio.pull();
-    else if (what === 'go') { if (arms.two.goSteep) webs.forEach((w, j) => { if (w.active) { webViews.showHang(j, w, webEnd(j)); w.active = false; } }); const r = rig.position, l = sim.headLocal; sim.goTo = startGo(item.npc.p, { x: r.x + l.x, y: r.y + l.y - CONFIG.chestOffset, z: r.z + l.z }, arms.two, l.y - CONFIG.chestOffset, () => (item.npc.state === 'stand' ? item.npc.ground || 0 : Math.max(world.groundY, item.npc.p.y - 0.4))); audio.pull(); }   // v94: you fly to it
+    else if (what === 'go') { if (arms.two.goSteep) webs.forEach((w, j) => { if (w.active) { webViews.showHang(j, w, webEnd(j)); w.active = false; } }); const r = rig.position, l = sim.headLocal; sim.goTo = startGo(item.npc.p, { x: r.x + l.x, y: r.y + l.y - CONFIG.chestOffset, z: r.z + l.z }, arms.two, l.y - CONFIG.chestOffset, () => (item.npc.state === 'stand' ? item.npc.ground || 0 : Math.max(world.groundY, item.npc.p.y - 0.4))); if (sim.goTo && arms.two.goHard) { sim.goTo.hard = item.npc.yank || 1; sim.goTo.npc = item.npc; } audio.pull(); }   // v94: you fly to it
   }) : null;   // the menu's weapons; the sounds of the web that pulls one into your hand
 if (arms) desktop.tools(arms.toTry);
 if (arms && featureOn(CONFIG, 'noFreeze')) { for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, arms.wake, { capture: true }); renderer.xr.addEventListener('sessionstart', arms.wake); }   // v95: the weapons' sounds start with the game, not in the middle of your first grab
@@ -348,7 +348,7 @@ renderer.setAnimationLoop((time, frame) => {
   const rp = (!inXR && desktop.noclip) ? rig.position : sim.renderPos;
   if (rp !== rig.position && Math.abs(rp.y - rig.position.y) + Math.abs(rp.x - rig.position.x) + Math.abs(rp.z - rig.position.z) > 2) rp.x = rig.position.x, rp.y = rig.position.y, rp.z = rig.position.z;  // (respawn: no smear)
 
-  if (sim.goTo?.touch && !sim.goTo.heard) { sim.goTo.heard = true; if (featureOn(CONFIG, 'pullSounds')) audio.slap(5); for (const h of hands) xrInput.pulse(h.side, 0.5, 45); }   // v99: your feet touch down in front of the monkey
+  if (sim.goTo?.touch && !sim.goTo.heard) { sim.goTo.heard = true; const o = sim.goTo.npc; if (o && o.state === 'stand' && !o.child) { const x = o.p.x - rig.position.x - sim.headLocal.x, z = o.p.z - rig.position.z - sim.headLocal.z, d = Math.hypot(x, z) || 1; o.bendV.x += x / d * arms.two.goRock; o.bendV.z += z / d * arms.two.goRock; } if (featureOn(CONFIG, 'pullSounds')) audio.slap(5); for (const h of hands) xrInput.pulse(h.side, 0.5, 45); }   // v99: your feet touch down in front of the monkey
   // Hand-hit haptics: stronger for harder hits
   for (let i = 0; i < 2; i++) {
     const h = hands[i];
@@ -383,7 +383,7 @@ renderer.setAnimationLoop((time, frame) => {
   if (player) { camera.getWorldQuaternion(headQuat); updateGrabs(); player.update(frameDt, eye, sim.headFwd, headQuat, handWorld, inXR, handFx); }
   if (arms) arms.update(frameDt, rp, handWorld, eye, menu.use, you);   // after the monkey: the weapon sits in the hand as it is drawn in this very picture
   const holds = player && player.ready && CONFIG.handAnim.on ? player.webHolds : null;
-  if (arms && arms.fetching) for (let i = 0; i < 2; i++) { const n = arms.fetching.marked(i); if (n) { markSpot[i].point = n.p; marks[i] = markSpot[i]; } }
+  if (arms && arms.fetching) for (let i = 0; i < 2; i++) { const n = arms.fetching.marked(i); if (n) { markSpot[i].point = n.p; markSpot[i].item = n; markSpot[i].held = !arms.fetching.hands[i].aim; marks[i] = markSpot[i]; } }
   const edge = webViews.update(frameDt, drawnWebs, handWorld, marks, eye, holds); if (edge >= 0) xrInput.pulse(hands[edge].side, 0.12, 12);
   if (details) {   // the loose tail hangs from the web's end under the monkey's fist
     for (let i = 0; i < 2; i++) { const on = holds && holds[i].on, p = on ? holds[i].pts : null, h = handWorld[i], t = tailFrom[i]; t.x = on ? p[0] : h.x; t.y = on ? p[1] : h.y; t.z = on ? p[2] : h.z; }

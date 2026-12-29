@@ -1,7 +1,7 @@
 // v99: the flight to a monkey, the loose swinging and the noticing. node tests/v99cases.mjs
 import { startGo, goStep, twoWebs } from '../src/physics/goTo.js'; import { CONFIG } from '../src/config.js'; import { alive } from './v98cases.mjs'; import { room } from './v90cases.mjs';
 const off = (...k) => ({ ...CONFIG, features: { ...CONFIG.features, ...Object.fromEntries(k.map((x) => [x, false])) } });
-export const K99 = twoWebs(CONFIG), K98 = twoWebs(off('landNatural', 'folkSwing'));
+export const K99 = twoWebs(off('pullTrue', 'goQuick')), K98 = twoWebs(off('pullTrue', 'goQuick', 'landNatural', 'folkSwing'));
 /** You fly to a monkey `far` m away. brake = s from your best speed (90 %) to a stop, creep = s for the last metre, g = hardest braking, high = m your feet came up. */
 export function flight(K, far, dy = 0) {
   const rig = { velocity: { x: 0, y: 0, z: 0 } }, c = { x: 0, y: 0.9 + dy, z: far }, g = startGo({ x: 0, y: 0.45, z: 0 }, c, K, 0.9, () => 0), L = []; let t = 0, was = 0, most = 0, high = 0;

@@ -63,13 +63,13 @@ export function createWebViews(scene) {
     return { off, offT: 1, offTime: 1, line, splat, reticle, miss, age: 0, missT: 0, missDir: new THREE.Vector3(),
       drop, dropT: 1, dropTime: 1, dropA: new THREE.Vector3(), dropH: new THREE.Vector3() };
   };
-  const views = [make(), make()];
+  const views = [make(), make()], seen = [null, null];
   // v64 webShow: net, strands and pulse (webShot.js)
   const S0 = CONFIG.featureValues.webSwish;
   const show = CONFIG.features?.webShow && CONFIG.features?.webSwish && !CONFIG.v27Mode ? createWebShot(scene, { ...CONFIG.featureValues.webShow, ...slim, showFly: (d) => Math.min(S0.swishFlyMax, d / S0.swishSpeed) }, toon) : null;
 
   const on = (name) => CONFIG.features?.[name] && !CONFIG.v27Mode;
-  const mark = on('aimMark') ? createAimMark(scene, CONFIG.featureValues.aimMark) : null, H = CONFIG.featureValues.webHang, hang = on('webHang') && toon ? createWebHang(scene, H, toon) : null;   // v77
+  const mark = on('aimMark') ? createAimMark(scene, CONFIG.featureValues.aimMark, on('markTwin') ? CONFIG.featureValues.markTwin : null) : null, H = CONFIG.featureValues.webHang, hang = on('webHang') && toon ? createWebHang(scene, H, toon) : null;   // v77
   const lastEye = { x: 0, y: 0, z: 0 };
   /** v77: you let go of web w by yourself: it stays hanging on the building. False: not switched on (the old falling line). */
   function showHang(w, hand) { if (!hang) return false; hang.drop(w.visualAnchor, w.normal, hand, lastEye); return true; }
@@ -201,6 +201,7 @@ export function createWebViews(scene) {
         v.drop.visible = f < 1;
       } else v.drop.visible = false;
     }
+    if (mark) { for (let i = 0; i < 2; i++) seen[i] = webs[i].active && !webs[i].onWeapon ? null : targets[i]; mark.together(dt, seen, eye); }   // v100
     return edge;   // v77: the hand whose mark just caught a building's edge (a light tick in that hand), -1 = none
   }
 

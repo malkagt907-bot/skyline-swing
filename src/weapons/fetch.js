@@ -10,6 +10,7 @@ const len = (a) => Math.hypot(a.x, a.y, a.z);
 /** free (v87, CONFIG.featureValues.pullFree) or null: it lies still until you pull, and flies on past you when you let go of the web on the way. */
 /** body (CONFIG.featureValues.folkPull) or null: monkeys can be pulled too, by the same rules, into grab (grab.js). What hangs on the web is then their `bait` (bodies.js): a point on the skin. */
 /** two (v94, CONFIG.featureValues.folkTwoWebs) or null: one web on a monkey + haul = on('go'): YOU fly to it; both webs + haul = it is thrown to you and flies on past; it never sticks to a hand. The webs stay on while the Triggers are held. */
+/** v100 (CONFIG.featureValues.pullTrue): the end of the throw hangs on your BODY (in front of your chest), not on your hands: hands held up kept the monkey over your head. */
 export function createFetch(combat, carry, C, on = () => {}, free = null, body = null, grab = null, two = null) {
   if (body && two) body = { ...body, bodyFar: two.webFar };
   const F = body && free && grab ? { ...free, start: body.bodyStart, top: body.bodyTop, topPerM: body.bodyPerM, most: body.bodyMost, loft: body.bodyLoft, grab: body.bodyCatch } : null, B = combat.bodies;
@@ -67,19 +68,29 @@ export function createFetch(combat, carry, C, on = () => {}, free = null, body =
   }
 
   /** v94: a monkey on the web of hand i. at = the hand, l = how far it is, s = m/s your arm came back (0 = no haul). */
-  const mid = { x: 0, y: 0, z: 0 }, v = {};
-  function onWeb(i, k, n, at, l, x, y, z, hauled, s, vel, dt) {
+  const mid = { x: 0, y: 0, z: 0 }, v = {}, me = { x: 0, y: 0, z: 0 };
+  /** Your eyes in the world (at = this hand there, h = the same hand against your body). */
+  const eyes = (h, at) => { me.x = look.head.x + at.x - h.gripPos.x; me.y = look.head.y + at.y - h.gripPos.y; me.z = look.head.z + at.z - h.gripPos.z; return me; };
+  /** v100: it is close already: it goes the way your hands go, like a weight on two ropes; it never comes into your face. */
+  function swing(k, N, h, at, vel) {
+    const a = k.trail[0], T = Math.max(0.02, k.clock - a.t), g = h.gripPos; let x = (g.x - a.x) / T * two.swingGain, y = (g.y - a.y) / T * two.swingGain, z = (g.z - a.z) / T * two.swingGain; const s = Math.hypot(x, y, z), m = s > two.swingMost ? two.swingMost / s : 1; x *= m; z *= m; y = Math.min(two.swingUp, y * m);
+    const e = look ? eyes(h, at) : at, dx = N.p.x - e.x, dz = N.p.z - e.z, d = Math.hypot(dx, dz) || 1e-6, into = -(x * dx + z * dz) / d, may = Math.max(0, d - two.swingIn) * 2.5; if (into > may) { x += dx / d * (into - may); z += dz / d * (into - may); }
+    v.x = x + vel.x; v.y = y + Math.max(0, vel.y); v.z = z + vel.z; N.send = null; B.toss(N, v);
+  }
+  function onWeb(i, k, n, at, l, x, y, z, hauled, s, vel, dt, h) {
     const N = n.npc, o = hands[1 - i], both = o.item === n; k.since = (k.since ?? 9) + dt; k.at = at; if (k.went && k.since > 1.5) k.went = false;
+    const S0 = N.send; if (two.swingNear && both && S0 && !(S0.hang > 0) && (l < two.swingNear || S0.brake || S0.T - S0.t < two.lateYank)) hauled = false;   // v100: it is just arriving: let it come
     if (hauled && k.since > two.again) {
-      if (!both) { if (!k.went) { k.went = true; k.since = 0; if (l > two.goStop + 0.6) { N.attend = two.goLook; if (two.tugLean && N.state === 'stand') { N.bendV.x -= x / l * two.tugLean * 3; N.bendV.z -= z / l * two.tugLean * 3; } on('go', i, n); } else on('tug', i, n); } return; }
+      if (!both) { if (!k.went) { k.went = true; k.since = 0; if (l > two.goStop + 0.6) { N.attend = two.goLook; if (two.tugLean && N.state === 'stand') { N.bendV.x -= x / l * two.tugLean * 3; N.bendV.z -= z / l * two.tugLean * 3; } N.yank = hardness(s); on('go', i, n); } else on('tug', i, n); } return; }
+      if (two.swingNear && l < two.swingNear) { k.since = o.since = 0; swing(k, N, h, at, vel); k.trail.length = o.trail.length = 0; k.flew = o.flew = true; k.rope = o.rope = Math.max(l, two.leash); on('pull', i, n); return; }
       k.since = o.since = 0; k.went = o.went = false; k.trail.length = o.trail.length = 0; k.flew = o.flew = true; k.rope = o.rope = l;
-      const b = o.at || at, a = Math.hypot(x, z) || 1, sx = -z / a, sz = x / a, side = (b.x - at.x) * sx + (b.z - at.z) * sz > 0 ? 1 : -1; mid.x = (at.x + b.x) / 2 + sx * side * two.tossBeside * -1; mid.z = (at.z + b.z) / 2 + sz * side * two.tossBeside * -1; mid.y = Math.max(at.y, b.y) + two.tossOver;   // it passes beside your head, never through it
+      const b = o.at || at, a = Math.hypot(x, z) || 1, sx = -z / a, sz = x / a, side = (b.x - at.x) * sx + (b.z - at.z) * sz > 0 ? 1 : -1; mid.x = (at.x + b.x) / 2 + sx * side * two.tossBeside * -1; mid.z = (at.z + b.z) / 2 + sz * side * two.tossBeside * -1; mid.y = Math.max(at.y, b.y) + two.tossOver; if (two.frontStop && look) mid.y = Math.min(mid.y, eyes(h, at).y - two.frontLow + 0.25);   // it passes beside your head, never through it
       if (two.sendRamp) { B.send(N, mid, hardness(s), vel); on('pull', i, n); return; }
       tossSpeed(N.p, mid, hardness(s), RULES.gravity, two, v); v.x += vel.x; v.y += Math.max(0, vel.y); v.z += vel.z; B.toss(N, v); on('pull', i, n); return;
     }
     k.rope = Math.max(two.leash, Math.min(k.rope, l)); if (k.went && l < two.goStop + 0.6) { drop(k); return; }   // you are there: the web comes off
     if (N.send && both && o.web.active && k.web.active) {   // v95: both webs still on: this is where it stops (bodies.js guide)
-      const S = N.send, b = o.at || at, mx = (at.x + b.x) / 2, mz = (at.z + b.z) / 2, dx = N.p.x - mx, dz = N.p.z - mz, d = Math.hypot(dx, dz) || 1; if (!S.stop || !S.brake) { S.ux = dx / d; S.uz = dz / d; } S.stop ||= {}; S.stop.x = mx + S.ux * two.sendStop; S.stop.y = (at.y + b.y) / 2 - two.sendLow; S.stop.z = mz + S.uz * two.sendStop; S.move = vel; S.seen = combat.time(); return;
+      const S = N.send, b = o.at || at, mx = (at.x + b.x) / 2, mz = (at.z + b.z) / 2, dx = N.p.x - mx, dz = N.p.z - mz, d = Math.hypot(dx, dz) || 1; if (!S.stop || !S.brake) { S.ux = dx / d; S.uz = dz / d; } S.stop ||= {}; S.stop.x = mx + S.ux * two.sendStop; S.stop.y = (at.y + b.y) / 2 - two.sendLow; S.stop.z = mz + S.uz * two.sendStop; if (two.frontStop && look) { const e = eyes(h, at); if (!S.brake) { const f = look.fwd, q = Math.hypot(f.x, f.z) || 1, px = N.p.x - e.x, pz = N.p.z - e.z, r = Math.hypot(px, pz) || 1, ahead = (px * f.x + pz * f.z) / r / q > 0.2; S.ux = ahead ? px / r : f.x / q; S.uz = ahead ? pz / r : f.z / q; } S.stop.x = e.x + S.ux * two.frontStop; S.stop.y = e.y - two.frontLow; S.stop.z = e.z + S.uz * two.frontStop; } S.move = vel; S.seen = combat.time(); return;
     }
     if (!two.sendRamp && k.flew && both && o.web.active && k.web.active && N.state === 'air' && l < two.arrive) {   // both webs still on: it comes to a stop in front of you and sinks down
       const f = Math.min(1, two.arriveBrake * dt), V = N.vel; n.tow = { x: vel.x + (V.x - vel.x) * (1 - f), y: V.y, z: vel.z + (V.z - vel.z) * (1 - f), all: true }; return;
@@ -111,7 +122,7 @@ export function createFetch(combat, carry, C, on = () => {}, free = null, body =
     k.trail.push({ x: h.gripPos.x, y: h.gripPos.y, z: h.gripPos.z, t: k.clock, ...(look && two?.sideHaul ? { hx: look.head.x, hz: look.head.z, yaw: yawNow() } : null) }); while (k.trail.length > 2 && k.clock - k.trail[0].t > C.over) k.trail.shift();
     const a = k.trail[0], T = k.clock - a.t; k.tug -= dt; if (k.age < k.reach / C.fly) return;   // the web is still on its way
     const mx = h.gripPos.x - a.x, my = h.gripPos.y - a.y, mz = h.gripPos.z - a.z, straight = -(mx * x + my * y + mz * z) / l + Math.max(0, my) * C.upToo, back = n.body && two?.sideHaul ? Math.max(straight, sideways(a, h, x / l, y / l, z / l)) : straight, s = T > 0.02 ? back / T : 0;
-    if (n.body && two) { onWeb(i, k, n, at, l, x, y, z, back > C.way && s > C.from, s, vel, dt); return; }
+    if (n.body && two) { onWeb(i, k, n, at, l, x, y, z, back > C.way && s > C.from, s, vel, dt, h); return; }
     if (back > C.way && s > C.from) {
       if (n.stuck && s < C.fromStuck) { if (k.tug <= 0) { k.tug = 0.35; on('tug', i, n); } }
       else if (n.body) {

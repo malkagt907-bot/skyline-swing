@@ -3,7 +3,7 @@
 import { featureOn } from './features.js';
 
 /** The numbers of the two-web pulls: folkTwoWebs, with smoothPull on top; null = off. */
-export const twoWebs = (cfg) => (featureOn(cfg, 'folkTwoWebs') ? { ...cfg.featureValues.folkTwoWebs, ...(featureOn(cfg, 'smoothPull') ? cfg.featureValues.smoothPull : null), ...(featureOn(cfg, 'folkLift') ? cfg.featureValues.folkLift : null), ...(featureOn(cfg, 'webAround') ? cfg.featureValues.webAround : null), ...(featureOn(cfg, 'folkAlive') ? cfg.featureValues.folkAlive : null), ...(featureOn(cfg, 'webAround') && featureOn(cfg, 'landNatural') ? cfg.featureValues.landNatural : null), ...(featureOn(cfg, 'folkAlive') && featureOn(cfg, 'folkSwing') ? cfg.featureValues.folkSwing : null) } : null);
+export const twoWebs = (cfg) => (featureOn(cfg, 'folkTwoWebs') ? { ...cfg.featureValues.folkTwoWebs, ...(featureOn(cfg, 'smoothPull') ? cfg.featureValues.smoothPull : null), ...(featureOn(cfg, 'folkLift') ? cfg.featureValues.folkLift : null), ...(featureOn(cfg, 'webAround') ? cfg.featureValues.webAround : null), ...(featureOn(cfg, 'folkAlive') ? cfg.featureValues.folkAlive : null), ...(featureOn(cfg, 'webAround') && featureOn(cfg, 'landNatural') ? cfg.featureValues.landNatural : null), ...(featureOn(cfg, 'folkAlive') && featureOn(cfg, 'folkSwing') ? cfg.featureValues.folkSwing : null), ...(featureOn(cfg, 'smoothPull') && featureOn(cfg, 'folkLift') && featureOn(cfg, 'pullTrue') ? cfg.featureValues.pullTrue : null), ...(featureOn(cfg, 'webAround') && featureOn(cfg, 'landNatural') && featureOn(cfg, 'goQuick') ? cfg.featureValues.goQuick : null) } : null);
 
 /** v95: the speed for a soft stop: braking with a m/s², the last bit eases out with k 1/s. */
 export const softSpeed = (left, a, k) => (left <= 0 ? 0 : left <= a / (k * k) ? k * left : Math.sqrt(2 * a * (left - a / (2 * k * k))));
@@ -42,7 +42,11 @@ function land(g, rig, chest, C, dt) {
   const v = rig.velocity, x = g.goal.x - chest.x, z = g.goal.z - chest.z, flat = Math.hypot(x, z) || 1e-6, left = Math.max(0, flat - C.goStop), now = Math.hypot(v.x, v.y, v.z); g.t += dt;
   const base = g.floor ? g.floor() + g.foot + C.goLand : g.goal.y + C.goHigh, y = base - chest.y + (g.arc ||= 0); g.rest = g.t > 0.1 && now < g.want * 0.3 ? g.rest + dt : 0;   // arc = how high you are over the straight way; rest: a wall in the way
   if (left < 0.03 && Math.abs(base - chest.y) < 0.25 || g.t > C.goMost || g.rest > 0.12) { if (left < 0.4) v.x = v.z = 0; v.y = Math.min(v.y, 0.5); return false; }
-  const all = Math.hypot(left, y) || 1e-6; g.fast ||= Math.max(C.landSlow, Math.min(C.landFast, C.landSlow + all * C.landPerM)); g.v = Math.min(g.fast, g.v + Math.min(C.landUp, 8 + g.t * C.landUp * 12) * dt); const s = Math.min(softMin(g.v, softSpeed(all, C.landBrake, C.landEase)), all / dt);
+  const all = Math.hypot(left, y) || 1e-6; g.fast ||= Math.max(C.landSlow, Math.min(C.landFast, C.landSlow + all * C.landPerM)) * (g.hard || 1); g.v = Math.min(g.fast, g.v + Math.min(C.landUp, 8 + g.t * C.landUp * 12) * dt); const s = Math.min(softMin(g.v, softSpeed(all, C.landBrake, C.landEase)), all / dt);
+  if (C.goHard) {   // v100: one smooth leap over the whole way (the old way down began with a jerk of 8 m/s in three pictures): as high as gravity allows in that time, soft at both ends
+    const air = Math.max(0, all - g.fast * g.fast / (2 * C.landBrake)); g.way ||= Math.max(air, 0.5); g.top2 ||= Math.min(C.landHop, 9.81 * (g.way / g.fast + 0.22 * Math.min(1, g.way / 3)) ** 2 / 8 * (left / all)); const u = Math.min(1, Math.max(g.gone || 0, 1 - air / g.way)); g.gone = u; const to = g.top2 * 6.75 * u * (1 - u) * (1 - u), k = s * left / all / flat, c = (to - g.arc) / dt; g.arc = to; if (u >= 1 && g.t > 0.1) g.touch = true;
+    v.x = x * k; v.z = z * k; v.y = s * y / all + c; g.want = s; return true;
+  }
   const skid = g.v * g.v / (2 * C.landBrake), fall = Math.max(0, all - skid) / Math.max(g.v, 1), up = Math.min(1, g.t / C.landRise), arc = softMin(Math.min(C.landHop, g.far ||= all * 0.06) * up * up * (3 - 2 * up), 4.9 * fall * fall), climb = Math.max(-6, Math.min(4, (arc - g.arc) / dt)); g.arc += climb * dt;
   if (!fall && g.t > 0.2) g.touch = true;   // your feet are down (main.js: a sound and a buzz)
   const k = s * left / all / flat; v.x = x * k; v.z = z * k; v.y = s * y / all + climb; g.want = s; return true;

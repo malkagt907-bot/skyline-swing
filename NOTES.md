@@ -1524,3 +1524,11 @@ User on v97: better; add sounds; one-web attach only works when looking, make it
 - Being pulled makes a monkey cross only 4-8 s (hurt: still 25-45 s); a gentle hand ends it. No monkey speaks because of a hit.
 - Tests: tests/folkNotice.test.js, probe tests/v99cases.mjs, scenes `meet` (WAY=land, CROSS=1), blind, alive in tools/vrPlay.mjs. LIMIT=ms ends a stuck scene earlier. Loading takes about 40 s on this computer, so play at most two scenes at once.
 - No swing or air pull number changed.
+
+## v100 (2026-12-29): pull and flight to a monkey, no repeated words, both marks as one ring
+- Video and numbers: docs/VIDEO_ANALYSIS_v100_pull_and_flight.md. Tag checkpoint-before-v100.
+- Switches: pullTrue (fetch.js swing / eyes, bodies.js), goQuick (goTo.js land), folkVary (mind.js bump, notice.js poke, meet.js), markTwin (aimMark.js together).
+- Never hang the stop of a pulled monkey on the hands again: raised hands kept it over the head.
+- Never start a new throw while a monkey is arriving, and keep S.seen fresh then, or it stops half way.
+- Probe: tests/v100cases.mjs (up = hands go up). VR: LIE=1 TUGS=4 RAISE=0.8 FAR=8 tools/vrPlay.mjs twowebs, FAR=12 oneweb.  Pokes: POKE=1 tools/vrPlay.mjs meet.
+- No swing, air pull or Gorilla number changed. Not tested on a headset.

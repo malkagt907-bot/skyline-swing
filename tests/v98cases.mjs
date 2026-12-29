@@ -2,7 +2,7 @@
 import { room } from './v90cases.mjs'; import { play } from './twoWebs.mjs'; import { CONFIG } from '../src/config.js'; import { twoWebs } from '../src/physics/goTo.js';
 import { createGrab } from '../src/weapons/grab.js'; import { createFetch } from '../src/weapons/fetch.js'; import { createCarry } from '../src/weapons/carry.js';
 const F = CONFIG.featureValues, O = { x: 0, y: 0, z: 0 }, Q = { x: 0, y: 0, z: 0, w: 1 };
-export const K98 = twoWebs(CONFIG), K97 = twoWebs({ ...CONFIG, features: { ...CONFIG.features, webAround: false, folkAlive: false } });
+export const K98 = twoWebs(CONFIG), K97 = twoWebs({ ...CONFIG, features: { ...CONFIG.features, webAround: false, folkAlive: false, pullTrue: false, goQuick: false } });
 const rot = (d, yaw, up) => { const c = Math.cos(yaw), s = Math.sin(yaw), l = Math.hypot(d.x, d.z), e = Math.atan2(d.y, l) + up; return { x: (d.x * c + d.z * s) / l * Math.cos(e), y: Math.sin(e), z: (d.z * c - d.x * s) / l * Math.cos(e) }; };
 
 /** You stand `far` m away and look `eyes` rad beside the monkey; your hand points `off` rad beside it (side, up); then a yank: way = 'back', 'left', 'right', 'up', 'none', turn = rad/s you turn. Gives { on, go }. */

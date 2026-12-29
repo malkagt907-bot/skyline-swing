@@ -5,7 +5,7 @@
 // Numbers: CONFIG.featureValues.folkHuman. Lines: citySoundMap.js (VOICE_LINES). It sets only n.attend, n.wave, n.goal, n.hold, n.gaze: it never moves you.
 
 /** list() → the monkeys (combat.js addNpc, or the same fields). speak(n, line, metres, urgent) → false = it could not; hush(n) = its voice stops now; ready(n) = load its lines. */
-export function createMind(list, H, { speak = () => true, hush = () => {}, ready = () => {} } = {}, random = Math.random, N = null) {   // N = CONFIG.featureValues.folkNotice (v99): it backs away facing you, and is not cross for long when it was only pulled
+export function createMind(list, H, { speak = () => true, hush = () => {}, ready = () => {} } = {}, random = Math.random, N = null, V = null) {   // V = CONFIG.featureValues.folkVary (v100): pushed again and again it does not say the same again   // N = CONFIG.featureValues.folkNotice (v99): it backs away facing you, and is not cross for long when it was only pulled
   let time = 0, floor = 0, nextMeet = 0, nextName = 0, nextFriend = 0; const people = new Map();
   const rr = ([a, b]) => a + random() * (b - a), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const person = (n) => { let p = people.get(n.name); if (!p) people.set(n.name, (p = { named: false, last: -1e9, lines: new Map() })); return p; };
@@ -37,6 +37,11 @@ export function createMind(list, H, { speak = () => true, hush = () => {}, ready
   /** You walked into it or slapped it. falls = so hard that it goes down (then update() sees that). */
   function bump(n, d, falls = false) {
     const m = of(n); m.d = d; if (falls || !calm(n)) return;
+    if (V) {   // the first push: a word; the next ones: it only shows it (notice.js poke), a word again only if it has not said that one for a long time; the fourth: it steps away
+      m.bumps = time - m.bumpAt < V.varyFor ? m.bumps + 1 : 1; m.bumpAt = time; quiet(n); n.attend = H.attend; m.hi = Math.max(m.hi, time + H.afterBump);
+      if (m.bumps >= V.varyMost) { m.grudge = Math.max(m.grudge, time + rr(N ? N.softGrudge : H.wary)); return; }
+      const p = person(n), free = m.bumps % 2 ? ['bump', 'bump2'].filter((k) => time - (p.lines.get(k) ?? -1e9) >= H.lineGap) : []; if (free.length && !(m.grudge > time)) say(n, free, true); return;
+    }
     m.bumps = time - m.bumpAt < H.bumpFor ? m.bumps + 1 : 1; m.bumpAt = time; const cross = m.bumps >= H.bumpMost || m.grudge > time;
     quiet(n); n.attend = H.attend; m.hi = Math.max(m.hi, time + H.afterBump);
     if (cross) { m.grudge = Math.max(m.grudge, time + rr(H.wary)); if (time > m.back && !(H.hitQuiet && m.grudge > time)) { m.back = time + rr(H.backGap); say(n, ['back'], true); } } else say(n, ['bump', 'bump2'], true);
