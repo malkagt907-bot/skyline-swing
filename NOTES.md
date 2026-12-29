@@ -1555,3 +1555,12 @@ User on v101: "got much better"; pulling is done. Wants the knife smoother when 
 - Gun kick: at most 56 % of it in one picture (was 100 %). Bullet jolt: biggest step of the head 1.69 to 0.52 m/s, moves as far as before.
 - Pitfall: anything that changes a body's speed must run at the START of doll.js tiny(); later in the step the speed is worked out again from the way and the change is lost (hitsIn).
 - No movement number changed. Not tested on a headset.
+
+## v103 (2026-12-29): the gun flash goes out again
+
+User on v102: "its ok, there is a glitch with the fire effect on the wepons. its shows the fire event when its not shootinh."
+- Root cause (a bug of v102): the option `flash` (how long the flash lasts) had the same name as a picture counter inside update() in fx.js, so the flash of the first shot stayed on for good. The option is `flashFor` inside now.
+- Test: tests/v103.test.js, every gun: no flash before a shot, one while shooting, none afterwards (fails with the v102 code). It uses vendor/three-0.170.0.module.min.js (from the city branch), so effects can be tested in Node.
+- Pitfall: the same kind of bug as in fetch.js (`free`): never give an option the name of something inside the function.
+- No movement number changed. Not tested on a headset.
+- Next: all chats hunt bugs in their own part, then a release that starts in the big city.
