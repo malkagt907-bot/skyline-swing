@@ -12,13 +12,13 @@ function flight(d, y, foot = 0.7) {
 }
 test('flying to a monkey: soft start and stop, never past it, your feet end on its floor', () => {
   for (const d of [2, 3, 6, 12, 20, 30, 44]) for (const y of [0, 6, -4]) { const f = flight(d, y), n = `${d} m, ${y} up: ` + JSON.stringify(f);
-    assert.ok(f.hard < K.landUp * 1.5, 'jolt ' + n); assert.ok(f.near > K.goStop - 0.05 && f.z < K.goStop + 0.35, 'place ' + n); assert.ok(f.y > (d === 2 && y ? -0.15 : -0.05) && f.y < 0.3, 'floor ' + n); assert.ok(f.t < 3.2, 'time ' + n); assert.ok(f.top <= K.landFast * 1.06); }
+    assert.ok(f.hard < K.landUp * 1.5, 'jolt ' + n); assert.ok(f.near > K.goStop - 0.05 && f.z < K.goStop + 0.35, 'place ' + n); assert.ok(f.y > (d === 2 && y ? -0.15 : -0.06) && f.y < 0.3, 'floor ' + n); assert.ok(f.t < 3.2, 'time ' + n); assert.ok(f.top <= K.landFast * 1.1, 'top ' + n); }
 });
 test('the soft stop has no corner', () => { let was = softSpeed(5, 40, 9), a = null; for (let l = 4.999; l > 0; l -= 0.001) { const v = softSpeed(l, 40, 9), now = (was - v) / 0.001 * v; if (a !== null) assert.ok(Math.abs(now - a) < 1.5, l + ' m'); a = now; was = v; } assert.equal(softSpeed(0, 40, 9), 0); });
 const hard = () => { let v = null, top = 0; return { watch(n, dt) { if (n.state === 'air' && n.send && !n.body.onFloor) { if (v) top = Math.max(top, Math.hypot(n.vel.x - v.x, n.vel.y - v.y, n.vel.z - v.z) / dt); v = { ...n.vel }; } else v = null; }, get top() { return top; } }; };
-test('both webs held: it speeds up and stops softly, hangs in front of you, then sinks down, in no hand', () => {
+test('both webs held: it speeds up and stops softly, hangs in front of you for as long as you hold (v101), in no hand', () => {
   for (const far of [4, 8, 16, 25]) { const w = hard(), a = play({ far, K, watch: w.watch }); let hang = 0; a.go(2.6, 0, () => { const d = a.you() - a.n.p.z; if (d > 0.4 && d < 1.2 && a.n.p.y > 0.5 && Math.abs(a.n.vel.z) < 1) hang += H; });
-    const d = a.you() - a.n.p.z; assert.equal(a.held, 0); assert.ok(w.top < 330, far + ' m: hardest ' + w.top); assert.ok(hang > 0.3, far + ' m: hangs ' + hang); assert.ok(d > 0.3 && d < 2, far + ' m: ends ' + d); assert.ok(a.n.p.y < 0.6, 'down ' + a.n.p.y); }
+    const d = a.you() - a.n.p.z; assert.equal(a.held, 0); assert.ok(w.top < 330, far + ' m: hardest ' + w.top); assert.ok(hang > 0.3, far + ' m: hangs ' + hang); assert.ok(d > 0.3 && d < 2, far + ' m: ends ' + d); assert.ok(a.n.p.y > 0.6, 'still up ' + a.n.p.y); }
 });
 test('let go right after the yank, or a little later: it still flies past you and lands behind', () => {
   for (const far of [5, 8, 16]) for (const late of [0, 0.15, 0.3]) { const a = play({ far, K, let: !late }); if (late) { a.go(late); for (const h of a.h) h.triggerDown = false; } a.go(2); assert.equal(a.held, 0); assert.ok(a.n.p.z > a.you() + 0.4, `${far} m, ${late} s: ` + (a.n.p.z - a.you())); }

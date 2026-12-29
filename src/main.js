@@ -10,7 +10,7 @@ import { setupXR } from './xr.js';
 import { createGrid, raycast } from './physics/collision.js';
 import { createWeb, attachWeb, detachWeb, releaseWeb, findWebTarget, landingSpot, createLanding } from './physics/web.js';
 import { createSimState, resetMotion, runFrame } from './physics/step.js';
-import { startGo } from './physics/goTo.js';
+import { startGo, startTug } from './physics/goTo.js';
 import { v3, len } from './physics/vec.js';
 import { arenaBoxes } from './world/arenaLayout.js';
 import { buildArena } from './world/arena.js';
@@ -183,7 +183,8 @@ renderer.xr.addEventListener('sessionend', () => {
 
 // --- The menu board (Y or B; Y on the keyboard). It never touches the movement: it only takes the Trigger / Grip of a hand that is on it. ---
 const arms = featureOn(CONFIG, 'menu') && featureOn(CONFIG, 'weapons') ? createArms(scene, hands, world, CONFIG.weapons, xrInput.pulse, () => { const ready = renderer.compileAsync(scene, camera); if (featureOn(CONFIG, 'noFreeze')) ready.then(() => { const l = arms.later(); warmDraw(renderer, scene, camera, l.more, l.shapes); }); return ready; },
-  (what, i, item) => {
+  (what, i, item, yank) => {
+    if (what === 'pull' && yank && !rig.grounded && !hands[0].contact && !hands[1].contact) { const r = rig.position, l = sim.headLocal; sim.airTug = startTug({ x: r.x + l.x, y: r.y + l.y - CONFIG.chestOffset, z: r.z + l.z }, item.npc.p, rig.velocity, yank, arms.two); }   // v101: in the air it draws you a little closer too
     if (what === 'stick') { audio.shoot(); if (!item?.body || !featureOn(CONFIG, 'pullSounds')) audio.attach(); } else if (what === 'pull') audio.pull();
     else if (what === 'go') { if (arms.two.goSteep) webs.forEach((w, j) => { if (w.active) { webViews.showHang(j, w, webEnd(j)); w.active = false; } }); const r = rig.position, l = sim.headLocal; sim.goTo = startGo(item.npc.p, { x: r.x + l.x, y: r.y + l.y - CONFIG.chestOffset, z: r.z + l.z }, arms.two, l.y - CONFIG.chestOffset, () => (item.npc.state === 'stand' ? item.npc.ground || 0 : Math.max(world.groundY, item.npc.p.y - 0.4))); if (sim.goTo && arms.two.goHard) { sim.goTo.hard = item.npc.yank || 1; sim.goTo.npc = item.npc; } audio.pull(); }   // v94: you fly to it
   }) : null;   // the menu's weapons; the sounds of the web that pulls one into your hand

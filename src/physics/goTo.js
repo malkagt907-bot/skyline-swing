@@ -3,7 +3,7 @@
 import { featureOn } from './features.js';
 
 /** The numbers of the two-web pulls: folkTwoWebs, with smoothPull on top; null = off. */
-export const twoWebs = (cfg) => (featureOn(cfg, 'folkTwoWebs') ? { ...cfg.featureValues.folkTwoWebs, ...(featureOn(cfg, 'smoothPull') ? cfg.featureValues.smoothPull : null), ...(featureOn(cfg, 'folkLift') ? cfg.featureValues.folkLift : null), ...(featureOn(cfg, 'webAround') ? cfg.featureValues.webAround : null), ...(featureOn(cfg, 'folkAlive') ? cfg.featureValues.folkAlive : null), ...(featureOn(cfg, 'webAround') && featureOn(cfg, 'landNatural') ? cfg.featureValues.landNatural : null), ...(featureOn(cfg, 'folkAlive') && featureOn(cfg, 'folkSwing') ? cfg.featureValues.folkSwing : null), ...(featureOn(cfg, 'smoothPull') && featureOn(cfg, 'folkLift') && featureOn(cfg, 'pullTrue') ? cfg.featureValues.pullTrue : null), ...(featureOn(cfg, 'webAround') && featureOn(cfg, 'landNatural') && featureOn(cfg, 'goQuick') ? cfg.featureValues.goQuick : null) } : null);
+export const twoWebs = (cfg) => (featureOn(cfg, 'folkTwoWebs') ? { ...cfg.featureValues.folkTwoWebs, ...(featureOn(cfg, 'smoothPull') ? cfg.featureValues.smoothPull : null), ...(featureOn(cfg, 'folkLift') ? cfg.featureValues.folkLift : null), ...(featureOn(cfg, 'webAround') ? cfg.featureValues.webAround : null), ...(featureOn(cfg, 'folkAlive') ? cfg.featureValues.folkAlive : null), ...(featureOn(cfg, 'webAround') && featureOn(cfg, 'landNatural') ? cfg.featureValues.landNatural : null), ...(featureOn(cfg, 'folkAlive') && featureOn(cfg, 'folkSwing') ? cfg.featureValues.folkSwing : null), ...(featureOn(cfg, 'smoothPull') && featureOn(cfg, 'folkLift') && featureOn(cfg, 'pullTrue') ? cfg.featureValues.pullTrue : null), ...(featureOn(cfg, 'webAround') && featureOn(cfg, 'landNatural') && featureOn(cfg, 'goQuick') ? { ...cfg.featureValues.goQuick, ...(featureOn(cfg, 'goEven') ? cfg.featureValues.goEven : null) } : null), ...(featureOn(cfg, 'smoothPull') && featureOn(cfg, 'folkLift') && featureOn(cfg, 'pullTrue') ? { ...(featureOn(cfg, 'pullHold') ? cfg.featureValues.pullHold : null), ...(featureOn(cfg, 'airTug') ? cfg.featureValues.airTug : null) } : null) } : null);
 
 /** v95: the speed for a soft stop: braking with a m/s², the last bit eases out with k 1/s. */
 export const softSpeed = (left, a, k) => (left <= 0 ? 0 : left <= a / (k * k) ? k * left : Math.sqrt(2 * a * (left - a / (2 * k * k))));
@@ -50,6 +50,16 @@ function land(g, rig, chest, C, dt) {
   const skid = g.v * g.v / (2 * C.landBrake), fall = Math.max(0, all - skid) / Math.max(g.v, 1), up = Math.min(1, g.t / C.landRise), arc = softMin(Math.min(C.landHop, g.far ||= all * 0.06) * up * up * (3 - 2 * up), 4.9 * fall * fall), climb = Math.max(-6, Math.min(4, (arc - g.arc) / dt)); g.arc += climb * dt;
   if (!fall && g.t > 0.2) g.touch = true;   // your feet are down (main.js: a sound and a buzz)
   const k = s * left / all / flat; v.x = x * k; v.z = z * k; v.y = s * y / all + climb; g.want = s; return true;
+}
+
+/** v101: in the air a two-web pull draws you a little towards what you pull. from = your chest, hard = how quick your arm was. null = nothing. */
+export function startTug(from, to, vel, hard, C) {
+  const x = to.x - from.x, y = to.y - from.y, z = to.z - from.z, l = Math.hypot(x, y, z); if (!C.tugSpeed || l < 1.5) return null;
+  const now = (vel.x * x + vel.y * y + vel.z * z) / l, all = Math.min(C.tugSpeed * Math.min(1.3, hard) * Math.min(1, l / 5), Math.max(0, C.tugMost - now)); return all > 0 ? { t: 0, x: x / l * all, y: y / l * all * C.tugDown, z: z / l * all } : null;
+}
+/** One small step of it: a soft swell, no jerk. false = over. */
+export function tugStep(g, vel, C, dt) {
+  const s = (t) => { const u = Math.min(1, t / C.tugTime); return u * u * (3 - 2 * u); }, k = s(g.t + dt) - s(g.t); g.t += dt; vel.x += g.x * k; vel.y += g.y * k; vel.z += g.z * k; return g.t < C.tugTime;
 }
 
 /** Two webs: the speed that throws a body from `at` to `to` in one high arc. hard = how quick your arm was (1 = normal). */

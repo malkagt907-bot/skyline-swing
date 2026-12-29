@@ -13,7 +13,7 @@ import { updateWrap } from './ropeWrap.js';
 import { raycast } from './collision.js';
 import { featureOn, effectiveConfig, gorillaConfig } from './features.js';
 import { truePull, groundPull, middleAccel } from './trueWeb.js';
-import { goStep } from './goTo.js';
+import { goStep, tugStep } from './goTo.js';
 import { haulSpeed, haulWant, haulStep, haulShare } from './handAim.js';
 import { createMomentum, momentumStep } from './momentum.js';
 import { sideOpen } from './circleWeb.js';
@@ -964,7 +964,7 @@ function doZip(s, i, back, both) {
 
 /** v49: forget every push in progress (respawn): a pull, throw, jump or climb no longer carries on at the spawn. */
 export function resetMotion(s) {
-  s.goTo = null;
+  s.goTo = s.airTug = null;
   s.momentum = null; s.body = null;
   s.zip = s.swingPull = s.handPull = s.pullTurn = s.climbOver = s.zipArrive = s.roofPull = null; set(s.easeBuf, 0, 0, 0); s.easeA = 0;
   s.zipPending = -1; s.zipGhostT = 0; s.webMode = false; s.ppk[0] = s.ppk[1] = 0;
@@ -983,6 +983,7 @@ export function physicsStep(s, dt) {
     set(_chest, rig.position.x + s.headLocal.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z + s.headLocal.z);
     if (webs[0].active || webs[1].active || !goStep(s.goTo, rig, _chest, cfg, dt)) s.goTo = null;
   }
+  if (s.airTug && (rig.grounded || s.goTo || !tugStep(s.airTug, rig.velocity, cfg, dt))) s.airTug = null;   // v101
   integrateBody(rig, bc, dt);
   book(s, 'grav');
   set(_chest, rig.position.x + s.headLocal.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z + s.headLocal.z);

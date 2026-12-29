@@ -1532,3 +1532,16 @@ User on v97: better; add sounds; one-web attach only works when looking, make it
 - Never start a new throw while a monkey is arriving, and keep S.seen fresh then, or it stops half way.
 - Probe: tests/v100cases.mjs (up = hands go up). VR: LIE=1 TUGS=4 RAISE=0.8 FAR=8 tools/vrPlay.mjs twowebs, FAR=12 oneweb.  Pokes: POKE=1 tools/vrPlay.mjs meet.
 - No swing, air pull or Gorilla number changed. Not tested on a headset.
+
+## v101 (2026-12-29): calm two-web pull, even flight, a small pull on you in the air
+
+User on v100 (video): the flight is "super fast and then just like slowing down", a tiny glitch in the pull, and in the air the pull should bring them closer too.
+- Root causes: the hang in front of you ended by itself after 0.5 s (sendHang), so the monkey dropped and rolled over with both webs on; the throw was aimed beside the hands, not beside the head; the flight had a high top speed and a long soft end.
+- Switches pullHold (bodies.js guide / face / setDown, fetch.js), goEven (values over goQuick), airTug (goTo.js startTug / tugStep, run in step.js, started in main.js).
+- Numbers (tests/v101cases.mjs, 4 / 8 / 15 m, standing and lying): held 3 s: upright 1.0, looks at you within 2 degrees, does not sink; let go: on its feet after 0.54 s; let go on the way: nearest part 0.87 to 1.01 m from the eyes (v100: 0.48 to 0.85).
+- Flight 10 m: 0.67 to 0.80 s, top 22.3 to 15.8 m/s, stop 11.1 to 9.0 g (v99: 0.92 s, "too slow").
+- Pretend headset, 6 m up, 12 m away: you come 2.3 m closer; the monkey stops 1 m in front of you while you fall.
+- Hurt (hp under 35) or more than 1.1 m over the floor: it drops as before when you let go.
+- Pitfall: a // comment in the middle of one of the long lines switched off the braking behind it; the monkey flew past. Use /* */ there. And inGame.js passes the fetch events on: a new argument must be added there too.
+- tools/vrPlay.mjs: AIR=m (you are in the air when you yank), DOWN=1 (let go of both webs at the end).
+- No swing, air pull or hand-walking number changed. Not tested on a headset.
