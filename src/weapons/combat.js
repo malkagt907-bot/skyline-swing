@@ -123,7 +123,7 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
     n.vel.x += dir.x * more; n.vel.z += dir.z * more; if (n.state === 'stand') { n.bendV.x += dir.x * more * 0.9; n.bendV.z += dir.z * more * 0.9; }
   }
 
-  const sway = doll?.firmBend || 9;   // 1/s: how fast a standing one stops swaying after a push (v96: it does not swing past)
+  const sway = () => bodies.how.two?.jigBend || doll?.firmBend || 9;   // 1/s: how fast a standing one stops swaying after a push (v96: it does not swing past)
   function stepNpc(n, dt) {
     n.age += dt; n.t += dt; n.cd -= dt; n.scared = Math.max(0, n.scared - dt); n.dizzy = Math.max(0, n.dizzy - dt); n.soot = Math.max(0, n.soot - dt * 0.12);
     if (n.duck) n.duck = Math.max(0, n.duck - dt);
@@ -139,12 +139,12 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
     if (n.state === 'stand') {
       if (n.web) n.goal = bodies.how.two && bodies.eye.on ? { x: n.p.x, z: n.p.z, face: Math.atan2(bodies.eye.x - n.p.x, bodies.eye.z - n.p.z) } : null;
       if (n.ground > 0.05) { const y = bodies.floorUnder(n.p.x, n.p.y, n.p.z); if (y < n.ground - 0.25) { flop(n, v(Math.sin(n.yaw) * 0.5, 0, Math.cos(n.yaw) * 0.5), n.p); return; } n.ground = y; }   // it got up on something high: one step too far and it falls
-      for (const a of ['x', 'z']) { n.bendV[a] += (-120 * n.bend[a] - sway * n.bendV[a]) * dt; n.bend[a] = clamp(n.bend[a] + n.bendV[a] * dt, -0.8, 0.8); }
+      for (const a of ['x', 'z']) { n.bendV[a] += (-120 * n.bend[a] - sway() * n.bendV[a]) * dt; n.bend[a] = clamp(n.bend[a] + n.bendV[a] * dt, -0.8, 0.8); }
       n.spin *= Math.exp(-1.1 * dt); if (Math.abs(n.spin) < 0.6) n.spin = 0; n.yaw += n.spin * dt;
-      const g = n.goal; let sp = 0; n.moving = 0;
+      const g = n.goal; let sp = 0; n.moving = 0; n.backward = false;
       if (n.dizzy > 0 && !n.spin && !n.squash) { n.yaw += dt * 1.9; sp = 0.45; }
-      else if (g && !n.spin && !n.squash) { const dx = g.x - n.p.x, dz = g.z - n.p.z, d = Math.hypot(dx, dz); if (d > 0.12) { let a = Math.atan2(dx, dz) - n.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); n.yaw += clamp(a, -5 * dt, 5 * dt); if (Math.abs(a) < 1) sp = n.speed * (n.scared ? 2.4 : 1); } else if (g.face !== undefined) { let a = g.face - n.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); n.yaw += clamp(a, -4 * dt, 4 * dt); } }
-      n.moving = sp; const k = Math.exp(-6 * dt); n.vel.x *= k; n.vel.z *= k; n.vel.y = 0;
+      else if (g && !n.spin && !n.squash) { const dx = g.x - n.p.x, dz = g.z - n.p.z, d = Math.hypot(dx, dz); if (d > 0.12 && g.back) { let a = g.face - n.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); n.yaw += clamp(a, -5 * dt, 5 * dt); n.moving = n.speed * g.back; n.backward = true; n.p.x += dx / d * n.moving * dt; n.p.z += dz / d * n.moving * dt; } else if (d > 0.12) { let a = Math.atan2(dx, dz) - n.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); n.yaw += clamp(a, -5 * dt, 5 * dt); if (Math.abs(a) < 1) sp = n.speed * (n.scared ? 2.4 : 1); } else if (g.face !== undefined) { let a = g.face - n.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); n.yaw += clamp(a, -4 * dt, 4 * dt); } }
+      if (!n.backward) n.moving = sp; const k = Math.exp(-6 * dt); n.vel.x *= k; n.vel.z *= k; n.vel.y = 0;
       n.p.x += (n.vel.x + Math.sin(n.yaw) * sp) * dt; n.p.z += (n.vel.z + Math.cos(n.yaw) * sp) * dt; n.p.y = n.ground + n.h / 2; n.q = qAxis(0, 1, 0, n.yaw); walls(n, 0.2);
       for (const e of peels) if (e.t > 0.4 && Math.hypot(e.x - n.p.x, e.z - n.p.z) < 0.24 && !n.child) { e.used = true; say('slip', { npc: n, at: v(e.x, 0.05, e.z) }); const d = v(Math.sin(n.yaw), 0, Math.cos(n.yaw)); flop(n, v(d.x * 2.4, 3.4, d.z * 2.4), v(n.p.x, 0.05, n.p.z)); n.hp = Math.max(n.hp, 1); n.w = v(-d.z * 8, 0, d.x * 8); break; }
       return;

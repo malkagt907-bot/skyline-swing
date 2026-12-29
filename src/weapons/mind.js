@@ -5,13 +5,13 @@
 // Numbers: CONFIG.featureValues.folkHuman. Lines: citySoundMap.js (VOICE_LINES). It sets only n.attend, n.wave, n.goal, n.hold, n.gaze: it never moves you.
 
 /** list() → the monkeys (combat.js addNpc, or the same fields). speak(n, line, metres, urgent) → false = it could not; hush(n) = its voice stops now; ready(n) = load its lines. */
-export function createMind(list, H, { speak = () => true, hush = () => {}, ready = () => {} } = {}, random = Math.random) {
+export function createMind(list, H, { speak = () => true, hush = () => {}, ready = () => {} } = {}, random = Math.random, N = null) {   // N = CONFIG.featureValues.folkNotice (v99): it backs away facing you, and is not cross for long when it was only pulled
   let time = 0, floor = 0, nextMeet = 0, nextName = 0, nextFriend = 0; const people = new Map();
   const rr = ([a, b]) => a + random() * (b - a), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const person = (n) => { let p = people.get(n.name); if (!p) people.set(n.name, (p = { named: false, last: -1e9, lines: new Map() })); return p; };
-  const of = (n) => (n.mind ||= { hi: 0, met: false, grudge: 0, todo: null, seen: 0, wait: rr(H.react), hp: n.hp, scared: 0, state: n.state, ouch: 0, back: 0, sore: false, bumps: 0, bumpAt: -1e9, told: -1e9, glance: 0, next: rr(H.rest), watch: null, ready: false, d: 99, up: false });
+  const of = (n) => (n.mind ||= { hi: 0, met: false, grudge: 0, todo: null, seen: 0, wait: rr(H.react), hp: n.hp, max: n.hp, scared: 0, state: n.state, ouch: 0, back: 0, sore: false, bumps: 0, bumpAt: -1e9, told: -1e9, glance: 0, next: rr(H.rest), watch: null, ready: false, d: 99, up: false });
   /** On its feet and in its right mind: only then it speaks, waves or walks up to you. */
-  const calm = (n) => n.state === 'stand' && !n.held && !n.web && !(n.freeze > 0) && !(n.dizzy > 0) && !(n.squash > 0.01) && !(n.duck > 0) && !n.drag && !n.later && !n.spin;
+  const calm = (n, web = false) => n.state === 'stand' && !n.held && (web || !n.web) && !(n.freeze > 0) && !(n.dizzy > 0) && !(n.squash > 0.01) && !(n.duck > 0) && !n.drag && !n.later && !n.spin;
   const speaking = () => time < floor || list().some((n) => n.mouth !== undefined);
 
   /** One of these lines, the one not heard for the longest time. Gives the line, or false. */
@@ -23,7 +23,7 @@ export function createMind(list, H, { speak = () => true, hush = () => {}, ready
     p.lines.set(k, time); p.last = time; floor = time + H.floor; return k;
   }
   function quiet(n) { hush(n); of(n).todo = null; n.wave = false; n.attend = 0; }
-  function leave(n, from, far) { const d = flat(n.p, from) || 1; n.goal = { x: n.p.x + (n.p.x - from.x) / d * far, z: n.p.z + (n.p.z - from.z) / d * far }; n.hold = 1.2; n.attend = 0; }
+  function leave(n, from, far) { if (N) { const d = flat(n.p, from) || 1; n.goal = { x: n.p.x + (n.p.x - from.x) / d * N.backOff, z: n.p.z + (n.p.z - from.z) / d * N.backOff, face: Math.atan2(from.x - n.p.x, from.z - n.p.z), back: N.backSpeed }; n.hold = rr([3, 6]); n.attend = 0; return; } const d = flat(n.p, from) || 1; n.goal = { x: n.p.x + (n.p.x - from.x) / d * far, z: n.p.z + (n.p.z - from.z) / d * far }; n.hold = 1.2; n.attend = 0; }
 
   /** Somebody was hit: the monkeys around look, and one of them may say something. */
   function noticed(v) {
@@ -75,7 +75,7 @@ export function createMind(list, H, { speak = () => true, hush = () => {}, ready
     for (const n of all) {   // what happened to it since the last picture
       const m = of(n), hit = n.hp < m.hp - 0.01, over = n.state === 'air' && m.state !== 'air', scare = (n.scared || 0) > m.scared + 0.5;
       if (hit || over) {
-        quiet(n); m.watch = null; m.sore = true; m.grudge = Math.max(m.grudge, time + rr(H.grudge));
+        quiet(n); m.watch = null; m.sore = true; m.grudge = Math.max(m.grudge, time + rr(N && !hit ? N.softGrudge : H.grudge));
         if (!H.hitQuiet && !n.child && time >= m.ouch) { m.ouch = time + H.ouchGap; say(n, ['ouch1', 'ouch2'], true); }
         noticed(n);
       } else if (scare) { quiet(n); m.grudge = Math.max(m.grudge, time + rr(H.wary)); }
@@ -92,7 +92,7 @@ export function createMind(list, H, { speak = () => true, hush = () => {}, ready
       if (angry && m.up && m.d < H.keep && !m.todo && n.mouth === undefined) {   // you hurt it: it keeps away from you
         if (time > m.back && !H.hitQuiet) { m.back = time + rr(H.backGap); say(n, ['back'], true); } if (!(n.hold > 0)) leave(n, eye, H.away);
       }
-      if (m.watch) { m.watch.t -= dt; const v = m.watch.n; if (m.watch.t <= 0 || v.state === 'gone') m.watch = null; else { n.gaze = v.p; if (!(n.hold > 0) && !(n.attend > 0)) n.goal = { x: n.p.x, z: n.p.z, face: Math.atan2(v.p.x - n.p.x, v.p.z - n.p.z) }; } }
+      n.watching = !!m.watch; if (m.watch) { m.watch.t -= dt; const v = m.watch.n; if (m.watch.t <= 0 || v.state === 'gone') m.watch = null; else { n.gaze = v.p; if (!(n.hold > 0) && !(n.attend > 0)) n.goal = { x: n.p.x, z: n.p.z, face: Math.atan2(v.p.x - n.p.x, v.p.z - n.p.z) }; } }
       // its eyes: on you while it has to do with you, else only a glance now and then
       if (m.glance > 0) m.glance -= dt; else if ((m.next -= dt) <= 0) { m.next = rr(H.rest); m.glance = rr(H.glance); }
       if (!n.gaze && (n.attend > 0 || m.glance > 0 || (angry && m.d < H.hello) || n.mouth !== undefined)) n.gaze = eye;
@@ -100,5 +100,7 @@ export function createMind(list, H, { speak = () => true, hush = () => {}, ready
     }
     if (first && time > nextMeet && !speaking()) { greet(first); of(first).wait = rr(H.react); }
   }
-  return { update, bump, calm };
+  /** v99: a gentle hand: it is not cross any more, unless you really hurt it. */
+  function soothe(n) { const m = of(n); if (m.grudge > time && n.hp >= m.max) m.grudge = time; }
+  return { update, bump, calm, soothe };
 }

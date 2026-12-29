@@ -134,7 +134,7 @@ export function createArms(scene, hands, world, C, pulse, warm = null, tell = ()
   function bodyHand(i, dt, at) { if (grab.holds(i)) { use[i] = true; empty[i] = false; if (hands[i].turn) turnOf(hands[i], null, turnQ); } grab.hold(i, hands[i], dt, at, hands[i].turn ? turnQ : null, empty[i]); }
   function signs() {
     if (rings) for (let i = 0; i < 2; i++) { const s = grab.hands[i].near; rings[i].show(s.on && empty[i] ? s : null, eye); }
-    if (tags) for (let i = 0; i < 2; i++) { const k = fetching.hands[i], n = k.aim || (!k.pulled && k.item); tags[i].show(n && !(i && n === (fetching.hands[0].aim || fetching.hands[0].item)) ? n : null, eye); }
+    if (tags) for (let i = 0; i < 2; i++) { const k = fetching.hands[i], n0 = k.aim || (!k.pulled && k.item), n = n0 && two?.landFast && n0.npc && Math.hypot(n0.npc.p.x - eye.x, n0.npc.p.y - eye.y, n0.npc.p.z - eye.z) < 1.6 ? null : n0; tags[i].show(n && !(i && n === (fetching.hands[0].aim || fetching.hands[0].item)) ? n : null, eye); }
   }
   const eyeMid = new THREE.Vector3();
   function loud(k) { loudness = k; snd.loud(k); }

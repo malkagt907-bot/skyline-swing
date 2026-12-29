@@ -348,6 +348,7 @@ renderer.setAnimationLoop((time, frame) => {
   const rp = (!inXR && desktop.noclip) ? rig.position : sim.renderPos;
   if (rp !== rig.position && Math.abs(rp.y - rig.position.y) + Math.abs(rp.x - rig.position.x) + Math.abs(rp.z - rig.position.z) > 2) rp.x = rig.position.x, rp.y = rig.position.y, rp.z = rig.position.z;  // (respawn: no smear)
 
+  if (sim.goTo?.touch && !sim.goTo.heard) { sim.goTo.heard = true; if (featureOn(CONFIG, 'pullSounds')) audio.slap(5); for (const h of hands) xrInput.pulse(h.side, 0.5, 45); }   // v99: your feet touch down in front of the monkey
   // Hand-hit haptics: stronger for harder hits
   for (let i = 0; i < 2; i++) {
     const h = hands[i];

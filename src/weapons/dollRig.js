@@ -40,9 +40,33 @@ export function createRig(w, d, poses) {
   function bones(pose) {
     const k = pose.blend ?? 1, r1 = Math.floor(pose.row), f1 = pose.row - r1, r2 = Math.floor(pose.row2 || 0), f2 = (pose.row2 || 0) - r2, a = r1 * wide, b = Math.min(r1 + 1, w.rows - 1) * wide, c = r2 * wide, e = Math.min(r2 + 1, w.rows - 1) * wide;
     for (let i = 0; i < wide; i++) { let x = P[a + i] + (P[b + i] - P[a + i]) * f1; if (k < 1) x = x * k + (P[c + i] + (P[e + i] - P[c + i]) * f2) * (1 - k); M[i] = x; }
-    if (pose.head) { const s = Math.sin(pose.head), q = Math.cos(pose.head), [nx, , nz] = w.neck; for (let n = 0; n < B; n++) if (d.of[n] === HEAD) { const o = n * 12; M[o + 3] -= nx; M[o + 11] -= nz; for (let i = 0; i < 4; i++) { const x = M[o + i], z = M[o + 8 + i]; M[o + i] = x * q + z * s; M[o + 8 + i] = z * q - x * s; } M[o + 3] += nx; M[o + 11] += nz; } }
-    for (let i = 0; i < 12; i++) M[B * 12 + i] = M[d.bone[CHEST] * 12 + i]; return M;
+    pose1 = pose.head || 0; if (pose.head) { const s = Math.sin(pose.head), q = Math.cos(pose.head), [nx, , nz] = w.neck; for (let n = 0; n < B; n++) if (d.of[n] === HEAD) { const o = n * 12; M[o + 3] -= nx; M[o + 11] -= nz; for (let i = 0; i < 4; i++) { const x = M[o + i], z = M[o + 8 + i]; M[o + i] = x * q + z * s; M[o + 8 + i] = z * q - x * s; } M[o + 3] += nx; M[o + 11] += nz; } }
+    if (pose.act) gesture(pose.act); for (let i = 0; i < 12; i++) M[B * 12 + i] = M[d.bone[CHEST] * 12 + i]; return M;
   }
+  // v99: a hand that goes up, a nod, a tilted head, on top of the recorded pose (weapons/notice.js)
+  const joint = (b) => { const o = d.bone[b] * 12, j = d.joint[b]; return [0, 1, 2].map((k) => M[o + k * 4] * j[0] + M[o + k * 4 + 1] * j[1] + M[o + k * 4 + 2] * j[2] + M[o + k * 4 + 3]); }, share = (n, b) => d.follow.find((f) => f.bone === n && f.b === b)?.k ?? 1;
+  const less = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], long = (a) => Math.hypot(a[0], a[1], a[2]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  /** All bones of these parts turn about a point: axis * sin(half), cos(half) = q. */
+  function about(list, at, q) {
+    for (let n = 0; n < B; n++) {
+      if (!list.includes(d.of[n])) continue; let [x, y, z, w] = q; const s = share(n, list[0]); if (s < 1) { x *= s; y *= s; z *= s; w = 1 - s + w * s; const l = Math.hypot(x, y, z, w); x /= l; y /= l; z /= l; w /= l; }
+      const o = n * 12; M[o + 3] -= at[0]; M[o + 7] -= at[1]; M[o + 11] -= at[2];
+      for (let i = 0; i < 4; i++) { const a = M[o + i], b = M[o + 4 + i], c = M[o + 8 + i], u = 2 * (y * c - z * b), v = 2 * (z * a - x * c), t = 2 * (x * b - y * a); M[o + i] = a + w * u + y * t - z * v; M[o + 4 + i] = b + w * v + z * u - x * t; M[o + 8 + i] = c + w * t + x * v - y * u; }
+      M[o + 3] += at[0]; M[o + 7] += at[1]; M[o + 11] += at[2];
+    }
+  }
+  const swing = (a, b) => { const x = a[1] * b[2] - a[2] * b[1], y = a[2] * b[0] - a[0] * b[2], z = a[0] * b[1] - a[1] * b[0], w = long(a) * long(b) + dot(a, b), l = Math.hypot(x, y, z, w) || 1; return [x / l, y / l, z / l, w / l]; };
+  /** act = { arm: 0 its right, 1 its left, lift 0..1, place: the wrist in shares of its height (side, up, front), nod, tilt (rad) }. */
+  function gesture(act) {
+    if (act.lift > 0.004) {
+      const u = act.arm ? 6 : 3, side = act.arm ? -1 : 1, S = joint(u), E = joint(u + 1), H = joint(u + 2), T = w.height, k = act.lift, to = act.place.map((p, i) => { const goal = p * T * (i ? 1 : side); return H[i] + (goal - H[i]) * k; }), a = long(less(E, S)), b = long(less(H, E));
+      const r = less(to, S), l = Math.max(Math.abs(a - b) + 0.01, Math.min(a + b - 0.005, long(r))), n = long(r) || 1, dir = r.map((x) => x / n), e0 = less(E, S), pole = [side * 0.75, -0.65, -0.15].map((x, i) => x * a * Math.min(1, k * 1.5) + e0[i] * (1 - Math.min(1, k * 1.5))), p1 = dot(pole, dir), perp = pole.map((x, i) => x - dir[i] * p1), pl = long(perp) || 1;
+      const along = (a * a + l * l - b * b) / (2 * l), out = Math.sqrt(Math.max(0, a * a - along * along)), E2 = S.map((s, i) => s + dir[i] * along + perp[i] / pl * out), H2 = S.map((s, i) => s + dir[i] * l);
+      about([u, u + 1, u + 2], S, swing(e0, less(E2, S))); about([u + 1, u + 2], E2, swing(less(joint(u + 2), E2), less(H2, E2)));
+    }
+    if (act.nod || act.tilt) { const y = pose1; about([HEAD], w.neck, [Math.sin(act.nod / 2) * Math.cos(y), 0, -Math.sin(act.nod / 2) * Math.sin(y), Math.cos(act.nod / 2)]); if (act.tilt) about([HEAD], w.neck, [Math.sin(act.tilt / 2) * Math.sin(y), 0, Math.sin(act.tilt / 2) * Math.cos(y), Math.cos(act.tilt / 2)]); }
+  }
+  let pose1 = 0;   // where its head looks (rad): it nods that way
   /** Where the nine parts are in that pose: p (3 numbers each), q (4 each), model units, the monkey standing at 0. */
   function parts(m, p, q) { for (let i = 0; i < 9; i++) { const o = d.bone[i] * 12, c = d.mid[i]; for (let k = 0; k < 3; k++) p[i * 3 + k] = m[o + k * 4] * c[0] + m[o + k * 4 + 1] * c[1] + m[o + k * 4 + 2] * c[2] + m[o + k * 4 + 3]; quatOf(m, o, q, i * 4); } }
   return { w, d, B, bones, parts, height: w.height, idle: w.clips.idle.start };

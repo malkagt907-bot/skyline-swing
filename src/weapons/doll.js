@@ -164,9 +164,9 @@ export function createDoll(rig, size, D) {
   }
   /** v90: a held body comes to rest quickly, seen from the hand (or blade) that holds it: your own flying does not brake it. */
   function calmed(h) {
-    const e = me.holds[0], k = 1 - Math.exp(-D.heldCalm * h); if (e) { HV.x = e.vx; HV.y = e.vy; HV.z = e.vz; } else if (!D.stabGrip) HV.x = HV.y = HV.z = 0;   // on a blade: sticks has just worked it out
+    const e = me.holds[0], k = 1 - Math.exp(-(me.loose ? me.loose.jigRest : D.heldCalm) * h); if (e) { HV.x = e.vx; HV.y = e.vy; HV.z = e.vz; } else if (!D.stabGrip) HV.x = HV.y = HV.z = 0;   // on a blade: sticks has just worked it out
     for (let i = 0; i < N; i++) { const o = i * 3; V[o] += (HV.x - V[o]) * k; V[o + 1] += (HV.y - V[o + 1]) * k; V[o + 2] += (HV.z - V[o + 2]) * k; }
-    if (D.firmTurn) { const t = Math.exp(-D.firmTurn * h); for (let i = 0; i < N * 3; i++) W[i] *= t; }   // v96: it does not swing on like a pendulum
+    if (D.firmTurn) { const t = Math.exp(-(me.loose ? me.loose.jigTurn : D.firmTurn) * h); for (let i = 0; i < N * 3; i++) W[i] *= t; }   // v96: it does not swing on like a pendulum
   }
   let odd = false;
   function tiny(h, g, floor, boxes) {
@@ -189,7 +189,7 @@ export function createDoll(rig, size, D) {
       const x = Q[a], y = Q[a + 1], z = Q[a + 2], w = Q[a + 3], X0 = -QQ[a], Y0 = -QQ[a + 1], Z0 = -QQ[a + 2], W0 = QQ[a + 3], s = (w * W0 - x * X0 - y * Y0 - z * Z0 < 0 ? -2 : 2) / h * air * lie; W[o] = (w * X0 + x * W0 + y * Z0 - z * Y0) * s; W[o + 1] = (w * Y0 - x * Z0 + y * W0 + z * X0) * s; W[o + 2] = (w * Z0 + x * Y0 - y * X0 + z * W0) * s; const t = Math.hypot(W[o], W[o + 1], W[o + 2]); if (t > D.spinTop) for (let k = 0; k < 3; k++) W[o + k] *= D.spinTop / t;
     }
     const held = me.holds.length + me.pins.length > 0; if (held && D.heldCalm) calmed(h); else if (me.fall) me.fall.calm(h);
-    const soft = 1 - Math.exp(-(held && D.heldJoint || me.fall?.B.live?.C.swayJoint || D.jointCalm) * h); for (const [a, b] of LINKS) for (let k = 0; k < 3; k++) { const e = (W[b * 3 + k] - W[a * 3 + k]) * soft / (ii[a] + ii[b]); W[a * 3 + k] += e * ii[a]; W[b * 3 + k] -= e * ii[b]; }
+    const soft = 1 - Math.exp(-(held && (me.loose ? me.loose.jigJoint : D.heldJoint) || me.fall?.B.live?.C.swayJoint || D.jointCalm) * h); for (const [a, b] of LINKS) for (let k = 0; k < 3; k++) { const e = (W[b * 3 + k] - W[a * 3 + k]) * soft / (ii[a] + ii[b]); W[a * 3 + k] += e * ii[a]; W[b * 3 + k] -= e * ii[b]; }
   }
 
   let under = null; const list = [], com = { x: 0, y: 0, z: 0 }, vel = { x: 0, y: 0, z: 0 };

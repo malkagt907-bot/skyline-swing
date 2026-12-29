@@ -4,7 +4,7 @@
 import { qRot } from './combat.js';
 
 /** mind (v88, mind.js) = it decides who greets you and what is said about a bump; without it the simple way of v84. speak(npc, 'hi' | 'bump', metres) → false = it stayed quiet (try again later). touched(hand, speed) = your hand hit fur. */
-export function createMeet(combat, C, { speak = () => true, touched = () => {}, mind = null, reach = null } = {}) {
+export function createMeet(combat, C, { speak = () => true, touched = () => {}, mind = null, reach = null, notice = null } = {}) {
   const was = [null, null]; let time = 0, nextHi = 0;
   const of = (n) => (n.meet ||= { hi: 0, bump: 0, in: false, hand: [false, false] });
 
@@ -56,7 +56,7 @@ export function createMeet(combat, C, { speak = () => true, touched = () => {}, 
       }
     }
     for (let i = 0; i < 2; i++) was[i] = hands[i] ? { x: hands[i].x, y: hands[i].y, z: hands[i].z } : null;
-    if (mind) mind.update(dt, eye, vel);
+    if (mind) mind.update(dt, eye, vel); if (notice) notice.update(dt, combat.npcs, eye, vel, hands);
   }
   return { update };
 }

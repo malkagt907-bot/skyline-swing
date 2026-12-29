@@ -3,7 +3,7 @@
 import { featureOn } from './features.js';
 
 /** The numbers of the two-web pulls: folkTwoWebs, with smoothPull on top; null = off. */
-export const twoWebs = (cfg) => (featureOn(cfg, 'folkTwoWebs') ? { ...cfg.featureValues.folkTwoWebs, ...(featureOn(cfg, 'smoothPull') ? cfg.featureValues.smoothPull : null), ...(featureOn(cfg, 'folkLift') ? cfg.featureValues.folkLift : null), ...(featureOn(cfg, 'webAround') ? cfg.featureValues.webAround : null), ...(featureOn(cfg, 'folkAlive') ? cfg.featureValues.folkAlive : null) } : null);
+export const twoWebs = (cfg) => (featureOn(cfg, 'folkTwoWebs') ? { ...cfg.featureValues.folkTwoWebs, ...(featureOn(cfg, 'smoothPull') ? cfg.featureValues.smoothPull : null), ...(featureOn(cfg, 'folkLift') ? cfg.featureValues.folkLift : null), ...(featureOn(cfg, 'webAround') ? cfg.featureValues.webAround : null), ...(featureOn(cfg, 'folkAlive') ? cfg.featureValues.folkAlive : null), ...(featureOn(cfg, 'webAround') && featureOn(cfg, 'landNatural') ? cfg.featureValues.landNatural : null), ...(featureOn(cfg, 'folkAlive') && featureOn(cfg, 'folkSwing') ? cfg.featureValues.folkSwing : null) } : null);
 
 /** v95: the speed for a soft stop: braking with a m/s², the last bit eases out with k 1/s. */
 export const softSpeed = (left, a, k) => (left <= 0 ? 0 : left <= a / (k * k) ? k * left : Math.sqrt(2 * a * (left - a / (2 * k * k))));
@@ -15,6 +15,7 @@ export function startGo(goal, chest, C, foot = 0, floor = null) { const d = Math
 
 /** One small step: sets rig.velocity. chest = your chest in the world, foot = how far the chest is over your feet. Gives false when it is over. */
 export function goStep(g, rig, chest, C, dt) {
+  if (C.goSteep && C.landFast) return land(g, rig, chest, C, dt);
   if (C.goSteep) return steep(g, rig, chest, C, dt);
   const v = rig.velocity, x = g.goal.x - chest.x, z = g.goal.z - chest.z, flat = Math.hypot(x, z), left = flat - C.goStop, now = Math.hypot(v.x, v.z); g.t += dt;
   g.rest = g.t > 0.1 && now < g.want * 0.3 ? g.rest + dt : 0;   // a wall in the way
@@ -34,6 +35,17 @@ function steep(g, rig, chest, C, dt) {
   if (left < 0.03 && Math.abs(y) < 0.25 || g.t > C.goMost || g.rest > 0.12) { if (left < 0.4) v.x = v.z = 0; v.y = Math.min(v.y, 0.5); return false; }
   const all = Math.hypot(left, y); g.v = Math.min(g.top, g.v + Math.min(C.goUp, (g.top - g.v) * 12, 8 + g.t * C.goUp * 12) * dt); const s = Math.min(softMin(g.v, softSpeed(all, C.goBrake, C.goEase)), all / dt), k = s * left / all / flat;
   v.x = x * k; v.z = z * k; v.y = s * y / all; g.want = s; return true;
+}
+
+/** v99, as in the video (docs/VIDEO_ANALYSIS_v99_landing.md): the web brings you up to speed and you KEEP it; you come down by gravity, and only when your feet touch the floor they stop you, within a step or two. */
+function land(g, rig, chest, C, dt) {
+  const v = rig.velocity, x = g.goal.x - chest.x, z = g.goal.z - chest.z, flat = Math.hypot(x, z) || 1e-6, left = Math.max(0, flat - C.goStop), now = Math.hypot(v.x, v.y, v.z); g.t += dt;
+  const base = g.floor ? g.floor() + g.foot + C.goLand : g.goal.y + C.goHigh, y = base - chest.y + (g.arc ||= 0); g.rest = g.t > 0.1 && now < g.want * 0.3 ? g.rest + dt : 0;   // arc = how high you are over the straight way; rest: a wall in the way
+  if (left < 0.03 && Math.abs(base - chest.y) < 0.25 || g.t > C.goMost || g.rest > 0.12) { if (left < 0.4) v.x = v.z = 0; v.y = Math.min(v.y, 0.5); return false; }
+  const all = Math.hypot(left, y) || 1e-6; g.fast ||= Math.max(C.landSlow, Math.min(C.landFast, C.landSlow + all * C.landPerM)); g.v = Math.min(g.fast, g.v + Math.min(C.landUp, 8 + g.t * C.landUp * 12) * dt); const s = Math.min(softMin(g.v, softSpeed(all, C.landBrake, C.landEase)), all / dt);
+  const skid = g.v * g.v / (2 * C.landBrake), fall = Math.max(0, all - skid) / Math.max(g.v, 1), up = Math.min(1, g.t / C.landRise), arc = softMin(Math.min(C.landHop, g.far ||= all * 0.06) * up * up * (3 - 2 * up), 4.9 * fall * fall), climb = Math.max(-6, Math.min(4, (arc - g.arc) / dt)); g.arc += climb * dt;
+  if (!fall && g.t > 0.2) g.touch = true;   // your feet are down (main.js: a sound and a buzz)
+  const k = s * left / all / flat; v.x = x * k; v.z = z * k; v.y = s * y / all + climb; g.want = s; return true;
 }
 
 /** Two webs: the speed that throws a body from `at` to `to` in one high arc. hard = how quick your arm was (1 = normal). */

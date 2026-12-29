@@ -4,10 +4,12 @@
 import * as THREE from 'three';
 import { createMeet } from '../weapons/meet.js';
 import { createMind } from '../weapons/mind.js';
+import { createNotice } from '../weapons/notice.js';
 import { createRig, splitWaist, calmSkin } from '../weapons/dollRig.js';
 import { CONFIG } from '../config.js';
 import { featureOn } from '../physics/features.js';
 import { twoWebs } from '../physics/goTo.js';
+import { RULES } from '../weapons/specs.js';
 
 const DIR = 'assets/npcs/';
 const VERT = `
@@ -48,14 +50,14 @@ const FRAG = `
     c = mix(c, vec3(0.045, 0.04, 0.045) * (0.6 + s + rim * 2.0), soot * 0.88 * step(vC.a, 0.5)); c *= 1.0 + hit * 0.55; o = linearToOutputTexel(vec4(mix(c, mist, smoothstep(near, far, vD)), 1.0));
   }`;
 
-const LIPS = [0.654, 0.077], turnTo = (a) => Math.atan2(Math.sin(a), Math.cos(a));      // the mouth line on the monkey standing still: height, half its width
+const whole = RULES.health, LIPS = [0.654, 0.077], turnTo = (a) => Math.atan2(Math.sin(a), Math.cos(a));      // the mouth line on the monkey standing still: height, half its width
 
 /** combat = the weapons' world (weapons/combat.js), C = CONFIG.featureValues.testFolk, talk = CONFIG.featureValues.folkTalk or null (v84: hello, bumping, moving mouths), human = CONFIG.featureValues.folkHuman or null (v88: mind.js).
  * Gives { update(dt, eye, you), ready }. you = { vel, hands, fwd, voices() → citySounds player or null, touched(hand, speed) }. */
 export function createFolk(scene, combat, C, talk = null, human = null, random = Math.random) {
   let you = null; const speak = (n, kind, d) => { const s = you.voices(); return s ? s.monkey(n, kind, d) : true; };
   const lines = { speak: (n, line, d, urgent) => { const s = you.voices(); return s ? s.say(n, line, d, urgent) : true; }, hush: (n) => you.voices()?.hush(n), ready: (n) => you.voices()?.prepare(n) === true };   // v88
-  const mind = talk && human ? createMind(() => combat.npcs, human, lines, random) : null, meet = talk && createMeet(combat, talk, { reach: featureOn(CONFIG, 'folkReach') ? CONFIG.featureValues.folkReach : null, mind, speak, touched: (i, v) => you.touched(i, v) });
+  const aware = featureOn(CONFIG, 'folkNotice') ? CONFIG.featureValues.folkNotice : null, mind = talk && human ? createMind(() => combat.npcs, human, lines, random, aware) : null, notice = aware && mind && featureOn(CONFIG, 'folkHitbox') ? createNotice(aware, { calm: mind.calm, soothe: mind.soothe }, random) : null, meet = talk && createMeet(combat, talk, { reach: featureOn(CONFIG, 'folkReach') ? CONFIG.featureValues.folkReach : null, mind, notice, speak, touched: (i, v) => you.touched(i, v) });
   const all = [], q = new THREE.Quaternion(), foot = new THREE.Vector3();
   const spot = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), dark = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, vertexShader: 'varying vec2 v; void main() { v = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 v; void main() { gl_FragColor = vec4(0.1, 0.06, 0.05, 0.42 * smoothstep(1.0, 0.1, length(v))); }' });
 
@@ -95,23 +97,27 @@ export function createFolk(scene, combat, C, talk = null, human = null, random =
         a.think = n.scared > 0 ? 1 + random() : 4 + random() * 5;
       }
       if (n.attend > 0 && n.state === 'stand' && !(n.scared > 0) && !(n.hold > 0)) { n.goal = { x: n.p.x, z: n.p.z, face: Math.atan2(dx, dz) }; a.think = Math.max(a.think, 0.8); }   // you are here: it stands and turns to you
-      if (n.flee > 0 && n.state === 'stand') { n.flee -= dt; n.scared = Math.max(n.scared, 0.5); const l = Math.hypot(dx, dz) || 1; n.goal = { x: n.p.x - dx / l * 2, z: n.p.z - dz / l * 2 }; a.think = 1; a.hello = 0; if (n.flee <= 0) { n.goal = null; n.home = { x: n.p.x, z: n.p.z }; } }   // v91: it has just got up: away from here
+      if (notice && n.flee > 0 && n.state === 'stand') {   // v99: it has just got up: it looks at you, then goes away (hurt) or steps back (only pulled)
+        if (!n.stared) { n.stared = aware.stareFirst; n.scared = 0; } n.stared -= dt; if (n.stared > 0) { n.gaze = eye; n.goal = { x: n.p.x, z: n.p.z, face: Math.atan2(dx, dz) }; a.think = 1; } else { n.stared = 0.001; if (n.hp >= whole) { const l = Math.hypot(dx, dz) || 1; if (d < 3) n.goal = { x: n.p.x - dx / l * aware.backOff, z: n.p.z - dz / l * aware.backOff, face: Math.atan2(dx, dz), back: aware.backSpeed }; a.think = 3; n.flee = 0; n.stared = 0; n.home = { x: n.p.x, z: n.p.z }; } else flee(); }
+      } else if (n.flee > 0 && n.state === 'stand') flee();
+      function flee() { n.flee -= dt; n.scared = Math.max(n.scared, 0.5); const l = Math.hypot(dx, dz) || 1; n.goal = { x: n.p.x - dx / l * 2, z: n.p.z - dz / l * 2 }; a.think = 1; a.hello = 0; if (n.flee <= 0) { n.stared = 0; n.goal = null; n.home = { x: n.p.x, z: n.p.z }; } }   // v91: it has just got up: away from here
       if (n.wave) { n.wave = false; a.hello = w.clips.wave.sec; }
-      if (n.moving > 0 || (mind && !mind.calm(n))) a.hello = 0;   // hit or lying: the wave stops at once
+      if (n.moving > 0 || (mind && !mind.calm(n)) || n.act && n.act.lift > 0.05) a.hello = 0;   // hit or lying: the wave stops at once
       if (n.up) { n.up = false; a.clip = 'idle'; a.t = 0; a.mix = 1; a.old = w.clips.idle.start; a.head = 0; }   // it has just stood up: the picture goes on from exactly there
-      const lies = n.limps && n.state !== 'stand', fly = n.state === 'air' && !lies, name = fly && mind ? 'walk' : fly || a.hello > 0 ? 'wave' : n.moving > 0 && n.state === 'stand' ? 'walk' : n.mouth !== undefined && n.state === 'stand' ? 'talk' : 'idle', c = w.clips[name]; if (name !== a.clip) { a.old = u.row.value; a.mix = a.clip ? 0 : 1; a.clip = name; a.t = mind && c.loop && name !== 'walk' ? random() * c.sec : 0; }   // never two monkeys in step
-      a.t += dt * (fly ? 3 : name === 'walk' ? (n.moving || 0) / (c.stride * size / c.sec) : n.freeze > 0 || n.state === 'down' ? 0 : 1);
-      u.row.value = c.start + Math.min((a.t % c.sec) / c.sec, 0.999) * (c.n - 0.01);
+      const lies = n.limps && n.state !== 'stand', fly = n.state === 'air' && !lies, name = fly && mind ? 'walk' : fly || a.hello > 0 ? 'wave' : n.moving > 0 && n.state === 'stand' ? 'walk' : n.mouth !== undefined && n.state === 'stand' ? 'talk' : 'idle', c = w.clips[name]; if (name !== a.clip) { a.old = a.row ?? 0; a.mix = a.clip ? 0 : 1; a.clip = name; a.t = mind && c.loop && name !== 'walk' ? random() * c.sec : 0; }   // never two monkeys in step
+      a.t += dt * (fly ? 3 : name === 'walk' ? (n.backward ? -1 : 1) * (n.moving || 0) / (c.stride * size / c.sec) : n.freeze > 0 || n.state === 'down' ? 0 : 1);
+      if (a.t < 0) a.t += c.sec; u.row.value = a.row = c.start + Math.min((a.t % c.sec) / c.sec, 0.999) * (c.n - 0.01);
       a.mix = Math.min(1, a.mix + dt / 0.22); u.row2.value = a.old; u.blend.value = a.mix * a.mix * (3 - 2 * a.mix);   // from one movement into the next without a jump
       const F = w.floor, low = (r) => { const i = Math.floor(r); return F[i] + (F[i + 1] - F[i]) * (r - i); }; a.lift = (low(u.row.value) * u.blend.value + low(a.old) * (1 - u.blend.value)) / 1000 * size;   // no hand goes into the ground
-      const eyes = mind ? n.gaze : eye, see = eyes && d < C.look && n.state === 'stand' && !(n.dizzy > 0) ? Math.max(-1, Math.min(1, turnTo(Math.atan2(eyes.x - n.p.x, eyes.z - n.p.z) - n.yaw))) : 0; a.head += (Math.abs(see) >= 1 && d > 3 ? -a.head : see - a.head) * Math.min(1, dt * 5); u.head.value = a.head;   // the head follows you
+      const eyes = mind ? n.gaze : eye, see = eyes && d < C.look && n.state === 'stand' && !(n.dizzy > 0) ? Math.max(-1, Math.min(1, turnTo(Math.atan2(eyes.x - n.p.x, eyes.z - n.p.z) - n.yaw))) : 0; a.head += (Math.abs(see) >= 1 && d > 3 && !(n.notice?.look > 0) ? -a.head : see - a.head) * Math.min(1, dt * 5); u.head.value = a.head;   // the head follows you
       a.open += ((n.mouth || (n.state === 'air' && !(lies && (n.held || n.hp <= 0)) ? 0.8 : 0)) - a.open) * Math.min(1, dt * 30); u.open.value = a.open;
       if (n.hp < a.hp) a.flash = whiter; a.hp = n.hp; a.flash = Math.max(0, a.flash - dt * 9);
       m.visible = blob.visible = n.state !== 'gone'; if (!m.visible) continue;
-      if (n.pose && !lies) { const p = n.pose; p.row = u.row.value; p.row2 = a.old; p.blend = u.blend.value; p.head = a.head; n.lift = n.state === 'stand' ? a.lift : 0; n.stamp = -1; }   // the hitboxes follow this very picture
+      if (n.pose && !lies) { const p = n.pose; p.row = u.row.value; p.row2 = a.old; p.blend = u.blend.value; p.head = a.head; p.act = notice ? n.act : null; n.lift = n.state === 'stand' ? a.lift : 0; n.stamp = -1; }   // the hitboxes follow this very picture
       const L = n.stains; u.bleeds.value = L ? L.length : 0; if (L) for (let i = 0; i < L.length; i++) u.stains.value[i].set(L[i].x, L[i].y, L[i].z, Math.max(0.004, L[i].r));
       if (lies) { drawLimp(a, d, late); u.squash.value = 0; u.soot.value = Math.min(1, n.soot * 1.4); u.hit.value = a.flash; continue; }
-      if (u.poses.value !== a.poses) u.poses.value = a.poses;
+      if (notice && n.act && n.pose && n.body) { boneMap(a); const B = n.body.rig.bones(n.pose), o = a.own.image.data; o.set(B); o.set(B, B.length); a.own.needsUpdate = true; a.seen = null; if (u.poses.value !== a.own) u.poses.value = a.own; u.row.value = u.row2.value = 0; u.blend.value = 1; u.head.value = 0; }   // v99: the recorded pose with a lifted hand or a nod
+      else if (u.poses.value !== a.poses) u.poses.value = a.poses;
       m.quaternion.copy(q.set(n.q.x, n.q.y, n.q.z, n.q.w)); foot.set(0, -n.h / 2, 0).applyQuaternion(q); m.position.set(n.p.x + foot.x, n.p.y + foot.y + (n.state === 'stand' ? a.lift : 0), n.p.z + foot.z); m.scale.setScalar(size); m.geometry = a.shapes[d < (m.geometry === a.shapes[0] ? C.fine + 0.4 : C.fine) ? 0 : 1];   // the finest model only close to you
       const co = Math.cos(n.yaw), si = Math.sin(n.yaw); u.bend.value.set(co * n.bend.x - si * n.bend.z, si * n.bend.x + co * n.bend.z); u.squash.value = Math.max(n.squash, n.duck ? Math.min(0.5, n.duck) : 0); u.soot.value = Math.min(1, n.soot * 1.4); u.hit.value = a.flash;
       const k = Math.max(0.35, 1 - (n.p.y - n.h / 2) * 0.25), long = 1 - Math.abs(foot.y) / (n.h / 2), s = (0.75 + long * 0.5) * k; blob.position.set(n.p.x, (n.ground || 0) + 0.006, n.p.z); blob.scale.set(s * size / 1.45, 1, s * size / 1.45);

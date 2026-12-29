@@ -63,7 +63,7 @@ export function createFall(me, g) {
   // v94: it keeps itself upright, hands up in front of the chest, although a hand, a web or a blade holds it: from `on` 1 (strong) to 0 (limp)
   const B = { on: 0, to: 0, fade: 1, rate: 9, hold: 10, set: false };
   /** to = how strong, C = folkTwoWebs. Fades out in C.braceFade seconds when to = 0. */
-  function brace(to, C, quick = false) { if (to > 0) B.live = null; B.to = to; B.fade = quick ? 0.12 : C.braceFade; B.rate = C.braceRate; B.hold = C.braceHold; if (to > 0) { B.on = Math.max(B.on, to); F.on = F.curls = false; if (!B.set) { aim({ bend: 6, twist: 0, nod: 4, tilt: 0, look: 0, hands: UPHELD }); B.set = true; } } }
+  function brace(to, C, quick = false) { if (to > 0) B.live = null; B.to = to; B.fade = quick ? 0.12 : C.braceFade; B.rate = C.braceRate; B.hold = C.braceHold; if (to > 0) { B.on = Math.max(B.on, to); F.on = F.curls = false; if (!B.set) { aim({ bend: 6, twist: 0, nod: 4, tilt: 0, look: 0, hands: UPHELD }); B.set = true; } } B.C = C; if (to > 0 && !(B.on > 0.99 && JIG.was)) JIG.was = null; }
   /** v98: it is thrown through the air by two webs: it leans back from the yank and swings (a pendulum that feels its own speeding up and slowing down), turns a little and throws its arms about. C = folkAlive in folkTwoWebs. */
   function fling(C, dice, stands) {
     const s = () => (dice() < 0.5 ? -1 : 1), turn = s() * C.swayTurn * (0.4 + dice() * 0.6); if (!stands) return turn; B.live = { C, t: 0, x: 0, z: 0, vx: 0, vz: 0, was: null, a: dice() * 6.28, b: dice() * 6.28, beat: 0.85 + dice() * 0.3, next: 0, side: (dice() * 2 - 1) * 0.5 }; return turn;   // rad/s it turns
@@ -73,12 +73,23 @@ export function createFall(me, g) {
     const f = C.swayFast, k = 2 * C.swayCalm * f, got = L.was ? [clamp(vx - L.was[0], -0.6, 0.6), clamp(vz - L.was[1], -0.6, 0.6)] : [0, 0]; L.was = [vx, vz];
     L.vx += (-f * f * L.x - k * L.vx) * h - (got[0] - got[1] * L.side * 0.4) * C.swayGain * f; L.vz += (-f * f * L.z - k * L.vz) * h - (got[1] + got[0] * L.side * 0.4) * C.swayGain * f; L.x += L.vx * h; L.z += L.vz * h; const l = Math.hypot(L.x, L.z); if (l > C.swayMost) { L.x *= C.swayMost / l; L.z *= C.swayMost / l; }
     if (L.t < L.next) return; L.next = L.t + 0.008; const w = C.armBeat * 6.28 * L.beat, wild = C.armWild * (L.t < C.armUntil ? 1 : Math.max(0.35, 1 - (L.t - C.armUntil) * 1.6)), hand = (p, o) => [0.24 + Math.sin(w * L.t + p) * wild, 0.68 + Math.sin(w * 0.8 * L.t + p + 1.9) * wild, 0.2 + Math.cos(w * L.t + p + o) * wild * 0.7];
-    aim({ bend: 10 + 12 * Math.sin(w * 0.5 * L.t + L.a), twist: 10 * Math.sin(w * 0.4 * L.t + L.b), nod: 6 + 10 * Math.sin(w * 0.45 * L.t + L.b), tilt: 8 * Math.sin(w * 0.35 * L.t + L.a), look: 16 * Math.sin(w * 0.3 * L.t + L.b), hands: [hand(L.a, 0.4), hand(L.b, -0.5)] });
+    loose({ bend: 10 + 12 * Math.sin(w * 0.5 * L.t + L.a), twist: 10 * Math.sin(w * 0.4 * L.t + L.b), nod: 6 + 10 * Math.sin(w * 0.45 * L.t + L.b), tilt: 8 * Math.sin(w * 0.35 * L.t + L.a), look: 16 * Math.sin(w * 0.3 * L.t + L.b), hands: [hand(L.a, 0.4), hand(L.b, -0.5)] });
   }
-  const UPHELD = [[0.13, 0.62, 0.26], [0.17, 0.58, 0.27]];
+  // v99: arms, head and hips are a loose weight on a spring: they lag behind every start and stop, swing past two or three times and come to rest. No joint gets weak, so nothing trembles.
+  const JIG = { x: [0, 0, 0], v: [0, 0, 0], was: null, eye: 0, C: null, off: false };
+  function jig(h, C) {
+    JIG.C = C; let x = 0, y = 0, z = 0; for (let i = 0; i < 9; i++) { const m = mass[i] / all; x += V[i * 3] * m; y += V[i * 3 + 1] * m; z += V[i * 3 + 2] * m; } const c = CHEST * 4, q = turn([Q[c], Q[c + 1], Q[c + 2], Q[c + 3]], turn(inv(q0[CHEST]), [0, 0, 1])), l = Math.hypot(q[0], q[2]) || 1, fx = q[0] / l, fz = q[2] / l, W0 = JIG.was || [x, y, z], a = [x - W0[0], y - W0[1], z - W0[2]].map((e) => clamp(e, -0.4, 0.4)); JIG.was = [x, y, z];
+    const got = [a[0] * fz - a[2] * fx, a[1], a[0] * fx + a[2] * fz], f = C.jigFast, k = 2 * C.jigCalm * f; for (let i = 0; i < 3; i++) { JIG.v[i] += (-f * f * JIG.x[i] - k * JIG.v[i]) * h - got[i] * C.jigGain * f; JIG.x[i] = clamp(JIG.x[i] + JIG.v[i] * h, -C.jigMost, C.jigMost); }   // side, up, front, as it sees them
+    const e = JIG.look, sp = Math.hypot(x, y, z); JIG.eye += ((e && sp < 5 ? 1 : 0) - JIG.eye) * Math.min(1, h * 5); if (e) { const dx = e.x - P[CHEST * 3], dy = e.y - P[CHEST * 3 + 1], dz = e.z - P[CHEST * 3 + 2]; JIG.yaw = clamp(Math.atan2(dx * fz - dz * fx, dx * fx + dz * fz) / deg, -C.jigLook, C.jigLook); JIG.up = clamp(-Math.atan2(dy - 0.2 * size, Math.hypot(dx, dz)) / deg, -30, 25); }
+  }
+  /** aim() with the swinging on top, and its head turned to you once it is slow. */
+  function loose(o) {
+    if (!JIG.C) return aim(o); const [s, u, f] = JIG.x, e = JIG.eye, H = (p, side) => [p[0] + s * side * 0.45, p[1] + u * 0.5, p[2] + f * 0.6]; aim({ bend: o.bend + f * 45, twist: o.twist + s * 40, nod: (o.nod + f * 65) * (1 - e * 0.5) + (JIG.up || 0) * e, tilt: o.tilt + s * 45, look: o.look * (1 - e) + (JIG.yaw || 0) * e, hands: [H(o.hands[0], 1), H(o.hands[1], -1)] });
+  }
+  const UPHELD = [[0.13, 0.62, 0.26], [0.17, 0.58, 0.27]], HELD = { bend: 6, twist: 0, nod: 4, tilt: 0, look: 0, hands: UPHELD };
   function upright(h) {
-    if (B.on > B.to) B.on = Math.max(B.to, B.on - h / B.fade); if (B.on <= 0) { B.set = false; B.live = null; return; } const L = B.live; if (L) alive(h); muscles(h, (L ? L.C.armRate : B.rate) * B.on, me.holds);
-    const c = CHEST * 4, up = turn([Q[c], Q[c + 1], Q[c + 2], Q[c + 3]], turn(inv(q0[CHEST]), [0, 1, 0])), e = cross(up, L ? unit([L.x, 1, L.z]) : [0, 1, 0]), a = 1 - Math.exp(-B.hold * B.on * h); if (up[1] < -0.95) e[0] += 0.3; for (const i of [CHEST, HIPS, HEAD]) { let mine = false; for (const g of me.holds) if (g.part === i && i === HEAD) mine = true; if (!mine) spinPart(i, e[0] * a, e[1] * a, e[2] * a); }
+    if (B.on > B.to) B.on = Math.max(B.to, B.on - h / B.fade); if (B.on <= 0) { B.set = false; B.live = null; return; } const L = B.live, K = B.C?.jigFast && !JIG.off ? B.C : null; if (K) jig(h, K); else if (JIG.C) { JIG.C = null; if (!L) aim(HELD); } if (L) alive(h); else if (K && (JIG.next = (JIG.next || 0) - h) < 0) { JIG.next = 0.008; loose(HELD); } muscles(h, (L || K ? (L ? L.C : K).armRate : B.rate) * B.on, me.holds);
+    const c = CHEST * 4, up = turn([Q[c], Q[c + 1], Q[c + 2], Q[c + 3]], turn(inv(q0[CHEST]), [0, 1, 0])), e = cross(up, L ? unit([L.x, 1, L.z]) : [0, 1, 0]), a = 1 - Math.exp(-(K && !L ? K.jigHold : B.hold) * B.on * h); if (up[1] < -0.95) e[0] += 0.3; for (const i of [CHEST, HIPS, HEAD]) { let mine = false; for (const g of me.holds) if (g.part === i && i === HEAD) mine = true; if (!mine) spinPart(i, e[0] * a, e[1] * a, e[2] * a); }
   }
   /** One tiny step, before the joints are closed. free = nothing holds it. */
   function tiny(h, free) {
@@ -125,5 +136,5 @@ export function createFall(me, g) {
     put(CHEST, slerp(R.q[CHEST], T[CHEST], s0)); for (let i = 0; i < 3; i++) S[3 + i] = at[i];
     for (const b of [HIPS, HEAD, 3, 4, 5, 6, 7, 8]) { const a = b < 3 || b === 3 || b === 6 ? CHEST : b - 1; put(b, mul([Q[a * 4], Q[a * 4 + 1], Q[a * 4 + 2], Q[a * 4 + 3]], first(a, b, mul(inv(T[a]), T[b])))); }
   }
-  return { F, B, brace, fling, start, stop, curl, tiny, calm, jerk, startRise, rise };
+  return { F, B, JIG, brace, fling, start, stop, curl, tiny, calm, jerk, startRise, rise };
 }

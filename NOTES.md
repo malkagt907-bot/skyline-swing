@@ -1516,3 +1516,11 @@ User on v97: better; add sounds; one-web attach only works when looking, make it
 - Switch folkAlive (fall.js fling / alive, doll.js yank, bodies.js send / guide): the pulled body is a pendulum that feels its own speeding up and slowing down, the arms miss the first yank and trail, then wave until they calm down; one turn at the yank; the flight time differs by 7 %. Where it ends is unchanged. Pitfall: weak muscles and the upright hold turn every correction into speed; without swayStill and swayJoint it shakes like jelly, and turning it a little each step adds up to 900 degrees per second.
 - Switch pullSounds (hitPick.js, hitSounds.js, sounds/build-pull.cjs): web on clothes, yank, body flying past, your flight, a blade sliding on inside; slow stabs are louder. Fixed: with empty hands the sounds of taking hold and of a limb that follows never played (inGame.js did not update the sounds then). Made from our own recordings; nobody has listened to them yet.
 - With several monkeys together, a hand that points between them takes the nearest to the line. No swing or air pull number changed. Tag checkpoint-before-v98.
+
+## v99 (2026-12-29): natural landing, loose bodies, monkeys notice you
+- User on v98: landing at a monkey is "like a rocket", bodies do not jiggle at all (wanted: some, not jelly), monkeys run away and never look.
+- Switches `landNatural` (src/physics/goTo.js land()), `folkSwing` (src/weapons/fall.js JIG: a damped spring that shifts the aimed pose, joints stay firm), `folkNotice` (src/weapons/notice.js, pure; drawn through pose.act in dollRig.js: two-bone arm, nod, tilt). All off in ?mode=v27.
+- Loose = the POSE swings, the joints stay firm. Making joints weak is what made jelly (v95). Swinging is off while a blade is in the body.
+- Being pulled makes a monkey cross only 4-8 s (hurt: still 25-45 s); a gentle hand ends it. No monkey speaks because of a hit.
+- Tests: tests/folkNotice.test.js, probe tests/v99cases.mjs, scenes `meet` (WAY=land, CROSS=1), blind, alive in tools/vrPlay.mjs. LIMIT=ms ends a stuck scene earlier. Loading takes about 40 s on this computer, so play at most two scenes at once.
+- No swing or air pull number changed.
