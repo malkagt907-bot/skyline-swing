@@ -91,6 +91,10 @@ export function createFall(me, g) {
     if (B.on > B.to) B.on = Math.max(B.to, B.on - h / B.fade); if (B.on <= 0) { B.set = false; B.live = null; return; } const L = B.live, K = B.C?.jigFast && !JIG.off ? B.C : null; if (K) jig(h, K); else if (JIG.C) { JIG.C = null; if (!L) aim(HELD); } if (L) alive(h); else if (K && (JIG.next = (JIG.next || 0) - h) < 0) { JIG.next = 0.008; loose(HELD); } muscles(h, (L || K ? (L ? L.C : K).armRate : B.rate) * B.on, me.holds);
     const c = CHEST * 4, up = turn([Q[c], Q[c + 1], Q[c + 2], Q[c + 3]], turn(inv(q0[CHEST]), [0, 1, 0])), e = cross(up, L ? unit([L.x, 1, L.z]) : [0, 1, 0]), a = 1 - Math.exp(-(K && !L ? K.jigHold : B.hold) * B.on * h); if (up[1] < -0.95) e[0] += 0.3; for (const i of [CHEST, HIPS, HEAD]) { let mine = false; for (const g of me.holds) if (g.part === i && i === HEAD) mine = true; if (!mine) spinPart(i, e[0] * a, e[1] * a, e[2] * a); }
   }
+  /** v102: bullets that still go in: before the step moves anything (later, the speed would be worked out again without them). */
+  function hitsIn(h) {
+    for (let i = hits.length - 1; i >= 0; i--) { const o = hits[i], k = Math.min(1, h / o.left); o.left -= h; jolt(o.i, o.r, o.d, o.j * k, o.body * k); o.j -= o.j * k; o.body -= o.body * k; if (o.left <= 1e-6) hits.splice(i, 1); }
+  }
   /** One tiny step, before the joints are closed. free = nothing holds it. */
   function tiny(h, free) {
     if (B.on > 0) upright(h);
@@ -111,9 +115,13 @@ export function createFall(me, g) {
   }
   function rest3(h, k) { const r = Math.exp(-k * h); for (let i = 0; i < 27; i++) { W[i] *= r; if (i % 3 !== 1) V[i] *= r; } }
   /** A bullet meets part i at `at`: only that part jumps, j = m/s; the body as a whole gets `body` (m/s). */
-  function jerk(i, at, d, j, body) {
-    me.wake(); F.lies = Math.min(F.lies, F.C2 - 0.25); const m = mass[i] / all, k = 0.3 / Math.max(0.12, m) * j, x = d.x * k, y = d.y * k, z = d.z * k; for (let n = 0; n < 9; n++) { V[n * 3] += d.x * body - x * m; V[n * 3 + 1] -= y * m; V[n * 3 + 2] += d.z * body - z * m; } V[i * 3] += x; V[i * 3 + 1] += y; V[i * 3 + 2] += z;
-    const r = [at.x - P[i * 3], at.y - P[i * 3 + 1], at.z - P[i * 3 + 2]], w = cross(r, [x, y, z]), s = 9 / size; for (let n = 0; n < 3; n++) W[i * 3 + n] = clamp(W[i * 3 + n] + clamp(w[n] * s, -5, 5), -12, 12);
+  const hits = [];
+  function jerk(i, at, d, j, body, spread = 0) {   // spread = s it goes in over (v102)
+    me.wake(); F.lies = Math.min(F.lies, F.C2 - 0.25); const r = [at.x - P[i * 3], at.y - P[i * 3 + 1], at.z - P[i * 3 + 2]]; if (spread) hits.push({ i, r, d: { ...d }, j, body, left: spread }); else jolt(i, r, d, j, body);
+  }
+  function jolt(i, r, d, j, body) {
+    const m = mass[i] / all, k = 0.3 / Math.max(0.12, m) * j, x = d.x * k, y = d.y * k, z = d.z * k; for (let n = 0; n < 9; n++) { V[n * 3] += d.x * body - x * m; V[n * 3 + 1] -= y * m; V[n * 3 + 2] += d.z * body - z * m; } V[i * 3] += x; V[i * 3 + 1] += y; V[i * 3 + 2] += z;
+    const w = cross(r, [x, y, z]), s = 9 / size; for (let n = 0; n < 3; n++) W[i * 3 + n] = clamp(W[i * 3 + n] + clamp(w[n] * s, -5, 5), -12, 12);
   }
 
   // --- getting up: front: it pushes itself up on both hands; back: it sits up on its hands. Then bent, one hand on its head, then straight ---
@@ -136,5 +144,5 @@ export function createFall(me, g) {
     put(CHEST, slerp(R.q[CHEST], T[CHEST], s0)); for (let i = 0; i < 3; i++) S[3 + i] = at[i];
     for (const b of [HIPS, HEAD, 3, 4, 5, 6, 7, 8]) { const a = b < 3 || b === 3 || b === 6 ? CHEST : b - 1; put(b, mul([Q[a * 4], Q[a * 4 + 1], Q[a * 4 + 2], Q[a * 4 + 3]], first(a, b, mul(inv(T[a]), T[b])))); }
   }
-  return { F, B, JIG, brace, fling, start, stop, curl, tiny, calm, jerk, startRise, rise };
+  return { F, B, JIG, brace, fling, start, stop, curl, tiny, hitsIn, calm, jerk, startRise, rise };
 }

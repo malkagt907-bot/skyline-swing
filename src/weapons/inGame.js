@@ -1,5 +1,6 @@
 // The weapons in the running game: loads the models when you first look at the weapons page, draws them, plays them, buzzes.
 // Rules of taking and letting go: carry.js. Rules of shooting: combat.js. Costs nothing until you take the first weapon.
+import { kickFlow } from './kick.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { raycast, queryGrid } from '../physics/collision.js';
@@ -31,7 +32,7 @@ export function createArms(scene, hands, world, C, pulse, warm = null, tell = ()
   const snd = createWeaponSounds({ volume: C.volume, ear: () => eye, files }), buzz = { shoot: (e) => [Math.min(1, 0.3 + e.W.kick * 0.35), 35], clash: () => [0.7, 35], hit: (e) => (e.hand ? [0.9, 45] : null), loaded: () => [0.3, 20], arm: () => [0.4, 30], quake: () => [1, 80] };
   let moving = null, buzzT = 0, fx = null, held = null, models = null, asked = null, wanted = null, shown = null, clock = 0, awake = 0, loudness = 1; const last = { x: 0, y: 0, z: 0, on: false }, move = { x: 0, y: 0, z: 0 }, turnQ = new THREE.Quaternion(), tilt = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0);
 
-  const on = (k) => featureOn(CONFIG, k), body = copyOf(CONFIG.featureValues, { stab: on('folkBlade') && on('folkStab'), heavy: on('folkHeavy'), stay: on('folkStay'), blood: on('folkBlade') && on('folkBlood'), soak: on('folkSoak'), through: on('folkThrough'), firm: on('folkFirm'), smooth: on('bladeSmooth'), deep: on('throwDeep') }), doll = on('folkHitbox') && on('folkDoll') ? body.doll : null, grabs = doll && values('folkGrab');   // v89: monkeys like dolls
+  const on = (k) => featureOn(CONFIG, k), body = copyOf(CONFIG.featureValues, { stab: on('folkBlade') && on('folkStab'), heavy: on('folkHeavy'), stay: on('folkStay'), blood: on('folkBlade') && on('folkBlood'), soak: on('folkSoak'), through: on('folkThrough'), firm: on('folkFirm'), smooth: on('bladeSmooth'), deep: on('throwDeep'), flow: on('bladeFlow') }), doll = on('folkHitbox') && on('folkDoll') ? body.doll : null, grabs = doll && values('folkGrab');   // v89: monkeys like dolls
   const combat = createCombat({ boxes: world.grid.boxes, sizes, ray, drop: featureOn(CONFIG, 'weaponDrop') ? C.drop : null, floor: world.groundY, near, pan: ways, chuck, doll, blade: doll && on('folkBlade') ? body.blade : null, hands: grabs, on(e) {
     if (fx) fx.on(e); snd.on(e); if (e.type === 'catch') carry.caught(e.at);
     if (e.type === 'shoot' && e.draw !== undefined) { const o = carry.hands.indexOf(e.hand); pulse(hands[1 - o].side, 0.4 + 0.6 * e.draw, 30); pulse(hands[o].side, 0.3 + 0.6 * e.draw, 45); return; }   // the band snaps: both hands feel it
@@ -54,7 +55,7 @@ export function createArms(scene, hands, world, C, pulse, warm = null, tell = ()
     asked = Promise.all([new GLTFLoader().loadAsync(DIR + 'weapons.glb'), fetch(DIR + 'weapons.json').then((r) => r.json())]).then(([g, info]) => {
       for (const i of info) sizes[i.name] = i;
       const m = {}; let mat = null; g.scene.traverse((o) => { if (o.isMesh) { const s = GRIPS[o.name]?.size, a = o.geometry.attributes.position; if (s) { o.geometry.scale(s, s, s); for (const k of ['min', 'max']) sizes[o.name][k] = sizes[o.name][k].map((x) => x * s); } m[o.name] = o.geometry; o.geometry.computeBoundingBox(); if (sizes[o.name]) { const p = new Float32Array(a.count * 3); for (let k = 0; k < a.count; k++) { p[k * 3] = a.getX(k); p[k * 3 + 1] = a.getY(k); p[k * 3 + 2] = a.getZ(k); } sizes[o.name].pos = p; } mat ||= new THREE.MeshLambertMaterial({ map: o.material.map, vertexColors: true }); } });
-      models = m; const gory = body.blade.stainMost && doll ? goreMats(mat) : null; blooded = gory && gory('katana', 1); fx = createFx(THREE, scene, { models, mat, eye: () => eye, gory, soak: gory && on('folkSoak') ? body.blade : null, smooth: !!doll && !!body.blade.steadyDraw }); held = carry.hands.map(() => createHeld(THREE, scene, models, mat, gory)); if (sling || chuck) moving = createMoving(THREE, scene, models, mat, sling, chuck);
+      models = m; const gory = body.blade.stainMost && doll ? goreMats(mat) : null; blooded = gory && gory('katana', 1); fx = createFx(THREE, scene, { models, mat, eye: () => eye, gory, soak: gory && on('folkSoak') ? body.blade : null, smooth: !!doll && !!body.blade.steadyDraw, flash: on('shotFlow') ? CONFIG.featureValues.shotFlow.flashFor : 0 }); held = carry.hands.map(() => createHeld(THREE, scene, models, mat, gory)); if (sling || chuck) moving = createMoving(THREE, scene, models, mat, sling, chuck);
       shown = new THREE.Mesh(models.glock, mat); shown.visible = false; scene.add(shown);
       warm?.();   // the graphics chip gets everything ready now, not in the middle of the first shot
       if (wanted) { carry.spawn(wanted.name, wanted.p, wanted.yaw); wanted = null; }
@@ -73,16 +74,18 @@ export function createArms(scene, hands, world, C, pulse, warm = null, tell = ()
   // What each hand holds, for the monkey's hand (playerModel.js): it closes round the weapon and writes back where the weapon then is.
   // q = how the weapon should be turned; kick / load = recoil and reloading (hand and weapon move together); set = the hand has answered;
   // p1, q1 = the weapon without recoil (shots and hits), p2, q2 = as it is drawn.
+  const kickC = featureOn(CONFIG, 'shotFlow') ? CONFIG.featureValues.shotFlow : null; let poseAt = 0;
   const holds = [0, 1].map(() => ({ on: false, name: null, gun: false, grip: null, q: new THREE.Quaternion(), kick: 0, load: 0, pull: 0, slide: 0, turn: 0, set: false, p1: new THREE.Vector3(), q1: new THREE.Quaternion(), p2: new THREE.Vector3(), q2: new THREE.Quaternion() }));
   /** Before the monkey is drawn. at = the two hands in the world: a second hand on a weapon is moved onto it (only drawn there). */
   function pose(at) {
+    const t = performance.now() / 1000, dtPose = Math.min(0.05, Math.max(0, t - poseAt)); poseAt = t;
     if (at) for (let i = 0; i < 2; i++) { real[i].x = at[i].x; real[i].y = at[i].y; real[i].z = at[i].z; }
     if (lays && at) for (let i = 0; i < 2; i++) grab.rest(i, at[i], empty[i]);
     for (let i = 0; i < 2; i++) {
       const h = hands[i], H = carry.hands[i], W = H.W, o = holds[i]; o.set = false; o.on = !!(W && models && h.turn); if (!o.on) { if (carry.slots[i].pull >= 0 && at) carry.pullAt(i, at); second(i, h, o); continue; }
       o.name = H.name; o.slide = carry.slots[i].slide; o.turn = carry.slots[i].turn; o.gun = W.use === 'gun'; o.grip = featureOn(CONFIG, 'weaponGrip') ? GRIPS[H.name] : null; carry.stand(i, turnOf(h, W, o.q), real); o.on = !!o.grip;
       const two = carry.slots[1 - i].help === carry.slots[i]; if (two && at) { carry.secondAt(1 - i, o.q, real[i], _w, real[1 - i]); if (Math.hypot(_w.x - real[1 - i].x, _w.y - real[1 - i].y, _w.z - real[1 - i].z) > ways.holdLose) { carry.lose(1 - i); pulse(hands[1 - i].side, 0.3, 20); } else Object.assign(at[1 - i], _w); }
-      o.kick = Math.min(H.recoil, 3) * (two ? ways.holdKick : 1); o.load = H.load > 0 ? Math.sin(Math.min(1, H.load / W.reload) * Math.PI) : 0; o.pull = o.gun ? h.trigger : 0;
+      { const k = Math.min(H.recoil, 3) * (two ? ways.holdKick : 1); o.kick = kickC ? kickFlow(o.kick, k, dtPose, kickC) : k; } o.load = H.load > 0 ? Math.sin(Math.min(1, H.load / W.reload) * Math.PI) : 0; o.pull = o.gun ? h.trigger : 0;
     }
     return holds;
   }

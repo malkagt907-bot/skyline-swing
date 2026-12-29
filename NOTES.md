@@ -1545,3 +1545,13 @@ User on v100 (video): the flight is "super fast and then just like slowing down"
 - Pitfall: a // comment in the middle of one of the long lines switched off the braking behind it; the monkey flew past. Use /* */ there. And inGame.js passes the fetch events on: a new argument must be added there too.
 - tools/vrPlay.mjs: AIR=m (you are in the air when you yank), DOWN=1 (let go of both webs at the end).
 - No swing, air pull or hand-walking number changed. Not tested on a headset.
+
+## v102 (2026-12-29): blades come out smoothly, softer shooting
+
+User on v101: "got much better"; pulling is done. Wants the knife smoother when it comes out, shooting smoother, then all NPC behaviour on every NPC of the big map.
+- Switches bladeFlow (doll.js sticks, combat.js stabStep) and shotFlow (src/weapons/kick.js, fx.js flash, fall.js hitsIn).
+- Numbers (tests/v102cases.mjs; V101=1 = before; biggest change of the chest's speed from picture to picture, pulled out in 0.25 s): katana 3.63 to 1.07 m/s, sword 2.10 to 0.87; thrown away with 4.43 to 2.42 m/s. Depth unchanged (katana 0.66 m).
+- Stabbed again by itself after coming out: knives in 4 of 6 cases, now never.
+- Gun kick: at most 56 % of it in one picture (was 100 %). Bullet jolt: biggest step of the head 1.69 to 0.52 m/s, moves as far as before.
+- Pitfall: anything that changes a body's speed must run at the START of doll.js tiny(); later in the step the speed is worked out again from the way and the change is lost (hitsIn).
+- No movement number changed. Not tested on a headset.

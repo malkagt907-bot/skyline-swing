@@ -42,7 +42,7 @@ export function createBodies(env, D, blade = null, hands = null) {
   /** v91: it gives way on the spot. o = { dir: the way of the shot, at, part, jerk: m/s of the hit part, body: m/s of all of it } */
   function collapse(n, o) {
     const down = n.state === 'air' || n.state === 'down'; if (!down) { limp(n); n.body.see(); n.state = 'air'; n.t = 0; say('flop', { npc: n, at: o.at }); } const b = n.body, f = b.lively(); let part = o.part; if (part === undefined || part < 0) part = b.spotAt(o.at.x, o.at.y, o.at.z, 0, near).part;
-    if (!down && free(n)) f.start(o.dir, how.collapse, how.curl, dice); if (n.state === 'down') n.t = 0; f.jerk(part, o.at, o.dir, o.jerk * (n.held ? 0.4 : 1), n.held ? 0 : o.body * (down ? 0.25 : 1));
+    if (!down && free(n)) f.start(o.dir, how.collapse, how.curl, dice); if (n.state === 'down') n.t = 0; f.jerk(part, o.at, o.dir, o.jerk * (n.held ? 0.4 : 1), n.held ? 0 : o.body * (down ? 0.25 : 1), how.collapse.hitSpread);
   }
   /** v94: it was standing when you took it: it stays upright in your hand as long as it can (hands up), and sinks down when it is hurt too much or you let go. */
   const brace = (n, was) => { if (how.two && was === 'stand') n.body.lively().brace(1, how.two); };
