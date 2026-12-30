@@ -15,20 +15,38 @@ export function rangeOf(boxes, edge = 22) {
 const whole = (r) => Math.min((AREA.w - SIDE) / (r.x1 - r.x0), AREA.h / (r.z1 - r.z0), CLOSE);
 /** Which box is painted after which (their numbers): from the back (north) to the front; what stands on a roof right after its house. */
 export function drawOrder(boxes) {
-  const on = boxes.map((b, i) => (b.min.y < 1 ? -1 : boxes.findIndex((a, j) => j !== i && Math.abs(a.max.y - b.min.y) < 0.5 && a.min.x < b.max.x && a.max.x > b.min.x && a.min.z < b.max.z && a.max.z > b.min.z))), out = [];
-  const add = (i) => { out.push(i); on.forEach((a, j) => { if (a === i) add(j); }); };
+  const roofs = new Map(), tops = [], out = [];   // houses by the height of their roof, and what stands on each: a big city has far too many to compare all with all
+  boxes.forEach((b, i) => { const k = Math.round(b.max.y); if (!roofs.has(k)) roofs.set(k, []); roofs.get(k).push(i); });
+  const under = (b, i) => { let best = -1; for (let k = Math.round(b.min.y) - 1; k <= Math.round(b.min.y) + 1; k++) for (const j of roofs.get(k) || []) { const a = boxes[j]; if (j !== i && (best < 0 || j < best) && Math.abs(a.max.y - b.min.y) < 0.5 && a.min.x < b.max.x && a.max.x > b.min.x && a.min.z < b.max.z && a.max.z > b.min.z) best = j; } return best; };
+  const on = boxes.map((b, i) => { const j = b.min.y < 1 ? -1 : under(b, i); if (j >= 0) (tops[j] ||= []).push(i); return j; });
+  const add = (i) => { out.push(i); tops[i]?.forEach(add); };
   boxes.map((b, i) => i).filter((i) => on[i] < 0).sort((i, j) => boxes[i].max.z - boxes[j].max.z || boxes[i].max.y - boxes[j].max.y).forEach(add); return out;
 }
-/** The place that is painted at (x, z) of the map: on a house (its roof or its front) it is on that house's roof, else on the ground. */
+/** The place that is painted at (x, z) of the map: on a house (its roof or its front) it is on that house's roof, else on the ground. foot = height of the ground there. */
 export function placeAt(m, x, z) {
   for (let k = m.order.length - 1; k >= 0; k--) {
     const { min: a, max: b } = m.boxes[m.order[k]]; if (x < a.x || x > b.x || z < a.z - b.y * TILT || z > b.z - a.y * TILT) continue;
-    return { x, y: b.y, z: Math.min(z + b.y * TILT, Math.max(b.z - 1, (a.z + b.z) / 2)) };
+    const q = Math.min(z + b.y * TILT, Math.max(b.z - 1, (a.z + b.z) / 2)); return { x, y: b.y, z: q, foot: m.ground(x, q) };
   }
-  return { x, y: 0, z };
+  const foot = m.ground(x, z); return { x, y: foot, z: z + foot * TILT, foot };
 }
 /** boxes: the buildings on the picture. places: names on it { name, x, z, big?, start? }. */
-export function createMap(range, boxes = [], places = []) { const m = { range, boxes, places, order: drawOrder(boxes), view: { cx: 0, cz: 0, zoom: 1 }, step: 2, mark: null, drag: null }; setZoom(m, 2); return m; }
+export function createMap(range, boxes = [], places = []) { const m = { range, boxes, places, ground: () => 0, below: -Infinity, order: drawOrder(boxes), view: { cx: 0, cz: 0, zoom: 1 }, step: 2, mark: null, drag: null }; setZoom(m, 2); return m; }
+/** The world turns out to be this one (the big city's plan is loaded after the game has started): plan = { range, boxes, start, height(x, z) of the ground, below }. */
+export function setWorld(m, plan) {
+  Object.assign(m, { range: plan.range, boxes: plan.boxes, order: drawOrder(plan.boxes), ground: plan.height, below: plan.below, places: m.places.map((p) => (p.start ? { ...p, ...plan.start } : p)) });
+  if (m.mark) m.mark.foot = m.ground(m.mark.x, m.mark.z); setZoom(m, m.step);
+}
+/** Where you are on the map: { x, y, z, away }. Out on a bridge past the picture: at its edge. Far under the city (the lobby): the start, where you come up; away = true. */
+export function whereYouAre(m, x, y, z, out = {}) {
+  const { range: r } = m, s = y < m.below && m.places.find((p) => p.start); out.away = !!s; if (s) { x = s.x; z = s.z; y = 0; }
+  out.x = Math.min(r.x1 - 8, Math.max(r.x0 + 8, x)); out.z = Math.min(r.z1 - 8, Math.max(r.z0 + 8, z)); out.y = Math.max(0, y); return out;
+}
+/** Where the name of a place is written: whole inside the map and not under the buttons, or null when the place itself is not to be seen. half = half its width. */
+export function nameSpot(m, p, half, out = {}) {
+  toPoint(m, p.x, p.z, out); if (!inArea(out, 4)) return null; const free = AREA.x + AREA.w - (out.y > AREA.y + 380 && out.y < AREA.y + AREA.h - 150 ? 0 : SIDE);
+  out.at = Math.max(AREA.x + half + 8, Math.min(free - half - 8, out.x)); out.top = Math.min(AREA.y + AREA.h - 30, Math.max(AREA.y + 30, out.y + (p.start ? 40 : 0))); return out;
+}
 
 const within = (v, lo, hi, half) => (hi - lo <= 2 * half ? (lo + hi) / 2 : Math.min(hi - half, Math.max(lo + half, v)));
 /** Looks at (x, z), but never past the edge of the world. */

@@ -1,0 +1,6 @@
+// Takes the pictures you see inside the portals and stores them in src/city/lobby/pictures.js (3 x 3 squares, one jpg).
+//   node tools/lobbyPics.mjs      (again after big changes of the city; needs Chrome or Edge)
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
+const { VIEWS } = await import('../src/city/lobby/views.js'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pics-')), N = 384;
+const r = spawnSync(process.execPath, ['tools/islandShot.mjs', path.join(dir, 'p.jpg'), 'page=city.html', `size=${N}x${N}`, 'fov=62', `sheet=${N}`, 'cams=' + VIEWS.map((v) => v.join(',')).join(';')], { encoding: 'utf8' }); console.log(r.stdout.split('\n').filter((l) => /saved|rror/.test(l)).join('\n'));
+const b = fs.readFileSync(path.join(dir, 'p-sheet.jpg')); fs.writeFileSync('src/city/lobby/pictures.js', `// Made by tools/lobbyPics.mjs, do not edit: what you see in the portals.\nexport const PICTURES = 'data:image/jpeg;base64,${b.toString('base64')}';\n`); fs.copyFileSync(path.join(dir, 'p-sheet.jpg'), process.argv[2] || path.join(dir, 'x.jpg')); console.log((b.length / 1024).toFixed(0) + ' KB'); fs.rmSync(dir, { recursive: true, force: true });

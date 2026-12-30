@@ -527,6 +527,91 @@ velocity/direction); Grip on a web hand = reel in toward the web spot. Approved:
   sank to the street. v28 had removed v27's helpers (swing-height shortening + rope carry, ropeCatchKeep,
   travel-line pivot, release boost/lift, gravity 13.5) and its rope slipped at fast swing bottoms.
 
+## Big city map (2026-12-24, branch claude/city-map-ad8d20)
+- New main-map candidate in `src/city/` (own page `city.html`, packed file `Jungle-City.html`, made with `node tools/bundleIsland.mjs Jungle-City.html city`). The old island (`src/island/`, `Jungle-City-Island.html`) is untouched and still builds; the city borrows its models, textures, traffic and monkeys.
+- Layout: park with lakes and climbing trees in the middle, towers north, low houses south, beach west, harbour east, 4 bridges to far cities (view only), two railway loops with 9 stations, 4 building sites. No day/night.
+- Speed: placed models swap to simple copies beyond 75 m, small parts beyond 26 m, building trims beyond 220 m (`ITEM`, `ITEM_NEAR`, `MID` in `src/city/world.js`). Typical view 200-380k triangles, 90-180 draw calls. NOT tested on a Quest. NOT connected to the game.
+- Checks: `tests/bigCity.test.js` (cars, trains, people, boats, street things, menu places). See what is drawn in a view: `node tools/islandShot.mjs out.jpg page=city.html why=1 "cams=x,y,z,tx,ty,tz"`.
+
+## Big city, upgrade round 2 (2026-12-24, branch claude/city-map-ad8d20, `city.html` / `Jungle-City.html`)
+- User asked: fix textures, trees, cars; more monkeys, cars, trains; lobby + teleports; tighter small streets; map LONG.
+- Long map: rows 12-19 added in `layout.js` (z up to 1414), second tower group around x 0, z 860, second square, 5 block parks. City train loop is now 6 trains each way, 8 stations (`RAIL.loops`: x, z half sizes, c = middle).
+- Lobby lives at y = -200 (`src/city/lobby/`); everything under y = -100 belongs to it, so the GAME must ignore city ground there (`twoLevels` in `lobby/teleport.js`). Teleport logic is pure; data in `w.data.teleports`.
+- Memory: cells are packed into typed lists while building (`Packed`, `seal`, `join` in `world.js`); plain arrays ran out of memory at 8.4M corners. After `join` nothing can be added to a cell. Near details leave the graphics chip when you are away.
+- `node --max-old-space-size=8000 tools/bakeCity.mjs` after EVERY change of the city, before packing: stores free monkey places + anti-flicker lifts in `baked.js`. Stale = still right, but loading is about a minute slower.
+- Monkeys: 2,461 + builders; beyond 45 m they update every 6th picture, beyond 220 m they rest. 768 driving cars, 0 deadlocks in the test.
+- Not done: Quest speed test, connecting this city to the game.
+
+## Big city, upgrade round 3 (2026-12-24, branch claude/city-map-ad8d20)
+- User asked: bigger round lobby, tiny movement tutorial, portals that show where they go, more monkeys and many more builders, fur colours, hands in the ground, see-through train, texture hunt.
+- Lobby: round, radius 18 (`lobby/plan.js`); six tutorial boards (`lobby/signs.js`, `school()` in `things.js`). Portal pictures = `lobby/pictures.js`, made by `node tools/lobbyPics.mjs [sheet.jpg]` from the camera spots in `lobby/views.js`; run it again when a place changes its look.
+- Monkeys: 3,367 + 288 builders at work. Fur colours: `COATS` (npcSim.js, who) + `COAT`/`FUR` (mods/npcs.js, how). mom_red and runner have fur as light as skin: told apart by yellow tone.
+- Hands: poses dip below the feet, `npcFloor.js` (made by `tools/npcFloor.mjs`) lifts them; free places are raised to the drawn ground (`onDrawn`); places half on a stone edge are dropped.
+- Anti-flicker (`unflicker`) lifts whole surfaces that lie 0-3 cm apart: never lay two grounds over each other (paving was hiding the dirt of 4 building sites).
+- Holes in models: `tools/islandShot.mjs ... holes=1` paints backs of surfaces pink and prints where. Whole buildings pink = the camera is inside one.
+- Models close by are drawn from both sides (`both` in view.js), walls are not.
+- Distances cut for speed: NEAR 70, MID 170, ITEM 60, crowd ends at 175 m, boats only when in the picture. Worst views measured 410-450k triangles, 120-195 draws: still above the Quest goal (300k / 150).
+- Not done: Quest speed test, connecting this city to the game.
+- Materials for sounds: `src/city/materials.js`, `makeMaterialAt(world)` gives `materialAt(x, y, z, nx, ny, nz, box)` = one of `MATERIALS` (29 names). Finds the closest painted surface, then the part of the picture (window, wall, door). Boxes are unchanged. New picture in `paint/` = add it to `ONE` or `PARTS` there (test `cityMaterials` fails otherwise).
+- Sounds (2026-12-24): files + player from branch claude/sound-f3a035 (`sounds/city`, `citySounds.js`, `citySoundMap.js`: change them there, then copy again). `src/city/soundscape.js` decides what is heard: `update(dt, head)` every picture, `touch(...)` once per new hand touch, `portal()`. The viewer has no hands: footsteps, landings instead. Master volume `VOLUME` in viewer.js, engines `vehicle` in citySounds.js. The packed file carries the sounds inside (bundleIsland.mjs). Moving monkeys' boxes now have tag 'npc' + id.
+
+### Big city: clean monkey colours, talking mouths, living voices (2026-12-24)
+- Fur / shirt colours: which spot is fur, shirt or skin now stands in a small picture per monkey (`src/island/npcMasks.js`, made by `tools/npcMasks.py`, run it again when `npcData.js` changes). No more guessing by colour distance in the shader, so no leftover patches, green shirt edges or blotchy bellies. Eyes, lips and nose are never fur.
+- Mouths: `o.mouth` 0..1 per monkey opens the jaw (shader in `mods/npcs.js`: moves the chin, paints the inside, teeth, tongue). It follows the loudness of the voice you hear; monkeys chatting without a voice move their mouth by themselves. Far monkeys (2 far models) keep it shut.
+- Voices (`citySounds.js` `follow`): loudness, dullness, left/right and a soft echo change while the voice plays, silent at 22 m.
+- Touch: `scape.stick(x,y,z,nx,ny,nz,box,side)` / `scape.letGo(side)` are ready for the VR hands (side -1 left, 1 right). `touch(...)` takes `side, rate` now instead of the head place. Landings: deeper when harder + a small bounce. Walking into a wall = two hands take hold.
+
+## 2026-12-25 Big city: day and night (branch claude/city-map-ad8d20, not on main)
+- User: one whole day = 2 hours of playing. `src/city/day.js` (pure): 1.5 h light (05:30-20:30 town clock) + 0.5 h night; `DAY.seconds` / `DAY.light` change the length. Colours per hour = `KEYS`. Noon = the old look.
+- `daylight.js` puts it into the picture: sky dome (sun, moon, stars), moving shadows (`shadeSweep.js`, new picture in a worker every 2.3 degrees, uploaded in strips, 6 s blend), lamp light = one top-down picture (`lamps.js`, 1.6 m per pixel, only 1 texture read, at night), glow points, car lights and road beams (70 nearest cars).
+- `material.js`: `setLight(..., clock)` true = day version of the light code (`DAY`); without it the old island is as before. Night windows: per tile `tileGlow()`; model glow under 0.1 = lit at night only.
+- New lamps: push `{x,y,z,floor,reach,power,color,halo}` to `w.data.lights`. No shadow/lamp picture outside the area x -700..700 (far bridge ends).
+- Buildings: tower side walls have windows, back doors, pillars, wall lamps; hall windows have frames; tall roofs a line of light.
+- Checks: `tests/cityDay.test.js`; screenshots `hour=22`; page menu Time of day, T = 60x speed. Night costs about 13 % more graphics time than noon on the PC. NOT tested on a Quest.
+
+## 2026-12-25 (2) Big city: big lobby, matching sounds, water splashes, park, lamps, windows (branch claude/city-map-ad8d20, not on main)
+- User was unhappy: sounds too loud/hard and not matching (metal on grass), train stuck, lake edge, paths over the sidewalk, rocks, small lobby + tutorial boards, portals, windows, lamps, wheels.
+- Lobby: radius 54 now (`lobby/plan.js`), new `lobby/big.js` = grass, wall of tree columns with nets, swing canyon over a pool (north), climbing walls (east), jump course (west). No tutorial boards, only three gates (`AREAS`). `POOLS` = water in the lobby. 135k triangles for the room, 7 draw calls. `tests/cityLobby.test.js` walks every area.
+- Sounds: hand and foot touches + landing = the set the user approved on 2026-12-25 (`city-sounds-v3` of the sound session, "may change later"): 3 per family, no filter, never the same twice. The first set (v2) was REJECTED by the user ("really bad and annoying") and is out; car, train, metal, trainstop are the old files again, engines at 0.42. Landing: `audioLanding.js` + `scape.fall(...)` (soft air 0.95 s before, tiny tap on the touch). User: no swimming sounds, no new splashes (body = old splash.mp3, hand = tap_water). Web, wind and traffic sounds: wait for the user's approval in the sound session.
+- Open ground takes its material from `waters.js` `groundKind()`; 469 of 4000 spots said "metal" before, 0 now.
+- Water: `scape.paddle(key, x, y, z, dt, side, big)` once per hand per picture = splash + drops (`splash.js`) + swirl. Ready for the VR hands.
+- Train: no sound while standing, waits 6 s (was 9-14 s). `railPlan.js`.
+- Builders: only the original colour. All fur recolours are off (`REFUR = []` in npcSim.js): all models showed specks.
+- Windows: every pane reflects a little differently + a still skyline (was sliding waves). `adapt()` in viewer.js no longer switches quality up and down. Wheels: drawn turning slower than real above 4 m/s, else spokes line up and look stuck.
+- `lampPosts.js` = city lamps (globes must match `GLOW` in lamps.js).
+- NOT tested on a Quest. Not connected to the game.
+
+## 2026-12-25 (3) Big city: bigger lobby with a mall, playground, learning trail (branch claude/city-map-ad8d20, not on main)
+- User: the lobby's background was "a picture" with nothing between it and the ground; wants it big, a MALL for cosmetics (they come soon), a good tutorial, no rings, a playground, monkey bars you can really grab.
+- Lobby radius 84 (`lobby/plan.js`), no painted view and no wall any more: `lobby/outside.js` = real hills, forest, mountains, sky dome to 360 m. Closed by a 1.6 m hedge and, above it, invisible boxes with the tag `lobby_air` (a web would stick to them: skip that tag when the city is connected to the VR game).
+- Areas: mall east (`mall.js`, 7 shops below, upper floor shut "COMING SOON"), playground west (`play.js`), learning trail next to the start (move, jump, climb, grab, swing; ends with a slide into the playground), swing canyon north (gold rings removed), climbing walls south-east. Still no NPCs in the lobby.
+- For the cosmetics: `world.data.lobby.stands` = every dummy with shop id, place and direction. For VR: `world.data.lobby.grabs` = { bars, climbs, pads, slides }.
+- Bars are normal solid boxes, so Grip holds them in the real movement: `tests/cityLobby.test.js` hangs on every level bar with the real physics (91 of 91). The page has no hands, `lobby/grab.js` does it there (jump at a bar, W = next bar, Space = let go). Trampolines, slides pushing you: page only, NOT in the VR movement yet.
+- Cost: about 247k triangles in all, busiest view about 250k (behind the mall), start 203k, up to 20 draws; `draw.js` cuts the valley into 6 slices and hides the shop goods beyond 52 m. Not tested on a Quest.
+- New wind (from the sound session, user said "Yes, use it" there): `src/windReal.js` unchanged from branch claude/sound-f3a035 (commit cbf0941), loops in `sounds/wind2/`, loader `src/windLoad.js`. Used in the game (`audio.js`, old noise wind removed) and on the city page (flying, falling, running). Settings: `CONFIG.city.wind` (not `CONFIG.audio.wind` as on the sound branch: watch this when merging). Only change `loud`. Not heard on a headset.
+- 12-26 mall, third version (user: no fur colors, every store bigger, the box shape was bad, "combine" dome + shopping street + giant tree): `mall.js` = round building (r 25.2, middle `MALL.x, MALL.z`), closed glass dome, tree with a stage for NEW things in the middle, round street, SIX shop houses with own roofs (hat, glasses, gable, fan arch, backpack, tent). Each shop is one seventh of the circle and gets wider to the back, about 165 m² (before 92); the way in is the last seventh. Turned walls: `frame().sol` cuts them into small axis-aligned boxes, `plate()` fills round floors and the dome. 154 EMPTY stands with empty price plates (24 per shop, 6 new, 4 show windows): `world.data.lobby.stands` = { id, shop, kind hero|floor|wall|window|new, x, y, z, ry, size, tag }. The user uploads their own cosmetics soon and wants a money system (some every day) later: do not invent items. bake.js: contact boxes in 4 m bins (same light, half the time).
+- 12-26 agreed with the sound chat (final): this branch owns `src/citySounds.js` and `src/citySoundMap.js`, and at a merge these copies win (its 3257fce has the same content). It owns `src/soundGroups.js`. `createCitySounds(ctx, out)`: `out` = one node (city page) or a function file name => node (the game: one volume per group, `src/soundGroups.js` on the sound branch). A new city sound that is not a touch: tell the sound chat its name.
+- 12-26 the user's 100 cosmetics are in the mall (made by the cosmetics chat, `assets/cosmetics/`, taken from commit 2b6a8a7; do not change the models here). Shops are now HATS 32, FACE 16, BADGES 12, NECK 6, BACK & BODY 17, HANDS 17; 10 stand a second time in the show windows and round the tree. `lobby/goods.js` = what stands where, size and wooden form; `lobby/cosmetics.js` = drawing (one BatchedMesh, 3 levels: full model only within 2.6 m and at most 7, light copies from `cosmetics-far.bin`); `lobby/closet.js` = choosing.
+  Choice: `w.data.lobby.closet` → `.chosen` { hat, face, badge, neck, back, shoulder, waist, tail, wrist, finger, held: name or null }, `.onChange`, saved in localStorage `skyline-cosmetics`. In VR: `closet.aim(hand, direction)` every frame, `closet.choose()` on the trigger, `w.data.lobby.hint` = the two hint texts. Wearing it on the player is not done (needs the player-model branch). No prices yet.
+  New or changed cosmetics: `node tools/cosmeticsList.mjs`, then `blender -b --factory-startup -P tools/cosmeticsFar.py`, then the packer. A new name needs a stand (counts in `FIT`).
+- 12-26 mall, second floor (user: display "feels not good", glitches at badges and back & body, wants a mirror upstairs, check out / check in like Gorilla Tag, a button per cosmetic; money soon). `lobby/upstairs.js` = floor over the way in (y 4.95) with two stairs along the walls, mirror, bag (8 places), wardrobe, checkout desk.
+  Flow (`closet.js`, PURE): button at a stand (red) → bag (green) → upstairs button at the bag place = try on (only in the mirror) → KEEP ALL = `.owned` + `.chosen`, PUT BACK = empty the bag. Wardrobe changes between owned things. `.chosen` still means "what the player wears", `.look()` = with try-on. Old saves are accepted. `.toggle` is gone: use `.take(name)`. Money later: replace `closet.price(name)` and `closet.pay(sum, names)`. VR later: `closet.touch(handPos, 'left')` presses a button once, or `aim` + `choose`; set `w.data.lobby.eyeHeight` to the player's real eye height.
+  Mirror (`mirror.js`): no render target and no stencil. The mall mesh is drawn a second time mirrored, pressed to a hair before the glass in the vertex shader (`press`) and cut at the frame (`framed`); right for each eye by calculation, NOT tested on a Quest. Only upstairs near the glass: 45 draws, ~320k triangles (elsewhere in the mall as before). Shop goods and buttons are not in the reflection.
+  Shown on plain dummies cut from the player's monkey (`tools/monkeyShop.py` → `assets/cosmetics/monkey-shop.bin`, also the light monkey and hands of the mirror), so straps and hats fit; badges on flat boards. Run the tool again when `assets/monkey.glb` or the cosmetics change.
+- 12-26 mall, bigger (user: "make the mall bigger", one place that changes every update like Gorilla Tag, more COMING SOON). r 25.2 → 34.6, middle x 54 → 68, the circle now has `SLICES` = 10 (way in + 9 shops, `PIE` = half a slice, both in `plan.js`; nothing else knows the number). Lobby meadow 84 → 107 m so there is grass behind it. Dome `HIGH` 12.4, tree and bar ring wider, second floor deeper.
+  NEW DROP (straight ahead): `lobby/drop.js`. NEXT UPDATE OF THE GAME = raise `UPDATE` by one; 14 other cosmetics of the user stand there and 6 of them round the tree. Certain ones: names into `PICKED`. A thing does not come back for 3 updates by itself. They also stay in their own shop.
+  COMING SOON: two whole shops (`soon1`, `soon2`) and every free place in the others. Free = `FIT.floor` has no name for it / the wall list is used up; a new cosmetic in `wares.js` fills the next free wall place by itself. No button there; plates = `soonPlates`, one draw call.
+  Fixed: lowest invisible roof block was too low over the end of the upper floor. Cost: 284k triangles in all (test limit 255k → 290k), mirror spot about 380k and 46 draws (was 320k / 45). 75 fps on the PC. NOT tested on a Quest; first thing to trim there: the mirror.
+- 12-26 COMING SOON is shut (user: close the shop, make it visible that something comes): `closed()` in `mall.js` = roller shutter over the whole front, big sign, barriers, cones, packed parcels; nothing is built behind it (`soon1`, `soon2` have no entry in `FIT`). To open one: give it a real id, an entry in `FIT` and `SHOP_OF`. Free places in open shops: cabinets have small shutters, floor stands a cloth over them (`cloth()`). 278k triangles in all.
+
+## 2026-12-26 Big city: quality up to the level of our own monkey (branch claude/city-map-ad8d20, not on main)
+- User (through the main chat): monkeys and map look low quality next to our own monkey; all NPCs the same size.
+- NPC size: ONE number, `MONKEY_SIZE = 0.9` in `src/city/people.js` (0.9 x 0.82 m / own size of the look, about 0.89-0.92 m). Eye height of all 12 looks 0.69-0.73 m. Not yet judged by the user on the headset. The old island keeps its own size.
+- NPC quality: recorded again with whole hands and a sharp 2048x1024 picture; 5 detail levels (about 22k / 8k / 3.3k / 0.9k / 0.3k triangles; only the one or two nearest get the first). To make again: `node tools/recordNpcs.mjs <game folder with the pack> <rec>` → `node --max-old-space-size=6000 tools/bakeNpcs.mjs <rec>` → `tools/npcFloor.mjs` + `tools/npcMasks.py`.
+- Map, close up: `src/city/grain.js` = one small picture with stone pores, wood fibres, grass blades and brush strokes, laid over the big pictures ONLY where they are stretched (right in front of you), plus crisper edges (`GRAIN` in `island/material.js`, city only). Costs 1.4 MB instead of 340 MB for pictures twice as big. Strength per material: `KIND`. Compare without it: `city.html?nograin`.
+- Rounder: branches 10 sides, trunks 16, wheels, wheel openings, round lamps; `setFine` in `island/kit.js` makes the city's street props, lamps and rocks 1.3-1.7x rounder (old island unchanged). New flower beds and bananas. Solid boxes unchanged.
+- Fixed: straight light edge in the lawn next to the lake (`ease` in `park.js`).
+- Cost, same 20 views: up to 484k triangles (was 463k), draws the same (65-170). PC: 65-69 fps, the same with and without the close-up layer (one busy street 65 / 69). That is above the 200-300k wish for the Quest in busy places, as before. NOT tested on a Quest. First things to try there: `nograin`, then fewer near monkeys (`RANGE` in `island/mods/npcs.js`).
 ## v30 (2026-12-13) — user's bug videos (16:34, 16:36) + answers to 20 questions; 4 feature switches ON
 Videos: web on a wall shot from a roof → swung INTO that wall and pinned there (both videos). User answers:
 swing 1A natural, 2A rise higher, 3A stiff web, 4A never brake, 5B ~30 m/s; pull 6B fly past, 7B HAND decides
@@ -1564,3 +1649,62 @@ User on v102: "its ok, there is a glitch with the fire effect on the wepons. its
 - Pitfall: the same kind of bug as in fetch.js (`free`): never give an option the name of something inside the function.
 - No movement number changed. Not tested on a headset.
 - Next: all chats hunt bugs in their own part, then a release that starts in the big city.
+
+## Big city: real monkeys (2026-12-29, branch claude/city-map-ad8d20, NOT in the live game)
+
+Every monkey of the big city can do what the three test monkeys of v88 to v102 can. Open with `?map=big` (`&at=Park meadow` = start there, `&real=off` = without the real bodies, to compare). Without `?map=big` the game is as on main; `?mode=v27` ignores it; city.html stays.
+- src/city/inGame.js = the city as a world for the game (grid, ground, webs, cars, portals). src/city/crowdPool.js = takes the nearest monkeys (at most 8 within 9 m, up to 6 more where hands, guns, webs or thrown things point) over from the crowd and gives them back; crowdChoose.js = who (pure, tested, all numbers in POOL).
+- `o.real`: 0 crowd, 1 real body but the crowd still leads it, 2 on its own (touched, hurt, greeted), 3 away for 20 s (fell into the water, or too many). Hurt or lying: keeps its body while you see it and 15 s more; over 75 m away it goes back.
+- Skeletons of all 12 looks: assets/npcs/city-doll.json, made by tools/cityDoll.mjs (never edit by hand). Drawing: the crowd's own models and poses, so nothing jumps.
+- combat.js asks the grid for near boxes when the world has one, bodies / blood / shells use the real ground height, mind.js remembers by the monkey's own number (`who`), not by name.
+- Never add a loop over all boxes to combat.js, and never use y = 0 as the floor there.
+- Check with tools/vrPlay.mjs: QUERY='?map=big' LOOK=hipster AT=160,8.5,0 and any scene, or swap / life / kid / lake / looks / tour; PROF=1 busy (STREET=1 = sidewalk).
+- Numbers (computer, not a headset), mid / 95 % / longest picture: park 9.4 / 11.8 / 37 ms without real monkeys, 11 / 12.5 / 23 ms with 6; sidewalk 10.6 / 13.5 / 56 ms without, 12.0 / 14.5 / 23 ms with 4. (The longest ones without are one late texture upload.) Draw calls about +3, triangles the same (400k to 580k, over the 200k to 300k of the brief). No new shader and no picture over 30 ms at the first shot or stab.
+- Not done: monkeys riding the train and the fair stay crowd only; a builder in an excavator falls down inside the cab; a pulled or hurt monkey that walks back takes the straight way (it stops at edges and water, but does not plan a path).
+
+
+## Menu: bugs fixed, also in the big city (2026-12-29, branch claude/fix-menu, not published)
+Only bugs, nothing new, no movement number changed.
+- **Wrong map in the big city**: grey ground, no park, no sea, wrong colours. Now `src/ui/bigCity.js` (pure) takes everything from the plan the city is built from (layout, parkPlan, harborPlan, railPlan, lobby/plan). main.js did not have to change: `createWorldPicture` without a city hands back `{ plan }`, menu.js loads it and calls `setWorld(map, plan)`. When the city's plan changes, the map changes with it.
+- **The game stood still while the picture was made** (about 0.4 s on the computer, all in one go). Now `picture.work()` draws at most 16 parts or 2 ms in every picture of the game; until it is done the map fills up while you look. The browser only notes what is drawn on a canvas and paints it when it is first used: without `now()` the first opening of the board still took 0.4 s. Never draw it in one go again. `drawOrder` no longer compares every house with every other one.
+- **Blurry close up**: 2.2 km do not fit sharply into one picture. The part you look at is drawn again in pieces of 128 m (`want`, at most 20 are kept).
+- **Heights**: a mark knows the ground at its own place (`foot`); the beam used the floor under your feet. In the lobby (200 m under the city) no arrow, no beam, "Find me" shows the start and says that you are in the lobby. "Start" is the roof you come up to (it was the lobby's place, in the middle of the park). Out on a bridge past the picture you are at its edge.
+- **Names** were cut off at the edge of the map, lay under the buttons or on the Start star (`nameSpot`).
+- **The gun in your hand fired when you pressed X** (Trigger still down while the board falls: 13 Uzi bullets), or when your hand slipped off the board. A Trigger pressed on the board belongs to it until it is let go (`triggerIsOurs`).
+- A slider that is held while the controller loses its connection is saved. A long message can not be wider than the board.
+- Tests: `tests/menuBigCity.test.js`.
+- Do not name anything `ground` in PLAN: `city.ground` is the list of painted things of the test city.
+
+
+## Player monkey bug hunt (12-29, branch claude/fix-player, from a5b701b; drawing + microphone only, no movement number changed)
+Fixed (armIK.js, playerModel.js, voice/mic.js; tests/armIK.test.js, tests/mic.test.js):
+- Elbow jumped to the other side in 1-2 pictures (hand up at the face, or hanging back): the bend direction was one fixed line, undefined when the arm points along it. Now `elbowDir` carries it round with the arm. Never go back to a fixed pole.
+- Forearm and wrist armour spun round in one picture when the hand turned past half a turn: `rollWith` remembers the roll.
+- Looking straight down you saw into the hollow body and the floor through it: the body leans back from under your eyes (LEAN, only from 30 degrees down on).
+- Looking past straight down / up turned the body half round: `bodyYaw` uses the top of the head there.
+- Controller lost or asleep: the arm vanished, left a cut-off shoulder, and its web kept an old start point. Now the arm hangs relaxed and swings back when the controller returns; a hand that holds something stays put.
+- Microphone mouth stayed shut after the headset was taken off and on: the sound is woken once a second.
+Seen in other files, NOT changed: xr.js leaves trigger / grip / "just pressed" flags as they were when a controller disconnects; city/inGame.js lights the monkey white at sunset too (brightness is right, colour is not); no mirror in the big city.
+Left: with the wrist closer than ~12 cm to your own shoulder joint the elbow still turns fast.
+
+
+## v104: the big map release (2026-12-30)
+Asked for: "make me a link with the map, which means I will spawn in the map everything, just like a big release".
+- Switch `bigMap`: the game starts in the big city on the start roof (portals lead to the lobby and back). `?map=test` = the old test city, `?mode=v27` = as always, `?at=Park meadow` = another start (src/city/places.js). Pretend headset and picture tools use the test city unless told otherwise (QUERY='?map=big').
+- Joined: map branch, fixes of the weapons, sound, model, menu and player monkey chats. No movement number changed.
+- Download until you can move 36 -> 21 MB: the crowd is packed (assets/city/npcs.bin, tools/packNpcs.mjs, 33 -> 15 MB, exactly the same data), the 15 MB of the mall load on the first visit of the lobby. Big files carry a mark of their contents (src/marks.js, written by tools/stamp.mjs); sw.js keeps them, so they are downloaded once.
+- Memory while the city is built about 1900 -> 930 MB: houses and towers pack their lists after every 8 buildings (`tidy` in src/city/world.js). Building is faster too (kit.js `vert`, npcSim.js, lobby/bake.js); the city came out identical before `tidy`. After ANY change of the city run `node --max-old-space-size=7000 tools/bakeCity.mjs` (else the slow searches run at every start and need over 4 GB).
+- src/city/pace.js: when more than 40 % of the pictures come late in the headset for 3 s, small details are shown from less far away (never under 0.45, never back up).
+- City sounds play in the game (cars, trains, water, building sites); surfaces sound like what they are.
+- Fixed: "Building site" start stood in a wall, "Shopping street" start on the road; sun light on your monkey was white at sunset; a controller that went away kept its button pressed.
+- Name on the start page: Swonkey (user's decision of 12-29).
+- Per view 260,000-480,000 triangles and 115-148 draw calls (goal was 200,000-300,000 and 150). NOT tested on a Quest: loading time, memory and frame rate there are unknown.
+- Tests: tests/npcPack.test.js, tests/cityPace.test.js.
+## Bug hunt in the models (2026-12-30, branch claude/fix-models, from a5b701b, not in the live game)
+- Causes: the wizard hat was a closed shape turned inside out; round ends of short tubes folded back into themselves (tails, watch strap, banana hat); two surfaces less than 0.25 mm apart flicker (pencil, rocket launcher, mushroom, bunny ears). Fixed in tools/weapons/kit.py, glb.py and the shapes.
+- Light copies of the mall (cosmetics-far.bin): the same share of triangles for every model made thin things fall apart (gold chain: 36 % holes) and mixed the colours of stripes (scarf, medal, party hat; the traffic cone lost its white bands). tools/cosmeticsFar.py now keeps the points where two colours meet, measures holes and colours of each copy and spends a fixed number of triangles where they help most; very thin things get both sides drawn in the farthest copy.
+- All 100 together: level 1 96,047 -> 109,706 triangles, level 2 24,210 -> 28,181; file 3.55 -> 4.11 MB. The limit is the budget in LEVELS (tests/cityLobby.test.js allows 35 % and 9 % of the full models).
+- In Blender's Decimate a point with weight 0 is never moved (weight 1 = free): use the group inverted.
+- Check with tools/cosmetics/look.py (holes, flicker) and tests/modelFaults.test.js. Look at the stripes by eye in the mall after every rebuild.
+- Left: from more than 8 m away small stripes and patterns are coarse (party hat, scarf, medal ribbon, popcorn, beanie, flower crown).
+- main holds this release as ONE commit without Jungle-City.html and Jungle-City-Island.html (standalone pages, 740 MB of old copies in the history). The full history is in the local branch claude/map-release. Other chats: start new branches from main, do not merge the old map branch again.

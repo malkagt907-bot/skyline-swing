@@ -94,7 +94,7 @@ export const CONFIG = {
     pullSharp: true,     // v68 (user: the pull is delayed and lazy, the web must fade away when you pull): the whole push at once, as in the video
                          //   (there his path turns within ~0.1 s, ours took ~0.5 s), and the web comes off your hand in the pull
     pullFlow: true,      // v69 (user: still delayed, and too hard): the push starts with the first cm of your hand and grows with it (BattleGlide), instead of waiting and then hitting
-    turnBack: true, pullSteady: true, armTrue: true, earnSpeed: true, turnSoft: true, swingFast: true, swingCenter: true, pullLead: true, cutTurn: true, quickStart: true, pullGentle: true, swingClear: true, cutSharp: true, pullLight: true, swing63: true, pullKeen: true, circleFlow: true, testCity: true, aimMark: true, webHang: true, webToon: true, webComic: true, windFlow: true, windCalm: true,      // v69 (user: a web behind me to switch back is not good): eyes and web behind you = the pull really takes you back, a held web stops you sooner
+    turnBack: true, pullSteady: true, armTrue: true, earnSpeed: true, turnSoft: true, swingFast: true, swingCenter: true, pullLead: true, cutTurn: true, quickStart: true, pullGentle: true, swingClear: true, cutSharp: true, pullLight: true, swing63: true, pullKeen: true, circleFlow: true, testCity: true, bigMap: true, aimMark: true, webHang: true, webToon: true, webComic: true, windFlow: true, windCalm: true,      // v69 (user: a web behind me to switch back is not good): eyes and web behind you = the pull really takes you back, a held web stops you sooner
     webSwish: true,      // v61: visual only: a web flies out as a curl, then pulls straight
     webShow: true,       // v64: visual only: a net flies at the tip and slaps onto the wall as a spider web, twisting strands, a pulse runs back to your hand
     webDetails: true,    // v60: visual only: web tail under the hand, puff at the shot, a let-go web falls, wind streaks at speed
@@ -298,6 +298,7 @@ export const CONFIG = {
     folkPalm: { palmReach: 0.06, palmPress: 0.004, fingerPress: 0.003, wrapSteps: 14, wrapBack: 0.6, wrapMost: 1, layIn: 22, layFar: 0.3, layNear: 0.24, layAgain: 0.2, layTurn: 0.995, layTip: 0.016 },   // m the body can be moved to meet the palm; m palm / fingers press into the fur; steps a finger closes in; rad it can bend back; share of a full fist; 1/s how fast the hand lies down; m it is drawn away from your real hand at most; m of skin that is looked at; s, cos(half the turn) until it is fitted again; m a fingertip is thick
     folkSolid: { solidBalls: 6, solidThick: 0.03, solidStill: 0.12, solidAlong: 0.6, solidFast: 2.5 },   // balls along a weapon, m thick at most; m/s under which a blade counts as still; share along the blade that is a stab; m/s a standing monkey gives way
     folkTalk: { voice: 0.9, hello: 3.2, hiGap: 25, between: 1.6, attend: 6, bumpGap: 2.5, body: 0.19, above: 0.12, below: 0.55, hand: 0.06, thick: 0.75, handPush: 0.8, softFrom: 0.5, fallFrom: 6, slapFrom: 2.2, knockFrom: 6 },   // how loud they speak; m: they greet you; s before the same one greets again, between two of them, s it keeps looking at you, s between two complaints; m: your body, over / under your eyes, your hand; share of their width that is solid; how much of the hand's speed they get; m/s: a bump, one that throws them over, a slap, one that throws them over
+    bigMap: {},   // the game starts in the big city (src/city). Off, or ?map=test in the address: the small test city; ?mode=v27: the old street
     testCity: { cityFogNear: 60, cityFogFar: 300 },   // v73: m: you see further than on the old street (25 / 110), so that you can choose where to go
     webToon: { toonLight: 0xffffff, toonShade: 0x6f93c6, toonWide: 0.036, toonPitch: 0.24, toonTail: 0.008, toonNet: 0.85, toonNetMax: 2.4 },   // web look: lit / shaded side; m the braid is wide in all (the cord in it a third), m per turn of the braid, m thick the loose end; m size of the star on the wall
     webComic: { toonWide: 0.046, toonShade: 0x7d9bcb, comicPitch: 0.15, comicNet: 11, toonNetMax: 1.1 },   // v72: m the net cord is wide; m per wave of its edge threads (two rows of fine threads each); the star on the wall = this many cord widths, m at most
@@ -812,7 +813,7 @@ export const CONFIG = {
     handleDrop: 0.09, handleLength: 0.39, handleEasy: 0.06, handleReach: 0.2,   // m: the handle under the board; how near a ray / your hand must be to take it
     openTime: 0.16, throwFrom: 0.9, throwOver: 0.09, throwGain: 1.15, throwArm: 0.35,   // s it grows; m/s: faster = a throw, slower = it stays there; s your hand is measured over; m from your hand at most where it is measured
     weaponAhead: 0.52, weaponSide: 0.42, weaponBelow: 0.2, weaponOut: 0.45, weaponGap: 0.2,   // m from your eyes: where a pressed weapon appears (on the side of your main hand); rad it points outward; m free to a wall
-    noSoundYet: ['cars'],                                               // volume groups the sound code knows but nothing plays in yet: no slider. Take them out when the city sounds are in the game
+    noSoundYet: ['cars'],                                               // volume groups that nothing plays in on the small test map: no slider there. The big city has them all (main.js)
     gravity: 9.81, spin: 1.6, spinMost: 7, lie: 0.03, lieTime: 0.25, goneTime: 0.28, fallMost: 1.5,   // how it falls, rad/s per m/s; s it lies there, s it shrinks, s it falls at most
     dropPush: 0.9, buzz: 0.25,
     beamWide: 0.8, beamThin: 0.005, beamTall: 320, beamFar: 450, beamFade: 16, beamGone: 5,   // your mark: m wide (at least this share of the way there), m tall, m it is drawn away at most; m from it where it starts to fade / is gone
@@ -863,6 +864,78 @@ export const CONFIG = {
     landFull: 14,           // m/s falling: loudest landing
     ropeVolume: 0.45,       // rope creak when the web pulls hard
     cityVolume: 0.18,       // jungle-city background
+  },
+
+  // --- City map + lobby (map session). Map only: nothing above changes movement. ---
+  // Style (user's pictures, 12-13): bright sunny cartoon JUNGLE city. Layout (12-15, map notes): a LONG island.
+  city: {
+    defaultMap: 'city',      // 'city' = lobby room + island city · 'arena' = the old movement test street. Link ?map=arena overrides
+    seed: 7,                 // change → a different city with the same rules
+    island: { halfLength: 470, halfWidth: 160, roundness: 3.2, beach: 42 },   // m: city area (rounded rectangle, long along x) + sand beach around it
+    size: 1120,              // m: square that holds the island (chunks)
+    chunkSize: 175,          // m: city is drawn in pieces this big; pieces beyond the fog are not drawn
+    fogNear: 160,            // m: light blue haze in the distance (far blocks fade into the sky)
+    fogFar: 460,
+    // sunny day (city only; the arena keeps its sunset)
+    skyTop: 0x2f86e0, skyHorizon: 0xcfeaff, fogColor: 0xd3e9f8,
+    skyPicture: true,        // painted sky picture with clouds all around (false = plain gradient + 3D clouds)
+    sunDir: [-0.7, 0.62, 0.18], sunColor: 0xfff2dc, sunIntensity: 1.9,   // sun to the WEST, at the end of the long avenues
+    shadeSky: 0xbfdcff, shadeGround: 0x9a8f6a, ambientIntensity: 1.15,
+    blockMin: 42, blockMax: 60,          // m: block size across the island
+    blockAlong: [62, 90],                // m: block length along the island (long avenues)
+    parkBand: 30,            // m: half width of the green park band down the middle (between the two main avenues)
+    core: { x: 300, z: 0 },  // tall tower core at the EAST end; heights go down toward the west and the water
+    midriseRadius: 560,      // m from the core
+    streetMin: 12, streetMax: 16,        // m: normal street width range
+    mainStreet: 22,          // m: main avenues (two long ones along the park band + one across at x = 0)
+    sidewalk: 3.5,           // m
+    alley: 5, alleyChance: 0.35,         // gaps between buildings (rope bridges cross them)
+    downtownRadius: 190,     // m from the core: tall glass towers
+    heights: { downtown: [42, 80], midrise: [18, 34], low: [10, 18] },
+    tower: { height: 175, spire: 28 },   // giant landmark at the end of the park band, seen from everywhere
+    lagoon: { x: -120 },     // lagoon park (open water) in the park band
+    islet: { x: -170, r: 24, gap: 55 },  // sand islet off the south shore
+    docks: [-330, -150, 120],            // x of the wooden piers on the north shore
+    spawnBlock: { x: -40, z: 80 },       // the arrival rooftop is the block nearest this point
+    spawnRoofHeight: 24,     // m
+    jungle: {
+      roofTreeChance: 0.35,  // big tree on a roof
+      roofGardenChance: 0.4, // grass + bushes on a roof
+      vineChance: 0.5,       // vines hanging down a street wall
+      ropeBridgeChance: 0.55,// plank rope bridge over an alley (both roofs made the same height)
+      streetRopes: 70,       // vines strung across streets
+      tireChance: 0.45,      // ...with tire swings hanging from them
+    },
+    // landmarks from the user's target picture (2026-12-16): basic shapes now, real Blender art later
+    landmarks: {
+      monorail: { grow: 12, height: 18, width: 5, pillarEvery: 32, trains: 2, cars: 4, speed: 16 },   // loop just outside the city edge; m, m/s
+      seaWall: { offset: 5, height: 3.2, gapEvery: 96, gapWidth: 8, gaps: [[-310, 175, 22], [-498, 18, 16]] },   // gaps: [x, z, radius] (airfield road, lighthouse)
+      stadium: { x: 170, z: 105 }, stadiumHeight: 14,
+      fair: { x: -300 }, wheel: { radius: 17, hub: 20, cabins: 12 },   // fair in the park band, Ferris wheel facing the avenues
+      site: { x: 60, z: -100, floors: 7, craneAbove: 20, jib: 38, hookDrop: 18 },   // building site with a tower crane
+      airfield: { x0: -440, x1: -250, depth: 80 },   // small airfield on new land off the south-west shore
+      cliffs: { grow: 30, fromX: 380, height: 16, fallHalf: 7 },   // rocks along the east tip + a waterfall
+      roofToys: { helipads: 10, trampolines: 18, monkeyBars: 16 },
+    },
+    // Blender art (2026-12-16 sample): a .glb drawn over the SAME collision boxes. rect = [x0, z0, x1, z1] for
+    // seed 7 (arrival block + half of the streets around it). Link ?art=0 shows the old code-drawn look.
+    art: [
+      { name: 'arrival', file: 'assets/city/arrival_block.glb', rect: [-103.15, 41, 0, 105.88], spawnRoof: true,
+        ao: { Block_Buildings: 'assets/city/arrival_buildings_ao.jpg', Block_Street: 'assets/city/arrival_street_ao.jpg', Block_Props: 'assets/city/arrival_props_ao.jpg' } },
+    ],
+    wind: {                  // windReal.js, the wind in your ears: soft air (slow) and the full rush (fast)
+      from: 3, full: 26,     // m/s: silent below the first, fullest from the second
+      loud: 0.5,             // loudness at full speed (change only this one to make it quieter / louder)
+      curve: 1.5,            // above 1 = stays calm at middle speed
+      rushFrom: 0.15, rushFull: 0.8,   // where on the way from slow to fast the rush comes in and has taken over
+      open: [500, 5200],     // Hz: how muffled when slow, how airy when fast
+      gust: 0.12,            // slow, uneven swells (0 = perfectly steady)
+      smooth: 0.15,          // s: how quickly the wind follows your speed
+    },
+    detailDist: 140,         // m: small details (fence bars, AC units, bins, hydrants) are drawn only this close
+    lobby: { x: 0, z: 900, width: 44, depth: 56, height: 15, mirror: true },   // the monkey clubhouse: separate room, far from the city · mirror: false = no mirror (saves a render)
+    // desktop FLY mode to look at the map (key M, or ?fly in the link): no physics while flying
+    fly: { speed: 25, fastMultiplier: 3, minSpeed: 3, maxSpeed: 150, smoothing: 0.15 },   // m/s; smoothing = s to reach full speed
   },
 };
 

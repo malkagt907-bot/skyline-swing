@@ -18,14 +18,14 @@ export function createMarkBeam(scene, C) {
     c.font = 'bold 58px "Arial Rounded MT Bold", ui-rounded, "Nunito", "Roboto", "Segoe UI", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     const w = c.measureText(text).width + 40; c.fillStyle = '#fff3d6'; c.beginPath(); c.roundRect(128 - w / 2, 176, w, 72, 30); c.fill(); c.fillStyle = '#4a2c17'; c.fillText(text, 128, 214); tex.needsUpdate = true;
   }
-  /** eye = your eyes in the world; ground = height of the street; menuOpen: the sign must not cover the board. */
+  /** Far under the city (in the lobby) there is nothing to see of it: the way there is through a portal. eye = your eyes in the world; ground = height of the ground when the mark does not know its own; menuOpen: the sign must not cover the board. */
   function update(dt, mark, eye, ground, menuOpen) {
     sign.material.depthTest = menuOpen;
-    if (!mark) { if (beam.visible) beam.visible = sign.visible = false; return; }
+    const foot = mark?.foot ?? ground; if (!mark || eye.y < foot - 50) { if (beam.visible) beam.visible = sign.visible = false; return; }
     const dx = mark.x - eye.x, dz = mark.z - eye.z, d = Math.hypot(dx, dz), near = Math.min(d, C.beamFar), s = d > 0.01 ? near / d : 0;   // farther than you can see: it stands in that direction
     const clear = Math.min(1, Math.max(0, (d - C.beamGone) / (C.beamFade - C.beamGone)));                                                  // you are there: it fades out
     beam.visible = sign.visible = clear > 0; if (!clear) return;
-    const wide = Math.max(C.beamWide, near * C.beamThin); beam.position.set(eye.x + dx * s, ground, eye.z + dz * s); beam.scale.set(wide, C.beamTall, wide); beam.material.uniforms.k.value = clear;
+    const wide = Math.max(C.beamWide, near * C.beamThin); beam.position.set(eye.x + dx * s, foot, eye.z + dz * s); beam.scale.set(wide, C.beamTall, wide); beam.material.uniforms.k.value = clear;
     sign.position.set(eye.x + dx * s, eye.y + near * C.signUp, eye.z + dz * s); sign.scale.setScalar(near * C.signSize); sign.material.opacity = clear;
     wait -= dt; if (wait <= 0) { wait = 0.25; const t = farText(d); if (t !== shown) paint(t); }
   }

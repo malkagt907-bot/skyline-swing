@@ -107,7 +107,7 @@ export function createBodies(env, D, blade = null, hands = null) {
   }
   function stand(n) {
     const g = n.rise; n.state = 'stand'; n.t = 0; n.body.limp = false; n.ground = g.y; n.p.x = g.x; n.p.y = g.y + n.h / 2; n.p.z = g.z; n.vel.x = n.vel.y = n.vel.z = 0; n.bend = { x: 0, y: 0, z: 0 }; n.bendV = { x: 0, y: 0, z: 0 }; n.spin = 0; n.stamp = -1; n.up = true; n.lift = n.lift0; n.goal = null; n.body.up = false; if (how.flee) n.flee = how.flee.fleeFor;
-    Object.assign(n.pose, { row: n.body.rig.idle, row2: 0, blend: 1, head: 0 }); if (Math.hypot(g.x - n.home.x, g.z - n.home.z) > D.newPlace || g.y > (world.floor ?? 0) + 0.2) n.home = { x: g.x, z: g.z };
+    Object.assign(n.pose, { row: n.body.rig.idle, row2: 0, blend: 1, head: 0 }); if (Math.hypot(g.x - n.home.x, g.z - n.home.z) > D.newPlace || g.y > (world.floor ?? 0) + 0.2) n.home = { x: g.x, y: g.y, z: g.z };
   }
 
   // --- hands ---

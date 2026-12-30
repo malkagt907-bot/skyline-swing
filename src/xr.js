@@ -24,11 +24,11 @@ export function setupXR(renderer, rigGroup, hands, { onGripConnected } = {}) {
     ray.addEventListener('connected', (e) => {
       slot.source = e.data;
       slot.hand = hands[e.data.handedness] || null;
-      if (slot.hand) slot.hand.connected = true;
+      if (slot.hand) slot.hand.connected = true; slot.lost = null;
       onGripConnected?.(e.data.handedness, grip);
     });
     ray.addEventListener('disconnected', () => {
-      if (slot.hand) { slot.hand.connected = false; slot.hand.gripTurn = null; }
+      if (slot.hand) { slot.hand.connected = false; slot.hand.gripTurn = null; slot.lost = slot.hand; }
       slot.source = null; slot.hand = null;
     });
     return slot;
@@ -39,6 +39,7 @@ export function setupXR(renderer, rigGroup, hands, { onGripConnected } = {}) {
   function update(yOffset = 0) {
     for (const s of slots) {
       const h = s.hand, gp = s.source?.gamepad;
+      if (s.lost && !s.lost.connected) setHandButtons(s.lost, 0, 0, false, false);   // a controller that went away holds no button any more
       if (!h || !gp) continue;
       h.gripPos.x = s.grip.position.x; h.gripPos.y = s.grip.position.y - yOffset; h.gripPos.z = s.grip.position.z;
       s.ray.getWorldPosition(_p);

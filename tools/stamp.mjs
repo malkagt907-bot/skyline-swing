@@ -3,12 +3,16 @@
 // (import map). A new version = new file addresses, so no browser (Quest!) can reuse old cached files.
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 const ver = process.argv[2];
 if (!/^v\d+$/.test(ver || '')) { console.error('usage: node tools/stamp.mjs v14'); process.exit(1); }
 fs.writeFileSync('src/version.js', `// Build number: shown on the wrist HUD (first line) and on the start page, so you can see which
 // version the headset is running. Set by tools/stamp.mjs (run it on every publish).
 export const BUILD = '${ver}';
 `);
+// The big files get their own mark (a piece of their hash) in their address: sw.js keeps them, so a player downloads each only once and again only after it changed.
+const BIG = ['assets/city/npcs.bin', 'assets/cosmetics/cosmetics.glb', 'assets/cosmetics/cosmetics-far.bin', 'assets/cosmetics/monkey-shop.bin', 'assets/weapons/weapons.glb', 'assets/monkey.glb', 'assets/npcs/folk.bin'];
+fs.writeFileSync('src/marks.js', '// Made by tools/stamp.mjs. Marks of the big files, for sw.js: marked(address of the file) gives the address to load.\nconst M = ' + JSON.stringify(Object.fromEntries(BIG.map((f) => [f.split('/').pop(), crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex').slice(0, 10)]))) + ";\nexport const marked = (url) => { const u = String(url), m = M[u.split('?')[0].split('/').pop()]; return m ? u + (u.includes('?') ? '&' : '?') + 'h=' + m : u; };\n");
 const files = [];
 (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (p.endsWith('.js')) files.push('./' + p.replace(/\\/g, '/')); } })('src');
 files.sort();

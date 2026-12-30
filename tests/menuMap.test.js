@@ -41,7 +41,7 @@ test('houses in front cover those behind; what stands on a roof comes right afte
 });
 test('a press on a roof or a front marks that house, a press on the street the street', () => {
   const all = [box(0, 0, 0, 20, 50, 20)], m = createMap(rangeOf(all), all), up = 50 * TILT;
-  assert.deepEqual(placeAt(m, 10, 10 - up), { x: 10, y: 50, z: 10 }); const f = placeAt(m, 10, 19); assert.equal(f.y, 50); assert.ok(f.z > 15 && f.z <= 20); assert.deepEqual(placeAt(m, 10, 25), { x: 10, y: 0, z: 25 }); assert.deepEqual(placeAt(m, 30, 5), { x: 30, y: 0, z: 5 });
+  assert.deepEqual(placeAt(m, 10, 10 - up), { x: 10, y: 50, z: 10, foot: 0 }); const f = placeAt(m, 10, 19); assert.equal(f.y, 50); assert.ok(f.z > 15 && f.z <= 20); assert.deepEqual(placeAt(m, 10, 25), { x: 10, y: 0, z: 25, foot: 0 }); assert.deepEqual(placeAt(m, 30, 5), { x: 30, y: 0, z: 5, foot: 0 });
   setZoom(m, 3); lookAt(m, 10, 10); const p = toPoint(m, 10, 8, {}, 50); dragStart(m, p.x, p.y); assert.equal(dragEnd(m), 'mark'); near(m.mark.z, 8); near(m.mark.y, 50); const q = toPoint(m, m.mark.x, m.mark.z, {}, m.mark.y); near(q.x, p.x); near(q.y, p.y); dragStart(m, q.x, q.y - 40); assert.equal(dragEnd(m), 'clear');
 });
 test('the city can be pushed out from under the buttons', () => { const m = fresh(); setZoom(m, 2); lookAt(m, 1e5, 0); assert.ok(toPoint(m, range.x1 - 22, 0).x <= AREA.x + AREA.w - SIDE); });

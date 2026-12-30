@@ -1,0 +1,4 @@
+// Makes src/city/lobby/wares.js from assets/cosmetics/cosmetics.json (run it again when the cosmetics change; then tools/cosmeticsFar.py too).
+import fs from 'node:fs';
+const L = JSON.parse(fs.readFileSync('assets/cosmetics/cosmetics.json', 'utf8'));
+fs.writeFileSync('src/city/lobby/wares.js', `// Made by tools/cosmeticsList.mjs from assets/cosmetics/cosmetics.json, do not edit: name, title, place, box (min x y z, max x y z in metres), at and turn on the monkey, up = held with a bent arm.\nexport const WARES = [\n${L.map((e) => '  ' + JSON.stringify([e.name, e.title, e.place, ...e.min, ...e.max, ...e.at, ...e.turn, e.arm === 'up' ? 1 : 0])).join(',\n')},\n].map(([name, title, place, ...b]) => ({ name, title, place, min: b.slice(0, 3), max: b.slice(3, 6), at: b.slice(6, 9), turn: b.slice(9, 12), up: !!b[12] }));\n`); console.log(L.length, 'cosmetics');

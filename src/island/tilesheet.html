@@ -1,0 +1,21 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Island tiles</title>
+<style>body{margin:8px;font:13px system-ui;background:#8d9499}#g{display:flex;flex-wrap:wrap;gap:8px}figure{margin:0}canvas{display:block}</style></head><body>
+<!-- ?t=brick,wood (default all) &px=256 shown size &rep=2 repeats &tint=c0563f or tint=none &size=512 paint size &mip=3 = half the detail 3 times (far look). Number = linear mean of the tintable part -->
+<div id="g">painting…</div>
+<script type="module">
+import { paintTiles } from './textures.js'; import { TILE_NAMES } from './tiles.js';
+const q = new URLSearchParams(location.search), S = +(q.get('size') || 512), t0 = performance.now(), { data } = paintTiles(S), ms = Math.round(performance.now() - t0);
+const px = +(q.get('px') || 256), rep = +(q.get('rep') || 1), mip = +(q.get('mip') || 0), names = q.get('t') ? q.get('t').split(',') : TILE_NAMES, g = document.getElementById('g'); g.textContent = '';
+const TINT = { brick: 'b4553f', win_brick: 'b4553f', win_arch: 'c46a4a', win_plaster: '4f9f8c', win_shutter: 'e6c98a', win_balcony: 'e0b04e', win_stone: 'd8cbb0', win_office: 'c9ccca', win_glass: 'a9b4bc', win_deco: 'd9c7a2', win_blank: '4f9f8c', plaster: 'e0b04e', leaf: '5fa04a', grass: '7fae52', pitch: '6fae4e', sand: 'ecc98a', asphalt: '6b6d72', sidewalk: 'cfc8ba', cobble: 'dccbb0', rooftar: 'a59f97', rooftile: 'c8553c', rock: '94806c', dirt: '8c6a4a', wood: '9a6a3f', bark: '7a5236', metal: '8796a3', thatch: 'c9a35c', crate: 'b07c46', rope: 'c9a267', corrugated: '6fa0b4', stripe: 'd9483c', concrete: 'b9b6ae', stone: 'd8cbb0', shop_a: '4f8a6e', shop_b: 'c0563f', shop_door: '4f8a6e', door_apt: 'd98a6a', garage: 'b8b0a2', plain: '4f9f8c' };
+const lin = new Float32Array(256).map((_, i) => (i / 255) ** 2.2);
+names.forEach((n) => {
+  const k = TILE_NAMES.indexOf(n), c = document.createElement('canvas'); let W = S, A = new Float32Array(S * S * 4), sum = 0, cnt = 0; const o = k * S * S * 4;
+  const h = q.get('tint') === 'none' ? 'ffffff' : q.get('tint') || TINT[n] || 'ffffff', T = [0, 2, 4].map((i) => lin[parseInt(h.slice(i, i + 2), 16)]);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = o + ((S - 1 - y) * S + x) * 4, j = (y * S + x) * 4, a = data[i + 3] / 255; if (a > 0.9) { sum += lin[data[i]] * 0.3 + lin[data[i + 1]] * 0.6 + lin[data[i + 2]] * 0.1; cnt++; } for (let e = 0; e < 3; e++) A[j + e] = lin[data[i + e]] * (1 + (T[e] - 1) * a); }
+  for (let m = 0; m < mip; m++) { const w = W >> 1, B = new Float32Array(w * w * 4); for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) for (let e = 0; e < 3; e++) { const p = (y * 2 * W + x * 2) * 4 + e; B[(y * w + x) * 4 + e] = (A[p] + A[p + 4] + A[p + W * 4] + A[p + W * 4 + 4]) / 4; } A = B; W = w; }
+  const s = document.createElement('canvas'); s.width = s.height = W; const d = new ImageData(W, W); for (let i = 0; i < W * W * 4; i++) d.data[i] = (i & 3) === 3 ? 255 : 255 * A[i] ** (1 / 2.2); s.getContext('2d').putImageData(d, 0, 0);
+  c.width = c.height = px; const z = c.getContext('2d'); z.imageSmoothingQuality = 'high'; for (let y = 0; y < rep; y++) for (let x = 0; x < rep; x++) z.drawImage(s, (x * px) / rep, (y * px) / rep, px / rep, px / rep);
+  const f = document.createElement('figure'), l = document.createElement('figcaption'); l.textContent = `${n} ${cnt ? (sum / cnt).toFixed(2) : '-'}`; f.append(c, l); g.append(f);
+});
+window.__ms = ms; document.title = 'ready';
+</script></body></html>

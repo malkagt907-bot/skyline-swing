@@ -17,6 +17,9 @@ import { CONFIG } from './config.js';
 import { createRealWind } from './windReal.js';
 import { SOUND_GROUPS, citySoundGroup } from './soundGroups.js';
 import { createLanding, landingStep } from './audioLanding.js';
+import { createCitySounds } from './citySounds.js';
+import { seamless } from './loopSeam.js';
+import { watch, beat } from './soundSleep.js';
 
 export function createAudio() {
   let ctx = null, master = null, noise = null, wind = null;
@@ -31,7 +34,7 @@ export function createAudio() {
   const FX = ['stick', 'release', 'pull', 'drop', 'tap', 'slap', 'jump', 'respawn', 'land-air1', 'land-air2', 'land-tap1', 'land-tap2'];
   const fxFiles = FX.map((n) => load(`fx/${n}.mp3`)), fx = {};
   const ropeFile = load('fx/rope.ogg'), cityFile = load('fx/city.ogg');
-  let on = true, air = null;
+  let on = true, air = null, hand = null, wantHands = false;   // hand = the touch sounds of the big city (one per material)
   const landing = createLanding();
   const volume = () => (on ? A.volume * level.all : 0);
 
@@ -51,10 +54,11 @@ export function createAudio() {
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
     if (!AC) return;
     try { ctx = new AC(); } catch { ctx = null; return; }
+    watch(ctx);
     master = ctx.createGain(); master.gain.value = volume(); master.connect(ctx.destination);
     for (const id of SOUND_GROUPS) if (id !== 'all') { knob[id] = ctx.createGain(); knob[id].gain.value = level[id]; knob[id].connect(master); }
     noise = noiseBuffer(ctx);
-    loadSounds();
+    loadSounds(); if (wantHands) touch().ready();
     // rope hum, one per web
     for (let i = 0; i < 2; i++) {
       const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 9; f.frequency.value = 180;
@@ -74,10 +78,10 @@ export function createAudio() {
     FX.forEach(async (n, i) => { try { fx[n] = await decode(fxFiles[i]); } catch { /* synth stands in */ } });
     try {
       const b = await decode(cityFile);
-      if (b) { const c = ctx.createBufferSource(), g = ctx.createGain(); c.buffer = b; c.loop = true; g.gain.value = A.cityVolume; c.connect(g); g.connect(knob.city); c.start(); }
+      if (b) { const c = ctx.createBufferSource(), g = ctx.createGain(); c.buffer = seamless(ctx, b); c.loop = true; g.gain.value = A.cityVolume; c.connect(g); g.connect(knob.city); c.start(); }
     } catch { /* no background */ }
     try {
-      const b = await decode(ropeFile);
+      const file = await decode(ropeFile), b = file && seamless(ctx, file);
       if (b) rope.forEach((r, i) => {   // the recording replaces the synth hum (the two webs start at different places)
         const c = ctx.createBufferSource(); c.buffer = b; c.loop = true;
         r.src.stop(); c.connect(r.g); c.start(0, (i * b.duration) / 2); r.creak = c;
@@ -143,19 +147,25 @@ export function createAudio() {
   const attach = () => { if (!play('stick', A.fx.stick, 1, A.stickDelay)) { thud(140, 0.12, 0.5); sweep(1500, 500, 0.06, 0.2, 1); } };
   const release = () => { if (!play('release', A.fx.release)) sweep(900, 2600, 0.12, 0.18, 1.5); };
   const drop = () => { play('drop', A.fx.drop); };
-  /** A hand hits a surface: a light tap when gentle, a full slap when hard. speed = m/s. */
-  const slap = (speed) => {
+  /** A hand hits a surface: a light tap when gentle, a full slap when hard. speed = m/s. material = what it is made of (city/materials.js), then it sounds like that. */
+  const slap = (speed, material = null) => {
+    if (material) { if (ctx && volume() > 0) touch().hit(material, speed); return; }
     const k = Math.min(1, speed / A.slapFull);
     if (k < 0.5) play('tap', A.fx.tap * (0.5 + k), 1, 0, 'touch');
     else play('slap', A.fx.slap * k, 1, 0, 'touch');
   };
+  const touch = () => (hand ||= createCitySounds(ctx, (name) => knob[citySoundGroup(name)]));
+  /** Once, before start(): the game will say what your hands touch (slap(speed, material)), so those sounds are loaded from the beginning. */
+  const materials = () => { wantHands = true; if (ctx) touch().ready(); };
   const jump = () => { play('jump', A.fx.jump); };
-  const respawn = () => { landing.airborne = landing.air = false; landing.down = 0; stopAir(); play('respawn', A.fx.respawn); };
+  const respawn = (quiet = false) => { landing.airborne = landing.air = false; landing.down = 0; stopAir(); if (!quiet) play('respawn', A.fx.respawn); };   // quiet = through a portal: that has its own sound
   /** Sound on/off for a listening page. The game uses the sliders of the menu. */
   function setOn(v) {
-    on = !!v;
-    if (master) master.gain.value = volume();
+    on = !!v; slide();
   }
+
+  /** The master goes to its volume in a very short slide, so that dragging the slider does not crackle. */
+  function slide() { if (!master) return; const g = master.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(volume(), t + 0.03); }
 
   /**
    * Volume of one group (soundGroups.js), 0 = silent .. 1 = as loud as the game was made. Also changes sounds
@@ -164,7 +174,7 @@ export function createAudio() {
   function setVolume(group, v) {
     if (!SOUND_GROUPS.includes(group) || !Number.isFinite(v)) return false;
     level[group] = Math.min(1, Math.max(0, v));
-    if (group === 'all') { if (master) master.gain.value = volume(); return true; }
+    if (group === 'all') { slide(); return true; }
     if (knob[group]) {   // a very short slide, so dragging a slider does not crackle; it ends at exactly this volume
       const g = knob[group].gain, t = ctx.currentTime;
       g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(level[group], t + 0.03);
@@ -185,7 +195,7 @@ export function createAudio() {
     if (l.air) playAir(A.fx.landAir * l.air, l.skip);
     if (l.tap) play(Math.random() < 0.5 ? 'land-tap1' : 'land-tap2', A.fx.landTap * l.tap, 1, 0, 'touch');
     if (!ctx) return;
-    master.gain.value = volume();
+    beat();
     const t = ctx.currentTime;
     if (wind) wind(speed);
     for (let i = 0; i < 2; i++) {
@@ -204,5 +214,5 @@ export function createAudio() {
    */
   const bus = () => (ctx ? { ctx, out: master, group: (id) => knob[id], city: (name) => knob[citySoundGroup(name)] } : null);
 
-  return { start, update, shoot, miss, attach, release, pull, drop, slap, jump, respawn, setOn, isOn: () => on, setVolume, getVolume, bus };
+  return { start, update, shoot, miss, attach, release, pull, drop, slap, materials, jump, respawn, setOn, isOn: () => on, setVolume, getVolume, bus };
 }

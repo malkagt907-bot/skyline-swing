@@ -1,0 +1,69 @@
+// The real game in the big city (config.js bigMap, or ?map=big; with ?map=test main.js never loads this file). &at=Park meadow starts at a place of
+// places.js, &hour=14 stops the clock there. It gives main.js the solid world (gameGrid.js), draws the city around you, moves you through the
+// portals and brings you back when you fell out of the world. Your movement itself (src/physics) is not touched and knows nothing about it.
+import { makePace } from './pace.js';
+import * as THREE from 'three';
+import { CityWorld } from './world.js';
+import { plan } from './modules.js';
+import { buildCityView } from './view.js';
+import { ground } from './ground.js';
+import { WALK, HOME } from './places.js';
+import { createGameGrid } from './gameGrid.js';
+import { makeTeleporter, lost, inLobby } from './lobby/teleport.js';
+import { waterTop } from './waters.js';
+import { createCrowdPool } from './crowdPool.js';
+import { LOBBY } from './lobby/plan.js';
+import { makeSoundscape } from './soundscape.js';
+import { createCitySounds } from '../citySounds.js';
+import { makeMaterialAt } from './materials.js';
+
+const REACH = 70, ONMAP = ['Fountain square', 'Train station', 'Building site', 'Beach', 'Harbour', 'Park meadow', 'South towers', 'Shopping street'];   // m: cars and trains nearer than this are solid; names on the map page
+/** A picture over the page (and over the VR button) until the city is there. */
+function curtain() {
+  const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#8fc9ea;color:#17324a;font:600 22px system-ui,sans-serif'; document.body.append(d);
+  return { say: (t) => { d.textContent = 'Building the city: ' + t; return new Promise((r) => setTimeout(r, 0)); }, off: () => d.remove() };
+}
+
+export async function buildBigCity(scene, renderer, camera, Q = new URLSearchParams(location.search)) {
+  const page = curtain(), t0 = performance.now(), city = new CityWorld(), steps = plan(); await page.say('0 %');
+  for (let i = 0, seen = 0; i < steps.length; i++) { if (performance.now() - seen > 250) { await page.say(Math.round(i / steps.length * 60) + ' %'); seen = performance.now(); } city.run([steps[i]]); }
+  if (city.data.lobby) city.data.lobby.lazy = true; await page.say('the paint'); const look = { texSize: +Q.get('tex') || 512, aniso: 4, nearScale: +Q.get('near') || 1, hour: Q.get('hour') ? +Q.get('hour') : undefined }, view = buildCityView(scene, city, look), pace = makePace(look.nearScale); view.renderer = renderer;
+  if (city.errors) console.error(city.errors.join('\n'));
+  scene.background = new THREE.Color(0xbfe3f2); camera.near = 0.08; camera.far = 12000; camera.updateProjectionMatrix();   // you see the whole island; 8 cm: your own hands stay whole
+  const { traffic: T, npcs: N } = city.data, g = createGameGrid(city.boxes, ground), portals = makeTeleporter(city.data.teleports || []), P = { x: 0, y: 0, z: 0 }, eye = new THREE.Vector3();
+  const from = (WALK.find((w) => w[0].toLowerCase() === (Q.get('at') || '').toLowerCase()) || WALK.find((w) => w[0] === 'Start roof') || HOME)[1], spawn = { x: from[0], y: from[1] + 0.02, z: from[2] };
+  // light for what does not wear the city's own paint: your monkey, the weapons
+  const sky = new THREE.HemisphereLight(0xffffff, 0x8a8070, 1), sun = new THREE.DirectionalLight(0xffffff, 1.6); scene.add(sky, sun, sun.target); const U = view.material.uniforms;
+  const white = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false })); white.renderOrder = 999; white.visible = false; white.frustumCulled = false; scene.add(white); let bright = 0, time = 0;
+  const pool = N && Q.get('real') !== 'off' ? createCrowdPool(N, view, (x, z, y) => { const t = waterTop(x, y + 0.3, z); return t !== null && t > y + 0.3; }) : null;   // &real=off: the crowd stays only pictures (to compare)
+  const near = (b) => b.min.x < P.x + REACH && b.max.x > P.x - REACH && b.min.z < P.z + REACH && b.max.z > P.z - REACH;
+  const big = {
+    city, view, spawn, ground, grid: g.grid, webs: g.webs, world: { grid: g.grid, groundY: g.floorAt(spawn.x, spawn.y, spawn.z), uneven: true, pool }, lost, buildMs: 0,
+    houses: city.boxes.filter((b) => b.min.y > -50 && b.max.y - b.min.y > 8 && b.max.x - b.min.x > 9 && b.max.z - b.min.z > 9 && b.max.x - b.min.x < 200),   // for the map page
+    places: [{ name: 'Start', x: spawn.x, z: spawn.z, start: true, big: true }, ...WALK.filter((w) => ONMAP.includes(w[0])).map((w) => ({ name: w[0], x: w[1][0], z: w[1][2], big: true }))],
+    /** Before the movement of every picture. p = your body (feet), v = its speed. */
+    before(dt, p) {
+      P.x = p.x; P.y = p.y; P.z = p.z; g.tend(p.x, p.z); big.world.groundY = g.floorAt(p.x, p.y, p.z);
+      const low = inLobby(p.y); g.move(low ? [] : [...(T ? T.getBoxes() : []), ...(city.data.moving || []).flatMap((m) => m())].filter(near)); if (T) T.setPlayer(P); if (N) N.setPlayer(P);
+    },
+    /** After it: { x, y, z } = go there now (a portal, or you fell out of the world), else null. head = your head against your body: the portal takes the middle of you. */
+    after(dt, p, head) {
+      let to = null; if (lost(p.y)) to = spawn; else { const t = portals.step(dt, p.x + head.x, p.y, p.z + head.z); if (t) to = { x: t.to[0], y: t.to[1] + 0.02, z: t.to[2] }; } if (!to) return null;
+      big.byPortal = !lost(p.y); Object.assign(spawn, to); portals.arrived(); bright = 1; return spawn;
+    },
+    /** For tests: water close to a place. */
+    waterNear(x, z) { for (let r = 3; r < 40; r += 1) for (let a = 0; a < 6.28; a += 0.3) { const p = { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r }, y = ground(p.x, p.z), t = waterTop(p.x, y + 0.3, p.z); if (t !== null && t > y + 0.6) return p; } return null; },
+    /** You were brought somewhere (respawn): portals wait a moment. */
+    arrived: () => portals.arrived(),
+    draw(dt, camera) {
+      if (renderer.xr.isPresenting) { const now = performance.now(); look.nearScale = pace.step((now - (big.seen || now)) / 1000); big.seen = now; big.detail = look.nearScale; }
+      time += dt; view.update(time, dt, camera); camera.getWorldPosition(eye); bright = Math.max(0, bright - dt / 0.7); white.visible = bright > 0; white.material.opacity = bright; white.position.copy(eye);
+      const n = U.night.value, low = inLobby(eye.y); if (low) city.data.lobby?.wake?.(); sun.position.copy(eye).addScaledVector(U.sunDir.value, 50); sun.target.position.copy(eye); sun.intensity = low ? 1.2 : 2.2 * (1 - n) + 0.35; sky.intensity = low ? 1.7 : 1.5 * (1 - n) + 0.6;
+      for (const [lamp, c, k] of [[sun, U.sunCol.value, 0.8], [sky, U.skyCol.value, 0.5]]) { const m = Math.max(c.x, c.y, c.z, 0.001), f = low ? 0 : k; lamp.color.setRGB(1 + (c.x / m - 1) * f, 1 + (c.y / m - 1) * f, 1 + (c.z / m - 1) * f); }      // golden in the evening, blue at night, like the houses
+    },
+  };
+  // what the city sounds like: cars, trains, water, building sites, portals; and what every spot is made of (hands, falling weapons and monkeys)
+  const materialAt = makeMaterialAt(city); let scape = null; big.world.materialAt = (p, n = null, box = null) => materialAt(p.x, p.y, p.z, n ? n.x : 0, n ? n.y : 1, n ? n.z : 0, box);
+  big.hear = (audio, dt, at, yaw) => { if (!scape) { const b = audio.bus?.(); if (!b || !b.city) return; scape = makeSoundscape(city, createCitySounds(b.ctx, b.city), Math.random, { game: true }); } big.scape = scape; scape.update(dt, { x: at.x, y: at.y, z: at.z, yaw }); };
+  portals.arrived(); view.update(0, 0.016, camera); page.off(); big.buildMs = Math.round(performance.now() - t0); return big;
+}

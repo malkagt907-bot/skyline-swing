@@ -8,7 +8,7 @@
 export function createMind(list, H, { speak = () => true, hush = () => {}, ready = () => {} } = {}, random = Math.random, N = null, V = null) {   // V = CONFIG.featureValues.folkVary (v100): pushed again and again it does not say the same again   // N = CONFIG.featureValues.folkNotice (v99): it backs away facing you, and is not cross for long when it was only pulled
   let time = 0, floor = 0, nextMeet = 0, nextName = 0, nextFriend = 0; const people = new Map();
   const rr = ([a, b]) => a + random() * (b - a), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-  const person = (n) => { let p = people.get(n.name); if (!p) people.set(n.name, (p = { named: false, last: -1e9, lines: new Map() })); return p; };
+  const person = (n) => { const id = n.who ?? n.name; let p = people.get(id); if (!p) people.set(id, (p = { named: false, last: -1e9, lines: new Map() })); return p; };
   const of = (n) => (n.mind ||= { hi: 0, met: false, grudge: 0, todo: null, seen: 0, wait: rr(H.react), hp: n.hp, max: n.hp, scared: 0, state: n.state, ouch: 0, back: 0, sore: false, bumps: 0, bumpAt: -1e9, told: -1e9, glance: 0, next: rr(H.rest), watch: null, ready: false, d: 99, up: false });
   /** On its feet and in its right mind: only then it speaks, waves or walks up to you. */
   const calm = (n, web = false) => n.state === 'stand' && !n.held && (web || !n.web) && !(n.freeze > 0) && !(n.dizzy > 0) && !(n.squash > 0.01) && !(n.duck > 0) && !n.drag && !n.later && !n.spin;

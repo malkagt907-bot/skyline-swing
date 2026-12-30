@@ -63,15 +63,17 @@ const rigGroup = new THREE.Group();  // moves with the physics rig; camera + con
 rigGroup.add(camera);
 scene.add(rigGroup);
 
-const sky = buildSky(scene);
-const city = featureOn(CONFIG, 'testCity');   // v73: the big test city with streets (off, or ?mode=v27: the old street)
-const boxes = city ? cityBoxes() : arenaBoxes();
-if (city) { buildCity(scene, boxes); scene.fog.near = CONFIG.featureValues.testCity.cityFogNear; scene.fog.far = CONFIG.featureValues.testCity.cityFogFar; } else buildArena(scene, boxes);
-const world = { grid: createGrid(boxes, 8), groundY: 0 };
-const webRaycast = (o, d, m, out) => raycast(world.grid, o, d, m, null, out); // webs stick to buildings, not the floor
+const wantsMap = new URLSearchParams(location.search).get('map') || (featureOn(CONFIG, 'bigMap') ? 'big' : 'test');
+const big = wantsMap === 'big' && !CONFIG.v27Mode ? await (await import('./city/inGame.js')).buildBigCity(scene, renderer, camera) : null;   // the big city (src/city/inGame.js); ?map=test: the small test city
+const sky = big ? { dome: new THREE.Object3D() } : buildSky(scene), spawn = big ? big.spawn : CONFIG.spawn;
+const city = !big && featureOn(CONFIG, 'testCity');   // v73: the big test city with streets (off, or ?mode=v27: the old street)
+const boxes = big ? big.houses : city ? cityBoxes() : arenaBoxes();
+if (big) { /* it draws itself */ } else if (city) { buildCity(scene, boxes); scene.fog.near = CONFIG.featureValues.testCity.cityFogNear; scene.fog.far = CONFIG.featureValues.testCity.cityFogFar; } else buildArena(scene, boxes);
+const world = big ? big.world : { grid: createGrid(boxes, 8), groundY: 0 }, webGrid = big ? big.webs : world.grid;
+const webRaycast = (o, d, m, out) => raycast(webGrid, o, d, m, null, out); // webs stick to buildings, not the floor
 
 // --- Player ---
-const rig = createRig(CONFIG.spawn);
+const rig = createRig(spawn);
 const leftHand = createHand('left', CONFIG.handVelocitySmoothingFrames);
 const rightHand = createHand('right', CONFIG.handVelocitySmoothingFrames);
 const hands = [leftHand, rightHand];
@@ -120,7 +122,7 @@ const xrInput = setupXR(renderer, rigGroup, handsBySide, {
 });
 const handViews = createHandViews(scene, rigGroup, hands);
 const player = CONFIG.playerModel ? createPlayerModel(scene, hands) : null;   // the monkey (render only)
-if (CONFIG.playerModel && CONFIG.mirror.on) buildMirror(scene);              // test mirror: see yourself
+if (CONFIG.playerModel && CONFIG.mirror.on && !big) buildMirror(scene);              // test mirror: see yourself
 const webViews = createWebViews(scene);
 const details = featureOn(CONFIG, 'webDetails') ? createWebDetails(scene, CONFIG.featureValues.webDetails, featureOn(CONFIG, 'webToon') ? CONFIG.featureValues.webToon : null, featureOn(CONFIG, 'windFlow')) : null;   // v60
 const wind = featureOn(CONFIG, 'windFlow') ? createWind(scene, featureOn(CONFIG, 'windCalm') ? { ...CONFIG.featureValues.windFlow, ...CONFIG.featureValues.windCalm } : CONFIG.featureValues.windFlow) : null;   // v71
@@ -147,11 +149,11 @@ function hudExtra() {
 }
 
 function respawn() {
-  respawnRig(rig, CONFIG.spawn, hands);
+  respawnRig(rig, spawn, hands); if (big) { big.arrived(); world.groundY = spawn.y - 0.02; }
   resetGorillaState(sim.gorilla);
   webs.forEach(detachWeb);
   resetMotion(sim);   // a pull, jump, release boost / lift in progress does not carry over
-  audio?.respawn();
+  audio?.respawn(!!big?.byPortal); if (big) { if (big.byPortal) big.scape?.portal(); big.byPortal = false; }   // a portal has its own sound
 }
 
 /** v79: where the web leaves hand i: the monkey's fist while it holds one, else the hand itself. */
@@ -163,6 +165,7 @@ function webEnd(i) {
 
 // --- Sound (browsers only allow it after a press) ---
 const audio = featureOn(CONFIG, 'realSound') ? createAudio() : { slap() {}, jump() {}, drop() {}, respawn() {}, ...createSynth() };   // recorded sounds, or the ones made in code (up to v82)
+if (big) audio.materials?.();   // hands sound like what they touch
 const mic = player && CONFIG.voice.on ? createMic(CONFIG.voice) : null;   // your voice moves the monkey's mouth
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { audio.start(); mic?.wake(); }, { capture: true });
 const _feet = v3(), _down = v3(0, -1, 0), _floor = { t: 0, point: v3(), normal: v3() };   // for the landing sound: how far below you the ground is
@@ -192,7 +195,7 @@ if (arms) desktop.tools(arms.toTry);
 if (arms && featureOn(CONFIG, 'noFreeze')) { for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, arms.wake, { capture: true }); renderer.xr.addEventListener('sessionstart', arms.wake); }   // v95: the weapons' sounds start with the game, not in the middle of your first grab
 const youLook = { head: sim.headLocal, fwd: sim.headFwd };
 const drawnWebs = [webs[0], webs[1]];   // what is drawn in each hand: its building web, or the web on a loose weapon (v84)
-const drawnAt = v3(CONFIG.spawn.x, CONFIG.spawn.y, CONFIG.spawn.z), _menuRay = {};   // drawnAt: where your body was drawn (the hands' rays start there)
+const drawnAt = v3(spawn.x, spawn.y, spawn.z), _menuRay = {};   // drawnAt: where your body was drawn (the hands' rays start there)
 /** Metres from your eyes to the first wall along d. */
 const freeAlong = (d, far) => raycast(world.grid, v3(drawnAt.x + sim.headLocal.x, drawnAt.y + sim.headLocal.y, drawnAt.z + sim.headLocal.z), d, far, null, _menuRay)?.t ?? Infinity;
 function spawnWeapon(name) {   // it appears next to you, on the side of your main hand
@@ -203,7 +206,7 @@ let voices = null;
 const you = { vel: rig.velocity, hands: [null, null], fwd: sim.headFwd, touched: (i, v) => { xrInput.pulse(hands[i].side, Math.min(0.8, 0.25 + v / 8), 30); },
   voices() { const b = !voices && audio.bus(); if (b && b.city) voices = createCitySounds(b.ctx, b.city, { ...CITY_LEVELS, voice: CONFIG.featureValues.folkTalk.voice }); return voices; } };
 const loudest = CONFIG.audioVolume ?? CONFIG.audio?.volume ?? 1;   // 'Everything' at 100%: the weapons have their own way to the speakers
-const sounds = heard((id) => (id === 'weapons' ? !!arms : audio.setVolume(id, settings[id]) !== false), CONFIG.menu.noSoundYet);
+const sounds = heard((id) => (id === 'weapons' ? !!arms : audio.setVolume(id, settings[id]) !== false), big ? [] : CONFIG.menu.noSoundYet);
 function applySetting(id) {
   if (id === 'numbers') hud.setVisible(settings.numbers);
   else if (id === 'hand') wearNumbers();
@@ -212,10 +215,10 @@ function applySetting(id) {
   if (arms && (id === 'all' || id === 'weapons')) arms.loud(loudest * settings.all * settings.weapons);
 }
 const menuSounds = createMenuSounds(audio);
-const map = createMap(rangeOf(boxes), boxes, city ? cityPlaces(CONFIG.spawn) : []);   // the map page: made from the buildings that are really here
+const map = createMap(rangeOf(boxes), boxes, big ? big.places : city ? cityPlaces(CONFIG.spawn) : []);   // the map page: made from the buildings that are really here
 const menu = featureOn(CONFIG, 'menu') ? createMenuBoard(scene, hands, CONFIG.menu, settings, {
   ...menuSounds, pulse: xrInput.pulse, changed: applySetting, save: (s) => saveSettings(store, s), ...(arms ? { spawn: spawnWeapon, arms: arms.load } : {}),
-}, map, () => createWorldPicture(boxes, map.range, readCity(scene, boxes)), sounds) : null;
+}, map, () => createWorldPicture(boxes, map.range, big ? undefined : readCity(scene, boxes)), sounds) : null;
 if (menu) setTimeout(menu.prepare, 400);   // the map's picture is ready before you put the headset on
 const markBeam = menu ? createMarkBeam(scene, CONFIG.menu) : null, _eye = v3();
 if (menu) Object.keys(settings).forEach(applySetting);
@@ -278,7 +281,7 @@ function updateWebs(frameDt) {
 
 // --- Loop ---
 const clock = new THREE.Clock();
-const _headFwd = new THREE.Vector3();
+const _headFwd = new THREE.Vector3(), _ear = new THREE.Vector3();
 
 const _xrTime = { last: 0 };
 renderer.setAnimationLoop((time, frame) => {
@@ -324,6 +327,7 @@ renderer.setAnimationLoop((time, frame) => {
   for (let i = 0; i < 2; i++) {   // the hand with the board or a weapon in it does not also hold a wall
     const h = hands[i]; fullHand[i] = !!menu && (menu.hand === i || !!arms && arms.use[i]); if (fullHand[i]) { gripWas[i] = h.grip; h.grip = 0; h.gripDown = false; }
   }
+  if (big) big.before(frameDt, rig.position);
   if (!inXR && desktop.noclip) { rig.velocity.x = rig.velocity.y = rig.velocity.z = 0; }
   else runFrame(sim, frameDt);
   for (let i = 0; i < 2; i++) if (fullHand[i]) { hands[i].grip = gripWas[i]; hands[i].gripDown = true; }
@@ -344,7 +348,7 @@ renderer.setAnimationLoop((time, frame) => {
     for (let i = 0; i < 2; i++) if (sim.dropEvent === 2 || sim.dropEvent === i) { if (sim.dropPull) webViews.showOff(i, sim.dropped[i], webEnd(i), sim.cfg.aimPullFade); else webViews.showDrop(i, sim.dropped[i], webEnd(i), sim.cfg.pullDropTime); }
   }
   const physicsMs = performance.now() - t0;
-  if (rig.position.y < CONFIG.fallRespawnY) respawn();
+  if (big ? big.after(frameDt, rig.position, sim.headLocal) : rig.position.y < CONFIG.fallRespawnY) respawn();
   // Drawn body position: smoothed between physics steps (no judder); exact when not simulating.
   const rp = (!inXR && desktop.noclip) ? rig.position : sim.renderPos;
   if (rp !== rig.position && Math.abs(rp.y - rig.position.y) + Math.abs(rp.x - rig.position.x) + Math.abs(rp.z - rig.position.z) > 2) rp.x = rig.position.x, rp.y = rig.position.y, rp.z = rig.position.z;  // (respawn: no smear)
@@ -356,7 +360,7 @@ renderer.setAnimationLoop((time, frame) => {
     const now = clock.elapsedTime;
     if (h.contact && !wasContact[i] && now - lastTap[i] > CONFIG.tapCooldown) {
       xrInput.pulse(h.side, Math.min(1, 0.15 + h.hitSpeed / 4), 25);
-      audio.slap(h.hitSpeed);
+      const of = big ? big.world.materialAt(h.anchor, h.normal) : null; if (of === 'water') big.scape?.splash(h.anchor.x, h.anchor.y, h.anchor.z, h.hitSpeed, false, i ? 1 : -1); else if (of !== 'monkey') audio.slap(h.hitSpeed, of);
       lastTap[i] = now;
     }
     wasContact[i] = h.contact;
@@ -393,8 +397,9 @@ renderer.setAnimationLoop((time, frame) => {
   if (wind) wind.update(frameDt, rig.velocity, eye, sim.handPull && !sim.handPull.quiet ? 1 : 0);
   hud.update(frameDt, physicsMs, renderer.info, inXR, hudExtra);
 
+  if (big) { big.draw(frameDt, camera); big.hear(audio, frameDt, camera.getWorldPosition(_ear), Math.atan2(-sim.headFwd.x, -sim.headFwd.z)); }
   renderer.render(scene, camera);
 });
 
 // Debug handle for the browser console (e.g. window.game.rig.position)
-window.game = { CONFIG, rig, hands, webs, world, renderer, scene, sim, marks, webViews, desktop, details, wind, camera, player, mic, menu, settings, map, markBeam, arms };
+window.game = { CONFIG, audio, rig, hands, webs, world, renderer, scene, sim, marks, webViews, desktop, details, wind, camera, player, mic, menu, settings, map, markBeam, arms, big };

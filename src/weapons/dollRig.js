@@ -34,7 +34,7 @@ export function quatOf(m, o, out, at) {   // the turn in a 3 × 4 matrix (rows),
 
 /** w = this monkey in folk.json, d = in doll.json, poses = its recorded poses as they lie in the file (Uint16Array, half numbers). */
 export function createRig(w, d, poses) {
-  const P = new Float32Array(poses.length); for (let i = 0; i < P.length; i++) P[i] = half(poses[i]);
+  const ready = poses instanceof Float32Array, P = ready ? poses : new Float32Array(poses.length); if (!ready) for (let i = 0; i < P.length; i++) P[i] = half(poses[i]);   // (many of one look share their numbers)
   const B = w.cols / 3, M = new Float64Array((B + 1) * 12), wide = w.cols * 4;
   /** All bone matrices (3 rows of 4) of a drawn pose, in model units: { row, row2, blend, head }. The last one is the new hip bone. */
   function bones(pose) {
@@ -69,5 +69,5 @@ export function createRig(w, d, poses) {
   let pose1 = 0;   // where its head looks (rad): it nods that way
   /** Where the nine parts are in that pose: p (3 numbers each), q (4 each), model units, the monkey standing at 0. */
   function parts(m, p, q) { for (let i = 0; i < 9; i++) { const o = d.bone[i] * 12, c = d.mid[i]; for (let k = 0; k < 3; k++) p[i * 3 + k] = m[o + k * 4] * c[0] + m[o + k * 4 + 1] * c[1] + m[o + k * 4 + 2] * c[2] + m[o + k * 4 + 3]; quatOf(m, o, q, i * 4); } }
-  return { w, d, B, bones, parts, height: w.height, idle: w.clips.idle.start };
+  return { w, d, B, bones, parts, height: w.height, idle: w.clips.idle.start, numbers: P };
 }

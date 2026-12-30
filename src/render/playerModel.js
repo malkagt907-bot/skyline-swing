@@ -11,10 +11,11 @@
 //    Grip closes the fingers + thumb and Trigger bends the index finger.
 // Cheap: 8 draw calls, ~24k triangles, one 2048 texture, no shadows, nothing allocated per frame.
 
+import { marked } from '../marks.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CONFIG } from '../config.js';
-import { solveArm, followYaw } from './armIK.js';
+import { solveArm, elbowDir, rollWith, bodyYaw, followYaw } from './armIK.js';
 import { createFace, stepFace } from './faceAnim.js';
 import { closeHoles } from './closeHoles.js';
 import { createHandAnim, stepHandAnim, wallCurls, WALL_POINT } from './handAnim.js';
@@ -27,9 +28,11 @@ const WRIST_OFS = [0.07, -0.29, 0.055];           // elbow → wrist
 const HEAD = [0, 0.787, 0.15];                    // the monkey's eyes (front of the head): your eyes go here
 const BODY_Y = 0.315;                             // Body node height
 const NECK = [0, 0.64, 0.02];                     // the head turns around this point
+const LEAN = [0.05, 0.17], LEAN_FROM = 0.5, LEAN_ALL = 0.93;   // m the body goes down / back when you look down; from / all the way at this much down (sine)
 const Y_PI = new THREE.Quaternion(0, 1, 0, 0);    // camera looks -Z, the model faces +Z
 // Hand-local (left hand; x mirrored for the right): fingers point -Y, palm faces -X (body), thumb +Z.
 const PALM = [0.0, -0.075, 0.012];                // where the controller sits in the hand (palm centre)
+const REST = [0.42, -0.12, 0.1];                  // wrist of an arm that hangs relaxed
 const KNUCKLE = [0.015, -0.12, 0.015];            // finger bend pivot (axis = Z)
 const THUMB_BASE = [-0.03, -0.05, 0.05];          // thumb bend pivot (axis = Z)
 
@@ -154,7 +157,7 @@ export function createPlayerModel(scene, hands) {
   const _inp = { trigger: 0, grip: 0, web: false, tension: 0, grab: false };
   let blinkT = 0, nextBlink = 2, blinkDouble = false;
 
-  new GLTFLoader().load('./assets/monkey.glb?m=dec17', (gltf) => {
+  new GLTFLoader().load(marked('./assets/monkey.glb?m=dec17'), (gltf) => {
     const src = gltf.scene;
     src.updateMatrixWorld(true);
     let map = null;
@@ -227,7 +230,7 @@ export function createPlayerModel(scene, hands) {
         d1: elbowOfs.clone().normalize(), d2: wristOfs.clone().normalize(),
         upper: skinShoulder(sculptArm(src.getObjectByName('UpperArm_' + tag).geometry, elbowOfs, sx, UPPER_MUSCLE), armMat, shoulder, elbowOfs, root), fore: skinElbow(sculptArm(src.getObjectByName('Forearm_' + tag).geometry, wristOfs, sx, FORE_MUSCLE), armMat, elbowRest, wristOfs, root), gaunt: lids(take('Gauntlet_' + tag)), hand,
         palm: new THREE.Vector3(PALM[0] * sx, PALM[1], PALM[2]).multiplyScalar(CONFIG.pawFromFile ? CONFIG.pawFileScale : 1),
-        curl: { f: 0, i: 0, t: 0 },
+        curl: { f: 0, i: 0, t: 0 }, roll: { at: 0, gap: 0, out: 0 }, rest: 1,
         elbowRest, shOfs: new THREE.Vector3(), foreM: new THREE.Matrix4(),
       });
     }
@@ -258,10 +261,8 @@ export function createPlayerModel(scene, hands) {
     root.visible = true;
     const s = CONFIG.playerModelScale;
     // 1) body: yaw follows your look (fast, smooth), head centre on your eyes
-    if (Math.abs(headFwd.x) + Math.abs(headFwd.z) > 1e-4) {
-      const target = Math.atan2(-headFwd.x, -headFwd.z) + Math.PI;   // model faces +Z
-      yaw = followYaw(yaw, target, 1 - Math.exp(-dt * CONFIG.playerBodyTurn));
-    }
+    const target = bodyYaw(headFwd, _v.set(0, 1, 0).applyQuaternion(headQuat));   // model faces +Z
+    if (target !== null) yaw = followYaw(yaw, target, 1 - Math.exp(-dt * CONFIG.playerBodyTurn));
     root.quaternion.setFromAxisAngle(_up, yaw);
     root.scale.setScalar(s);
     // head: turns with your real head (look around, up, down, tilt) around the neck. The body hangs
@@ -270,13 +271,15 @@ export function createPlayerModel(scene, hands) {
     _v.set(HEAD[0] - NECK[0], HEAD[1] - NECK[1], HEAD[2] - NECK[2]).multiplyScalar(s).applyQuaternion(_qt);
     _p.set(eye.x - _v.x, eye.y - _v.y + CONFIG.playerBodyDrop, eye.z - _v.z);   // neck (world)
     const lift = CONFIG.playerNeck;                                  // the neck: head sits this much higher
-    _v.set(NECK[0], NECK[1] + lift, NECK[2]).multiplyScalar(s).applyQuaternion(root.quaternion);
+    // looking down, your eyes came into the monkey's chest and you looked into the hollow body: the body leans back from under them
+    const low = smooth(LEAN_FROM, LEAN_ALL, -headFwd.y), back = LEAN[1] * low, down = LEAN[0] * low;
+    _v.set(NECK[0], NECK[1] + lift + down, NECK[2] + back).multiplyScalar(s).applyQuaternion(root.quaternion);
     root.position.copy(_p).sub(_v);
     root.updateMatrix();
     _inv.copy(root.matrix).invert();
     _qm.copy(root.quaternion).invert();
     _qt.premultiply(_qm);                                            // head rotation relative to the body
-    headBone.position.set(NECK[0], NECK[1] + lift, NECK[2]);
+    headBone.position.set(NECK[0], NECK[1] + lift + down, NECK[2] + back);
     headBone.quaternion.copy(_qt);
     // blink: every few seconds (random), sometimes twice; the eyes squash shut for ~0.15 s
     blinkT += dt;
@@ -303,9 +306,10 @@ export function createPlayerModel(scene, hands) {
 
     for (let i = 0; i < 2; i++) {
       const a = arms[i], h = hands[i];
-      const vis = h.connected;
-      a.upper.visible = a.fore.visible = a.gaunt.visible = a.hand.visible = vis;
-      if (!vis) continue;
+      // controller gone (asleep, out of sight, not there yet): the arm hangs down relaxed until it is back. It used to vanish and left a cut-off
+      // shoulder. A hand that still holds something (web, weapon, wall, monkey) stays where it was.
+      const gone = !h.connected, busy = fx && (fx.webs[i].active || fx.grabs[i].on || (fx.arms && fx.arms[i].on) || (fx.lays && fx.lays[i].on));
+      a.rest += ((gone && !busy ? 1 : 0) - a.rest) * (1 - Math.exp(-dt * (gone ? 6 : 25))); if (a.rest < 0.003) a.rest = 0; else if (a.rest > 0.997) a.rest = 1;
       // 2) hand orientation (world) → model space
       const grip = grips[a.side];
       if (inXR && grip) _q.copy(grip.quaternion);
@@ -315,7 +319,7 @@ export function createPlayerModel(scene, hands) {
       _q.premultiply(_qm);                                         // model-space hand rotation
       const live = CONFIG.handAnim.on && a.hand.setFingers, an = a.anim, web = live && fx ? fx.webs[i] : null, gr = live && fx ? fx.grabs[i] : null;
       if (live) {
-        _inp.trigger = h.trigger; _inp.grip = h.grip; _inp.thumb = h.thumb; _inp.indexTouch = h.indexTouch;
+        const k = gone ? 0 : 1; _inp.trigger = h.trigger * k; _inp.grip = h.grip * k; _inp.thumb = h.thumb * k; _inp.indexTouch = h.indexTouch * k;
         if (fx && fx.holds && fx.holds[i]) { const soft = fx.holds[i] === 'body'; _inp.grip = _inp.thumb = soft ? 0.7 : 1; _inp.trigger = soft ? 0.65 : fx.holds[i] === 'gun' ? 0.3 + 0.15 * h.trigger : 1; }   // a fist round the weapon; on a gun the pointer lies on the trigger and squeezes it
         const hold = fx && fx.arms && fx.arms[i].on ? fx.arms[i] : null;
         _inp.pose = hold ? hold.grip : null; _inp.squeeze = hold ? hold.pull * CONFIG.weapons.squeeze : 0; if (hold) { _inp.trigger = 0; _inp.grip = 1; }
@@ -381,6 +385,7 @@ export function createPlayerModel(scene, hands) {
         }
         a.windDir.value.copy(_windDir.value).applyQuaternion(_qt.copy(_q).invert());
       }
+      if (a.rest) { _q.slerp(_qid, a.rest); _W.x += (REST[0] * a.sx - _W.x) * a.rest; _W.y += (REST[1] - _W.y) * a.rest; _W.z += (REST[2] - _W.z) * a.rest; }
       // shoulder joint moves with the arm like a real one: lifts (shrug) when the arm goes up, comes forward
       // when you reach forward, goes back when you pull back. Smoothed so it never jitters.
       _v.set(_W.x - a.shoulder.x, _W.y - a.shoulder.y, _W.z - a.shoulder.z).normalize();
@@ -388,7 +393,7 @@ export function createPlayerModel(scene, hands) {
       _v2.set(0, shUp * Math.max(0, _v.y + 0.2) / 1.2, _v.z > 0 ? shFwd * _v.z : shBack * _v.z);
       a.shOfs.lerp(_v2, 1 - Math.exp(-dt * 18));
       _S.x = a.shoulder.x + a.shOfs.x; _S.y = a.shoulder.y + a.shOfs.y + 0.006 * breath; _S.z = a.shoulder.z + a.shOfs.z;
-      _pole.x = a.sx * 0.6; _pole.y = -1; _pole.z = -0.5;           // elbow points out, down and back
+      elbowDir(_S, _W, a.sx, _pole);                                  // elbow points out, down and back, without flips
       const armK = CONFIG.playerArmLength;                            // longer arms than the file (gorilla)
       solveArm(_S, _W, a.L1 * armK, a.L2 * armK, _pole, CONFIG.playerArmStretch, _ik);
       const E = _ik.elbow;
@@ -439,7 +444,8 @@ export function createPlayerModel(scene, hands) {
       _qk.setFromRotationMatrix(_mf.extractRotation(_m));            // hinge rotation (left in _m by boneMatrix)
       _qh.setFromUnitVectors(_a2, _d1).multiply(_q);                 // paw rotation, swung to point at the wrist
       // a wrist bent far over gives no clear twist, so the forearm stops following it (no sudden flips)
-      _qk.slerp(_qh, CONFIG.playerForearmTwist * smooth(-0.2, 0.5, _a2.dot(_d1)));
+      _qh.multiply(_qt.copy(_qk).invert());                          // = a turn around the forearm
+      _qk.premultiply(_qt.setFromAxisAngle(_d1, rollWith(a.roll, 2 * Math.atan2(_qh.x * _d1.x + _qh.y * _d1.y + _qh.z * _d1.z, _qh.w), CONFIG.playerForearmTwist * smooth(-0.2, 0.5, _a2.dot(_d1)), dt)));
       _mf.makeRotationFromQuaternion(_qk).multiply(_m2);             // rotation · (stretch + thickness)
       a.foreM.copy(_mf).setPosition(E.x, E.y, E.z);
       a.gaunt.matrix.copy(a.foreM);

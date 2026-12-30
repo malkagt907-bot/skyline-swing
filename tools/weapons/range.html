@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skyline Swing weapon range</title>
+<style>
+  :root { --ink: #1d2b3f; --sky: #aed3f2; --card: #d3e8f9; --red: #d92f27; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: minmax(0, 1fr) 316px; background: var(--sky); color: var(--ink); font: 600 15px/1.35 "Trebuchet MS", system-ui, sans-serif; }
+  #stage { position: relative; min-height: 0; overflow: hidden; }
+  #view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; display: block; }
+  #name { position: absolute; left: 28px; top: 22px; margin: 0; font-size: clamp(24px, 3.2vw, 42px); line-height: 1.02; letter-spacing: -0.02em; pointer-events: none; }
+  #facts { position: absolute; left: 30px; bottom: 24px; margin: 0; pointer-events: none; }
+  aside { display: flex; flex-direction: column; min-height: 0; background: #c0def6; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 16px 16px 12px; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+  nav button { padding: 7px 12px; border-radius: 9px; background: transparent; }
+  nav button:hover { background: var(--card); }
+  nav button[aria-pressed=true] { background: var(--ink); color: #fff; }
+  #list { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 2px 16px 20px; align-content: start; }
+  #list button { padding: 6px 4px 8px; border-radius: 12px; background: var(--card); font-size: 12px; line-height: 1.2; overflow-wrap: anywhere; }
+  #list button:hover { background: #eaf4fd; }
+  #list button[aria-current=true] { background: #fff; box-shadow: inset 0 0 0 3px var(--red); }
+  #list canvas { width: 100%; aspect-ratio: 4 / 3; display: block; }
+  :focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+  @media (max-width: 760px) {
+    body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 60% minmax(0, 1fr); }
+    #name { left: 16px; top: 14px; } #facts { left: 16px; bottom: 12px; font-size: 13px; }
+  }
+  #how { position: absolute; left: 30px; top: 74px; margin: 0; max-width: 40ch; pointer-events: none; }
+  #name, #how { text-shadow: 0 0 10px #e6f2fb, 0 0 4px #e6f2fb; }
+  #bar { position: absolute; left: 24px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 8px; }
+  #bar button { padding: 9px 14px; border-radius: 10px; background: #ffffffd9; }
+  #bar button:hover { background: #fff; }
+  #bar button[aria-pressed=true] { background: var(--ink); color: #fff; }
+  #ammo { position: absolute; right: 24px; bottom: 20px; margin: 0; font-size: 30px; font-variant-numeric: tabular-nums; text-shadow: 0 0 8px #e6f2fb; pointer-events: none; }
+  #facts { display: none; }
+  @media (max-width: 760px) { #how { left: 16px; top: 46px; right: 16px; font-size: 13px; } #bar { left: 10px; bottom: 10px; gap: 6px; } #bar button { padding: 8px 10px; font-size: 13px; } #ammo { right: 12px; top: 12px; bottom: auto; font-size: 20px; } }
+</style>
+</head>
+<body>
+<main id="stage"><canvas id="view" aria-label="Test range. Click where you want to hit."></canvas><h1 id="name"></h1><p id="how"></p>
+<div id="bar"><button id="bThrow" aria-pressed="false">Throw it</button><button id="bSlow" aria-pressed="false">Slow motion</button><button id="bBlood" aria-pressed="true">Light blood</button><button id="bSound" aria-pressed="true">Sound</button><button id="bNew">New monkeys</button></div><p id="ammo"></p></main>
+<aside><nav id="groups" aria-label="Groups"></nav><div id="list"></div></aside>
+<script type="importmap">{"imports":/*IMPORTS*/{}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { WEAPONS, RULES } from 'w/specs';
+import { createCombat } from 'w/combat';
+import { createFx, createHeld } from 'w/fx';
+import { createWeaponSounds } from 'w/sounds';
+const INFO = /*INFO*/[], GLB = '/*GLB*/', NPCS = /*NPCS*/[];
+const buf = await (await fetch('data:application/octet-stream;base64,' + GLB)).arrayBuffer();
+// the pack is simple enough to read by hand: one mesh per weapon, one material
+const jl = new DataView(buf).getUint32(12, true), g = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), B0 = 28 + jl;
+const KIND = { 5120: Int8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, N = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+const attr = (i) => { const a = g.accessors[i], v = g.bufferViews[a.bufferView], k = KIND[a.componentType], w = v.byteStride ? v.byteStride / k.BYTES_PER_ELEMENT : N[a.type];
+  const arr = new k(buf, B0 + v.byteOffset, a.count * w); return w === N[a.type] ? new THREE.BufferAttribute(arr, w, !!a.normalized) : new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(arr, w), N[a.type], 0, !!a.normalized); };
+const iv = g.bufferViews[g.images[0].bufferView];
+const tex = new THREE.Texture(await createImageBitmap(new Blob([new Uint8Array(buf, B0 + iv.byteOffset, iv.byteLength)], { type: 'image/jpeg' })));
+tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
+const mat = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true });
+const models = {};
+for (const m of g.meshes) {
+  const p = m.primitives[0], geo = new THREE.BufferGeometry(), a = p.attributes;
+  geo.setAttribute('position', attr(a.POSITION)); geo.setAttribute('normal', attr(a.NORMAL)); geo.setAttribute('uv', attr(a.TEXCOORD_0)); geo.setAttribute('color', attr(a.COLOR_0));
+  geo.setIndex(attr(p.indices)); geo.computeBoundingBox(); geo.computeBoundingSphere(); models[m.name] = geo;
+}
+/*RANGE*/
+</script>
+</body>
+</html>

@@ -10,7 +10,7 @@ const remembered = () => { try { return localStorage.getItem(KEY); } catch { ret
 
 export function createMic(cfg) {
   const voice = createVoice();
-  let ctx = null, stream = null, source = null, analyser = null, wave = null, spec = null, state = 'off', asked = 0;
+  let ctx = null, stream = null, source = null, analyser = null, wave = null, spec = null, state = 'off', asked = 0, asleep = 0;
 
   const btn = document.createElement('button');
   btn.id = 'mic';
@@ -48,8 +48,8 @@ export function createMic(cfg) {
     source = stream = analyser = null;
   }
   function stop() { asked++; release(); set('off'); }
-  /** The browser lets sound run only after a press. */
-  function wake() { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); }
+  /** The browser lets sound run only after a press ('interrupted' = the headset was taken off). */
+  function wake() { if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); }
 
   btn.onclick = () => { if (state === 'on' || state === 'asking') { remember('off'); stop(); } else { remember('on'); start(); } };
   set('off');
@@ -64,6 +64,8 @@ export function createMic(cfg) {
   /** Per frame: measures the microphone and returns the voice state (voice.js). */
   function update(dt) {
     let rms = 0, low = 0, high = 0;
+    // the browser puts the sound to sleep when the headset is taken off; nothing woke it again, so the mouth stayed shut: try once a second
+    if (analyser && ctx.state !== 'running') { asleep += dt; if (asleep >= 1) { asleep = 0; wake(); } } else asleep = 0;
     if (analyser && ctx.state === 'running') {
       analyser.getFloatTimeDomainData(wave);
       let m = 0, s = 0;

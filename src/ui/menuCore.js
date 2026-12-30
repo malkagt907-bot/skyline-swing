@@ -60,6 +60,8 @@ export function weaponSpot(m, eye, look, side, C, cast = () => Infinity) {
   const k = Math.max(0.3, Math.min(1, (cast({ x: d.x / l, y: d.y / l, z: d.z / l }, l + C.weaponGap) - C.weaponGap) / l));
   return { p: { x: eye.x + d.x * k, y: eye.y + d.y * k, z: eye.z + d.z * k }, yaw: Math.atan2(-f.x, -f.z) - s * C.weaponOut };
 }
+/** Does this hand's Trigger belong to the board? From a press on it (pressed) until it is let go, also when the board is gone by then. began = [bool, bool], kept for you. */
+export function triggerIsOurs(began, i, h, pressed = false) { if (!h.connected || !h.triggerDown) began[i] = false; else if (pressed && h.triggerPressed) began[i] = true; return began[i]; }
 export const onBoard = (h, C) => !!h && Math.abs(h.x) <= C.width / 2 && Math.abs(h.y) <= C.height / 2;
 export const handleY = (C) => -(C.height / 2 + C.handleDrop);
 export const onHandle = (h, C) => !!h && Math.abs(h.x) <= C.handleLength / 2 + C.handleEasy && Math.abs(h.y - handleY(C)) <= C.handleEasy;

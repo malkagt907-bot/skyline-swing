@@ -54,7 +54,13 @@ function offEdge(v, p, at, dv) {
   if (!b || at.n.y < 0.5) return; const d = [b.max.x - p.x, p.x - b.min.x, b.max.z - p.z, p.z - b.min.z], s = d.indexOf(Math.min(...d)); if (d[s] > 0.3) return;
   if (s < 2) v.x += s ? -dv : dv; else v.z += s === 3 ? -dv : dv;
 }
-function lie(i, on) { i.rest = true; i.on = on; i.mark = null; i.leant = i.down = 0; i.vel.x = i.vel.y = i.vel.z = i.w.x = i.w.y = i.w.z = 0; }
+/** The rest of a step goes along the face n that stopped it. */
+function slide(p, d, n, l, world) {
+  const k = d.x * n.x + d.y * n.y + d.z * n.z, x = (d.x - n.x * k) * l, y = (d.y - n.y * k) * l, z = (d.z - n.z * k) * l, s = Math.hypot(x, y, z); if (s < 1e-7) return;
+  const e = { x: x / s, y: y / s, z: z / s }, c = world.cast({ x: p.x + n.x * 1e-4, y: p.y + n.y * 1e-4, z: p.z + n.z * 1e-4 }, e, s + 0.006), go = c ? Math.max(0, Math.min(s, c.t - 0.005)) : s; p.x += e.x * go; p.y += e.y * go; p.z += e.z * go;
+}
+const DOWN = { x: 0, y: -1, z: 0 };
+function lie(i, on) { i.rest = true; i.on = on; i.seat = null; i.mark = null; i.leant = i.down = 0; i.vel.x = i.vel.y = i.vel.z = i.w.x = i.w.y = i.w.z = 0; }
 
 /** Where the outside touches: fills K, gives the number of touching points. A point inside a building leaves through a side the weapon's middle is outside of. */
 function touches(i, shape, floor, boxes) {
@@ -88,7 +94,7 @@ export function tumble(i, shape, dt, G, world, C) {
   for (let s = 0; s < sub; s++) {
     v.y -= G * h;
     let held = null; const l = Math.hypot(v.x, v.y, v.z);   // the middle itself never goes through anything
-    if (l > 1e-6) { const d = { x: v.x / l, y: v.y / l, z: v.z / l }, c = world.cast(i.p, d, l * h + 0.006), go = (held = c) ? Math.max(0, Math.min(l * h, c.t - 0.005)) : l * h; i.p.x += d.x * go; i.p.y += d.y * go; i.p.z += d.z * go; }
+    if (l > 1e-6) { const d = { x: v.x / l, y: v.y / l, z: v.z / l }, c = world.cast(i.p, d, l * h + 0.006), go = (held = c) ? Math.max(0, Math.min(l * h, c.t - 0.005)) : l * h; i.p.x += d.x * go; i.p.y += d.y * go; i.p.z += d.z * go; if (c) slide(i.p, d, c.n, l * h - go, world); }   // along what holds it: without this a weapon on the edge of a step stood still, got faster and faster and shot away
     const spin = Math.hypot(w.x, w.y, w.z); if (spin > C.spinMax) { const k = C.spinMax / spin; w.x *= k; w.y *= k; w.z *= k; }
     turn(i.q, w.x * h, w.y * h, w.z * h); turnOf(i.q, shape.inv);
     const n = touches(i, shape, world.floor, boxes); if (!n) { i.calm = 0; if (held) offEdge(v, i.p, held, G * h); continue; }
@@ -104,6 +110,7 @@ export function tumble(i, shape, dt, G, world, C) {
     }
     // out of the ground: gently, by moving and tipping, without adding speed
     let up = 0, flatOn = 0;
+    if (held) { const k = v.x * held.n.x + v.y * held.n.y + v.z * held.n.z; if (k < 0) { v.x -= held.n.x * k; v.y -= held.n.y * k; v.z -= held.n.z * k; } if (held.n.y > 0.5) { up++; flatOn = held.box; } }   // wedged on a stair: its middle lies on the step, its ends only lean on the sides. Without this it falls faster and faster on the spot and never comes to rest
     for (let k = 0; k < n; k++) { const o = K[k]; if (o.ny > 0.5) { up++; if (o.box || world.floor !== null) flatOn = o.box; } }
     for (let round = 0; round < 3; round++) {
       let worst = null; for (let k = 0; k < n; k++) if (!worst || K[k].d > worst.d) worst = K[k]; if (worst.d < 0.0008) break;
@@ -112,8 +119,8 @@ export function tumble(i, shape, dt, G, world, C) {
       for (let k = 0; k < n; k++) { const e = K[k]; e.d -= (o.nx * j + ty * e.z - tz * e.y) * e.nx + (o.ny * j + tz * e.x - tx * e.z) * e.ny + (o.nz * j + tx * e.y - ty * e.x) * e.nz; }
     }
     if (up) {
-      const m = i.mark ||= { x: 9e9, y: 0, z: 0, a: 0, b: 0, c: 0, t: 0 };   // it has not left its place for a while: it lies, even wedged in a corner
-      if (Math.hypot(i.p.x - m.x, i.p.y - m.y, i.p.z - m.z) > 0.004 || Math.abs(R[1] - m.a) + Math.abs(R[4] - m.b) + Math.abs(R[8] - m.c) > 0.02) { m.x = i.p.x; m.y = i.p.y; m.z = i.p.z; m.a = R[1]; m.b = R[4]; m.c = R[8]; m.t = 0; }
+      const m = i.mark ||= { x: 9e9, y: 0, z: 0, a: 0, b: 0, c: 0, t: 0 }, room = i.down > 2 && world.cast(i.p, DOWN, 0.35) ? 2 * i.down - 3 : 1;   // it has not left its place for a while: it lies, even wedged in a corner (one that trembles on a stair for seconds gets more and more room, but not with its middle over an edge: that one falls)
+      if (Math.hypot(i.p.x - m.x, i.p.y - m.y, i.p.z - m.z) > 0.004 * room || Math.abs(R[1] - m.a) + Math.abs(R[4] - m.b) + Math.abs(R[8] - m.c) > 0.02 * room) { m.x = i.p.x; m.y = i.p.y; m.z = i.p.z; m.a = R[1]; m.b = R[4]; m.c = R[8]; m.t = 0; }
       else if ((m.t += h) > C.settle) { lie(i, flatOn); return hit; }
       i.down = (i.down || 0) + h; const r = Math.exp(-C.roll * (1 + i.down * 2) * h); w.x *= r; w.y *= r; w.z *= r;                 // rolling and wobbling die out
       const a = shape.thin, side = a < 0 ? 1 : R[3 + a], speed = Math.hypot(v.x, v.y, v.z), calm = Math.hypot(v.x, v.y, v.z) < C.still && Math.hypot(w.x, w.y, w.z) < C.still * 8;

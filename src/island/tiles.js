@@ -1,0 +1,58 @@
+// The shared texture set: one texture ARRAY (every layer repeats on its own), one material, one look.
+// [name, metres one repeat covers, what it is]. Painted in textures.js. Alpha = tint mask: where a = 1 the vertex colour
+// multiplies the paint, where a = 0 the paint keeps its own colour. Tintable tiles are painted near-white/neutral.
+const T = [
+  // --- surfaces (a = 1 everywhere unless noted; neutral, tint with c) ---
+  ['plain', 4, 'almost flat matte paint, very faint brush mottling'],
+  ['plaster', 4, 'painted plaster, soft mottling, a few faint chips/stains'],
+  ['brick', 2.4, 'hand-painted chunky bricks, 8 courses, each brick its own shade, soft light mortar'],
+  ['concrete', 4, 'matte concrete, faint panel joints and stains'],
+  ['stone', 2.4, 'big light stone blocks with soft bevel shading'],
+  ['metal', 2, 'matte grey-blue painted metal panel with rivets (like the monkey cuffs)'],
+  ['wood', 2, 'chunky wooden planks running along U, 5 per repeat'],
+  ['bark', 2, 'stylised tree bark running along V'],
+  ['leaf', 3, 'painted clumps of broad leaves, light on top of each clump'],
+  ['grass', 6, 'lawn, soft painted tufts and light patches'],
+  ['sand', 8, 'beach sand, gentle ripples'],
+  ['asphalt', 8, 'dark-grey matte asphalt, soft patches and a few repaired cracks'],
+  ['sidewalk', 3, 'light concrete slabs 1.5 m with soft joints'],
+  ['cobble', 3, 'irregular warm light-stone paving (park paths, plaza)'],
+  ['rooftar', 6, 'flat roof: warm grey felt with seams and stains'],
+  ['rooftile', 2, 'rounded clay roof tiles, rows along U'],
+  ['rock', 6, 'big soft rock facets, warm brown-grey'],
+  ['dirt', 4, 'earth'],
+  ['stripe', 1, 'half white (a = 0) / half tint (a = 1) vertical stripe: awnings and tents'],
+  ['rope', 0.4, 'twisted rope along U'],
+  ['pitch', 12, 'mowed football grass, light/dark bands across U'],
+  ['corrugated', 2, 'corrugated painted sheet metal, waves across U'],
+  ['thatch', 2, 'palm thatch'],
+  ['crate', 1, 'one wooden crate side: frame + diagonal board (fills 0..1)'],
+  ['solar', 1, 'solar panel (a = 0, fills 0..1)'],
+  // --- facade bays: 1 repeat = one bay (3 m) x one floor (3.2 m). Wall part a = 1, window/frame a = 0 ---
+  ['win_plaster', 1, 'plaster wall, sash window with light stone surround and sill'],
+  ['win_brick', 1, 'brick wall, dark sash window, stone lintel and sill'],
+  ['win_arch', 1, 'brick wall, arched window with stone arch'],
+  ['win_shutter', 1, 'plaster wall, window with wooden shutters (cottages)'],
+  ['win_balcony', 1, 'plaster wall, tall glass balcony door with surround'],
+  ['win_stone', 1, 'stone office wall, pair of tall windows'],
+  ['win_office', 1, 'ribbon window: matte sky-blue glass band with mullions, spandrel (a = 1) under it'],
+  ['win_glass', 1, 'curtain wall: matte blue glass panes with soft gradient, thin frames (frames a = 1)'],
+  ['win_deco', 1, 'art-deco tower: light stone vertical piers (a = 1), dark window strip with spandrels'],
+  ['win_blank', 1, 'blank side wall: plaster with a faint floor line'],
+  ['shop_a', 1, 'shop window: wooden frame (a = 1), warm lit display (fills bay x 4.4 m)'],
+  ['shop_b', 1, 'shop window with big panes and low panel (a = 1)'],
+  ['shop_door', 1, 'glazed shop door between two thin panes, frame a = 1'],
+  ['door_apt', 1, 'apartment door with steps, lamp and stone surround, wall a = 1'],
+  ['garage', 1, 'roll-up shutter, wall a = 1'],
+  // --- signs (a = 0: keep their colours). Use o.uv = [u0, v0, u1, v1], v up ---
+  ['soon', 1, '4 banners 4:1 stacked (rows v 0-.25-.5-.75-1) reading COMING SOON in 4 colour ways'],
+  ['vsign', 1, '4 tall picture signs 1:4 side by side (banana, pineapple, drink, coconut)'],
+  ['bill_a', 1, '2 billboards 2:1 stacked (bananas; fruit)'],
+  ['bill_b', 1, '2 billboards 2:1 stacked (cold drink; monkey with ice cream)'],
+  ['graffiti_a', 1, '2 graffiti panels 4:1.. stacked 2:1 each, abstract, on concrete'],
+  ['graffiti_b', 1, '2 more graffiti panels'],
+  ['icons', 1, '4 x 4 small pictures, row from top: banana, fruit, coffee cup, ice cream | fish, anchor, plane, wave | stop sign, no entry, arrow right, crossing | tower, football, star, plain white'],
+  ['dial', 1, 'car/boat/misc details 4 x 4: headlight, tail light, grille, number-free plate | taxi checker, hub cap, vent/AC fan, round window | clock face, drum top, lifebuoy, hatch | red-white diagonal barrier, yellow-black hazard, hi-vis orange, planks end'],
+];
+export const TILE = Object.fromEntries(T.map(([name, m, about], i) => [name, { i, m, about }]));
+export const TILE_NAMES = T.map((t) => t[0]);
