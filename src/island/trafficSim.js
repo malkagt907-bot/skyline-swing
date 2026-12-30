@@ -309,23 +309,42 @@ export function createTraffic({ seed = 1, types = TYPES, scale = 1.4, map = null
     }
     const o = choose(c, H.id, false, c.next); if (o >= 0) { c.next = o; c.asked = -1; }
   }
-  function step() {
-    stats.time += STEP; const T = CYCLE.green + CYCLE.clear, p = stats.time % (2 * T), a = p < T, q = a ? p : p - T, col = q < CYCLE.green ? 'green' : q < CYCLE.green + 2 ? 'yellow' : 'red';
+  function signals() {
+    const T = CYCLE.green + CYCLE.clear, p = stats.time % (2 * T), a = p < T, q = a ? p : p - T, col = q < CYCLE.green ? 'green' : q < CYCLE.green + 2 ? 'yellow' : 'red';
     lights.t = p; lights.ew = a ? col : 'red'; lights.ns = a ? 'red' : col;
-    for (let i = 0; i < cars.length; i++) keepPose(cars[i]);
+  }
+  function step() {
+    stats.time += STEP; signals(); for (let i = 0; i < cars.length; i++) keepPose(cars[i]);
     for (let i = 0; i < nodes.length; i++) junction(nodes[i]);
     for (let i = 0; i < cars.length; i++) drive(cars[i]);
   }
+  /** The same step in three thirds, one after the other: hundreds of cars never cost all their time in one picture. A car lies between its last two places by its own clock (between()). */
+  const PARTS = 3; let part = 0, now = 0, spare = 0, round = 0;
+  function third() {
+    stats.time += STEP / PARTS; now += STEP / PARTS; signals();
+    round++;      // further away than anybody can see a car they drive in slow motion
+    const slow = (o, n) => player.on && (n + round) % 4 !== 0 && (Math.abs(o.x - player.x) > 380 || Math.abs(o.z - player.z) > 380);
+    for (let i = part; i < nodes.length; i += PARTS) if (!slow(nodes[i], i)) junction(nodes[i]);
+    for (let i = part; i < cars.length; i += PARTS) { const c = cars[i]; keepPose(c); if (slow(c, i)) continue; drive(c); c.at = now; }
+    part = (part + 1) % PARTS;
+  }
+  function place(i) { const c = cars[i], b = boxes[i], s = Math.abs(c.sin), k = Math.abs(c.cos), hx = (s * c.l + k * c.w) / 2, hz = (k * c.l + s * c.w) / 2; b.min.x = c.x - hx; b.max.x = c.x + hx; b.min.z = c.z - hz; b.max.z = c.z + hz; if (yAt) { b.min.y = c.y; b.max.y = c.y + c.h; } b.vx = c.sin * c.v; b.vz = c.cos * c.v; }
   let acc = 0;
   return {
     cars, net, lights, stats, types, step,
     /** Run the fixed steps for dt seconds. Returns 0..1: how far between the last two steps we are (blend px,pz,ps,pc → x,z,sin,cos). */
     update(dt) { acc = Math.min(acc + dt, 0.25); while (acc >= STEP) { step(); acc -= STEP; } return acc / STEP; },
+    /** As update, spread evenly over the pictures (the big city). */
+    glide(dt) { spare = Math.min(spare + dt, 0.1); while (spare >= STEP / PARTS) { third(); spare -= STEP / PARTS; } },
+    /** 0..1: how far a car is between its last two places. */
+    between: (c) => Math.max(0, Math.min(1, (now + spare - (c.at || 0)) / STEP)),
+    /** The boxes of the cars within r of a place, only these brought up to date. */
+    near(x, z, r, out) { for (let i = 0; i < cars.length; i++) { const c = cars[i]; if (Math.abs(c.x - x) < r && Math.abs(c.z - z) < r) { place(i); out.push(boxes[i]); } } return out; },
     /** Where the player's body is, {x,y,z} (null = nowhere). Cars stop only for a player near the ground (y under 1.5 m). */
     setPlayer(p) { player.on = !!p; if (p) { player.x = p.x; player.y = p.y; player.z = p.z; } },
     /** Axis-aligned boxes of all cars now (always the same array, refreshed on call): { min, max, tag, id, vx, vz }. */
     getBoxes() {
-      for (let i = 0; i < cars.length; i++) { const c = cars[i], b = boxes[i], s = Math.abs(c.sin), k = Math.abs(c.cos), hx = (s * c.l + k * c.w) / 2, hz = (k * c.l + s * c.w) / 2; b.min.x = c.x - hx; b.max.x = c.x + hx; b.min.z = c.z - hz; b.max.z = c.z + hz; if (yAt) { b.min.y = c.y; b.max.y = c.y + c.h; } b.vx = c.sin * c.v; b.vz = c.cos * c.v; }
+      for (let i = 0; i < cars.length; i++) place(i);
       return boxes;
     },
   };

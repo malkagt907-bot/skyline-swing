@@ -6,17 +6,19 @@ import * as THREE from 'three';
 import { CityWorld } from './world.js';
 import { plan } from './modules.js';
 import { buildCityView } from './view.js';
-import { ground } from './ground.js';
+import { groundY } from './ground.js';
 import { WALK, HOME } from './places.js';
 import { createGameGrid } from './gameGrid.js';
 import { makeTeleporter, lost, inLobby } from './lobby/teleport.js';
 import { waterTop } from './waters.js';
 import { createCrowdPool } from './crowdPool.js';
-import { LOBBY } from './lobby/plan.js';
+import { LOBBY, POOLS } from './lobby/plan.js';
 import { makeSoundscape } from './soundscape.js';
 import { createCitySounds } from '../citySounds.js';
 import { makeMaterialAt } from './materials.js';
 
+/** What carries you: the ground, and (until there is swimming) the water of the lakes, the sea and the fountains. */
+const floor = (x, z) => { const y = groundY(x, z), t = waterTop(x, y + 1, z); return t !== null && t > y ? t : y; }, ground = floor;
 const REACH = 70, ONMAP = ['Fountain square', 'Train station', 'Building site', 'Beach', 'Harbour', 'Park meadow', 'South towers', 'Shopping street'];   // m: cars and trains nearer than this are solid; names on the map page
 /** A picture over the page (and over the VR button) until the city is there. */
 function curtain() {
@@ -30,21 +32,21 @@ export async function buildBigCity(scene, renderer, camera, Q = new URLSearchPar
   if (city.data.lobby) city.data.lobby.lazy = true; await page.say('the paint'); const look = { texSize: +Q.get('tex') || 512, aniso: 4, nearScale: +Q.get('near') || 1, hour: Q.get('hour') ? +Q.get('hour') : undefined }, view = buildCityView(scene, city, look), pace = makePace(look.nearScale); view.renderer = renderer;
   if (city.errors) console.error(city.errors.join('\n'));
   scene.background = new THREE.Color(0xbfe3f2); camera.near = 0.08; camera.far = 12000; camera.updateProjectionMatrix();   // you see the whole island; 8 cm: your own hands stay whole
-  const { traffic: T, npcs: N } = city.data, g = createGameGrid(city.boxes, ground), portals = makeTeleporter(city.data.teleports || []), P = { x: 0, y: 0, z: 0 }, eye = new THREE.Vector3();
+  const { traffic: T, npcs: N } = city.data, g = createGameGrid([...city.boxes, ...POOLS.map((p) => ({ min: { x: p.x0, y: LOBBY.y + p.y - 1, z: p.z0 }, max: { x: p.x1, y: LOBBY.y + p.y, z: p.z1 }, tag: 'water' }))], floor), portals = makeTeleporter(city.data.teleports || []), P = { x: 0, y: 0, z: 0 }, eye = new THREE.Vector3();
   const from = (WALK.find((w) => w[0].toLowerCase() === (Q.get('at') || '').toLowerCase()) || WALK.find((w) => w[0] === 'Start roof') || HOME)[1], spawn = { x: from[0], y: from[1] + 0.02, z: from[2] };
   // light for what does not wear the city's own paint: your monkey, the weapons
   const sky = new THREE.HemisphereLight(0xffffff, 0x8a8070, 1), sun = new THREE.DirectionalLight(0xffffff, 1.6); scene.add(sky, sun, sun.target); const U = view.material.uniforms;
   const white = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false })); white.renderOrder = 999; white.visible = false; white.frustumCulled = false; scene.add(white); let bright = 0, time = 0;
   const pool = N && Q.get('real') !== 'off' ? createCrowdPool(N, view, (x, z, y) => { const t = waterTop(x, y + 0.3, z); return t !== null && t > y + 0.3; }) : null;   // &real=off: the crowd stays only pictures (to compare)
-  const near = (b) => b.min.x < P.x + REACH && b.max.x > P.x - REACH && b.min.z < P.z + REACH && b.max.z > P.z - REACH;
+  const solid = [], near = (b) => b.min.x < P.x + REACH && b.max.x > P.x - REACH && b.min.z < P.z + REACH && b.max.z > P.z - REACH;
   const big = {
     city, view, spawn, ground, grid: g.grid, webs: g.webs, world: { grid: g.grid, groundY: g.floorAt(spawn.x, spawn.y, spawn.z), uneven: true, pool }, lost, buildMs: 0,
     houses: city.boxes.filter((b) => b.min.y > -50 && b.max.y - b.min.y > 8 && b.max.x - b.min.x > 9 && b.max.z - b.min.z > 9 && b.max.x - b.min.x < 200),   // for the map page
     places: [{ name: 'Start', x: spawn.x, z: spawn.z, start: true, big: true }, ...WALK.filter((w) => ONMAP.includes(w[0])).map((w) => ({ name: w[0], x: w[1][0], z: w[1][2], big: true }))],
     /** Before the movement of every picture. p = your body (feet), v = its speed. */
     before(dt, p) {
-      P.x = p.x; P.y = p.y; P.z = p.z; g.tend(p.x, p.z); big.world.groundY = g.floorAt(p.x, p.y, p.z);
-      const low = inLobby(p.y); g.move(low ? [] : [...(T ? T.getBoxes() : []), ...(city.data.moving || []).flatMap((m) => m())].filter(near)); if (T) T.setPlayer(P); if (N) N.setPlayer(P);
+      P.x = p.x; P.y = p.y; P.z = p.z; g.tend(p.x, p.z, 1, p.y > 22 ? 2 : 6); big.world.groundY = g.floorAt(p.x, p.y, p.z);
+      const low = inLobby(p.y); solid.length = 0; if (!low) { if (T) T.near(P.x, P.z, REACH, solid); for (const m of city.data.moving || []) for (const b of m()) if (near(b)) solid.push(b); } g.move(solid); if (T) T.setPlayer(P); if (N) N.setPlayer(P);
     },
     /** After it: { x, y, z } = go there now (a portal, or you fell out of the world), else null. head = your head against your body: the portal takes the middle of you. */
     after(dt, p, head) {
@@ -52,7 +54,7 @@ export async function buildBigCity(scene, renderer, camera, Q = new URLSearchPar
       big.byPortal = !lost(p.y); Object.assign(spawn, to); portals.arrived(); bright = 1; return spawn;
     },
     /** For tests: water close to a place. */
-    waterNear(x, z) { for (let r = 3; r < 40; r += 1) for (let a = 0; a < 6.28; a += 0.3) { const p = { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r }, y = ground(p.x, p.z), t = waterTop(p.x, y + 0.3, p.z); if (t !== null && t > y + 0.6) return p; } return null; },
+    waterNear(x, z) { for (let r = 3; r < 40; r += 1) for (let a = 0; a < 6.28; a += 0.3) { const p = { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r }, y = groundY(p.x, p.z), t = waterTop(p.x, y + 0.3, p.z); if (t !== null && t > y + 0.6) return p; } return null; },
     /** You were brought somewhere (respawn): portals wait a moment. */
     arrived: () => portals.arrived(),
     draw(dt, camera) {

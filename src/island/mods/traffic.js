@@ -46,7 +46,7 @@ export function build(w, o = {}) {
         const near = view.instanced(a, cars.length, true), far = view.instanced(b, cars.length, true); near.instanceMatrix.setUsage(THREE.DynamicDrawUsage); far.instanceMatrix.setUsage(THREE.DynamicDrawUsage); near.name = far.name = 'traffic ' + type; let low = null; if (lean && model(w, type).far) { low = view.instanced(tinted(type, 'low', tint), cars.length, true); low.instanceMatrix.setUsage(THREE.DynamicDrawUsage); low.name = 'traffic far'; } sets.push({ cars, near, far, low });
       });
     }
-    const p = new THREE.Vector3(), ride = sim.cars.map(() => ({ x: NaN, z: 0, h: 0, v: 0, go: 0, steer: 0, roll: 0, rv: 0, pitch: 0, pv: 0 }));
+    const p = new THREE.Vector3(), ahead = new THREE.Vector3(), ride = sim.cars.map(() => ({ x: NaN, z: 0, h: 0, v: 0, go: 0, steer: 0, roll: 0, rv: 0, pitch: 0, pv: 0 }));
     /** Body on soft springs: leans out of bends, dips when braking, rocks a little when it stops. Only looks; the simulation does not know. */
     const swing = (q, x, z, h, dt, c) => {
       if (!(dt > 0)) return; if (Number.isNaN(q.x) || Math.hypot(x - q.x, z - q.z) > 5) { q.x = x; q.z = z; q.h = h; q.v = c.v; return; }
@@ -57,13 +57,15 @@ export function build(w, o = {}) {
       q.rv += ((wr - q.roll) * 70 - q.rv * 5.5) * s; q.roll += q.rv * s; q.pv += ((wp - q.pitch) * 75 - q.pv * 5.5) * s; q.pitch += q.pv * s;
     };
     view.onFrame((t, dt, camera) => {
-      const k = (sim.k = sim.update(dt)); camera.getWorldPosition(p);
+      let k = 1; if (lean) sim.glide(dt); else k = sim.k = sim.update(dt); camera.getWorldPosition(p); camera.getWorldDirection(ahead);
       for (const s of sets) {
         let n = 0, f = 0, l3 = 0;
         for (const c of s.cars) {
+          if (lean) { if (Math.abs(c.x - p.x) > FAR || Math.abs(c.z - p.z) > FAR) continue; k = sim.between(c); }
           const x = c.px + (c.x - c.px) * k, z = c.pz + (c.z - c.pz) * k, d = Math.hypot(x - p.x, p.y - c.y, z - p.z); if (d > FAR) continue;
           let a = c.ps + (c.sin - c.ps) * k, b = c.pc + (c.cos - c.pc) * k; const l = Math.hypot(a, b) || 1; a /= l; b /= l;
-          const q = ride[c.id], near = d < (lean ? 45 : NEAR), poor = s.low && d > 110, go = Math.min(1, c.v / 4); swing(q, x, z, Math.atan2(a, b), dt, c); const bob = 0;
+          if (lean && Math.hypot(x - p.x, z - p.z) > 60 && (x - p.x) * ahead.x + (z - p.z) * ahead.z < -8 - p.y * 0.6) continue;      // behind you: not drawn
+          const q = ride[c.id], near = d < (lean ? 45 : NEAR), poor = s.low && d > 110, go = Math.min(1, c.v / 4); if (poor) q.x = NaN; else swing(q, x, z, Math.atan2(a, b), dt, c); const bob = 0;
           const R = near ? s.near.ride : poor ? s.low.ride : s.far.ride; R.setXYZW(near ? n : poor ? l3 : f, q.go, q.steer, q.roll + Math.sin(t * 2.3 + c.id * 1.7) * 0.007 * go, q.pitch + Math.sin(t * 5.1 + c.id) * 0.004 * go);
           e[0] = b; e[1] = 0; e[2] = -a; e[3] = 0; e[4] = 0; e[5] = 1; e[6] = 0; e[7] = 0; e[8] = a; e[9] = 0; e[10] = b; e[11] = 0; e[12] = x; e[13] = c.y + bob + 0.01; e[14] = z; e[15] = 1;
           if (near) s.near.setMatrixAt(n++, mat); else if (poor) s.low.setMatrixAt(l3++, mat); else s.far.setMatrixAt(f++, mat);

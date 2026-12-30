@@ -700,6 +700,7 @@ export const CONFIG = {
   chestOffset: 0.4,        // rope attaches this far below the head
 
   // --- Rendering / performance ---
+  frameRate: 72,           // pictures per second asked of the headset in the big city
   framebufferScale: 0.9,   // 0.8–1.0; lower = faster, blurrier (applied when entering VR)
   foveation: 1,            // 0..1 fixed foveated rendering strength
   antialias: true,

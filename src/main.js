@@ -57,7 +57,7 @@ document.body.appendChild(renderer.domElement);
 document.body.appendChild(VRButton.createButton(renderer));
 
 // --- Scene ---
-const scene = new THREE.Scene();
+const scene = new THREE.Scene();  scene.matrixAutoUpdate = false;
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 600);
 const rigGroup = new THREE.Group();  // moves with the physics rig; camera + controllers live inside
 rigGroup.add(camera);
@@ -176,6 +176,7 @@ const groundBelow = () => {
 };
 const _tens = [0, 0]; let pullBuzzT = 0;
 renderer.xr.addEventListener('sessionstart', () => { audio.start(); mic?.wake(); });
+renderer.xr.addEventListener('sessionstart', () => { const s = renderer.xr.getSession(), hz = CONFIG.frameRate, list = s.supportedFrameRates; if (big && s.updateTargetFrameRate && list && [...list].includes(hz)) s.updateTargetFrameRate(hz).catch(() => {}); });   // the big city: 72 steady pictures instead of 90 that are half missed
 renderer.xr.addEventListener('sessionstart', () => { standEye = 0; respawn(); document.body.classList.add('in-vr'); });
 renderer.xr.addEventListener('sessionend', () => {
   document.body.classList.remove('in-vr');

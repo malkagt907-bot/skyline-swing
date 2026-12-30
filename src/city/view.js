@@ -34,10 +34,11 @@ export function buildCityView(scene, world, opts = {}) {
   const g = paintGrain(), fine = new THREE.DataTexture(g.data, g.size, g.size, THREE.RGBAFormat); fine.wrapS = fine.wrapT = THREE.RepeatWrapping; fine.magFilter = THREE.LinearFilter; fine.minFilter = THREE.LinearMipmapLinearFilter; fine.generateMipmaps = true; fine.anisotropy = 4; fine.needsUpdate = true;
   const material = makeMaterial(tex, { mirror: true, tileGlow: tileGlow(), grain: opts.noGrain ? null : { tex: fine, table: grainTable().map((v) => new THREE.Vector3(...v)) } }); if (opts.holes) { material.side = THREE.DoubleSide; material.fragmentShader = material.fragmentShader.replace('outColor = vec4(col, 1.0);', 'outColor = vec4(gl_FrontFacing ? col * 0.5 : vec3(1.0, 0.0, 1.0), 1.0);'); }      // holes=1: the back of a surface is pink = a hole in a model
   const both = material.clone(); both.uniforms = material.uniforms; both.defines = { ...material.defines, TWO: 1 }; both.side = THREE.DoubleSide; if (opts.holes) both.fragmentShader = both.fragmentShader.replace('gl_FrontFacing ? col * 0.5 : vec3(1.0, 0.0, 1.0)', 'col * 0.5');      // models close by: a leaf never disappears when you look at its back
-  const group = new THREE.Group(), cells = [], frames = []; scene.add(group); const t1 = performance.now();
+  // the group never moves: nothing below it is worked out again in every picture
+  const group = new THREE.Group(), cells = [], frames = []; scene.add(group); group.matrixAutoUpdate = false; const still = new THREE.Group(); still.updateMatrixWorld = () => {}; still.matrixAutoUpdate = false; group.add(still); let all = still.children; const t1 = performance.now();
   const trees = world.itemGeometry((n, p) => p.shade !== false && p.tall > 2.4), parts = bakeShade([...[...world.cells.values()].filter((c) => c.layer === 'base' || c.layer === 'mid').map((c) => c.b), trees], opts.shadeStep || 0.8, true);
   material.uniforms.shadeOn.value = opts.noShade ? 0 : 1; const day = makeDaylight({ world, group, material, parts, step: opts.shadeStep || 0.8, opts, frames }), tShade = performance.now() - t1;
-  const mesh = (g, name, mat = material) => { const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.name = name; group.add(m); return m; };
+  const mesh = (g, name, mat = material) => { const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.name = name; m.userData.still = true; all.push(m); return m; };
   for (const c of world.cells.values()) { if (!c.b || !c.b.triangles) continue; cells.push({ m: mesh(toGeometry(c.b), `${c.layer} ${c.i},${c.j}`, c.layer === 'near' ? both : material), layer: c.layer, x: c.i * (c.layer === 'near' ? SMALL : CELL), z: c.j * (c.layer === 'near' ? SMALL : CELL), size: c.layer === 'near' ? SMALL : CELL, on: false }); c.b = null; }
   // placed models: far stand-ins are ready from the start, the rest is copied when you come near
   const packs = new Map(), get = (kind) => (q) => { const k = kind + '|' + q.name; if (!packs.has(k)) { const p = world.prefabs.get(q.name); packs.set(k, pack(p, [kind])); } return packs.get(k); };
@@ -52,7 +53,7 @@ export function buildCityView(scene, world, opts = {}) {
       const s = { ...box, list: p.list, kind: 'base' }; sets.push(s); F.sets.push(s); F.quarters.push(part); if (p.list.some((q) => world.prefabs.get(q.name).near)) sets.push({ ...box, list: p.list.filter((q) => world.prefabs.get(q.name).near), kind: 'near' });
     }
   }
-  const drop = (s) => { group.remove(s.m); s.m.geometry.dispose(); s.m = null; }, none = { dispose() {} };
+  const drop = (s) => { const k = all.indexOf(s.m); if (k >= 0) all.splice(k, 1); s.m.geometry.dispose(); s.m = null; }, none = { dispose() {} };
   const make = (s) => { const g = merge(s.list, get(s.kind)); if (g) s.m = mesh(g, s.kind + ' items', both); else { s.m = new THREE.Object3D(); s.m.geometry = none; } s.m.visible = false; };
   const geos = new Map(), movers = world.movers.map((v) => { if (!geos.has(v.key)) { const b = new Builder(); v.build(b); geos.set(v.key, toGeometry(b)); } const o = new THREE.Mesh(geos.get(v.key), material); group.add(o); return { o, v }; });
   let rideMaterial = null; const eye = new THREE.Vector3();
@@ -67,11 +68,14 @@ export function buildCityView(scene, world, opts = {}) {
       const m = new THREE.InstancedMesh(g, ride ? rideMaterial : both, count); if (ride) m.ride = g.attributes.aRide; m.frustumCulled = false; group.add(m); return m;
     } };
   for (const c of world.customs) { try { c.fn(THREE, group, view); } catch (e) { (world.errors = world.errors || []).push(c.mod + ' custom: ' + (e.stack || e)); } }
-  let first = true;
+  let first = true, busy = false; const last = { x: 1e9, y: 0, z: 0 }; all = still.children.slice(); view.still = () => all;
   view.update = (t, dt, camera) => {
     material.uniforms.time.value = t; day.update(dt, view.renderer); const p = camera.getWorldPosition(eye), N = NEAR * (opts.nearScale || 1), F = MID * Math.max(0.6, opts.nearScale || 1);
     const far = (c) => Math.hypot(Math.max(c.x - p.x, 0, p.x - c.x - c.size), Math.max(c.z - p.z, 0, p.z - c.z - c.size), Math.max(0, p.y - 60) * 0.8);
+    // what you see of the city changes only when you have moved half a metre (or a model has just been made)
+    const moved = first || busy || Math.abs(p.x - last.x) + Math.abs(p.y - last.y) + Math.abs(p.z - last.z) > 0.5; busy = false; if (moved) { last.x = p.x; last.y = p.y; last.z = p.z;
     for (const c of cells) { if (c.layer === 'base') continue; const lim = c.layer === 'near' ? N : F, d = far(c), inside = d < (c.on ? lim * 1.06 : lim); if (c.on && !inside && c.layer !== 'far') c.m.geometry.dispose(); c.on = inside; c.m.visible = c.layer === 'far' ? !inside : inside; }
+    const sort = () => { const list = []; for (const m of all) { if (!m.visible) continue; if (m.isMesh) list.push(m); const q = m.geometry.boundingSphere; if (q) m.renderOrder = -0.9 + Math.min(0.8, Math.max(0, Math.hypot(q.center.x - p.x, q.center.y - p.y, q.center.z - p.z) - q.radius * 0.5) / 4000); } still.children = list; };      // only what is visible hangs in the scene; the nearest first: what stands behind a house is not painted at all (three.js sorts by a mesh's own place, and these all have the same)
     let best = null, bd = 1e9; const t0 = performance.now();
     for (const s of sets) {
       const d = far(s), lim = (s.kind === 'near' ? ITEM_NEAR : ITEM) * (opts.nearScale || 1), on = d < (s.on ? lim * 1.06 : lim); s.on = on;
@@ -79,8 +83,8 @@ export function buildCityView(scene, world, opts = {}) {
       if (s.m) { s.m.visible = on; if (d > lim * 1.2 + 40) drop(s); }
     }
     for (const c of fars) { if (!c.all) continue; c.near = far(c) < (c.near ? 320 : 300); if (!c.near) { c.all.visible = false; for (const m of c.quarters) if (m) m.visible = false; continue; } const some = c.sets.some((q) => q.m && q.on); c.all.visible = !some; c.quarters.forEach((m, i) => { if (m) m.visible = some && !(c.sets[i].m && c.sets[i].on); }); }      // the far copy stays until the real one is ready
-    if (best && performance.now() - t0 < 6) make(best);      // at most one cell per picture
-    first = false;
+    if (best && performance.now() - t0 < 6) { make(best); busy = true; }      // at most one cell per picture
+    first = false; sort(); }
     for (const { o, v } of movers) { v.update(o, t, dt); o.visible = o.position.distanceTo(p) < v.range; }
     for (const f of frames) f(t, dt, camera);
   };

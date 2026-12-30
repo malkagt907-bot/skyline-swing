@@ -100,12 +100,16 @@ export function dress(w, o = {}) {
     // a soft dark spot under each one, so they stand on the ground
     const spot = new THREE.InstancedMesh(new THREE.CircleGeometry(0.42, 16).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'varying vec2 v; void main() { v = position.xz / 0.42; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 v; void main() { gl_FragColor = vec4(0.05, 0.05, 0.09, 0.42 * (1.0 - smoothstep(0.1, 1.0, length(v)))); }' }), sim.list.length + sim.workers.length); spot.frustumCulled = false; spot.name = 'npc shadows'; group.add(spot);
     const low = (n, o, a, b) => { const F = FLOOR[n.name]; return F && !o.ride ? (F[Math.floor(a)] * o.mix + F[Math.floor(b)] * (1 - o.mix)) / 1000 : 0; }, row = (n, clip, t) => { const c = n.clips[clip]; return c.start + Math.min(c.n - (c.loop ? 0.001 : 1.001), (t / c.sec) * c.n); }, k = [0, 0, 0, 0, 0], dir = new THREE.Vector3(), dust = makeDust(THREE, group, SCALE), jobs = Object.fromEntries(NPCS.filter((n) => n.tool).map((n) => [n.name, n]));
+    const at = { t: 0, x: 1e9, z: 1e9, jobs: [] };
     view.onFrame((t, dt, camera) => {
-      now = t; camera.getWorldPosition(eye); sim.update(dt, player, o.map ? eye : null); sim.ride(t, dt, eye); sim.work(dt, eye); camera.getWorldDirection(dir); let shadows = 0;
+      now = t; camera.getWorldPosition(eye);
+      // of the thousands only those round you are looked at; chosen anew when you have moved on a little (or after a second)
+      if ((at.t -= dt) <= 0 || Math.abs(eye.x - at.x) + Math.abs(eye.z - at.z) > 14) { at.t = 1; at.x = eye.x; at.z = eye.z; for (const s of sets) s.close = s.crowd.filter((o) => o.ride || (Math.abs(o.x - eye.x) < REACH + 20 && Math.abs(o.z - eye.z) < REACH + 20)); at.jobs = sim.workers.filter((o) => Math.abs(o.x - eye.x) < 90 && Math.abs(o.z - eye.z) < 90); }
+      sim.update(dt, player, o.map ? eye : null); sim.ride(t, dt, eye); sim.work(dt, eye); camera.getWorldDirection(dir); let shadows = 0;
       // the view as a cone round the middle of the picture, 7 degrees wider than its corners: who is outside costs nothing, and a fast turn never shows a hole
       const p = camera.projectionMatrix.elements, half = Math.min(1.5, Math.atan(Math.hypot((1 + Math.abs(p[8])) / p[0], (1 + Math.abs(p[9])) / p[5])) + 0.12), ca = Math.cos(half), sa = Math.sin(half);
       for (const s of sets) {
-        k.fill(0); if (s.ready) for (const o of s.crowd) {
+        k.fill(0); if (s.ready) for (const o of s.close) {
           if (o.real > (s.n.name === 'excavator' ? 2 : 1)) continue;      // real and on its own (src/city/crowdPool.js): only its digger stays
           const dx = o.x - eye.x, dy = o.y + 0.8 - eye.y, dz = o.z - eye.z, d = Math.hypot(dx, dy, dz); if (d > REACH) continue; const on = dx * dir.x + dy * dir.y + dz * dir.z; if (d > s.wide + 1 && Math.sqrt(Math.max(0, d * d - on * on)) * ca - on * sa > s.wide) continue;
           let i = o.lod ?? 4; while (i < 4 && d > NEAR[i] * 1.1) i++; while (i > 0 && d < NEAR[i - 1] * 0.94) i--; o.lod = i;
@@ -117,7 +121,7 @@ export function dress(w, o = {}) {
         s.lods.forEach(({ m, all }, i) => { m.count = k[i]; m.visible = k[i] > 0; if (k[i]) for (const a of all) { a.clearUpdateRanges(); a.addUpdateRange(0, k[i] * a.itemSize); a.needsUpdate = true; } });
       }
       // dust, chips and sparks, exactly when the tool hits
-      for (const o of sim.workers) { const F = jobs[o.job].fx, was = o.fxt ?? o.ct; o.fxt = o.ct; if (was === o.ct || o.real > 1 || Math.hypot(o.x - eye.x, o.y - eye.y, o.z - eye.z) > 45) continue; const close = Math.hypot(o.x - eye.x, o.y - eye.y, o.z - eye.z) < 16; for (const q of F) if ((close || q[1] === 2 || q[1] === 0) && (was < o.ct ? q[0] > was && q[0] <= o.ct : q[0] > was || q[0] <= o.ct)) dust.add(o, q, t); }
+      for (const o of at.jobs) { const F = jobs[o.job].fx, was = o.fxt ?? o.ct; o.fxt = o.ct; if (was === o.ct || o.real > 1 || Math.hypot(o.x - eye.x, o.y - eye.y, o.z - eye.z) > 45) continue; const close = Math.hypot(o.x - eye.x, o.y - eye.y, o.z - eye.z) < 16; for (const q of F) if ((close || q[1] === 2 || q[1] === 0) && (was < o.ct ? q[0] > was && q[0] <= o.ct : q[0] > was || q[0] <= o.ct)) dust.add(o, q, t); }
       dust.tick(t);
       spot.count = shadows; spot.visible = shadows > 0; if (shadows) spot.instanceMatrix.needsUpdate = true;
     });

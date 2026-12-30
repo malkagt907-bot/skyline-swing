@@ -61,9 +61,9 @@ function carLights(T) {
   const beams = new THREE.InstancedMesh(g, bm, MAX); beams.frustumCulled = false; beams.renderOrder = 4; beams.name = 'car beams'; const e = new Float32Array(16), eye = new THREE.Vector3(); let on = 0;
   return { points: pts, beams, on(v) { on = v; m.uniforms.power.value = bm.uniforms.power.value = v; pts.visible = beams.visible = v > 0.02 && !!T; },
     move(camera) {
-      if (!T || on <= 0.02) return; camera.getWorldPosition(eye); let n = 0; const k = T.k ?? 1;
+      if (!T || on <= 0.02) return; camera.getWorldPosition(eye); let n = 0;
       for (const c of T.cars) {
-        if (n >= MAX) break; const x = c.px + (c.x - c.px) * k, z = c.pz + (c.z - c.pz) * k; if (Math.hypot(x - eye.x, c.y - eye.y, z - eye.z) > 170) continue;
+        if (n >= MAX) break; const k = T.k ?? T.between(c), x = c.px + (c.x - c.px) * k, z = c.pz + (c.z - c.pz) * k; if (Math.hypot(x - eye.x, c.y - eye.y, z - eye.z) > 170) continue;
         const s = c.sin, q = c.cos, f = c.l / 2 - 0.05, w = c.w * 0.34, h = c.y + (c.h > 2.3 ? 0.85 : 0.68);
         [[f, w], [f, -w], [-f, w], [-f, -w]].forEach(([a, b], i) => { P.setXYZ(n * 4 + i, x + s * a + q * b, h, z + q * a - s * b); if (i < 2) C.setXYZW(n * 4 + i, 1, 0.88, 0.62, 0.85); else C.setXYZW(n * 4 + i, 1, 0.06, 0.03, c.v < 1 ? 0.7 : 0.45); });
         e[0] = q; e[1] = 0; e[2] = -s; e[3] = 0; e[4] = 0; e[5] = 1; e[6] = 0; e[7] = 0; e[8] = s; e[9] = 0; e[10] = q; e[11] = 0; e[12] = x + s * f; e[13] = c.y + 0.05; e[14] = z + q * f; e[15] = 1; beams.instanceMatrix.array.set(e, n * 16); n++;
