@@ -24,7 +24,9 @@ export function createWear(player, kit, ware, HEAD_LAYER) {
     m.onBeforeCompile = (s, r) => {
       own.call(m, s, r); s.uniforms.uFlat = flat;
       s.vertexShader = '#undef FLIP_SIDED\nuniform float uFlat;\n' + glass.press + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (tuft ? 'if (position.y > 0.91) transformed.y = 0.91 + (transformed.y - 0.91) * mix(1.0, 0.2, uFlat);' : '')).replace('#include <project_vertex>', `vec4 wM = modelMatrix * vec4(transformed, 1.0); wM.x = ${(2 * glass.X).toFixed(3)} - wM.x; vec4 mvPosition = viewMatrix * wM; gl_Position = press(wM);`);
-      s.fragmentShader = '#undef FLIP_SIDED\n' + glass.framed + s.fragmentShader.replace('void main() {', 'void main() { framed();');
+      // his own steady light from the glass and from above: his paint as it is, at once and wherever you stand (v112: with the light of the room he was dark)
+      const sum = 'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;'; if (!s.fragmentShader.includes(sum)) console.error('mirror: the light line of three.js has changed');
+      s.fragmentShader = '#undef FLIP_SIDED\n' + glass.framed + s.fragmentShader.replace('void main() {', 'void main() { framed();').replace(sum, 'vec3 wN = normalize((vec4(normal, 0.0) * viewMatrix).xyz); vec3 outgoingLight = diffuseColor.rgb * (1.12 + 0.28 * wN.y + 0.38 * max(0.0, -wN.x));');
     };
     m.customProgramCacheKey = () => k() + '+mirror' + (tuft ? 't' : ''); lambert.set(key, m); return m;
   };

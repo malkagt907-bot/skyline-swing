@@ -63,7 +63,7 @@ export async function buildBigCity(scene, renderer, camera, Q = new URLSearchPar
   const from = (WALK.find((w) => w[0].toLowerCase() === (Q.get('at') || '').toLowerCase()) || HOME)[1], spawn = { x: from[0], y: from[1] + 0.02, z: from[2] };
   // light for what does not wear the city's own paint: your monkey, the weapons
   const sky = new THREE.HemisphereLight(0xffffff, 0x8a8070, 1), sun = new THREE.DirectionalLight(0xffffff, 1.6); scene.add(sky, sun, sun.target); const U = view.material.uniforms;
-  const white = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false })); white.renderOrder = 999; white.visible = false; white.frustumCulled = false; scene.add(white); let bright = 0, time = 0, glow = 0; const ray = new THREE.Vector3();
+  const white = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false })); white.renderOrder = 999; white.visible = false; white.frustumCulled = false; scene.add(white); let bright = 0, time = 0; const ray = new THREE.Vector3();
   const pool = N && Q.get('real') !== 'off' ? createCrowdPool(N, view, (x, z, y) => { const t = waterTop(x, y + 0.3, z); return t !== null && t > y + 0.3; }) : null;   // &real=off: the crowd stays only pictures (to compare)
   const solid = [], near = (b) => b.min.x < P.x + REACH && b.max.x > P.x - REACH && b.min.z < P.z + REACH && b.max.z > P.z - REACH;
   const big = {
@@ -96,7 +96,7 @@ export async function buildBigCity(scene, renderer, camera, Q = new URLSearchPar
     draw(dt, camera) {
       if (renderer.xr.isPresenting) { const now = performance.now(); look.nearScale = pace.step((now - (big.seen || now)) / 1000, !!turns.busy || turns.waiting.length > 0); big.seen = now; big.detail = look.nearScale; big.sharp = pace.sharp; }
       time += dt; view.update(time, dt, camera); camera.getWorldPosition(eye); bright = Math.max(0, bright - dt / 0.7); white.visible = bright > 0; white.material.opacity = bright; white.position.copy(eye);
-      const n = U.night.value, low = inLobby(eye.y); if (low) city.data.lobby?.wake?.(); if (low) { glow += ((city.data.lobby?.mirrorOn ? 1 : 0) - glow) * Math.min(1, dt * 3); ray.set(0.46 - 1.2 * glow, 0.74, 0.58 - 0.3 * glow).normalize(); }      // the lobby has its own sun; at the mirror the light comes from the glass, on your face (v111: you saw your dark side)
+      const n = U.night.value, low = inLobby(eye.y); if (low) city.data.lobby?.wake?.(); if (low) ray.set(0.46, 0.74, 0.58).normalize();      // the lobby has its own sun; the monkey in the mirror has his own light (src/render/playerWear.js)
       sun.position.copy(eye).addScaledVector(low ? ray : U.sunDir.value, 50); sun.target.position.copy(eye); sun.intensity = low ? 2.2 : 2.2 * (1 - n) + 0.35; sky.intensity = low ? 2.5 : 1.5 * (1 - n) + 0.6; sky.groundColor.setHex(low ? 0xc9b9a2 : 0x8a8070);
       for (const [lamp, c, k] of [[sun, U.sunCol.value, 0.8], [sky, U.skyCol.value, 0.5]]) { const m = Math.max(c.x, c.y, c.z, 0.001), f = low ? 0 : k; lamp.color.setRGB(1 + (c.x / m - 1) * f, 1 + (c.y / m - 1) * f, 1 + (c.z / m - 1) * f); }      // golden in the evening, blue at night, like the houses
     },

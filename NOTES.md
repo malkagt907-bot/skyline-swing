@@ -1767,3 +1767,6 @@ User on v110: loading works; holes you see through, stuck in the mall, hands thr
 - Never put big tables as constants into the shader: 149 pictures in 9 s instead of 200 in 3 s. They go as flat number lists.
 - Not done, at the user's word later: new spawn with a computer, multiplayer, bad guys, money. The canyon with the bridges was not rebuilt. Two of 1,934 throws at 24 m/s still get out through the edge of the mall's dome.
 - NOT measured on a Quest.
+
+## v112: the monkey in the mirror (2026-12-30)
+User on v111: he is still dark. The mirror light of v111 faded in slowly and only near the glass. The monkey behind the glass now has his own steady light in src/render/playerWear.js (his paint x 1.1 to 1.5), not the room's lights; the room's sun no longer turns at the mirror. Drawing only. Tag checkpoint-before-v112.
