@@ -149,6 +149,7 @@ export const CONFIG = {
     noFreeze: true,      // v95: everything is built and loaded before you need it (src/render/warmUp.js), the sounds of the weapons start with the game, the mirror only draws while you stand at it
     workTools: true,     // v105: a builder you pull away or hit: his workplace stays, his tools fall down, a driver flies out of the digger; later he walks back and works on
     webFront: true,      // v105: a web at monkeys takes the one in front, never one behind it; the sign says FLY THERE with one web and PULL with both
+    readyCity: true,     // v106: the big city comes finished from the tool (src/city/ready.js) instead of being built by the headset at every start; ?build=1 = built here
     trueTouch: true,     // v105: in the big city your hands meet the real shape of everything (trunks, leaves, roofs, cars), not an upright box round it (src/physics/skin.js); body and webs as before
     smoothPull: true,    // v95, on top of folkTwoWebs, as in the videos: you fly to a monkey and it flies to you with a soft start and a soft stop (src/physics/goTo.js), the web's end and flying things are drawn without shaking
     folkSoak: true,      // v94: blood at once, in big wet blotches that join up, more spray; bigger muzzle flash and smoke; needs folkBlood. Never on children

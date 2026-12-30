@@ -8,6 +8,7 @@ import { cityLights, paintLamps } from './lamps.js';
 import { paintClouds } from '../island/mods/coast/sky.js';
 import { AREA, SUN } from '../island/material.js';
 import { TILE_NAMES } from '../island/tiles.js';
+import { darkPicture } from '../island/shadeHeights.js';
 
 /** What a surface does at night: [part of its windows that can be lit, how much the picture itself shines (signs, shop windows)]. */
 export function tileGlow() {
@@ -16,20 +17,20 @@ export function tileGlow() {
   set(['tw_teal', 'tw_bronze', 'tw_grid', 'win_glass', 'win_office'], 0.85, 0); set(['tw_lobby'], 0, 0.42); set(['shop_a', 'shop_b', 'shop_c', 'shop_d'], 0, 0.95); set(['shop_door'], 0, 0.4); set(['door_apt', 'door_apt_b'], 0, 0.25); set(['soon', 'vsign', 'bill_a', 'bill_b'], 0, 0.85); return G;
 }
 export function makeDaylight({ world, group, material, parts, step, opts, frames }) {
-  const U = material.uniforms, { H, W, D, B } = parts, day = { hour: opts.hour ?? DAY.start, speed: 1, now: null }; parts.H = parts.B = null;
+  const U = material.uniforms, { H, W, D, B } = parts, dark = parts.dark || darkPicture(B, W, D), day = { hour: opts.hour ?? DAY.start, speed: 1, now: null }; parts.H = parts.B = null;
   // ---- shadow pictures: red and green take turns
   const both = new Uint16Array(W * D * 2), sweeper = makeSweeper(H, W, D, step, both), tex = new THREE.DataTexture(both, W, D, THREE.RGFormat, THREE.HalfFloatType); tex.magFilter = tex.minFilter = THREE.LinearFilter; U.shadeMap.value = tex;
   let side = 0, baked = null, next = null, row = 0, fading = false, data = both, jumped = true; const src = new THREE.DataTexture(both, W, D, THREE.RGFormat, THREE.HalfFloatType), box = new THREE.Box2(), at = new THREE.Vector2();
-  { const n = 3, w = Math.ceil(W / n), d = Math.ceil(D / n), a = new Uint8Array(w * d); for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) a[z * w + x] = Math.min(255, (B[Math.min(D - 1, z * n + 1) * W + Math.min(W - 1, x * n + 1)] / 45) * 255); const t = new THREE.DataTexture(a, w, d, THREE.RedFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; U.aoMap.value = t; }
+  { const n = 3, w = Math.ceil(W / n), d = Math.ceil(D / n), t = new THREE.DataTexture(dark, w, d, THREE.RedFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; U.aoMap.value = t; }
   // ---- lamps
-  const lights = cityLights(world, world.data.lights || []), L = paintLamps(lights, AREA), lamp = new THREE.DataTexture(L.data, L.W, L.D); lamp.magFilter = lamp.minFilter = THREE.LinearFilter; lamp.needsUpdate = true; U.lampMap.value = lamp;
+  const lights = world.data.stored?.glow || cityLights(world, world.data.lights || []), L = world.data.stored?.lamps || paintLamps(lights, AREA), lamp = new THREE.DataTexture(L.data, L.W, L.D); lamp.magFilter = lamp.minFilter = THREE.LinearFilter; lamp.needsUpdate = true; U.lampMap.value = lamp;
   const halo = halos(lights.filter((l) => l.halo > 0)), cars = carLights(world.data.traffic); group.add(halo, cars.points, cars.beams);
   const apply = () => {
     const n = (day.now = lookAt(day.hour)); SUN.set(...n.dir); U.sunCol.value.set(...n.light); U.skyCol.value.set(...n.sky); U.groundCol.value.set(...n.ground); U.dayTone.value.set(...n.tone); U.fogColor.value.setRGB(...n.low, THREE.LinearSRGBColorSpace); U.night.value = n.lamps; U.rooms.value = n.rooms;
     skyU.top.value.set(...n.top); skyU.mid.value.set(...n.mid); skyU.sunAt.value.set(...n.sun); skyU.stars.value = n.stars; halo.visible = n.lamps > 0.02; cars.on(n.lamps);
   };
   const skyU = { map: { value: null }, time: U.time, fogColor: U.fogColor, dayTone: U.dayTone, night: U.night, sunCol: U.sunCol, top: { value: new THREE.Vector3() }, mid: { value: new THREE.Vector3() }, sunAt: { value: new THREE.Vector3() }, moonAt: { value: new THREE.Vector3(...lookAt(0).dir) }, stars: { value: 0 } };
-  group.add(skyDome(skyU));
+  group.add(skyDome(skyU, opts.paint?.clouds));
   day.set = (h) => { day.hour = ((h % 24) + 24) % 24; jumped = true; apply(); };
   const far = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2] < 0.9992;      // 2.3 degrees
   day.update = (dt, renderer) => {
@@ -72,8 +73,8 @@ function carLights(T) {
     } };
 }
 /** Sky dome with the colours of the hour, sun, moon, stars and the painted clouds. One draw call. */
-function skyDome(U) {
-  const W = 4096, H = 640, PD = W / 360, t = new THREE.DataTexture(paintClouds(), W, H, THREE.RGFormat); t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; U.map.value = t;
+function skyDome(U, clouds) {
+  const W = 4096, H = 640, PD = W / 360, t = new THREE.DataTexture(clouds || paintClouds(), W, H, THREE.RGFormat); t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; U.map.value = t;
   const pos = [], uv = [], idx = [], C = 64, E = [-90, -25, -4, 0, 5, 10, 16, 23, 31, 40, 50, 62, 76, 90];
   for (const e of E) for (let i = 0; i <= C; i++) { const a = (i / C) * Math.PI * 2, q = (e * Math.PI) / 180; pos.push(Math.cos(q) * Math.cos(a), Math.sin(q), Math.cos(q) * Math.sin(a)); uv.push(i / C, (e * PD) / H); }
   for (let k = 0; k + 1 < E.length; k++) for (let i = 0; i < C; i++) { const a = k * (C + 1) + i, b = a + C + 1; idx.push(a, a + 1, b + 1, a, b + 1, b); }

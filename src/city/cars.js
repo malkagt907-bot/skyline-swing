@@ -4,9 +4,10 @@ import { cityMap } from './trafficMap.js';
 import { build as traffic, TINTS } from '../island/mods/traffic.js';
 import { TYPES } from '../island/trafficSim.js';
 import { groundY } from './ground.js';
+import { untie } from './tie.js';
 import { NEW_TYPES, NEW_TINTS } from './carModels.js';
 Object.assign(TYPES, NEW_TYPES); Object.assign(TINTS, NEW_TINTS);
-export const build = (w) => traffic(w, { map: cityMap, scale: 8 });
+export const build = (w) => traffic(w, { map: w.data.stored?.net ? { ...cityMap, net: untie(w.data.stored.net) } : cityMap, scale: 8 });
 /** Parked cars: { x, z, ry, type, tint }. Only in the 2.4 m strips beside the avenues, well away from every crossing. */
 export const PARKED = (() => {
   const out = [], r = L.rng(77), kinds = ['car_family', 'taxi', 'car_compact', 'jeep', 'car_compact', 'van_banana', 'car_family', 'pickup_fruit', 'car_sport', 'car_suv', 'car_classic', 'car_suv', 'car_classic', 'delivery_truck'];

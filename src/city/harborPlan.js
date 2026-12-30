@@ -19,7 +19,8 @@ const lineD = (z) => { const w = beachWidth(z); if (w <= 0) return 0; const want
 const LINE = []; for (let z = BEACH.z0; z <= BEACH.z1; z += 1) LINE.push([lineD(z), z]);
 /** Signed distance (m) to the waterline of the beach: < 0 on dry sand, > 0 in the water. */
 export function beachEdge(x, z) {
-  const d = BEACH.x - x; let best = 1e9; for (const [ld, lz] of LINE) { const q = (d - ld) * (d - ld) + (z - lz) * (z - lz); if (q < best) best = q; }
+  const d = BEACH.x - x; let best = 1e9; const n = LINE.length, k = Math.max(0, Math.min(n - 1, Math.round(z - LINE[0][1])));
+  for (const s of [-1, 1]) for (let i = s < 0 ? k : k + 1; i >= 0 && i < n; i += s) { const [ld, lz] = LINE[i], a = (z - lz) * (z - lz); if (a >= best) break; const q = (d - ld) * (d - ld) + a; if (q < best) best = q; }      // from the nearest point outwards
   return (Math.abs(z) < BEACH.z1 && d < lineD(z) ? -1 : 1) * Math.sqrt(best);
 }
 

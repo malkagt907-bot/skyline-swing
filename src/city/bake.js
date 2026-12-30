@@ -11,7 +11,11 @@ export function checksum(w, extra = '') {
 }
 /** Free places of the monkeys: { list, at } from the store, or { found } to be filled by the search. */
 export function places(w, lists) {
+  if (w.data.stored && BAKED) return spots();      // the finished city (ready.js) was made together with the store
   const sum = checksum(w, JSON.stringify(lists)); w.data.spotSum = sum; if (!BAKED || BAKED.spotSum !== sum) return (w.data.spots = { found: [] });
+  return spots();
+}
+function spots() {
   const V = BAKED.spots, list = []; let i = 0; while (i < V.length) { const n = V[i++], m = new Map(); for (let k = 0; k < n; k++, i += 3) m.set(V[i] + ',' + V[i + 1], { x: V[i] * 0.5, y: V[i + 2] / 500, z: V[i + 1] * 0.5 }); list.push(m); } return { list, at: 0 };
 }
 export function unflicker(w) {

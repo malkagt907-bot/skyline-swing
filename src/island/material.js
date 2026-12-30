@@ -2,6 +2,7 @@
 // Shadows: a top-down picture of "how high does the shadow reach here" is worked out once from the finished
 // geometry; any surface lower than that height is in shade. Costs one texture read, works on walls, roofs, cars and you.
 import * as THREE from 'three';
+import { heights, nearDark } from './shadeHeights.js';
 
 export const SUN = new THREE.Vector3(-0.72, 0.6, 0.35).normalize();      // towards the sun: west, a bit south, mid-afternoon
 export const FOG = { color: new THREE.Color(0xbfe3f2), near: 380, far: 2600 };
@@ -152,22 +153,7 @@ export function makeMaterial(texArray, opts = {}) {
 
 /** Shadow picture from finished geometry. builders = [{pos, idx, fx}], step = metres per pixel. */
 export function bakeShade(builders, step = 0.5, parts = false) {
-  const W = Math.round(AREA.w / step), D = Math.round(AREA.d / step), H = new Float32Array(W * D).fill(-4);
-  for (const b of builders) {
-    const P = b.pos, I = b.idx, F = b.fx;
-    for (let i = 0; i < I.length; i += 3) {
-      const a = I[i], c = I[i + 1], e = I[i + 2]; if (F[a * 4 + 3] >= 128) continue;
-      const ya = P[a * 3 + 1], yc = P[c * 3 + 1], ye = P[e * 3 + 1]; if (ya < 0.4 && yc < 0.4 && ye < 0.4) continue;
-      const xa = (P[a * 3] - AREA.x0) / step, xc = (P[c * 3] - AREA.x0) / step, xe = (P[e * 3] - AREA.x0) / step, za = (P[a * 3 + 2] - AREA.z0) / step, zc = (P[c * 3 + 2] - AREA.z0) / step, ze = (P[e * 3 + 2] - AREA.z0) / step;
-      const det = (zc - ze) * (xa - xe) + (xe - xc) * (za - ze); if (Math.abs(det) < 1e-7) continue;      // upright walls: their roof covers them
-      const x0 = Math.max(0, Math.ceil(Math.min(xa, xc, xe) - 0.5)), x1 = Math.min(W - 1, Math.floor(Math.max(xa, xc, xe) - 0.5)), z0 = Math.max(0, Math.ceil(Math.min(za, zc, ze) - 0.5)), z1 = Math.min(D - 1, Math.floor(Math.max(za, zc, ze) - 0.5));
-      for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
-        const X = x + 0.5, Z = z + 0.5, u = ((zc - ze) * (X - xe) + (xe - xc) * (Z - ze)) / det, v = ((ze - za) * (X - xe) + (xa - xe) * (Z - ze)) / det;
-        if (u < -0.001 || v < -0.001 || u + v > 1.001) continue;
-        const y = u * ya + v * yc + (1 - u - v) * ye, k = z * W + x; if (y > H[k]) H[k] = y;
-      }
-    }
-  }
+  const { H, W, D } = heights(builders, step, AREA);
   if (!parts) return shadePicture(W, D, sweep(H, W, D, step), nearDark(H, W, D, step));
   return { H, W, D, B: nearDark(H, W, D, step) };
 }
@@ -179,15 +165,6 @@ function sweep(H, W, D, step) {
     for (let x = 0; x < W; x++) { const z = Math.round(c + dz * x); if (z < 0 || z >= D) { top = Math.max(-4, top - drop); continue; } const k = z * W + x; S[k] = top; top = Math.max(-4, Math.max(top, H[k]) - drop); }
   }
   return S;
-}
-function nearDark(H, W, D, step) {
-  // nearby-building darkness: heights blurred over ~9 m
-  const B = H.map((v) => Math.max(0, Math.min(v, 45))), R = Math.round(9 / step), tmp = new Float32Array(W * D);
-  for (let pass = 0; pass < 2; pass++) {
-    for (let z = 0; z < D; z++) { let s = 0; for (let x = -R; x < W; x++) { if (x + R < W) s += B[z * W + x + R]; if (x - R - 1 >= 0) s -= B[z * W + x - R - 1]; if (x >= 0) tmp[z * W + x] = s / (2 * R + 1); } }
-    for (let x = 0; x < W; x++) { let s = 0; for (let z = -R; z < D; z++) { if (z + R < D) s += tmp[(z + R) * W + x]; if (z - R - 1 >= 0) s -= tmp[(z - R - 1) * W + x]; if (z >= 0) B[z * W + x] = s / (2 * R + 1); } }
-  }
-  return B;
 }
 function shadePicture(W, D, S, B) {
   const out = new Uint16Array(W * D * 2), hf = THREE.DataUtils.toHalfFloat; for (let i = 0; i < W * D; i++) { out[i * 2] = hf(S[i]); out[i * 2 + 1] = hf(B[i]); }

@@ -202,7 +202,7 @@ export function buildNetwork(classes, map = null) {
 export function createTraffic({ seed = 1, types = TYPES, scale = 1.4, map = null } = {}) {
   const names = Object.keys(types), L = (n) => types[n].l, groups = [names.filter((n) => L(n) <= 5), names.filter((n) => L(n) > 5 && L(n) <= 7), names.filter((n) => L(n) > 7)].filter((g) => g.length);
   const classes = groups.map((g) => ({ l: Math.max(...g.map(L)), w: Math.max(...g.map((n) => types[n].w)) }));
-  const net = buildNetwork(classes, map), { segs, nodes, lanes, ok, N } = net, S = segs.length, MAXQ = map ? 200 : 72, yAt = map && map.yAt;
+  const net = map?.net || buildNetwork(classes, map), { segs, nodes, lanes, ok, N } = net, S = segs.length, MAXQ = map ? 200 : 72, yAt = map && map.yAt;
   const queue = new Int16Array(S * MAXQ), count = new Int16Array(S), load = new Float64Array(S), r = rng(seed * 101 + 7);
   for (const n of nodes) { n.held = new Int16Array(n.conns.length * N); n.claim = new Uint8Array(n.conns.length * N); n.req = new Int16Array(n.into.length); }
   const cars = [], boxes = [], stats = { time: 0, deadlocks: 0, hardStops: 0, reroutes: 0 }, player = { on: false, x: 0, y: 0, z: 0 };

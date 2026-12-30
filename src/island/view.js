@@ -10,11 +10,11 @@ const small = (n) => { const o = new Int8Array(n.length); for (let i = 0; i < o.
 export function toGeometry(b) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(b.pos instanceof Float32Array ? b.pos : new Float32Array(b.pos), 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(small(b.nor), 3, true));
+  g.setAttribute('normal', new THREE.BufferAttribute(b.nor instanceof Int8Array ? b.nor : small(b.nor), 3, true));
   g.setAttribute('uv', new THREE.BufferAttribute(b.uvs instanceof Float32Array ? b.uvs : new Float32Array(b.uvs), 2));
   g.setAttribute('aCol', new THREE.BufferAttribute(b.col instanceof Uint8Array ? b.col : new Uint8Array(b.col), 4, true));
   g.setAttribute('aFx', new THREE.BufferAttribute(b.fx instanceof Uint8Array ? b.fx : new Uint8Array(b.fx), 4, false));
-  g.setIndex(b.vertexCount > 65535 ? new THREE.BufferAttribute(b.idx instanceof Uint32Array ? b.idx : new Uint32Array(b.idx), 1) : new THREE.BufferAttribute(new Uint16Array(b.idx), 1));
+  g.setIndex(b.vertexCount > 65535 ? new THREE.BufferAttribute(b.idx instanceof Uint32Array ? b.idx : new Uint32Array(b.idx), 1) : new THREE.BufferAttribute(b.idx instanceof Uint16Array ? b.idx : new Uint16Array(b.idx), 1));
   g.computeBoundingSphere(); return g;
 }
 export function buildIslandView(scene, world, opts = {}) {

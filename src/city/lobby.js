@@ -29,6 +29,6 @@ export function dress(w) {
   const G = makeGrabs(), stands = [], fit = { slots: [], buttons: [], boards: [] }, parts = [], piece = (name, ...fns) => { const b = grain(new Builder()); for (const f of fns) f(b); parts.push({ name, b }); }; G.slides.push(SLIDE);
   piece('valley', (b) => outside(b, S, air)); piece('ground', (b) => ground(b, S)); piece('tree', (b) => course(b, S, lamps, tree(b, S))); piece('things', (b) => gates(b, S, lamps), (b) => mapTable(b, S), (b) => props(b, S, lamps), (b) => boards(b, S));
   piece('swing', (b) => swingArea(b, S)); piece('climb', (b) => climbArea(b, S)); piece('grove', (b) => grove(b, S)); piece('playground', (b) => playground(b, S, G)); piece('trail', (b) => pond(b, S), (b) => trail(b, S, G)); const goods = grain(new Builder()); piece('mall', (b) => mall(b, goods, S, G, lamps, stands, fit)); parts.push({ name: 'goods', b: goods, near: [MALL.x, 0, MALL.z, 58] });
-  parts[0].slices = 6; for (const p of parts) p.lit = bakeLight(p.b, lamps, occ, contact);
+  parts[0].slices = 6; const lit = w.data.stored?.lit; w.data.lobbyLit = parts.map((p, i) => (p.lit = lit && lit[i] && lit[i].length === p.b.vertexCount * 3 ? lit[i] : bakeLight(p.b, lamps, occ, contact)));
   w.data.lobby = { triangles: Object.fromEntries(parts.map((p) => [p.name, p.b.triangles])), lamps: lamps.length, grabs: G, stands, fit, closet: makeCloset(stands, solidBefore(w), undefined, fit) }; w.data.lobbySurfaces = keepLobby(parts); w.custom(draw(parts, list, w.data.lobby));
 }

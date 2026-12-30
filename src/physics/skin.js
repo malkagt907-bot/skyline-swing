@@ -6,10 +6,11 @@
 import { sphereCast, sphereVsWorld, queryGrid } from './collision.js';
 import { v3, set } from './vec.js';
 
-const TILE = 4, FINE = 1, INNER = 0.3, DEEP = 0.35;   // m of one drawer of a big list / of a model; how much smaller the boxes behind are; a hand deeper than this share of its radius is inside, not touching
+export const TILE = 4;
+const FINE = 1, INNER = 0.3, DEEP = 0.35;   // m of one drawer of a big list / of a model; how much smaller the boxes behind are; a hand deeper than this share of its radius is inside, not touching
 
 /** Drawers of triangles by x and z, made when the list is asked for the first time. */
-function drawers(b, size) {
+export function drawers(b, size) {
   const P = b.pos, I = b.idx, n = I.length / 3; if (!n) return null;
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (let k = 0; k < I.length; k++) { const p = I[k] * 3, x = P[p], z = P[p + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
   const X = Math.floor(x0 / size), Z = Math.floor(z0 / size), nx = Math.floor(x1 / size) - X + 1, nz = Math.floor(z1 / size) - Z + 1, from = new Uint32Array(nx * nz + 1);
@@ -20,7 +21,7 @@ function drawers(b, size) {
 
 export function createSkin({ lists = [], models = new Map(), placed = [] }) {
   const tris = [], reach = new Map(), spots = new Map(), SPOT = 8; let count = 0;      // tris: what is close to the hand right now, 9 numbers each
-  const big = lists.map(({ b, dy = 0 }) => { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (let i = 0; i < b.pos.length; i += 3) { const x = b.pos[i], z = b.pos[i + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; } return { b, dy, x0, x1, z0, z1, d: undefined }; });
+  const bounds = ({ b, dy = 0, d }) => { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (let i = 0; i < b.pos.length; i += 3) { const x = b.pos[i], z = b.pos[i + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; } return { b, dy, x0, x1, z0, z1, d }; }, big = lists.map(bounds);
   for (const [name, L] of models) { let r = 0; for (const b of L) for (let i = 0; i < b.pos.length; i += 3) r = Math.max(r, Math.hypot(b.pos[i], b.pos[i + 2])); reach.set(name, { r, L: L.map((b) => ({ b, d: undefined })) }); }
   for (const q of placed) { const m = reach.get(q.name); if (!m) continue; const r = m.r * q.s; for (let i = Math.floor((q.x - r) / SPOT); i <= Math.floor((q.x + r) / SPOT); i++) for (let j = Math.floor((q.z - r) / SPOT); j <= Math.floor((q.z + r) / SPOT); j++) { const k = i * 100003 + j; let l = spots.get(k); if (!l) spots.set(k, (l = [])); l.push(q); } }
   const tag = new Set(models.keys());
@@ -52,7 +53,8 @@ export function createSkin({ lists = [], models = new Map(), placed = [] }) {
     }
     return count;
   }
-  return { tag, gather, tris, count: () => count, inner: INNER };
+  return { /** A list that comes or goes while you play (d = its drawers, if they are made already). */ add(b, d) { if (b.idx.length) big.push(bounds({ b, d })); }, remove(b) { const i = big.findIndex((l) => l.b === b); if (i >= 0) big.splice(i, 1); },
+    tag, gather, tris, count: () => count, inner: INNER };
 }
 
 const N = v3(), Q = v3();

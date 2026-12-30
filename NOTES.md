@@ -1724,3 +1724,13 @@ He saw: 40 pictures a second while swinging, start in the city instead of the lo
 - Left for the next map, as he said: train and buildings higher.
 - tools/vrPlay.mjs: scene `js` with JS=file = your own scene; `&turns=1` = a headset whose space can be turned; K.V.hz = 24 lets waiting pass quicker. Only one K.to at a time.
 - Tests: tests/v105.test.js.
+
+## v106: loading (2026-12-30)
+User on v105: 3 minutes and still loading. Not reproduced as a hang; on the computer slowed down to a fifth a start took 77 s, nearly all of it working out 8.7 million corner points of the city, and the game then held 2.1 GB (a likely reason for the headset to crawl; not proven).
+- Switch `readyCity`: the finished city comes from two files. src/city/ready.js (pure) packs and opens them, tools/packCity.mjs writes them (tools/bakeCity.mjs calls it), src/city/readyWorker.js unpacks beside the main program. `?build=1` = built by the headset as before; it also happens by itself when the files do not come.
+- assets/city/city.bin (12 MB): all seen from afar, solid boxes, places, lamps, sun heights, light of the lobby, the street network of the cars (src/city/tie.js: things that point at each other, as text). assets/city/near.bin (7 MB): the small details, one piece per 80 m cell, unpacked within 150 m of you, forgotten beyond 230 m (src/city/nearCells.js). At 30 m/s they were late in 3 of 200 moments.
+- What lives (cars, trains, monkeys, shops, water) is still made at the start by the same steps as before, with a builder that draws nothing (STORED in ready.js names the steps that are skipped).
+- Pictures and clouds are painted in the worker; places of the monkeys are linked only when somebody walks there; beachEdge looks outwards from the nearest point.
+- Same slowed-down computer: 77 -> 24 s (about 4 s of it is the test browser). Full speed: city 12.7 -> 6.4 s. Memory 2125 -> 816 MB. First start downloads about 40 MB (was 21); then the files stay on the headset until they change.
+- After ANY change of the city: node --max-old-space-size=7000 tools/bakeCity.mjs, then tools/stamp.mjs. tests/readyCity.test.js fails when the files are old.
+- NOT measured on a Quest.

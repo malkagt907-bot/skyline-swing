@@ -10,3 +10,4 @@ const open = async (s) => { const t = atob(s), b = new Uint8Array(t.length); for
 const [spots, lifts] = await Promise.all([open('${z(o.spots)}'), open('${z(o.lifts)}')]);
 export const BAKED = { spotSum: '${o.spotSum}', liftSum: '${o.liftSum}', spots, lifts };
 `); console.log(OUT, (fs.statSync(OUT).size / 1024).toFixed(0) + ' KB', w.data.spots.found.length + ' searches');
+const { spawnSync } = await import('node:child_process'); process.exit(spawnSync(process.execPath, ['--max-old-space-size=6000', 'tools/packCity.mjs'], { stdio: 'inherit' }).status);

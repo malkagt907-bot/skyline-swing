@@ -3,9 +3,11 @@
 // portals and brings you back when you fell out of the world. Your movement itself (src/physics) is not touched and knows nothing about it.
 import { makePace } from './pace.js';
 import * as THREE from 'three';
-import { CityWorld } from './world.js';
+import { CityWorld, Mute } from './world.js';
 import { plan } from './modules.js';
 import { startPaint, buildCityView } from './view.js';
+import { fillCity } from './ready.js';
+import { marked } from '../marks.js';
 import { groundY } from './ground.js';
 import { WALK, HOME } from './places.js';
 import { createGameGrid } from './gameGrid.js';
@@ -29,14 +31,27 @@ const REACH = 70, ONMAP = ['Fountain square', 'Train station', 'Building site', 
 /** A picture over the page (and over the VR button) until the city is there. */
 function curtain() {
   const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#8fc9ea;color:#17324a;font:600 22px system-ui,sans-serif'; document.body.append(d);
-  const times = []; return { times, say: (t) => { times.push([t, Math.round(performance.now())]); d.textContent = 'Building the city: ' + t; return new Promise((r) => setTimeout(r, 0)); }, off: () => d.remove() };
+  const times = []; return { times, say: (t) => { times.push([t, Math.round(performance.now())]); d.textContent = t; return new Promise((r) => setTimeout(r, 0)); }, off: () => d.remove() };
+}
+
+/** The finished city, unpacked beside the main program. first = its parts (null: it did not come, then the city is built here), ask(cell) = its small details, came = who gets them. */
+function readyCity() {
+  const R = { came: null, first: null, ask: null }, asked = new Map(), at = (f) => marked(new URL('../../assets/city/' + f, import.meta.url)); let n = 0, w;
+  R.first = new Promise((done) => {
+    const no = (e) => { console.warn('the finished city did not come: ' + (e && e.message || e)); done(null); };
+    try { w = new Worker(new URL('./readyWorker.js', import.meta.url), { type: 'module' }); } catch (e) { return no(e); }
+    w.onerror = no; w.onmessage = ({ data: q }) => { if (q.city) return done(q.city); if (q.cell === undefined) { if (q.error) no(q.error); return; } const c = asked.get(q.cell); asked.delete(q.cell); if (q.error) console.warn('details: ' + q.error); R.came?.(c, q.b, q.d); };
+    w.postMessage({ city: at('city.bin'), near: at('near.bin') });
+  });
+  R.ask = (c) => { asked.set(++n, c); w.postMessage({ cell: n, away: c.away }); }; return R;
 }
 
 export async function buildBigCity(scene, renderer, camera, Q = new URLSearchParams(location.search)) {
-  const page = curtain(), t0 = performance.now(), city = new CityWorld(), steps = plan(), paint = startPaint(+Q.get('tex') || 512); await page.say('0 %');
-  for (let i = 0, seen = 0; i < steps.length; i++) { if (performance.now() - seen > 250) { await page.say(Math.round(i / steps.length * 60) + ' %'); seen = performance.now(); } city.run([steps[i]]); }
-  if (city.data.lobby) { city.data.lobby.lazy = true; city.data.lobby.hint = 'Trigger'; } await page.say('the paint'); const look = { paint: await paint, texSize: +Q.get('tex') || 512, aniso: 4, nearScale: +Q.get('near') || 1, hour: Q.get('hour') ? +Q.get('hour') : undefined }, view = buildCityView(scene, city, look), pace = makePace(look.nearScale); view.renderer = renderer; look.paint = null;
-  if (city.errors) console.error(city.errors.join('\n'));
+  const page = curtain(), t0 = performance.now(), city = new CityWorld(), ready = featureOn(CONFIG, 'readyCity') && Q.get('build') !== '1' ? readyCity() : null, paint = startPaint(+Q.get('tex') || 512); await page.say(ready ? 'Loading the city (the first time takes longer) …' : 'Building the city …'); let steps = plan(), store = null;
+  if (ready) { const k = steps.findIndex((s) => s[0].endsWith(':build')); for (const s of steps.slice(0, k)) city.run([s]); await page.say('Loading the city … 20 %'); store = await ready.first; steps = store ? fillCity(city, store, steps.slice(k), Mute) : steps.slice(k); }
+  for (let i = 0, seen = 0; i < steps.length; i++) { if (performance.now() - seen > 250) { await page.say(`${store ? 'Loading' : 'Building'} the city … ${Math.round(40 + i / steps.length * 40)} %`); seen = performance.now(); } city.run([steps[i]]); }
+  if (city.data.lobby) { city.data.lobby.lazy = true; city.data.lobby.hint = 'Trigger'; } await page.say('Almost there … 80 %'); const look = { paint: await Promise.race([paint, new Promise((r) => setTimeout(r, 15000, null))]), askCell: store ? ready.ask : null, texSize: +Q.get('tex') || 512, aniso: 4, nearScale: +Q.get('near') || 1, hour: Q.get('hour') ? +Q.get('hour') : undefined }, view = buildCityView(scene, city, look), pace = makePace(look.nearScale); view.renderer = renderer; if (store) ready.came = (c, b, d) => view.nearBy.come(c, b, d); look.paint = null;
+  page.times.push(['view made', Math.round(performance.now())]); if (city.errors) console.error(city.errors.join('\n'));
   scene.background = new THREE.Color(0xbfe3f2); camera.near = 0.08; camera.far = 12000; camera.updateProjectionMatrix();   // you see the whole island; 8 cm: your own hands stay whole
   const { traffic: T, npcs: N } = city.data, g = createGameGrid([...city.boxes, ...POOLS.map((p) => ({ min: { x: p.x0, y: LOBBY.y + p.y - 1, z: p.z0 }, max: { x: p.x1, y: LOBBY.y + p.y, z: p.z1 }, tag: 'water' }))], floor, { wet: (x, z) => floor(x, z) > groundY(x, z) + 0.01 }), portals = makeTeleporter(city.data.teleports || []), P = { x: 0, y: 0, z: 0 }, eye = new THREE.Vector3();
   const from = (WALK.find((w) => w[0].toLowerCase() === (Q.get('at') || '').toLowerCase()) || HOME)[1], spawn = { x: from[0], y: from[1] + 0.02, z: from[2] };
@@ -77,7 +92,7 @@ export async function buildBigCity(scene, renderer, camera, Q = new URLSearchPar
       for (const [lamp, c, k] of [[sun, U.sunCol.value, 0.8], [sky, U.skyCol.value, 0.5]]) { const m = Math.max(c.x, c.y, c.z, 0.001), f = low ? 0 : k; lamp.color.setRGB(1 + (c.x / m - 1) * f, 1 + (c.y / m - 1) * f, 1 + (c.z / m - 1) * f); }      // golden in the evening, blue at night, like the houses
     },
   };
-  if (featureOn(CONFIG, 'trueTouch')) { big.world.skin = citySkin(city); big.world.behind = behind(g.first, g.fixed); }      // v105: your hands meet what is really drawn
+  if (featureOn(CONFIG, 'trueTouch')) { big.world.skin = citySkin(city); view.cellCame = (b, d) => big.world.skin.add(b, d); view.cellGone = (b) => big.world.skin.remove(b); big.world.behind = behind(g.first, g.fixed); }      // v105: your hands meet what is really drawn
   // what the city sounds like: cars, trains, water, building sites, portals; and what every spot is made of (hands, falling weapons and monkeys)
   const materialAt = makeMaterialAt(city); let scape = null; big.world.materialAt = (p, n = null, box = null) => materialAt(p.x, p.y, p.z, n ? n.x : 0, n ? n.y : 1, n ? n.z : 0, box);
   big.hear = (audio, dt, at, yaw) => { if (!scape) { const b = audio.bus?.(); if (!b || !b.city) return; scape = makeSoundscape(city, createCitySounds(b.ctx, b.city), Math.random, { game: true }); } big.scape = scape; scape.update(dt, { x: at.x, y: at.y, z: at.z, yaw }); };

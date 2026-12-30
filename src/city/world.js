@@ -9,6 +9,11 @@ import { unsmear } from '../island/unflicker.js';
 import './paint/index.js';
 export const CELL = 160, SMALL = 80, NEAR = 70, MID = 170, ITEM = 60, ITEM_NEAR = 22;      // placed models: base within ITEM (else the far stand-in), near within ITEM_NEAR
 
+export const SHADE = { x0: -700, z0: -700, w: 1400, d: 2200 }, SHADE_STEP = 0.8;      // the part of the map with sun shade, metres per point of its picture
+/** What throws shade: everything drawn from afar, and the tall models. */
+export const throwsShade = (w) => [...[...w.cells.values()].filter((c) => c.layer === 'base' || c.layer === 'mid').map((c) => c.b), w.itemGeometry((n, p) => p.shade !== false && p.tall > 2.4)];
+/** A builder that draws nothing (ready.js). */
+export class Mute extends Builder { vert() { return 0; } tri() { return this; } add() { return this; } }
 const FULL = 24000;
 /** Drawn surfaces in compact number lists (a quarter of the memory of plain ones): { pos, nor, uvs, col, fx, idx }. Nothing can be added any more. */
 export class Packed {
@@ -40,6 +45,8 @@ export class CityWorld extends World {
     }
   }
   /** Real geometry of the placed models of one cell (for shadows and tests). want(name, prefab) picks them. */
+  /** Keeps how many boxes stood there before every step (for the stored city, ready.js). */
+  run(mods) { this.data.marks ||= {}; for (const m of mods) { this.data.marks[m[0]] = this.boxes.length; super.run([m]); } return this; }
   /** A solid without thickness is no solid. */
   solid(x0, y0, z0, x1, y1, z1, tag) { if (Math.min(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0)) > 0.002) super.solid(x0, y0, z0, x1, y1, z1, tag); }
   itemGeometry(want, layers = ['base']) { const b = new Builder(); for (const c of this.items.values()) for (const q of c.list) { const p = this.prefabs.get(q.name); if (want(q.name, p)) for (const k of layers) if (p[k]) b.add(p[k], q.x, q.y, q.z, q.ry, q.s, q.tint); } return b; }
