@@ -1748,3 +1748,6 @@ Checking v107 on the live link showed the second half of the endless loading: th
 - src/turns.js: everything else waits until the game runs (turns.open() in main.js), then one after the other: trims, mall, details, people. New big downloads must go through inTurn(name, ...).
 - The loading screen counts MB; a download with no byte for 25 s is started again.
 - Server that sends 0.2 MB per second: playing after 55 s. The rest (about 41 MB) then takes 3-4 more minutes at that speed: first the houses' trims, then the mall, then details, monkeys last. All only the first time.
+
+## v109: helper programs from kept files (2026-12-30)
+On the live link the fifth opening took 29 s: a module worker cannot use the page's import map, so its ~25 files were asked from the network at every start and waited behind the big background downloads. src/markedWorker.js reads them by their marked addresses (kept on the headset) and joins them with blob addresses. A file used by a worker must not use import.meta.url. From the second opening on only index.html comes from the network before you play: 2.9 s on the computer (first 6.6 s). Always look at more than one refresh, and at what is asked from the network each time.

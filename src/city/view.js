@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CELL, SMALL, NEAR, MID, ITEM, ITEM_NEAR, SHADE, SHADE_STEP, throwsShade } from './world.js';
 import { makeNearCells } from './nearCells.js';
+import { markedWorker } from '../markedWorker.js';
 import { SPAWN } from './layout.js';
 import { Builder } from '../island/kit.js';
 import { TILE_NAMES } from '../island/tiles.js';
@@ -31,8 +32,8 @@ function merge(list, get) {
 /** Paints in a worker, at the same time as the city is built. Gives null when that does not work here: buildCityView then paints by itself. */
 export function startPaint(size = 512) {
   return new Promise((done) => {
-    let w = null; const end = (r) => { done(r); if (w) w.terminate(); }; try { w = new Worker(new URL('./paintWorker.js', import.meta.url), { type: 'module' }); } catch { return done(null); }
-    w.onerror = () => end(null); w.onmessage = ({ data }) => end(data.names === TILE_NAMES.join() ? data : null); w.postMessage({ size });
+    markedWorker(new URL('./paintWorker.js', import.meta.url)).then((w) => { const end = (r) => { done(r); w.terminate(); };
+    w.onerror = () => end(null); w.onmessage = ({ data }) => end(data.names === TILE_NAMES.join() ? data : null); w.postMessage({ size }); }).catch(() => done(null));
   });
 }
 

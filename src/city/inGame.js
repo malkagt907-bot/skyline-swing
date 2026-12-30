@@ -9,6 +9,7 @@ import { startPaint, buildCityView } from './view.js';
 import { fillCity } from './ready.js';
 import { marked, SIZES } from '../marks.js';
 import { inTurn } from '../turns.js';
+import { markedWorker } from '../markedWorker.js';
 import { loadBaked } from './bake.js';
 import { groundY } from './ground.js';
 import { WALK, HOME } from './places.js';
@@ -41,9 +42,8 @@ function readyCity() {
   const R = { came: null, first: null, ask: null }, asked = new Map(), files = new Map(), at = (f) => marked(new URL('../../assets/city/' + f, import.meta.url)); let n = 0, w;
   R.first = new Promise((done) => {
     const no = (e) => { console.warn('the finished city did not come: ' + (e && e.message || e)); done(null); };
-    try { w = new Worker(new URL('./readyWorker.js', import.meta.url), { type: 'module' }); } catch (e) { return no(e); }
-    w.onerror = no; w.onmessage = ({ data: q }) => { if (q.part) return R.part?.(q.part); if (q.city) return done(q.city); if (q.file) { if (q.error) console.warn(q.file + ': ' + q.error); files.get(q.file)?.(!q.error); return; } if (q.cell === undefined) { if (q.error) no(q.error); return; } const c = asked.get(q.cell); asked.delete(q.cell); if (q.error) console.warn('details: ' + q.error); R.came?.(c, q.b, q.d); };
-    w.postMessage({ city: at('city.bin'), area: SHADE });
+    markedWorker(new URL('./readyWorker.js', import.meta.url)).then((q) => { w = q; w.onerror = no; w.onmessage = ({ data: q }) => { if (q.part) return R.part?.(q.part); if (q.city) return done(q.city); if (q.file) { if (q.error) console.warn(q.file + ': ' + q.error); files.get(q.file)?.(!q.error); return; } if (q.cell === undefined) { if (q.error) no(q.error); return; } const c = asked.get(q.cell); asked.delete(q.cell); if (q.error) console.warn('details: ' + q.error); R.came?.(c, q.b, q.d); };
+    w.postMessage({ city: at('city.bin'), area: SHADE }); }).catch(no);
   });
   R.ask = (c) => { asked.set(++n, c); w.postMessage({ cell: n, away: c.away, layer: c.layer }); };
   /** Downloads the trims or the details when it is their turn; have() = they are here. */
