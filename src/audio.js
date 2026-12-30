@@ -189,6 +189,7 @@ export function createAudio() {
    * Per frame. speed = your speed (m/s). tensions[i] = how hard web i pulls on you (m/s², 0 = slack or
    * no web). height = m from your feet down to the ground.
    */
+  let aimed = -1;
   function update(speed, tensions, grounded = false, vy = 0, height = Infinity) {
     const l = landingStep(landing, grounded, vy, height, tensions[0] > 0 || tensions[1] > 0, A.landGravity, A);
     if (l.stop) stopAir();
@@ -197,6 +198,7 @@ export function createAudio() {
     if (!ctx) return;
     beat();
     const t = ctx.currentTime;
+    if (t < aimed + 0.04 && t >= aimed) return; aimed = t;      // 25 times a second is enough for sounds that swell softly; telling the sound card in every picture took a tenth of the headset's time (v111)
     if (wind) wind(speed);
     for (let i = 0; i < 2; i++) {
       // just hanging (the rope holding your weight, ~14 m/s² with swing gravity) stays silent; pulls and catches sing

@@ -18,7 +18,7 @@ function slices(THREE, g, n) {
 export function draw(parts, list, data) {
   return (THREE, group, view) => {
     const room = new THREE.Group(), U = view.material.uniforms; room.name = 'lobby'; room.position.y = LOBBY.y; room.visible = false; (group.parent || group).add(room);
-    const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { atlas: U.atlas, time: U.time },
+    const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { atlas: U.atlas, time: U.time },      // from both sides (v111): in a crown of leaves or behind a sign you never look through
       vertexShader: /* glsl */`in vec4 aCol; in vec4 aFx; in vec3 aLit; uniform float time; out vec4 vC; out vec2 vT; out vec3 vL; out float vG; flat out float vF;
         void main() { vec4 w = modelMatrix * vec4(position, 1.0); float s = aFx.z / 255.0; if (s > 0.0) w.xyz += vec3(sin(time * 1.1 + w.x), 0.0, cos(time * 0.9 + w.z)) * 0.6 * s; vT = uv; vL = aLit * 2.0; vC = vec4(pow(aCol.rgb, vec3(2.2)), aCol.a); vF = aFx.x; vG = aFx.y / 255.0; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: /* glsl */`precision highp sampler2DArray; uniform sampler2DArray atlas; in vec4 vC; in vec2 vT; in vec3 vL; in float vG; flat in float vF; layout(location = 0) out vec4 outColor;

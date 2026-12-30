@@ -1754,3 +1754,16 @@ On the live link the fifth opening took 29 s: a module worker cannot use the pag
 
 ## v110: no waiting for a stalling line (2026-12-30)
 One opening in five on the live link took 54 s: the page's own address waited for the network (everything else was kept). sw.js now waits 4 s (PATIENCE) and then shows the kept copy of that very address; the answer is kept for the next time. A new link (?v=N) was never kept, so it always comes from the network. With a completely dead line the game starts in 7 s.
+
+## v111: lobby, mall, speed and sharpness (2026-12-30)
+User on v110: loading works; holes you see through, stuck in the mall, hands throw you, pushed down by nothing, dark monkey in the mirror, slide does not slide, floating walls, lag, low quality.
+- Switch `trueBody`: body and head meet what is drawn (bodyOverlap / bodyCast in src/physics/skin.js, rules in solidAs of src/city/touch.js), not rough boxes. 26,700 test flights in the lobby: stopped by nothing 15.7 % of the stops before, 0 after. The head now really stops at boards on a trunk.
+- Switch `handCalm`: a hand that was held up no longer saves the way up and pulls it at once (gorilla.js; handSaveUp 3 cm). Jerks 47 -> 17 in 12 minutes of simulated running, throws off tree trunks 38 -> 16 of 150.
+- Switch `lobbyPlay`: src/city/lobby/ride.js was never connected in VR before; slides 7.7-8.6 m/s, trampolines 2.4 m.
+- Holes: closed shops in the mall had no floor at all; grass was missing behind the shops; walls ended above the grass; hollow roofs; the lobby is drawn from both sides now. In the city every kerb, gutter and street corner is a thin triangle and so was only drawn near you: from above you saw the sky beside every street. One plate under each block (UNDER in roads.js).
+- Mirror: the lobby has its own sun that shines on your face there.
+- Sharpness: pace.js only ever went DOWN, also because of the slow minute while files still arrive, so the picture stayed poor for good. Now loading does not count, it comes back step by step, and less sharpness that does not help is taken back. framebufferCity 1.2, starts at 0.9 of it; foveationCity 0.6.
+- Speed (processor slowed down 4 times, ms per picture): lobby 19.5 -> 7.6, mall 21.9 -> 9.4 (limit at 72 Hz: 13.9). City only a little (still about 22 with waiting included): what is left is spread over many small parts (far crowd every second picture, one way search per picture, hidden things need no place in the world).
+- Never put big tables as constants into the shader: 149 pictures in 9 s instead of 200 in 3 s. They go as flat number lists.
+- Not done, at the user's word later: new spawn with a computer, multiplayer, bad guys, money. The canyon with the bridges was not rebuilt. Two of 1,934 throws at 24 m/s still get out through the edge of the mall's dome.
+- NOT measured on a Quest.

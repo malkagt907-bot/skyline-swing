@@ -26,8 +26,7 @@
 //    upward speed is kept, so Gorilla-style climbing flings still carry you up the wall.
 
 import { v3, set, copy, add, sub, scale, addScaled, dot, len } from './vec.js';
-import { sphereCast } from './collision.js';
-import { handCast, handOverlap } from './skin.js';   // where the world has its real shapes (the big city) a hand meets those, else the boxes as ever
+import { bodyCast, handCast, handOverlap } from './skin.js';   // where the world has its real shapes (the big city) a hand meets those, else the boxes as ever
 
 export function createGorillaState(frames) {
   return { hist: Array.from({ length: Math.max(1, frames) }, () => v3()), idx: 0, avg: v3(), lastPos: null };
@@ -80,6 +79,8 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
     set(_contrib[i], 0, 0, 0);
     h.wasContact = h.contact;
     if (!h.connected) { h.contact = false; h.fresh = true; continue; }
+    if (h.gripWas) { sub(_off, h.gripPos, h.gripWas); h.gripStep = len(_off); } else { h.gripWas = v3(); h.gripStep = 0; }
+    copy(h.gripWas, h.gripPos);
     add(T, rig.position, h.gripPos);
     sub(_off, T, _head);                                   // arm length limit around the head
     const arm = len(_off);
@@ -113,6 +114,12 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
       // it: only pushing and sliding count. Pulling toward a wall is what Grip-hold is for.
       const pull = dot(_contrib[i], h.normal);
       if (h.wasContact && pull < 0) addScaled(_contrib[i], _contrib[i], h.normal, -pull);
+      // v111 handCalm: a hand that could not move your body (your head or body was held up) must not save that up and pull it all at
+      // once when the way is free. It slips along instead: it never moves you further than it moved itself (and you moved) in this frame.
+      if (h.wasContact && cfg.handSaveUp > 0) {
+        const most = h.gripStep + sp * dt + cfg.handSaveUp, now = len(_contrib[i]);
+        if (now > most) { scale(_contrib[i], _contrib[i], most / now); add(h.anchor, T, _contrib[i]); }
+      }
       if (!h.wasContact) {
         copy(h.normal, _hitN[i]);
         sub(_mv, T, h.anchor);
@@ -154,7 +161,7 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
   if (both) scale(_fix, _fix, 0.5);
   if (len(_mv) > 1e-9) {
     add(_end, _head, _mv);
-    if (castTo(world, _head, _end, cfg.headRadius, cfg, _cur, _off, 0, sphereCast)) sub(_mv, _cur, _head);
+    if (castTo(world, _head, _end, cfg.headRadius, cfg, _cur, _off, 0, bodyCast)) sub(_mv, _cur, _head);
     add(rig.position, rig.position, _mv);
   }
 

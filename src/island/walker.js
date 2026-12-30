@@ -10,7 +10,7 @@ const islandGround = (x, z) => { const e = edge(x, z); return e < 0 ? groundY(x,
 export { islandGround as ground };
 
 export function makeWalker(boxes, movingBoxes = () => [], ground = islandGround) {
-  const grid = new Map();
+  const grid = new Map(); boxes = boxes.filter((b) => b.tag !== 'lobby_shape');      // lobby_shape: rough boxes for VR only, there the body meets what is drawn (city/touch.js solidAs)
   for (const b of boxes) for (let i = Math.floor(b.min.x / CELL); i <= Math.floor(b.max.x / CELL); i++) for (let j = Math.floor(b.min.z / CELL); j <= Math.floor(b.max.z / CELL); j++) { const k = key(i, j); let q = grid.get(k); if (!q) grid.set(k, (q = [])); q.push(b); }
   const p = { x: 0, y: 0, z: 0, vy: 0, onGround: false, flying: false }, H = BODY.half, near = [], skip = new Set();
   function gather(x, z, r) { near.length = 0; for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) { const q = grid.get(key(i, j)); if (q) for (const b of q) near.push(b); } for (const b of movingBoxes()) if (b.min.x < x + r && b.max.x > x - r && b.min.z < z + r && b.max.z > z - r) near.push(b); }

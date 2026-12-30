@@ -1,5 +1,5 @@
 // The real shape of things for your hands (PURE, no three.js). collision.js knows only upright boxes: a round trunk, a slanted roof or a leaf crown is never exactly
-// where its box is. Here a hand meets the triangles that are really drawn. Your body, your head and the webs still use the boxes: no movement number changes.
+// where its box is. Here a hand meets the triangles that are really drawn. Since v111 (trueBody) your body and head do the same; the webs still use the boxes.
 //   const skin = createSkin({ lists: [{ b: { pos, idx }, dy }], models: Map(name → [{ pos, idx }]), placed: [{ name, x, y, z, ry, s }] })
 //   world.skin = skin;   handCast(world, start, dir, dist, r, out)   handOverlap(world, c, r, normal)      same answers as sphereCast / sphereVsWorld
 // A surface is solid only from the side you see it from (as it is drawn). Boxes stay as a net behind it, INNER m smaller: where a wall has a hole you cannot reach far in.
@@ -16,11 +16,11 @@ export function drawers(b, size) {
   const X = Math.floor(x0 / size), Z = Math.floor(z0 / size), nx = Math.floor(x1 / size) - X + 1, nz = Math.floor(z1 / size) - Z + 1, from = new Uint32Array(nx * nz + 1);
   const each = (f) => { for (let t = 0; t < n; t++) { const a = I[t * 3] * 3, c = I[t * 3 + 1] * 3, e = I[t * 3 + 2] * 3, i0 = Math.floor(Math.min(P[a], P[c], P[e]) / size) - X, i1 = Math.floor(Math.max(P[a], P[c], P[e]) / size) - X, j0 = Math.floor(Math.min(P[a + 2], P[c + 2], P[e + 2]) / size) - Z, j1 = Math.floor(Math.max(P[a + 2], P[c + 2], P[e + 2]) / size) - Z; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) f(j * nx + i, t); } };
   each((k) => { from[k + 1]++; }); for (let k = 0; k < nx * nz; k++) from[k + 1] += from[k]; const at = from.slice(), list = new Uint32Array(from[nx * nz]); each((k, t) => { list[at[k]++] = t; });
-  return { P, I, size, X, Z, nx, nz, from, list, x0, z0, x1, z1, seen: new Uint32Array(n), turn: 0 };
+  return { P, I, size, X, Z, nx, nz, from, list, fx: b.fx, x0, z0, x1, z1, seen: new Uint32Array(n), turn: 0 };
 }
 
-export function createSkin({ lists = [], models = new Map(), placed = [] }) {
-  const tris = [], reach = new Map(), spots = new Map(), SPOT = 8; let count = 0;      // tris: what is close to the hand right now, 9 numbers each
+export function createSkin({ lists = [], models = new Map(), placed = [], soft = null }) {
+  const tris = [], reach = new Map(), spots = new Map(), SPOT = 8; let count = 0, firm = false;      // firm: leaves (the pictures in soft) are left out; tris: what is close to the hand right now, 9 numbers each
   const bounds = ({ b, dy = 0, d }) => { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (let i = 0; i < b.pos.length; i += 3) { const x = b.pos[i], z = b.pos[i + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; } return { b, dy, x0, x1, z0, z1, d }; }, big = lists.map(bounds);
   for (const [name, L] of models) { let r = 0; for (const b of L) for (let i = 0; i < b.pos.length; i += 3) r = Math.max(r, Math.hypot(b.pos[i], b.pos[i + 2])); reach.set(name, { r, L: L.map((b) => ({ b, d: undefined })) }); }
   for (const q of placed) { const m = reach.get(q.name); if (!m) continue; const r = m.r * q.s; for (let i = Math.floor((q.x - r) / SPOT); i <= Math.floor((q.x + r) / SPOT); i++) for (let j = Math.floor((q.z - r) / SPOT); j <= Math.floor((q.z + r) / SPOT); j++) { const k = i * 100003 + j; let l = spots.get(k); if (!l) spots.set(k, (l = [])); l.push(q); } }
@@ -31,7 +31,7 @@ export function createSkin({ lists = [], models = new Map(), placed = [] }) {
     if (!d || x1 < d.x0 || x0 > d.x1 || z1 < d.z0 || z0 > d.z1) return; const { P, I, size } = d, turn = ++d.turn;
     const i0 = Math.max(0, Math.floor(x0 / size) - d.X), i1 = Math.min(d.nx - 1, Math.floor(x1 / size) - d.X), j0 = Math.max(0, Math.floor(z0 / size) - d.Z), j1 = Math.min(d.nz - 1, Math.floor(z1 / size) - d.Z);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (let k = d.from[j * d.nx + i], e = d.from[j * d.nx + i + 1]; k < e; k++) {
-      const t = d.list[k]; if (d.seen[t] === turn) continue; d.seen[t] = turn; const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3, ay = P[a + 1], by = P[b + 1], cy = P[c + 1];
+      const t = d.list[k]; if (d.seen[t] === turn) continue; d.seen[t] = turn; if (firm && d.fx && soft.has(d.fx[I[t * 3] * 4])) continue; const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3, ay = P[a + 1], by = P[b + 1], cy = P[c + 1];
       if ((ay < y0 && by < y0 && cy < y0) || (ay > y1 && by > y1 && cy > y1)) continue; const ax = P[a], bx = P[b], cx = P[c]; if ((ax < x0 && bx < x0 && cx < x0) || (ax > x1 && bx > x1 && cx > x1)) continue;
       const az = P[a + 2], bz = P[b + 2], cz = P[c + 2]; if ((az < z0 && bz < z0 && cz < z0) || (az > z1 && bz > z1 && cz > z1)) continue; put(ax, ay, az, bx, by, bz, cx, cy, cz);
     }
@@ -54,7 +54,7 @@ export function createSkin({ lists = [], models = new Map(), placed = [] }) {
     return count;
   }
   return { /** A list that comes or goes while you play (d = its drawers, if they are made already). */ add(b, d) { if (b.idx.length) big.push(bounds({ b, d })); }, remove(b) { const i = big.findIndex((l) => l.b === b); if (i >= 0) big.splice(i, 1); },
-    tag, gather, tris, count: () => count, inner: INNER };
+    tag, gather, /** gather without leaves: for the body */ hard(...a) { firm = !!soft; const n = gather(...a); firm = false; return n; }, tris, count: () => count, inner: INNER };
 }
 
 const N = v3(), Q = v3();
@@ -115,4 +115,33 @@ export function handOverlap(world, c, r, normal) {
   boxesFor(world, c.x - r, c.z - r, c.x + r, c.z + r); let deep = sphereVsWorld(fill(world), c, r, normal); const S = world.skin, n = S.gather(c.x - r, c.y - r, c.z - r, c.x + r, c.y + r, c.z + r);
   for (let k = 0; k < n; k++) { if (!facing(S.tris, k * 9)) continue; const o = k * 9, h = (c.x - S.tris[o]) * N.x + (c.y - S.tris[o + 1]) * N.y + (c.z - S.tris[o + 2]) * N.z; if (h <= 0 || h >= r) continue; closest(c, S.tris, o); const x = c.x - Q.x, y = c.y - Q.y, z = c.z - Q.z, l = Math.sqrt(x * x + y * y + z * z); if (r - l > deep && l > 1e-6) { deep = r - l; set(normal, x / l, y / l, z / l); } }
   return deep;
+}
+
+// v111 trueBody: your body and your head too. world.solidAs(i, box) says how a box counts for them: 0 = as it is, 1 = only the surface drawn inside it, 2 = that surface and the box INNER m smaller behind it.
+// Something drawn that lies in no such box (a flower, a flag, a string of lamps) never stops your body.
+const gates = [], ROOM = 0.06, tmpB = { t: 0, x: 0, y: 0, z: 0 };
+function bodyBoxes(world, x0, y0, z0, x1, y1, z1) {
+  const list = net.grid.boxes, k = world.skin.inner; list.length = 0; gates.length = 0; queryGrid(world.grid, x0, z0, x1, z1, some); let n = 0;
+  for (const i of some) {
+    const b = world.grid.boxes[i]; if (b.min.y > y1 || b.max.y < y0 || b.min.x > x1 || b.max.x < x0 || b.min.z > z1 || b.max.z < z0) continue; const how = world.solidAs(i, b); if (how === 3) continue; if (!how) { list.push(b); continue; }
+    gates.push(b); if (how === 2 && b.max.x - b.min.x > 2.2 * k && b.max.y - b.min.y > 2.2 * k && b.max.z - b.min.z > 2.2 * k) list.push(shrunk(n++, b, k));
+  }
+}
+const gated = (x, y, z) => { for (const b of gates) if (x > b.min.x - ROOM && x < b.max.x + ROOM && y > b.min.y - ROOM && y < b.max.y + ROOM && z > b.min.z - ROOM && z < b.max.z + ROOM) return true; return false; };
+/** sphereVsWorld for the body. */
+export function bodyOverlap(world, c, r, normal) {
+  if (!world.skin || !world.solidAs) return sphereVsWorld(world, c, r, normal);
+  bodyBoxes(world, c.x - r, c.y - r, c.z - r, c.x + r, c.y + r, c.z + r); let deep = sphereVsWorld(fill(world), c, r, normal); if (!gates.length) return deep;
+  const S = world.skin, n = S.hard(c.x - r, c.y - r, c.z - r, c.x + r, c.y + r, c.z + r);
+  for (let k = 0; k < n; k++) { const o = k * 9; if (!facing(S.tris, o)) continue; const h = (c.x - S.tris[o]) * N.x + (c.y - S.tris[o + 1]) * N.y + (c.z - S.tris[o + 2]) * N.z; if (h <= 0 || h >= r) continue; closest(c, S.tris, o); const x = c.x - Q.x, y = c.y - Q.y, z = c.z - Q.z, l = Math.sqrt(x * x + y * y + z * z); if (r - l > deep && l > 1e-6 && gated(Q.x, Q.y, Q.z)) { deep = r - l; set(normal, x / l, y / l, z / l); } }
+  return deep;
+}
+/** sphereCast for the head. */
+export function bodyCast(world, s, d, dist, r, out) {
+  if (!world.skin || !world.solidAs) return sphereCast(world, s, d, dist, r, out);
+  const ex = s.x + d.x * dist, ey = s.y + d.y * dist, ez = s.z + d.z * dist, x0 = Math.min(s.x, ex) - r, x1 = Math.max(s.x, ex) + r, y0 = Math.min(s.y, ey) - r, y1 = Math.max(s.y, ey) + r, z0 = Math.min(s.z, ez) - r, z1 = Math.max(s.z, ez) + r;
+  bodyBoxes(world, x0, y0, z0, x1, y1, z1); const hit = sphereCast(fill(world), s, d, dist, r, hit2); best.t = hit ? hit2.t : Infinity; const first = best.t;
+  if (gates.length) { const S = world.skin, n = S.hard(x0, y0, z0, x1, y1, z1); for (let k = 0; k < n; k++) { tmpB.t = best.t; tmpB.x = best.x; tmpB.y = best.y; tmpB.z = best.z; sweep(s, d, dist, r, S.tris, k * 9); if (best.t !== tmpB.t && !gated(s.x + d.x * best.t - best.x * r, s.y + d.y * best.t - best.y * r, s.z + d.z * best.t - best.z * r)) { best.t = tmpB.t; best.x = tmpB.x; best.y = tmpB.y; best.z = tmpB.z; } } }
+  if (best.t === Infinity) return false; out.t = best.t; if (best.t < first) set(out.normal, best.x, best.y, best.z); else set(out.normal, hit2.normal.x, hit2.normal.y, hit2.normal.z);
+  set(out.center, s.x + d.x * best.t, s.y + d.y * best.t, s.z + d.z * best.t); return true;
 }

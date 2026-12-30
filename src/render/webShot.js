@@ -31,7 +31,7 @@ function netGeometry(seed) {
 export function createWebShot(scene, cfg, toon = null) {   // toon: v71 webToon values = round shaded threads
   const Z = new THREE.Vector3(0, 0, 1), dir = new THREE.Vector3(), spin = new THREE.Quaternion();
   const make = (k) => {
-    const net = toon ? new THREE.Mesh(toon.comicNet ? toonNet(7919 + 104729 * k, 8, 3, 1.35) : toonNet(7919 + 104729 * k), webMaterial(toon)) : new THREE.Mesh(netGeometry(7919 + 104729 * k), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    const net = toon ? new THREE.Mesh(toon.comicNet ? toonNet(7919 + 104729 * k, 8, 3, 1.35) : toonNet(7919 + 104729 * k), webMaterial(toon)) : new THREE.Mesh(netGeometry(7919 + 104729 * k), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, forceSinglePass: true, side: THREE.DoubleSide, depthWrite: false }));
     net.visible = false; net.frustumCulled = false; scene.add(net);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SEG * 2 * 2 * 3), 3));
     const strands = toon ? webStrip(scene, SEG + 1, webMaterial(toon), 2) : new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false }));

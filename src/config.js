@@ -150,6 +150,9 @@ export const CONFIG = {
     workTools: true,     // v105: a builder you pull away or hit: his workplace stays, his tools fall down, a driver flies out of the digger; later he walks back and works on
     webFront: true,      // v105: a web at monkeys takes the one in front, never one behind it; the sign says FLY THERE with one web and PULL with both
     readyCity: true,     // v106: the big city comes finished from the tool (src/city/ready.js) instead of being built by the headset at every start; ?build=1 = built here
+    trueBody: true,      // v111: in the lobby and at trees and things in the city your body and head too meet what is really drawn, no invisible corners any more (src/physics/skin.js bodyOverlap); houses as before; needs trueTouch
+    handCalm: true,      // v111: a hand that was held up lets go softly instead of pulling your body up to 60 cm in one picture and throwing you (src/physics/gorilla.js)
+    lobbyPlay: true,     // v111: the slides slide and the trampolines bounce in VR too (src/city/lobby/ride.js)
     trueTouch: true,     // v105: in the big city your hands meet the real shape of everything (trunks, leaves, roofs, cars), not an upright box round it (src/physics/skin.js); body and webs as before
     smoothPull: true,    // v95, on top of folkTwoWebs, as in the videos: you fly to a monkey and it flies to you with a soft start and a soft stop (src/physics/goTo.js), the web's end and flying things are drawn without shaking
     folkSoak: true,      // v94: blood at once, in big wet blotches that join up, more spray; bigger muzzle flash and smoke; needs folkBlood. Never on children
@@ -161,6 +164,7 @@ export const CONFIG = {
     menu: true,          // the menu board (src/ui): Y or B opens it, point + Trigger, take it by its handle (Grip) and throw it away. No movement number.
   },
   featureValues: {
+    handCalm: { handSaveUp: 0.03 },   // m a hand may pull your body further in one picture than it moved itself
     circleWeb: { gravity: -9.81, airMaxSpeed: 21,          // m/s²: the same weight on a web as on your hands (was 13.5 from the shot until you landed)
       circlePull: 18, circleRamp: 0.3,    // m/s²: the web pulls you in this hard, s to swell to it
       circleFull: 15, circleSpeed: 22, circleBear: 1, circleBearAt: 3,   // m/s: it adds speed fully below / not at all above; falling this fast it still bears this share
@@ -707,7 +711,9 @@ export const CONFIG = {
   // --- Rendering / performance ---
   frameRate: 72,           // pictures per second asked of the headset in the big city
   framebufferScale: 1,     // 0.8–1.0; lower = faster, blurrier (applied when entering VR). v105: full; src/city/pace.js takes a part of it away only when the headset is too slow
+  framebufferCity: 1.2,    // the big city: the sharpest picture it may use; src/city/pace.js begins with 0.9 of it and goes up or down with what the headset can do (v111)
   foveation: 1,            // 0..1 fixed foveated rendering strength
+  foveationCity: 0.6,      // the big city: less blur at the edge of your view; 1 while the headset is too slow (v111)
   antialias: true,
   fogNear: 25,
   fogFar: 110,

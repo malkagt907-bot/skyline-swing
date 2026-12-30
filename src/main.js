@@ -50,13 +50,17 @@ import { createArms } from './weapons/inGame.js';
 // --- Renderer ---
 const renderer = new THREE.WebGLRenderer({ antialias: CONFIG.antialias, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.debug.checkShaderErrors = /[?&]check=1/.test(location.search);   // asking a new shader for its errors stops everything until it is built (v111); ?check=1 asks
 renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local-floor');
-renderer.xr.setFramebufferScaleFactor(CONFIG.framebufferScale);
+renderer.xr.setFramebufferScaleFactor(/[?&]map=test|[?&]mode=v27/.test(location.search) || !featureOn(CONFIG, 'bigMap') ? CONFIG.framebufferScale : CONFIG.framebufferCity);
 renderer.xr.setFoveation(CONFIG.foveation);
 document.body.appendChild(renderer.domElement);
 document.body.appendChild(VRButton.createButton(renderer));
+
+/** What is hidden needs no place in the world: three.js worked out hundreds of hidden parts (menu, weapons, effects) in every picture. The moment something is shown its whole branch is worked out anew (v111). */
+{ const O = THREE.Object3D.prototype, place = O.updateMatrixWorld; O.updateMatrixWorld = function (force) { if (this.visible === false && this.parent) { this.matrixWorldNeedsUpdate = true; return; } place.call(this, force); }; }
 
 // --- Scene ---
 const scene = new THREE.Scene();  scene.matrixAutoUpdate = false;
@@ -288,11 +292,11 @@ function updateWebs(frameDt) {
 const clock = new THREE.Clock();
 const _headFwd = new THREE.Vector3(), _ear = new THREE.Vector3();
 
-const _xrTime = { last: 0 };
+const _xrTime = { last: 0 }; let edgeBlur = -1;
 renderer.setAnimationLoop((time, frame) => {
   const inXR = renderer.xr.isPresenting, measured = Math.min(clock.getDelta(), 0.1), fresh = featureOn(CONFIG, 'armTrue');
   const frameDt = inXR && fresh ? frameSeconds(_xrTime, frame, time, measured) : (_xrTime.last = 0, measured);
-  if (inXR && fresh) { freshHead(frame, renderer.xr.getReferenceSpace(), camera); if (big && big.sharp < 1) lessSharp(frame, renderer.xr.getReferenceSpace(), big.sharp); }   // v71: hands and head of the same moment
+  if (inXR && fresh) { freshHead(frame, renderer.xr.getReferenceSpace(), camera); if (big && big.sharp) { lessSharp(frame, renderer.xr.getReferenceSpace(), big.sharp); const f = big.sharp < 0.85 ? 1 : CONFIG.foveationCity; if (f !== edgeBlur) renderer.xr.setFoveation(edgeBlur = f); } }   // v71: hands and head of the same moment
 
   // 1) Input → shared hand state
   let actions = { respawn: false, toggleHud: false };
@@ -332,9 +336,10 @@ renderer.setAnimationLoop((time, frame) => {
   for (let i = 0; i < 2; i++) {   // the hand with the board or a weapon in it does not also hold a wall
     const h = hands[i]; fullHand[i] = !!menu && (menu.hand === i || !!arms && arms.use[i]); if (fullHand[i]) { gripWas[i] = h.grip; h.grip = 0; h.gripDown = false; }
   }
-  if (big) big.before(frameDt, rig.position);
+  if (big) big.before(frameDt, rig.position); if (big?.ride) big.ride.before(rig, sim.headLocal);
   if (!inXR && desktop.noclip) { rig.velocity.x = rig.velocity.y = rig.velocity.z = 0; }
   else runFrame(sim, frameDt);
+  if (big?.ride) { const p = big.ride.after(rig, sim.headLocal, hands[0].contact || hands[1].contact || webs[0].taut || webs[1].taut); if (p) { big.scape?.touch(p[0], p[1], p[2], 0, 1, 0, null, 2.4); xrInput.pulse('left', 0.5, 60); xrInput.pulse('right', 0.5, 60); } }
   for (let i = 0; i < 2; i++) if (fullHand[i]) { hands[i].grip = gripWas[i]; hands[i].gripDown = true; }
   if (sim.zipEvent >= 0) {   // a web throw happened (pull-back): a firm buzz on the hand(s), the release sound
     for (let i = 0; i < 2; i++) if (sim.zipEvent === 2 || sim.zipEvent === i) xrInput.pulse(hands[i].side, sim.zipKind === 'swing' ? (sim.cfg.aimPullHit ? 1 : 0.5) : 0.8, sim.zipKind === 'swing' ? 50 : 70);

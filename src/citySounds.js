@@ -120,8 +120,8 @@ export function createCitySounds(ctx, out, L = CITY_LEVELS) {
       l = {}; loops.set(id, l);
       load(name).then((b) => { if (b && loops.get(id) === l) Object.assign(l, source(name, seamless(ctx, b), 0, rate, true)), l.g.gain.setTargetAtTime(l.want, ctx.currentTime, 0.25); });      // comes up softly
     } else if (l && v <= 0.001) stopLoop(id);
-    else if (l && l.g) { l.g.gain.setTargetAtTime(v, ctx.currentTime, 0.12); if (l.s.playbackRate.setTargetAtTime) l.s.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.3); }
-    if (l) l.want = v;
+    else if (l && l.g && (Math.abs(v - l.want) > 0.004 || Math.abs(rate - (l.rate || 1)) > 0.01)) { l.rate = rate; l.g.gain.setTargetAtTime(v, ctx.currentTime, 0.12); if (l.s.playbackRate.setTargetAtTime) l.s.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.3); }
+    if (l && !(l.g && Math.abs(v - l.want) <= 0.004)) l.want = v;
   }
   function stopLoop(id) { const l = loops.get(id); if (!l) return; loops.delete(id); if (!l.s) return; l.g.gain.setTargetAtTime(0, ctx.currentTime, 0.06); l.s.stop(ctx.currentTime + 0.35); }
 

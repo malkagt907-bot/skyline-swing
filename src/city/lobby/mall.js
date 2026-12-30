@@ -22,7 +22,7 @@ function present(T, u, y, v, s, col, turn = 0) { const tie = col === SUNNY ? RED
 function frame(b, T, S, stands, X, Z, ry) {
   const c = Math.cos(ry), s = Math.sin(ry), to = (u, v) => [X + c * u + s * v, Z - s * u + c * v];
   // solids stay boxes along the axes: a turned one is cut into small ones
-  const sol = (u0, y0, v0, u1, y1, v1, sh, max = 0.7) => { const w = u1 - u0, d = v1 - v0, st = Math.max(0.35, Math.min(w, d, max)), n = Math.max(1, Math.round(w / st)), m = Math.max(1, Math.round(d / st)), hu = w / n / 2, hv = d / m / 2, hx = (Math.abs(c) * hu + Math.abs(s) * hv) * 0.93, hz = (Math.abs(s) * hu + Math.abs(c) * hv) * 0.93; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const [x, z] = to(u0 + (2 * i + 1) * hu, v0 + (2 * j + 1) * hv); S(x - hx, y0, z - hz, x + hx, y1, z + hz, sh); } };
+  const sol = (u0, y0, v0, u1, y1, v1, sh, max = 0.7, put = S) => { const w = u1 - u0, d = v1 - v0, st = Math.max(0.35, Math.min(w, d, max)), n = Math.max(1, Math.round(w / st)), m = Math.max(1, Math.round(d / st)), hu = w / n / 2, hv = d / m / 2, hx = (Math.abs(c) * hu + Math.abs(s) * hv) * 0.93, hz = (Math.abs(s) * hu + Math.abs(c) * hv) * 0.93; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const [x, z] = to(u0 + (2 * i + 1) * hu, v0 + (2 * j + 1) * hv); put(x - hx, y0, z - hz, x + hx, y1, z + hz, sh); } };
   const put = (shop, kind, item, u, y, v, turn, room, tu, ty, tv, tw) => { const [x, z] = to(u, v), [tx, tz] = to(tu, tv), q = pose(item, ...room), a = ry + turn, A = Math.cos(a), B = Math.sin(a); stands.push({ id: shop + '-' + (stands.filter((q) => q.shop === shop).length + 1), shop, kind, item, x, y, z, ry: a, h: q.h, r: q.r, at: { x: x + A * q.x + B * q.z, y: y + q.y, z: z - B * q.x + A * q.z, ry: a + q.ry, s: q.s }, tag: { x: tx - A * 0.11, y: ty, z: tz + B * 0.11, ry: a, w: tw - 0.22 }, btn: { x: tx + A * (tw / 2 - 0.1), y: ty, z: tz - B * (tw / 2 - 0.1), ry: a, r: 0.08 } }); return q; };
   const F = { sol, put, to,
     /** Draw with fn in this frame. */
@@ -97,11 +97,11 @@ function shop(b, T, S, q, stands, lamps) {
   const F = frame(b, T, S, stands, M.x, M.z, facing(q.a)), f = -M.front, k = -M.back, pale = mixW(mixW(q.c)), hw = (v) => -v * T7, fit = FIT[q.id], wall = q.soon ? [] : onWall(q.id);
   const floor = (y, up, n, m, c, d) => { for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const v = f + ((k - f) * j) / m, w = f + ((k - f) * (j + 1)) / m, U = (i / n) * 2 - 1, W = ((i + 1) / n) * 2 - 1, l = [[U * hw(v), y, v], [W * hw(v), y, v], [W * hw(w), y, w], [U * hw(w), y, w]], o = { t: 'plaster', c: (i + j) % 2 ? c : d }; b.quad(...(up ? l : [l[3], l[2], l[1], l[0]]), o); } };
   F.draw(() => {
-    if (!q.soon) { floor(0.09, true, 8, 6, pale, WHITE); floor(OPEN + 0.35, false, 4, 4, CREAM, CREAM); } floor(DECK, true, 6, 5, 0xd9a868, 0xcf9c5c);
+    if (!q.soon) { floor(0.09, true, 8, 6, pale, WHITE); floor(OPEN + 0.35, false, 4, 4, CREAM, CREAM); } else floor(0.05, true, 6, 5, pale, WHITE); floor(DECK, true, 6, 5, 0xd9a868, 0xcf9c5c);
     // front: board with the name, cornice, short striped awning high above the heads
     F.box(-6.15, OPEN, f - 0.4, 6.15, RIM + 0.05, f + 0.14, { c: q.c, bevel: 0.06 }); F.box(-6.3, RIM + 0.05, f - 0.5, 6.3, RIM + 0.27, f + 0.32, { c: CREAM });
     b.push().move(0, 0, f + 0.1); const w = 12, n = 16, A = [OPEN + 0.2, 0.03], B = [OPEN - 0.35, 1.0]; for (let i = 0; i < n; i++) { const a = -w / 2 + (w * i) / n, e = a + w / n, O = { ...P, c: i % 2 ? WHITE : q.c }; b.quad([a, B[0], B[1]], [e, B[0], B[1]], [e, A[0], A[1]], [a, A[0], A[1]], O); b.quad([a, A[0] - 0.02, A[1]], [e, A[0] - 0.02, A[1]], [e, B[0] - 0.02, B[1]], [a, B[0] - 0.02, B[1]], { ...O, ao: 0.8 }); b.quad([a, B[0] - 0.22, B[1]], [e, B[0] - 0.22, B[1]], [e, B[0], B[1]], [a, B[0], B[1]], O); b.quad([e, B[0] - 0.22, B[1] - 0.01], [a, B[0] - 0.22, B[1] - 0.01], [a, B[0], B[1] - 0.01], [e, B[0], B[1] - 0.01], O); } b.pop(); F.sol(-6, OPEN - 0.1, f + 0.1, 6, OPEN + 0.15, f + 1.0);
-    b.push().move(0, DECK, f); ROOF[q.soon ? 'soon' : q.id](b, { sol: (u0, y0, v0, u1, y1, v1, ...r) => F.sol(u0, y0, v0 - SHIFT, u1, y1, v1 - SHIFT, ...r) }, q.c); b.pop();
+    b.push().move(0, DECK, f); ROOF[q.soon ? 'soon' : q.id](b, { sol: (u0, y0, v0, u1, y1, v1, sh, max) => F.sol(u0, y0, v0 - SHIFT, u1, y1, v1 - SHIFT, sh, max, S.web) }, q.c); b.pop(); F.sol(-6.9, DECK + 0.02, f - 8.5, 6.9, DECK + 8.6, f + 0.6, false, 3, S.shape);
     if (q.soon) { closed(b, T, F, q, stands, f); return; }
     // back wall with the big round picture of the shop, a cabinet left and right of it
     F.box(-hw(k), 0, k - 0.1, hw(k), OPEN + 0.4, k + 0.04, { ...P, c: mixW(q.c), bevel: 0 }, false); F.sol(-hw(k), 0, k - 0.3, hw(k), OPEN + 0.4, k + 0.04);
@@ -132,7 +132,7 @@ function heart(b, T, S, G, stands, lamps) {
   }
   b.blob(X, 14.0, Z, 5.4, 2.1, 5.4, { seg: 14, rings: 7, t: 'leaf', m: 2, c: GREENS[1], lump: 0.26, seed: 5, ao0: 0.55 });
   // the crown looks out of the top of the dome
-  for (let i = 0; i < 9; i++) { const a = i * 2.4, k = i ? 1.35 * Math.sqrt(i) : 0; b.blob(X + Math.cos(a) * k, 19.6 + UPW - k * 0.42, Z + Math.sin(a) * k, 2.9, 2.0, 2.9, { seg: 11, rings: 7, t: 'leaf', m: 2.4, c: GREENS[i % 4], lump: 0.28, seed: i + 40, ao0: 0.5 }); } S(X - 4, 17.2 + UPW, Z - 4, X + 4, 20.6 + UPW, Z + 4);
+  for (let i = 0; i < 9; i++) { const a = i * 2.4, k = i ? 1.35 * Math.sqrt(i) : 0; b.blob(X + Math.cos(a) * k, 19.6 + UPW - k * 0.42, Z + Math.sin(a) * k, 2.9, 2.0, 2.9, { seg: 11, rings: 7, t: 'leaf', m: 2.4, c: GREENS[i % 4], lump: 0.28, seed: i + 40, ao0: 0.5 }); } S.leaf(X - 4, 17.2 + UPW, Z - 4, X + 4, 20.6 + UPW, Z + 4);
   const F = frame(b, T, S, stands, X, Z, -Math.PI / 2); F.draw(() => { for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + Math.PI / 6; F.stand('new', 'new', AGAIN.new[i], Math.sin(a) * 2.75, Math.cos(a) * 2.75, a, RAINBOW[i], 0.33, 0.6); } });
   for (const k of [-1, 1]) { b.box(X + k * 2.2, 4.3, Z, 0.12, 1.1, 4.2, { t: 'lobby_plank', c: 0x9a673f, bevel: 0.03 }); S(X + k * 2.2 - 0.1, 4.3, Z - 2.1, X + k * 2.2 + 0.1, 5.4, Z + 2.1); for (const z of [-1.5, 1.5]) b.tube([[X + k * 2.2, 5.4, Z + z], [X + k * 1.4, 8.8, Z + z * 0.5]], 0.04, { seg: 4, t: 'rope', c: 0xecd3a0 }); }
   for (const [x, z] of [[4, 4], [-4, 4], [4, -4], [-4, -4]]) lamps.push([X + x * 1.4, 9, Z + z * 1.4, 5]);
@@ -155,7 +155,7 @@ export function mall(b, T, S, G, lamps, stands, fit) {
   for (let i = 0; i < 2 * SLICES; i++) { const a = Math.PI + (i + 0.5) * HALF; b.tube(Array.from({ length: 8 }, (_, k) => { const [r, y] = [prof[k][0] - 0.06, prof[k][1] - 0.06]; return [X + Math.cos(a) * r, y, Z + Math.sin(a) * r]; }), 0.27, { seg: 6, t: 'plaster', c: 0xe9c48c }); } for (const k of [2, 4]) ring(prof[k][0] - 0.06, prof[k][1] - 0.06, 0.2, 0xe9c48c);
   b.lathe(X, 15.5 + UPW, Z, [[4.2, 0], [4.2, 0.8], [3.8, 1.1], [1.2, 1.1]], { seg: 28, t: 'lobby_plank', c: WOOD }); b.disc(X, 15.5 + UPW, Z, 4.2, { seg: 28, down: true, t: 'lobby_plank', c: WOOD });
   for (let i = 0; i < 234; i++) { const a = (i / 234) * TAU, x = X + Math.cos(a) * (R - 0.15), z = Z + Math.sin(a) * (R - 0.15); if (Math.abs(a - Math.PI) > GAP) S(x - 0.42, -0.2, z - 0.42, x + 0.42, RIM + 1.2, z + 0.42); }
-  for (let i = 0; i < 9; i++) { const [r0, y0] = hu((i / 9) * 1.57), [r1, y1] = hu(((i + 1) / 9) * 1.57); plate(S, (x, z) => { const d = Math.hypot(x, z); return d < r0 && d > r1 - 1.1; }, i ? y0 - 0.1 : y0 + 1, Math.max(y1, y0 + 0.4), 1.5, false); }
+  for (let i = 0; i < 16; i++) { const [r0, y0] = hu((i / 16) * 1.57), [r1, y1] = hu(((i + 1) / 16) * 1.57); plate(S.web, (x, z) => { const d = Math.hypot(x, z); return d < r0 && d > r1 - 1.1; }, i ? y0 - 0.45 : y0 + 1, Math.max(y1, y0 + 1.3), 1.5, false); }
   plate(S, (x, z) => { const q = slice(x, z); return q.k && q.r < R - 0.4 && q.r * Math.cos(q.d) > M.front; }, OPEN + 0.35, DECK, 1.1, true);
   const FR = -M.front, PV = FR - 1.43;
   // walls between the shops: the colour of each shop on its side, a round pillar with a lantern in front

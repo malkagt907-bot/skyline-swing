@@ -42,11 +42,13 @@ export function strip(wb, A, B, y, v, o, closed = true) {
 function kerbs(w, P, y0 = 0, y1 = CURB) { let u = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], l = Math.hypot(a[0] - b[0], a[1] - b[1]) / 2; if (l < 0.01) continue; w.base((a[0] + b[0]) / 2, (a[1] + b[1]) / 2).quad([b[0], y0, b[1]], [a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]], { ...KERB, ao0: 0.8, uv: [u + l, KERB_V.face[0], u, KERB_V.face[1]] }); u = (u + l) % 1; } }
 /** Everything along the edge of a raised piece: gutter on the road, stones on top, their face. */
 function edging(w, r, R, at, top = true) { const P = roundRect(r, R); strip(at, P, roundRect(r, R, -GUTTER), Y_GUT, [KERB_V.gutter[1], KERB_V.gutter[0]], GUT); if (top) strip(at, P, roundRect(r, R, 0.32), CURB, KERB_V.top, KERB); kerbs(w, P, 0, top ? CURB : PARK_TOP); }
+const UNDER = -0.3;                                     // deep enough that it never flickers through the ground above it
 export const PARK_TOP = 0.245;                          // the pavement round the park (park.js) lies a little higher
 
 export function build(w) {
   // ---- blocks: slab with round corners, asphalt under the cut corners
   for (const b of [...BLOCKS, { ...PARK, x: 0, z: 0, park: true }]) {
+    field(w, b.x0, b.x1, b.z0, b.z1, UNDER, SLAB);      // from far away the kerbs, gutters and round corners are not drawn: this plate shows there instead of the sky (v111)
     edging(w, b, b.park ? 0.05 : ROUND, b.park ? (x, z) => w.base(x, z) : () => w.base(b.x, b.z), !b.park); if (b.park) continue;
     const B = w.base(b.x, b.z), y = { x0: b.x0 + b.w.w, x1: b.x1 - b.w.e, z0: b.z0 + b.w.n, z1: b.z1 - b.w.s }; ribbon(() => shim(B), roundRect(b, ROUND, 0.32), roundRect(y, 0.05), CURB, CURB, SLAB); yard(B, b, y);
     for (const [x, z] of [[b.x0, b.z0], [b.x1 - ROUND, b.z0], [b.x0, b.z1 - ROUND], [b.x1 - ROUND, b.z1 - ROUND]]) { const B = w.base(x + 1, z + 1), cx = x < (b.x0 + b.x1) / 2 ? x + ROUND : x, cz = z < (b.z0 + b.z1) / 2 ? z + ROUND : z, sx = x < (b.x0 + b.x1) / 2 ? -1 : 1, sz = z < (b.z0 + b.z1) / 2 ? -1 : 1, o = [cx + sx * ROUND, cz + sz * ROUND]; for (let k = 0; k < 5; k++) { const t = (q) => (q / 5) * Math.PI / 2, p = [cx + sx * Math.cos(t(k)) * ROUND, cz + sz * Math.sin(t(k)) * ROUND], q = [cx + sx * Math.cos(t(k + 1)) * ROUND, cz + sz * Math.sin(t(k + 1)) * ROUND]; flat(B, [o[0], 0, o[1]], [p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], 0, q[1]], ASPH); } }

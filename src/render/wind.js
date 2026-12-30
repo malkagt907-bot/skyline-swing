@@ -15,7 +15,7 @@ export function createWind(scene, cfg) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(a.length / 2 * 3), 3)); g.setAttribute('at', new THREE.BufferAttribute(a, 2)); g.setAttribute('seed', new THREE.BufferAttribute(b, 4)); g.setIndex(idx);
   const u = { eye: { value: new THREE.Vector3() }, dir: { value: new THREE.Vector3(0, 0, -1) }, side: { value: new THREE.Vector3(1, 0, 0) }, up: { value: new THREE.Vector3(0, 1, 0) }, gone: { value: 0 }, power: { value: 0 }, len: { value: 1 }, tint: { value: new THREE.Color(cfg.windTint) },
     reach: { value: cfg.windReach }, near: { value: cfg.windNear }, far: { value: cfg.windFar }, width: { value: cfg.windWidth }, bright: { value: cfg.windBright } };
-  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, forceSinglePass: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
     vertexShader: /* glsl */`
       attribute vec2 at; attribute vec4 seed; uniform vec3 eye, dir, side, up; uniform float gone, power, len, reach, near, far, width; varying vec2 vAt; varying float vA;
       vec3 spot(float t) {              // a point on this ribbon: along the flight, with a slow bend

@@ -2,7 +2,7 @@
 // The Gorilla hand movement itself lives in gorilla.js.
 
 import { v3, set, copy, add, sub, scale, addScaled, dot, len, clampLen } from './vec.js';
-import { sphereVsWorld } from './collision.js';
+import { bodyOverlap } from './skin.js';
 
 export function createHandContact() {
   return { contact: false, wasContact: false, fresh: true, anchor: v3(), normal: v3(0, 1, 0), justHit: false, hitSpeed: 0,
@@ -31,7 +31,7 @@ export function integrateBody(rig, cfg, dt) {
   k += ext;
   const f = Math.max(0, 1 - k * dt);
   scale(v, v, f);
-  if (rig.grounded && !rig.webPull) {
+  if (rig.grounded && !rig.webPull && !rig.slick) {   // slick: on a slide of the lobby (v111, city/lobby/ride.js)
     const g = Math.max(0, 1 - cfg.groundFriction * (rig.glide > 0 ? cfg.floorPullGlide : 1) * dt);   // v86 groundPull: you slide on after a haul along the floor
     v.x *= g; v.z *= g;
   }
@@ -54,7 +54,7 @@ export function collideBody(rig, headLocal, world, cfg) {
   for (const [r, ox, oy, oz] of spheres) {
     for (let iter = 0; iter < 3; iter++) {
       set(_c, rig.position.x + ox, rig.position.y + oy, rig.position.z + oz);
-      const depth = sphereVsWorld(world, _c, r, _n);
+      const depth = bodyOverlap(world, _c, r, _n);
       if (depth <= 0) break;
       addScaled(rig.position, rig.position, _n, depth);
       const vn = dot(rig.velocity, _n);

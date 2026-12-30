@@ -4,12 +4,12 @@
 //   const g = createGameGrid(world.boxes, ground); world.grid = g.grid; webs use g.webs; every picture: g.move(boxes), world.groundY = g.floorAt(x, y, z)
 const STEP = 0.5, FINE = 0.25, DEEP = 3, SINK = 0.004;   // m of one ground box, near a kerb, how thick; the flat floor right under you is world.groundY itself, the boxes lie 4 mm lower
 
-export function createGameGrid(boxes, ground, { wet = null, size = 8, movers = 1200, room = 120000, below = -100, lobbyFloor = -200.17, air = 'lobby_air' } = {}) {
+export function createGameGrid(boxes, ground, { wet = null, size = 8, movers = 1200, room = 120000, below = -100, lobbyFloor = -200.17, air = ['lobby_air', 'lobby_shape'] } = {}) {
   const fixed = boxes.length, all = boxes.slice(), idle = { min: { x: 0, y: -9000, z: 0 }, max: { x: 0, y: -8999, z: 0 }, tag: 'none' }; for (let i = 0; i < movers; i++) all.push(idle);
   const first = fixed + movers, key = (cx, cz) => (cx + 4096) * 8192 + cz + 4096, solid = new Map(), web = new Map(), made = new Map(), moving = new Map(), lists = [];
   const each = (b, f) => { const x1 = Math.floor(b.max.x / size), z1 = Math.floor(b.max.z / size); for (let cx = Math.floor(b.min.x / size); cx <= x1; cx++) for (let cz = Math.floor(b.min.z / size); cz <= z1; cz++) f(key(cx, cz)); };
   const add = (m, k, i) => { const l = m.get(k); if (l) l.push(i); else m.set(k, [i]); };
-  boxes.forEach((b, i) => each(b, (k) => { add(solid, k, i); if (b.tag !== air) add(web, k, i); }));
+  boxes.forEach((b, i) => each(b, (k) => { add(solid, k, i); if (!air.includes(b.tag)) add(web, k, i); }));
 
   /** The ground of one cell as few boxes as possible: same height = one box. */
   function lay(cx, cz, out) {

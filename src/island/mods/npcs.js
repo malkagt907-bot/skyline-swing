@@ -114,7 +114,10 @@ export function dress(w, o = {}) {
       const pb = row(s.n, o.job, o.ct), pa = s.n.name === 'excavator' ? pb : s.n.rows, L = s.lods[i], j = k[i]++, S = SCALE * o.size, c = Math.cos(D.a) * S, z = Math.sin(D.a) * S;
       e[0] = c; e[1] = 0; e[2] = -z; e[3] = 0; e[4] = 0; e[5] = S; e[6] = 0; e[7] = 0; e[8] = z; e[9] = 0; e[10] = c; e[11] = 0; e[12] = D.x; e[13] = D.y + 0.005; e[14] = D.z; e[15] = 1; L.m.setMatrixAt(j, M); L.pose.setXYZW(j, pa, pb, fallen(D.k), 0); L.look.setXYZW(j, 0, 1, 0, 0);
     };
+    let owed = 0, turnOf = false, mark = 0;
     view.onFrame((t, dt, camera) => {
+      // the crowd takes every second picture (its people walk 2 cm in that time), except when one of them has just become real or a picture again (v111)
+      if (o.map) { let q = 0; for (const s of sets) if (s.close) for (const p of s.close) if (p.real) q += p.real * (p.id + 1); owed += dt; turnOf = !turnOf; if (turnOf && q === mark) return; mark = q; dt = owed; owed = 0; }
       now = t; camera.getWorldPosition(eye);
       // of the thousands only those round you are looked at; chosen anew when you have moved on a little (or after a second)
       if ((at.t -= dt) <= 0 || Math.abs(eye.x - at.x) + Math.abs(eye.z - at.z) > 14) { at.t = 1; at.x = eye.x; at.z = eye.z; for (const s of sets) s.close = s.crowd.filter((o) => o.ride || (Math.abs(o.x - eye.x) < REACH + 20 && Math.abs(o.z - eye.z) < REACH + 20)); at.jobs = sim.workers.filter((o) => Math.abs(o.x - eye.x) < 90 && Math.abs(o.z - eye.z) < 90); }

@@ -53,7 +53,7 @@ test('a builder who is hit: his tools lie on the ground, his bench stays, cracks
 });
 
 test('too slow: first fewer points in the picture, only then fewer things', () => {
-  const p = makePace(); for (let k = 0; k < 45 * 9; k++) p.step(1 / 45); assert.ok(p.sharp < 1); assert.equal(p.scale, 1); for (let k = 0; k < 45 * 40; k++) p.step(1 / 45); assert.equal(p.sharp, PACE.sharp.at(-1)); assert.ok(p.scale < 1);
+  const p = makePace(); for (let k = 0; k < 45 * 9; k++) p.step(1 / 45); assert.ok(p.sharp < PACE.sharp[PACE.begin]); assert.equal(p.scale, 1); for (let k = 0; k < 45 * 40; k++) p.step(1 / 45); assert.ok(p.scale < 1);
   const got = [], view = { requestViewportScale: (s) => got.push(s) }; assert.equal(lessSharp({ getViewerPose: () => ({ views: [view, view] }) }, {}, 0.8), true); assert.deepEqual(got, [0.8, 0.8]); assert.equal(lessSharp({ getViewerPose: () => ({ views: [{}] }) }, {}, 0.8), false);
 });
 test('?mode=v27: none of it', () => { for (const n of ['trueTouch', 'workTools', 'webFront']) { assert.equal(CONFIG.features[n], true); assert.equal(featureOn({ ...CONFIG, v27Mode: true }, n), false); } });

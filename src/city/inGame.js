@@ -2,6 +2,7 @@
 // places.js, &hour=14 stops the clock there. It gives main.js the solid world (gameGrid.js), draws the city around you, moves you through the
 // portals and brings you back when you fell out of the world. Your movement itself (src/physics) is not touched and knows nothing about it.
 import { makePace } from './pace.js';
+import { turns } from '../turns.js';
 import * as THREE from 'three';
 import { CityWorld, Mute, SHADE } from './world.js';
 import { plan } from './modules.js';
@@ -18,13 +19,14 @@ import { makeTeleporter, lost, inLobby } from './lobby/teleport.js';
 import { waterTop } from './waters.js';
 import { createCrowdPool } from './crowdPool.js';
 import { LOBBY, POOLS } from './lobby/plan.js';
+import { makeRide } from './lobby/ride.js';
 import { shopHands } from './lobby/shopHands.js';
 import { createWear } from '../render/playerWear.js';
 import { MIRROR_LAYER } from '../render/playerModel.js';
 import { makeSoundscape } from './soundscape.js';
 import { createCitySounds } from '../citySounds.js';
 import { makeMaterialAt } from './materials.js';
-import { citySkin, behind } from './touch.js';
+import { citySkin, behind, solidAs } from './touch.js';
 import { CONFIG } from '../config.js';
 import { featureOn } from '../physics/features.js';
 
@@ -61,7 +63,7 @@ export async function buildBigCity(scene, renderer, camera, Q = new URLSearchPar
   const from = (WALK.find((w) => w[0].toLowerCase() === (Q.get('at') || '').toLowerCase()) || HOME)[1], spawn = { x: from[0], y: from[1] + 0.02, z: from[2] };
   // light for what does not wear the city's own paint: your monkey, the weapons
   const sky = new THREE.HemisphereLight(0xffffff, 0x8a8070, 1), sun = new THREE.DirectionalLight(0xffffff, 1.6); scene.add(sky, sun, sun.target); const U = view.material.uniforms;
-  const white = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false })); white.renderOrder = 999; white.visible = false; white.frustumCulled = false; scene.add(white); let bright = 0, time = 0;
+  const white = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false })); white.renderOrder = 999; white.visible = false; white.frustumCulled = false; scene.add(white); let bright = 0, time = 0, glow = 0; const ray = new THREE.Vector3();
   const pool = N && Q.get('real') !== 'off' ? createCrowdPool(N, view, (x, z, y) => { const t = waterTop(x, y + 0.3, z); return t !== null && t > y + 0.3; }) : null;   // &real=off: the crowd stays only pictures (to compare)
   const solid = [], near = (b) => b.min.x < P.x + REACH && b.max.x > P.x - REACH && b.min.z < P.z + REACH && b.max.z > P.z - REACH;
   const big = {
@@ -73,6 +75,8 @@ export async function buildBigCity(scene, renderer, camera, Q = new URLSearchPar
       P.x = p.x; P.y = p.y; P.z = p.z; g.tend(p.x, p.z, 1, p.y > 22 ? 2 : 6); big.world.groundY = g.floorAt(p.x, p.y, p.z);
       const low = inLobby(p.y); solid.length = 0; if (!low) { if (T) T.near(P.x, P.z, REACH, solid); for (const m of city.data.moving || []) for (const b of m()) if (near(b)) solid.push(b); } g.move(solid); if (T) T.setPlayer(P); if (N) N.setPlayer(P);
     },
+    /** Slides and trampolines of the lobby (lobby/ride.js), before and after the physics of a picture. */
+    ride: featureOn(CONFIG, 'lobbyPlay') && city.data.lobby ? makeRide(city.data.lobby.grabs, LOBBY.y) : null,
     /** After it: { x, y, z } = go there now (a portal, or you fell out of the world), else null. head = your head against your body: the portal takes the middle of you. */
     after(dt, p, head) {
       let to = null; if (lost(p.y)) to = spawn; else { const t = portals.step(dt, p.x + head.x, p.y, p.z + head.z); if (t) to = { x: t.to[0], y: t.to[1] + 0.02, z: t.to[2] }; } if (!to) return null;
@@ -90,13 +94,14 @@ export async function buildBigCity(scene, renderer, camera, Q = new URLSearchPar
     /** You were brought somewhere (respawn): portals wait a moment. */
     arrived: () => portals.arrived(),
     draw(dt, camera) {
-      if (renderer.xr.isPresenting) { const now = performance.now(); look.nearScale = pace.step((now - (big.seen || now)) / 1000); big.seen = now; big.detail = look.nearScale; big.sharp = pace.sharp; }
+      if (renderer.xr.isPresenting) { const now = performance.now(); look.nearScale = pace.step((now - (big.seen || now)) / 1000, !!turns.busy || turns.waiting.length > 0); big.seen = now; big.detail = look.nearScale; big.sharp = pace.sharp; }
       time += dt; view.update(time, dt, camera); camera.getWorldPosition(eye); bright = Math.max(0, bright - dt / 0.7); white.visible = bright > 0; white.material.opacity = bright; white.position.copy(eye);
-      const n = U.night.value, low = inLobby(eye.y); if (low) city.data.lobby?.wake?.(); sun.position.copy(eye).addScaledVector(U.sunDir.value, 50); sun.target.position.copy(eye); sun.intensity = low ? 1.2 : 2.2 * (1 - n) + 0.35; sky.intensity = low ? 1.7 : 1.5 * (1 - n) + 0.6;
+      const n = U.night.value, low = inLobby(eye.y); if (low) city.data.lobby?.wake?.(); if (low) { glow += ((city.data.lobby?.mirrorOn ? 1 : 0) - glow) * Math.min(1, dt * 3); ray.set(0.46 - 1.2 * glow, 0.74, 0.58 - 0.3 * glow).normalize(); }      // the lobby has its own sun; at the mirror the light comes from the glass, on your face (v111: you saw your dark side)
+      sun.position.copy(eye).addScaledVector(low ? ray : U.sunDir.value, 50); sun.target.position.copy(eye); sun.intensity = low ? 2.2 : 2.2 * (1 - n) + 0.35; sky.intensity = low ? 2.5 : 1.5 * (1 - n) + 0.6; sky.groundColor.setHex(low ? 0xc9b9a2 : 0x8a8070);
       for (const [lamp, c, k] of [[sun, U.sunCol.value, 0.8], [sky, U.skyCol.value, 0.5]]) { const m = Math.max(c.x, c.y, c.z, 0.001), f = low ? 0 : k; lamp.color.setRGB(1 + (c.x / m - 1) * f, 1 + (c.y / m - 1) * f, 1 + (c.z / m - 1) * f); }      // golden in the evening, blue at night, like the houses
     },
   };
-  if (featureOn(CONFIG, 'trueTouch')) { big.world.skin = citySkin(city); view.cellCame = (b, d) => big.world.skin.add(b, d); view.cellGone = (b) => big.world.skin.remove(b); big.world.behind = behind(g.first, g.fixed); }      // v105: your hands meet what is really drawn
+  if (featureOn(CONFIG, 'trueTouch')) { big.world.skin = citySkin(city); view.cellCame = (b, d) => big.world.skin.add(b, d); view.cellGone = (b) => big.world.skin.remove(b); big.world.behind = behind(g.first, g.fixed); if (featureOn(CONFIG, 'trueBody')) big.world.solidAs = solidAs(g.fixed, big.world.skin.tag); }      // v105: your hands meet what is really drawn
   // what the city sounds like: cars, trains, water, building sites, portals; and what every spot is made of (hands, falling weapons and monkeys)
   const materialAt = makeMaterialAt(city); let scape = null; big.world.materialAt = (p, n = null, box = null) => materialAt(p.x, p.y, p.z, n ? n.x : 0, n ? n.y : 1, n ? n.z : 0, box);
   big.hear = (audio, dt, at, yaw) => { if (!scape) { const b = audio.bus?.(); if (!b || !b.city) return; scape = makeSoundscape(city, createCitySounds(b.ctx, b.city), Math.random, { game: true }); } big.scape = scape; scape.update(dt, { x: at.x, y: at.y, z: at.z, yaw }); };

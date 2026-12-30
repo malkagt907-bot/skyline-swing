@@ -30,7 +30,7 @@ function twinShape(a, b) {
 
 export function createAimMark(scene, cfg, two = null) {
   const Z = new THREE.Vector3(0, 0, 1), e = new THREE.Vector3();
-  const add = (g) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthTest: false, depthWrite: false, side: THREE.DoubleSide, transparent: true })); m.renderOrder = 10; m.visible = false; m.frustumCulled = false; scene.add(m); return m; };
+  const add = (g) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthTest: false, depthWrite: false, side: THREE.DoubleSide, transparent: true, forceSinglePass: true })); m.renderOrder = 10; m.visible = false; m.frustumCulled = false; scene.add(m); return m; };
   const views = [cfg.markLeft, cfg.markRight].map((color) => ({ aim: add(aimShape(color)), edge: add(flat([[DARK, ...bar(0.19 + RIM, 1 + RIM)], [color, ...bar(0.19, 1)]])), corner: false }));
 
   const twin = two ? add(twinShape(cfg.markLeft, cfg.markRight)) : null, Q = new THREE.Quaternion(); let turn = 0, held = 0, big = 0; if (twin) twin.name = 'both marks';

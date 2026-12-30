@@ -140,6 +140,12 @@ export const MIRROR_LAYER = 5;
 /** Layer of the parts only YOUR eyes see (the body without the head). main.js enables it on the camera. */
 export const FP_LAYER = 7;
 
+/** One material on a skinned and on a plain mesh makes three.js look its program up again in every picture (a tenth of the drawing time): the plain ones get a copy (v111). */
+function split(root) {
+  const skinned = new Set(), copies = new Map(); root.traverse((o) => { if (o.isSkinnedMesh) skinned.add(o.material); });
+  root.traverse((o) => { const m = o.material; if (!o.isMesh || o.isSkinnedMesh || !skinned.has(m)) return; if (!copies.has(m)) { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; copies.set(m, c); } o.material = copies.get(m); });
+}
+
 export function createPlayerModel(scene, hands) {
   const root = new THREE.Group();          // model space; yaw + position follow your head
   root.visible = false;                    // until the file has loaded
@@ -234,6 +240,7 @@ export function createPlayerModel(scene, hands) {
         elbowRest, shOfs: new THREE.Vector3(), foreM: new THREE.Matrix4(),
       });
     }
+    split(root);
     ready = true;
   }, undefined, (e) => console.warn('player model failed to load, keeping simple hands', e));
 

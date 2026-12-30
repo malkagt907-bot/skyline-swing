@@ -57,7 +57,7 @@ export function createWebViews(scene) {
     drop.frustumCulled = false; drop.visible = false;
     scene.add(drop);
     // v68 pullSharp: the web that comes off your hand in a pull: the same ribbon, it whips loose toward the wall, thins and fades
-    const off = toon ? webStrip(scene, MAXP, webMaterial(toon, toon.toonPitch)) : new THREE.Mesh(geo.clone(), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
+    const off = toon ? webStrip(scene, MAXP, webMaterial(toon, toon.toonPitch)) : new THREE.Mesh(geo.clone(), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, forceSinglePass: true, depthWrite: false }));
     off.frustumCulled = false; off.visible = false; off.userData.pts = new Float32Array(MAXP * 3);
     if (!toon) scene.add(off);
     return { off, offT: 1, offTime: 1, line, splat, reticle, miss, age: 0, missT: 0, missDir: new THREE.Vector3(),

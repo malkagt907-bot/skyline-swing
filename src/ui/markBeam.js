@@ -5,7 +5,7 @@ import { farText } from './mapCore.js';
 import { PIN, pinShape } from './mapPicture.js';
 
 export function createMarkBeam(scene, C) {
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 20, 1, true).translate(0, 0.5, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { color: { value: new THREE.Color(PIN) }, k: { value: 1 } },
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 20, 1, true).translate(0, 0.5, 0), new THREE.ShaderMaterial({ transparent: true, forceSinglePass: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { color: { value: new THREE.Color(PIN) }, k: { value: 1 } },
     vertexShader: 'varying float up; varying float face; void main(){ up = position.y; vec4 p = modelViewMatrix * vec4(position, 1.0); face = abs(dot(normalize(normalMatrix * normal), normalize(p.xyz))); gl_Position = projectionMatrix * p; }',
     fragmentShader: 'varying float up; varying float face; uniform vec3 color; uniform float k; void main(){ gl_FragColor = vec4(mix(color, vec3(1.0, 0.85, 0.8), pow(face, 4.0) * 0.6), k * smoothstep(0.0, 0.8, face) * 0.42 * (1.0 - up * up)); }' }));
   const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;

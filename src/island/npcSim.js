@@ -255,7 +255,7 @@ export function createNpcs(boxes, { homes = HOMES, walks = WALKS, works = WORKS,
       const away = (o) => Math.abs(o.x - eye.x) + Math.abs(o.z - eye.z), rest = (o) => eye && away(o) > (big ? 220 : 420); turn++;
       // thousands live in the big city: only those round you are looked at at all, chosen anew when you have moved on a little (or after a second)
       let mine = list, teams = groups; if (big && eye) { if (!crew || (crew.t -= dt) <= 0 || Math.abs(eye.x - crew.x) + Math.abs(eye.z - crew.z) > 14) { const ok = (o) => away(o) < 240; crew = { t: 1, x: eye.x, z: eye.z, list: list.filter(ok), groups: groups.filter((G) => ok(G.m[0])) }; } mine = crew.list; teams = crew.groups; }
-      if (!(dt > 0)) return; dt = Math.min(dt, 0.1); jobs = 2;      // at most two searches for a way per picture
+      if (!(dt > 0)) return; dt = Math.min(dt, 0.1); jobs = big ? 1 : 2;      // at most two searches for a way per picture, one in the big city (v111: they made pictures late while you fly)
      
       for (const G of teams) {
         if (rest(G.m[0])) continue; G.c.x = G.c.z = 0; for (const o of G.m) { G.c.x += o.x / G.m.length; G.c.z += o.z / G.m.length; }

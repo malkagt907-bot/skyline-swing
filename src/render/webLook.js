@@ -43,7 +43,7 @@ export const cordWide = (cfg, e) => cfg.toonWide * Math.max(1, e * 0.04);
 export const netSize = (cfg, e) => cfg.comicNet ? Math.min(cfg.toonNetMax, cfg.comicNet * cordWide(cfg, e)) : Math.min(cfg.toonNetMax, Math.max(cfg.toonNet, e * 0.07));
 /** pitch: metres for one turn of the braid; 0 = a single round thread. */
 export function webMaterial(cfg, pitch = 0) {
-  return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true,
+  return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, forceSinglePass: true, depthWrite: false, side: THREE.DoubleSide, fog: true,
     uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), lit: { value: new THREE.Color(cfg.toonLight) }, shade: { value: new THREE.Color(cfg.toonShade) }, opacity: { value: 1 }, pitch: { value: pitch }, comic: { value: pitch > 0 ? cfg.comicPitch || 0 : 0 } } });
 }
 
