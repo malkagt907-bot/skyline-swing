@@ -1751,3 +1751,6 @@ Checking v107 on the live link showed the second half of the endless loading: th
 
 ## v109: helper programs from kept files (2026-12-30)
 On the live link the fifth opening took 29 s: a module worker cannot use the page's import map, so its ~25 files were asked from the network at every start and waited behind the big background downloads. src/markedWorker.js reads them by their marked addresses (kept on the headset) and joins them with blob addresses. A file used by a worker must not use import.meta.url. From the second opening on only index.html comes from the network before you play: 2.9 s on the computer (first 6.6 s). Always look at more than one refresh, and at what is asked from the network each time.
+
+## v110: no waiting for a stalling line (2026-12-30)
+One opening in five on the live link took 54 s: the page's own address waited for the network (everything else was kept). sw.js now waits 4 s (PATIENCE) and then shows the kept copy of that very address; the answer is kept for the next time. A new link (?v=N) was never kept, so it always comes from the network. With a completely dead line the game starts in 7 s.
