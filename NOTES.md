@@ -1708,3 +1708,19 @@ Asked for: "make me a link with the map, which means I will spawn in the map eve
 - Check with tools/cosmetics/look.py (holes, flicker) and tests/modelFaults.test.js. Look at the stripes by eye in the mall after every rebuild.
 - Left: from more than 8 m away small stripes and patterns are coarse (party hat, scarf, medal ribbon, popcorn, beanie, flower crown).
 - main holds this release as ONE commit without Jungle-City.html and Jungle-City-Island.html (standalone pages, 740 MB of old copies in the history). The full history is in the local branch claude/map-release. Other chats: start new branches from main, do not merge the old map branch again.
+
+## v105: the user's first Quest check of the big map (2026-12-30)
+He saw: 40 pictures a second while swinging, start in the city instead of the lobby, shop buttons dead, "I'm in the wall" in the mirror, flickering and see-through walls, builders' tools gone or stuck to them, no way out of the water, long loading, low quality, the web takes the monkey behind, hitboxes wrong. All found on the computer, NOT checked on a headset.
+- Speed: only what is near you is worked on every picture (view.update 7-8 -> about 3 ms here), 72 Hz asked for (`frameRate`), nothing in the still city is worked out again.
+- Hands (switch `trueTouch`): src/physics/skin.js = a hand meets the triangles that are really drawn, from the side you see them; src/city/touch.js chooses what counts. Before, 54 % of touches were wrong (boxes). Your body, head and all webs still use the boxes, no movement number changed. Boxes 0.3 m smaller stay behind as a net. About 0.09 ms per hand and cast, up to 26 ms at the first touch of a new part.
+- Towers and domes have finer boxes (steps in the air 2,986 -> 271). Baked again.
+- See-through: far cells draw both sides. Flicker: trims and details lie a hair in front of the wall (polygon offset 2 / 4; more made it worse), painted lines `LIFT` in src/island/material.js. It is small: better at most, not gone everywhere.
+- Lobby: start in front of the mall, looking at it (`startFacing` in src/xrFrame.js turns the tracking space). src/city/lobby/shopHands.js: touch a button or point + Trigger. The mirror shows your real monkey, with your arms, your voice and what you bought (src/render/playerWear.js).
+- Builders (switch `workTools`): src/island/fallenTools.js makes one more pose per tool in which it lies on the ground; the workplace stays (o.drop), a driver flies out of the digger; about 4 s after he is well he walks back and works on.
+- Web at monkeys (switch `webFront`): the nearer one counts more. The sign says FLY THERE for one web, PULL only for both.
+- Water: you walk on it (`floor` in src/city/inGame.js) until swimming comes.
+- Loading: every start downloaded all ~240 files again, one after the other. Now every .js file has a mark of its contents (tools/stamp.mjs), sw.js keeps it, and everything is asked for at once (modulepreload). Pictures are painted in a worker (src/city/paintWorker.js). Building the city itself still takes about 7 s on the computer, more on a Quest.
+- Sharper: `framebufferScale` 0.9 -> 1; src/city/pace.js first takes away points of the picture (0.9, 0.8), only then details.
+- Left for the next map, as he said: train and buildings higher.
+- tools/vrPlay.mjs: scene `js` with JS=file = your own scene; `&turns=1` = a headset whose space can be turned; K.V.hz = 24 lets waiting pass quicker. Only one K.to at a time.
+- Tests: tests/v105.test.js.

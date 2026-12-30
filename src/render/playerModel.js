@@ -496,7 +496,9 @@ export function createPlayerModel(scene, hands) {
     for (let j = 1; j >= 0; j--) { const k = 2 - j; P[j * 3] = P[6] + a.swing.x * L * k + wob * k; P[j * 3 + 1] = P[7] + a.swing.y * L * k; P[j * 3 + 2] = P[8] + a.swing.z * L * k + wob * k; }
   }
 
-  return { root, webHolds, setGrip, update, get ready() { return ready; } };
+  /** Where things sit that you wear (playerWear.js): [part, its place in the monkey file]. eyesOnly = the layer of the body without a head. */
+  const wearAt = () => ({ head: [headBone, NECK], body: [root, [0, 0, 0]], wrist: [arms[0].gaunt, arms[0].elbowRest.toArray()], hand: [arms[0].hand, [arms[0].elbowRest.x + WRIST_OFS[0], arms[0].elbowRest.y + WRIST_OFS[1], arms[0].elbowRest.z + WRIST_OFS[2]]], whole: headBone.parent, eyesOnly: FP_LAYER });
+  return { root, webHolds, setGrip, update, wearAt, get ready() { return ready; } };
 }
 
 // Paw colours for the smooth paw: fur = the average arm fur in the body texture, skin = the skin

@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { createRig, splitWaist, calmSkin } from '../weapons/dollRig.js';
 import { VERT, FRAG } from '../render/folk.js';
+import { CONFIG } from '../config.js';
+import { featureOn } from '../physics/features.js';
 import { choose, inView, nearestSpot, POOL } from './crowdChoose.js';
 
 const LODS = 4, SKIN = 2, UNIT = 1 / 16383.5;   // the four finer models; the one blood looks for its place on
@@ -65,7 +67,7 @@ export function createCrowdPool(crowd, view, wet = () => false) {
     a.m.material.uniforms.look.value.set(o.hue, o.light, o.coat || 0); o.real = 1; actors.push(a); stats.taken++; stats.most = Math.max(stats.most, actors.length); lead(a); return a;
   }
   function give(a) {
-    const { n, o } = a; actors.splice(actors.indexOf(a), 1); idle.get(o.name).push(a); a.on = false; a.o = null; a.follow = false; a.m.visible = a.blob.visible = false; o.keep = { mind: n.mind, meet: n.meet, notice: n.notice }; o.real = 0; stats.given++;
+    const { n, o } = a; actors.splice(actors.indexOf(a), 1); idle.get(o.name).push(a); a.on = false; a.o = null; a.follow = false; a.m.visible = a.blob.visible = false; o.keep = { mind: n.mind, meet: n.meet, notice: n.notice }; o.real = 0; a.hop = null; if (o.job && o.place) { o.drop = null; Object.assign(o, o.place); } stats.given++;
     for (const b of actors) if (b.n.mind?.watch?.n === n) b.n.mind.watch = null; E.hush?.(n); E.combat.leave(n);
   }
   /** The crowd leads: the real one stands where the crowd's monkey is. */
@@ -75,7 +77,24 @@ export function createCrowdPool(crowd, view, wet = () => false) {
   const touched = (n) => n.state !== 'stand' || n.held || n.web || n.scared > 0 || n.flee > 0 || n.hold > 0 || n.freeze > 0 || n.drag || n.later || n.spin || n.squash > 0.02 || n.duck > 0 || n.dizzy > 0 || Math.hypot(n.vel.x, n.vel.z) > 0.3;
   const asked = (n) => n.attend > 0 || n.goal || n.wave || n.act || n.watching || n.mouth !== undefined;   // it has to do with you: it leaves its walk for that; a builder answers and works on
   const hurt = (n) => n.hp < n.mind?.max || n.hp <= 0 || n.soot > 0.05 || (n.stains && n.stains.length > 0) || (n.mind && n.body && n.body.pins.length > 0);
-  function own(a) { a.follow = false; a.quiet = 0; a.n.led = false; a.o.real = 2; a.o.to = null; a.o.end = null; a.o.path = []; a.o.v = 0; }
+  /** A builder leaves his work: his workplace stays, his tools fall (island/fallenTools.js); a driver is thrown out of the digger beside it. */
+  const tools = featureOn(CONFIG, 'workTools');
+  function leaves(a) {
+    const { n, o } = a, P = o.place; a.back = 0; o.drop = { x: P.x, y: P.y, z: P.z, a: P.a, k: 0, back: false }; if (o.job !== 'excavator' || n.held || n.send || hooked(n)) return;
+    let s = 1, best = -1; for (const q of [1, -1]) { const x = Math.cos(P.a) * q, z = -Math.sin(P.a) * q, w = E.combat.cast({ x: n.p.x, y: n.p.y + 0.3, z: n.p.z }, { x, y: 0, z }, 6), t = w ? w.t : 6; if (t > best) { best = t; s = q; } }
+    E.combat.bodies.toss(n, { x: Math.cos(P.a) * s * 3.2, y: 3.4, z: -Math.sin(P.a) * s * 3.2 });
+  }
+  /** He is well again: he walks back, takes his tools and works on. */
+  function returns(a, dt, free) {
+    const { n, o } = a, P = o.place, far = Math.hypot(P.x - n.p.x, P.z - n.p.z), digger = o.job === 'excavator'; if (!free || n.state !== 'stand' || touched(n) || n.attend > 0 || n.mouth !== undefined) { a.back = 0; return; }
+    a.back += dt; if (a.back < 4) return; if (far < (digger ? 3.4 : 0.45) && Math.abs(n.ground - P.y) < 1.5) { const from = { x: n.p.x, y: n.ground, z: n.p.z, a: n.yaw }; n.goal = null; join(a, from); o.drop ||= { ...P, k: 1 }; a.hop = { from, t: 0, sec: digger ? 0.8 : 0.45, up: digger ? 1.3 : 0 }; return; }
+    if (!n.goal && far < 40) n.goal = { x: P.x, z: P.z };
+  }
+  function hop(a, dt) {
+    const H = a.hop, { o } = a, P = o.place, u = Math.min(1, (H.t += dt) / H.sec), f = u * u * (3 - 2 * u); let turn = P.a - H.from.a; turn -= Math.round(turn / 6.2832) * 6.2832; o.x = H.from.x + (P.x - H.from.x) * f; o.z = H.from.z + (P.z - H.from.z) * f; o.y = H.from.y + (P.y - H.from.y) * f + Math.sin(u * Math.PI) * H.up; o.a = H.from.a + turn * f;
+    if (u >= 1) { o.drop.back = true; if (o.drop.k <= 0 || H.t > 3) { a.hop = null; o.drop = null; Object.assign(o, P); } }
+  }
+  function own(a) { if (tools && a.o.job && !a.o.drop) leaves(a); a.hop = null; if (a.o.drop) a.o.drop.back = false; a.follow = false; a.quiet = 0; a.n.led = false; a.o.real = 2; a.o.to = null; a.o.end = null; a.o.path = []; a.o.v = 0; }
   /** After the physics: who leads whom. */
   function mirror() {
     for (const a of actors) {
@@ -100,6 +119,7 @@ export function createCrowdPool(crowd, view, wet = () => false) {
     clock += dt; if (!looks.size) return;
     for (const a of [...actors]) {
       const { n, o } = a; if (n.state === 'gone') { give(a); o.real = 3; lost.push({ o, t: clock + POOL.back }); continue; }
+      if (tools && o.job) { if (a.follow && a.hop) hop(a, dt); else if (!a.follow) { returns(a, dt, !n.held && !n.web && !hooked(n)); if (a.follow) continue; } }
       if (a.follow) { if (o.job) { n.act = null; n.wave = false; n.goal = null; if (touched(n)) own(a); } else if (touched(n) || asked(n)) own(a); continue; }
       if (n.state !== 'gone' && !n.held && n.ground !== undefined && wet(n.p.x, n.p.z, n.p.y - n.h / 2)) { E.combat.say('poof', { npc: n, at: { ...n.p } }); give(a); o.real = 3; lost.push({ o, t: clock + POOL.back }); continue; }   // it fell into the water: it is back at its place later
       const d = Math.hypot(n.p.x - eye.x, n.p.y - eye.y, n.p.z - eye.z), unseen = d > POOL.gone || (d > POOL.away && !inView(eye, fwd, n.p)), free = !n.held && !n.web && !hooked(n);
@@ -110,7 +130,7 @@ export function createCrowdPool(crowd, view, wet = () => false) {
         const at = nearestSpot(o, n.p.x, n.ground, n.p.z); if (at && at.d < 0.4) join(a); else if (at && at.d < 25 && a.quiet < 20) { if (!n.goal) n.goal = { x: at.p.x, z: at.p.z }; } else if (!n.goal) n.goal = null;
       }
     }
-    for (let k = lost.length - 1; k >= 0; k--) if (clock > lost[k].t) { const { o } = lost[k], p = hidden(o); if (p) { lost.splice(k, 1); Object.assign(o, { x: p.x, y: p.y, z: p.z, to: null, end: null, path: [], v: 0, real: 0, keep: null, clip: o.job || 'idle', prev: o.job || 'idle', mix: 1 }); if (p.a !== undefined) o.a = p.a; } else lost[k].t = clock + 2; }
+    for (let k = lost.length - 1; k >= 0; k--) if (clock > lost[k].t) { const { o } = lost[k], p = hidden(o); if (p) { lost.splice(k, 1); Object.assign(o, { x: p.x, y: p.y, z: p.z, to: null, end: null, path: [], v: 0, real: 0, keep: null, drop: null, clip: o.job || 'idle', prev: o.job || 'idle', mix: 1 }); if (p.a !== undefined) o.a = p.a; } else lost[k].t = clock + 2; }
     if ((again -= dt) <= 0) { again = 0.25; close = everybody.filter((o) => Math.abs(o.x - eye.x) < POOL.gunFar + 10 && Math.abs(o.z - eye.z) < POOL.gunFar + 10); }
     const want = choose(close.filter((o) => o.real !== 3 && o.real !== 2), eye, lines, points);
     if (actors.length >= POOL.most + POOL.extra + 6) { let far = null, d = POOL.away; for (const a of actors) { const e = a.follow || a.n.held || a.n.web || hooked(a.n) ? 0 : Math.hypot(a.n.p.x - eye.x, a.n.p.y - eye.y, a.n.p.z - eye.z); if (e > d) { d = e; far = a; } } if (far) { const o = far.o; give(far); o.real = 3; lost.push({ o, t: clock + POOL.back }); } }   // too many on their own: the one furthest away goes

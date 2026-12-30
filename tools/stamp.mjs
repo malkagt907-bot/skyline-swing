@@ -17,10 +17,14 @@ const files = [];
 (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (p.endsWith('.js')) files.push('./' + p.replace(/\\/g, '/')); } })('src');
 files.sort();
 const imports = { three: 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js', 'three/addons/': 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/' };
-for (const f of files) imports[f] = `${f}?v=${ver}`;
+// Every game file carries a mark made from what is in it: a changed file has a new address, all others stay on the headset (sw.js). v105: before, every start loaded all of them again.
+const mark = (f) => crypto.createHash('sha1').update(fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 10);
+for (const f of files) imports[f] = `${f}?h=${mark(f)}`;
+// What the start needs is asked for at once instead of file after file.
+const need = new Set(); (function follow(f) { if (need.has(f)) return; need.add(f); for (const m of fs.readFileSync(f, 'utf8').matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)'(\.[^']+\.js)'/g)) { const p = './' + path.posix.normalize(path.posix.join(path.posix.dirname(f), m[1])); if (fs.existsSync(p)) follow(p); } })('./src/main.js'); need.delete('./src/main.js');
 const map = `<script type="importmap">\n${JSON.stringify({ imports }, null, 2).replace(/^/gm, '    ')}\n  </script>`;
 let html = fs.readFileSync('index.html', 'utf8').replace(/\r\n/g, '\n');
-html = html.replace(/<script type="importmap">[\s\S]*?<\/script>/, map);
-html = html.replace(/<script type="module" src="[^"]*"><\/script>/, `<script type="module" src="./src/main.js?v=${ver}"></script>`);
+html = html.replace(/\n  <link rel="modulepreload"[^>]*>/g, '').replace(/<script type="importmap">[\s\S]*?<\/script>/, () => map + ['three', ...need].map((f) => `\n  <link rel="modulepreload" href="${imports[f]}"${f === 'three' ? ' crossorigin' : ''}>`).join(''));
+html = html.replace(/<script type="module" src="[^"]*"><\/script>/, `<script type="module" src="./src/main.js?v=${ver}&h=${mark('./src/main.js')}"></script>`);
 fs.writeFileSync('index.html', html);
 console.log(`stamped ${ver}: ${files.length} files`);

@@ -80,7 +80,8 @@ export const CROWN = {
     const rx = Math.min((turn ? D(R) : W(R)) / 2 - 0.4, m * 1.3), rz = Math.min((turn ? W(R) : D(R)) / 2 - 0.4, m * 1.3), o = { seg: 12, rx, rz };
     t.b.lathe(x, y, z, [[1, 0], [1, 1.6], [0.95, 1.7], [0.9, m * 0.75 + 1.6], [0.66, m * 1.35 + 1.6], [0.3, m * 1.75 + 1.6], [0.1, m * 2 + 1.6]], { ...o, t: 'metal', c: col, bays: 12, ao0: 0.8 });
     for (const f of [0.75, 1.35]) { const a = f > 1 ? 0.7 : 0.92; t.b.lathe(x, y, z, [[a, m * f + 1.3], [a + 0.07, m * f + 1.6], [a - 0.06, m * f + 1.9]], { ...o, c: c.trim }); }
-    for (const [f, a, b] of [[0.82, 0, 0.75], [0.64, 0.75, 1.35], [0.36, 1.35, 1.75]]) t.w.solid(x - rx * f, y + (a ? m * a + 1.6 : 0), z - rz * f, x + rx * f, y + m * b + 1.6, z + rz * f);
+    // solid: thin round slices with the same outline as the drawn dome
+    { const L = [[1, 0], [1, 1.6], [0.9, m * 0.75 + 1.6], [0.66, m * 1.35 + 1.6], [0.3, m * 1.75 + 1.6], [0.1, m * 2 + 1.6]], n = Math.max(6, Math.round((m * 2 + 1.6) / 1.2)); for (let i = 0; i < n; i++) { const ya = ((m * 2 + 1.6) * i) / n, yb = ((m * 2 + 1.6) * (i + 1)) / n, q = (ya + yb) / 2, k = Math.max(1, L.findIndex((e) => e[1] >= q)), f = lerp(L[k - 1][0], L[k][0], (q - L[k - 1][1]) / (L[k][1] - L[k - 1][1])); for (const [a, b] of [[0.97, 0.26], [0.87, 0.5], [0.71, 0.71], [0.5, 0.87], [0.26, 0.97]]) t.w.solid(x - rx * f * a, y + ya, z - rz * f * b, x + rx * f * a, y + yb, z + rz * f * b); } }
     t.needle(cu(R), cv(R), y + m * 1.9 + 1.6, 7, 0.28, { gold: GOLD });
   },
   /** steep tiled roof with dormer windows and a flat walkable top */

@@ -6,10 +6,16 @@ import { NPCS } from '../npcList.js';
 import { unpackNpc } from '../npcLoad.js';
 import { createNpcs, SCALE as ISLAND } from '../npcSim.js';
 import { FLOOR } from '../npcFloor.js';
+import { fallenRow, fallen } from '../fallenTools.js';
 import { MASKS } from '../npcMasks.js';
 /** Fur as painted (0-255), per model; its shades are kept when a monkey gets another colour. */
 const FUR = { kid_cap: [173, 114, 45], girl_bow: [170, 89, 60], dad_green: [80, 51, 38], mom_red: [214, 184, 136], grandpa: [107, 106, 109], grandma: [178, 175, 178], baller: [72, 52, 45], hippie: [153, 68, 54], runner: [203, 174, 130], tourist: [152, 88, 47], hipster: [122, 123, 127] };
 const COAT = [[1, 1, 1], [236, 233, 226], [50, 48, 54], [134, 136, 142], [98, 64, 44], [214, 160, 74], [186, 92, 46], [214, 190, 152]];      // coat 1..7
+/** One more pose for a builder's tools: lying on the ground (twice, the drawing always reads two rows). */
+function lay(n, d, data, half) {
+  const f = new Float32Array(d.pose.length), q = d.lods[d.lods.length - 1]; for (let k = 0; k < f.length; k++) f[k] = half.fromHalfFloat(d.pose[k]); const pos = new Float32Array(q.pos.length), wei = new Float32Array(q.wei.length), top = q.wei instanceof Uint8Array ? 255 : 65535; for (let k = 0; k < pos.length; k++) pos[k] = q.pos[k] / 16383.5; for (let k = 0; k < wei.length; k++) wei[k] = q.wei[k] / top;
+  const { row } = fallenRow(f, n.rows, n.cols / 3, { pos, bone: q.bone, wei }); for (let r = 0; r < 2; r++) for (let k = 0; k < row.length; k++) data[(n.rows + r) * n.cols * 4 + k] = half.toHalfFloat(row[k]);
+}
 /** The mouth line, on the monkey standing still: height, half its width. Everything below it is the jaw. */
 const MOUTH = { kid_cap: [0.658, 0.087], girl_bow: [0.658, 0.087] }, LIPS = [0.654, 0.077];
 import { rideSeats } from './fair.js';
@@ -83,7 +89,7 @@ export function dress(w, o = {}) {
     const sets = [], M = new THREE.Matrix4(), e = M.elements, eye = new THREE.Vector3();
     for (const n of NPCS) {
       const crowd = n.tool ? sim.workers.filter((o) => o.job === n.name) : [...sim.list, ...sim.riders, ...sim.workers].filter((o) => o.name === n.name); if (!crowd.length) continue;
-      const poses = new THREE.DataTexture(new Uint16Array(n.cols * n.rows * 4), n.cols, n.rows, THREE.RGBAFormat, THREE.HalfFloatType), data = unpackNpc(n), unpack = data.then((d) => { poses.image.data.set(d.pose); poses.needsUpdate = true; }); unpack.catch((e) => console.error('monkeys: ' + e.message));
+      const poses = new THREE.DataTexture(new Uint16Array(n.cols * (n.rows + (n.tool ? 2 : 0)) * 4), n.cols, n.rows + (n.tool ? 2 : 0), THREE.RGBAFormat, THREE.HalfFloatType), data = unpackNpc(n), unpack = data.then((d) => { poses.image.data.set(d.pose); if (n.tool && n.name !== 'excavator') lay(n, d, poses.image.data, THREE.DataUtils); poses.needsUpdate = true; }); unpack.catch((e) => console.error('monkeys: ' + e.message));
       const map = n.tool ? new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1) : new THREE.Texture(), set = { n, crowd, ready: false, wide: n.tool ? n.radius * SCALE + 0.8 : 1.7 }; map.needsUpdate = !!n.tool; if (n.tool) unpack.then(() => { set.ready = true; }); else { map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 4; const img = new Image(); img.onload = () => { map.image = img; map.needsUpdate = true; unpack.then(() => { set.ready = true; }); }; data.then((d) => { const at = URL.createObjectURL(d.tex); img.addEventListener('load', () => URL.revokeObjectURL(at)); img.src = at; }, () => {}); }
       const K = MASKS[n.name], mask = K ? new THREE.Texture() : new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); mask.flipY = false; mask.generateMipmaps = !!K; mask.minFilter = K ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter; mask.needsUpdate = !K; if (K) { const pic = new Image(); pic.onload = () => { mask.image = pic; mask.needsUpdate = true; }; pic.src = 'data:image/webp;base64,' + K.pic; }
       const mat = material(map, n, poses, false, mask), matFar = material(map, n, poses, true, mask); set.lods = n.lods.map((l, k) => {
@@ -101,6 +107,13 @@ export function dress(w, o = {}) {
     const spot = new THREE.InstancedMesh(new THREE.CircleGeometry(0.42, 16).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'varying vec2 v; void main() { v = position.xz / 0.42; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 v; void main() { gl_FragColor = vec4(0.05, 0.05, 0.09, 0.42 * (1.0 - smoothstep(0.1, 1.0, length(v)))); }' }), sim.list.length + sim.workers.length); spot.frustumCulled = false; spot.name = 'npc shadows'; group.add(spot);
     const low = (n, o, a, b) => { const F = FLOOR[n.name]; return F && !o.ride ? (F[Math.floor(a)] * o.mix + F[Math.floor(b)] * (1 - o.mix)) / 1000 : 0; }, row = (n, clip, t) => { const c = n.clips[clip]; return c.start + Math.min(c.n - (c.loop ? 0.001 : 1.001), (t / c.sec) * c.n); }, k = [0, 0, 0, 0, 0], dir = new THREE.Vector3(), dust = makeDust(THREE, group, SCALE), jobs = Object.fromEntries(NPCS.filter((n) => n.tool).map((n) => [n.name, n]));
     const at = { t: 0, x: 1e9, z: 1e9, jobs: [] };
+    /** The workplace of a builder who is not at it: it stays, his tools lie on the ground (o.drop = { x, y, z, a: the place, k: 0 in his hands .. 1 fallen, back: he takes them again }). */
+    const i0 = (s, o) => { const d = Math.hypot(o.drop.x - eye.x, o.drop.y - eye.y, o.drop.z - eye.z); let i = 0; while (i < 4 && d > NEAR[i]) i++; return d > REACH ? -1 : i; };
+    const left = (s, o, i) => {
+      const D = o.drop; if (D.now !== now) { D.k = Math.max(0, Math.min(1, D.k + (D.now === undefined ? 0 : now - D.now) * (D.back ? -1.8 : 2.6))); D.now = now; } if (i < 0) return;
+      const pb = row(s.n, o.job, o.ct), pa = s.n.name === 'excavator' ? pb : s.n.rows, L = s.lods[i], j = k[i]++, S = SCALE * o.size, c = Math.cos(D.a) * S, z = Math.sin(D.a) * S;
+      e[0] = c; e[1] = 0; e[2] = -z; e[3] = 0; e[4] = 0; e[5] = S; e[6] = 0; e[7] = 0; e[8] = z; e[9] = 0; e[10] = c; e[11] = 0; e[12] = D.x; e[13] = D.y + 0.005; e[14] = D.z; e[15] = 1; L.m.setMatrixAt(j, M); L.pose.setXYZW(j, pa, pb, fallen(D.k), 0); L.look.setXYZW(j, 0, 1, 0, 0);
+    };
     view.onFrame((t, dt, camera) => {
       now = t; camera.getWorldPosition(eye);
       // of the thousands only those round you are looked at; chosen anew when you have moved on a little (or after a second)
@@ -110,7 +123,8 @@ export function dress(w, o = {}) {
       const p = camera.projectionMatrix.elements, half = Math.min(1.5, Math.atan(Math.hypot((1 + Math.abs(p[8])) / p[0], (1 + Math.abs(p[9])) / p[5])) + 0.12), ca = Math.cos(half), sa = Math.sin(half);
       for (const s of sets) {
         k.fill(0); if (s.ready) for (const o of s.close) {
-          if (o.real > (s.n.name === 'excavator' ? 2 : 1)) continue;      // real and on its own (src/city/crowdPool.js): only its digger stays
+          if (o.real > 1 && !(s.n.tool && o.drop)) continue;      // real and on its own (src/city/crowdPool.js): only its workplace stays
+          if (s.n.tool && o.drop) { left(s, o, i0(s, o)); continue; }
           const dx = o.x - eye.x, dy = o.y + 0.8 - eye.y, dz = o.z - eye.z, d = Math.hypot(dx, dy, dz); if (d > REACH) continue; const on = dx * dir.x + dy * dir.y + dz * dir.z; if (d > s.wide + 1 && Math.sqrt(Math.max(0, d * d - on * on)) * ca - on * sa > s.wide) continue;
           let i = o.lod ?? 4; while (i < 4 && d > NEAR[i] * 1.1) i++; while (i > 0 && d < NEAR[i - 1] * 0.94) i--; o.lod = i;
           const pa = row(s.n, o.clip, o.ct), pb = row(s.n, o.prev, o.pt), L = s.lods[i], j = k[i]++, S = SCALE * o.size, c = Math.cos(o.a) * S, z = Math.sin(o.a) * S;

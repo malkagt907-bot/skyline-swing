@@ -43,8 +43,8 @@ export function createFetch(combat, carry, C, on = () => {}, free = null, body =
     }
     if (F) for (const n of combat.npcs) {   // a monkey: the spot of its skin nearest to where you point
       if (!n.limps || n.state === 'gone' || n.held || Math.hypot(n.p.x - o.x, n.p.y - o.y, n.p.z - o.z) > body.bodyFar) continue; const x = n.p.x - o.x, y = n.p.y - o.y, z = n.p.z - o.z, l = Math.hypot(x, y, z), i = n.bait, on = hands.some((k) => k.item === i); if (l < C.near + 0.35 || (x * d.x + y * d.y + z * d.z) / l < 0.8) continue;
-      const s = on ? B.bait(n) && { d: Math.hypot(d.y * (i.p.z - o.z) - d.z * (i.p.y - o.y), d.z * (i.p.x - o.x) - d.x * (i.p.z - o.z), d.x * (i.p.y - o.y) - d.y * (i.p.x - o.x)) - 0.25 } : B.hook(n, o, d, body.bodyFar) && B.hook.last, off = Math.max(0, Math.atan(Math.max(0, s.d) / l)) / (coneTo(x / l, y / l, z / l, d, speed) * (i === stay ? C.stay : 1)) + 0.02; if (off >= least) continue;
-      const w = combat.cast(o, { x: x / l, y: y / l, z: z / l }, l); if (w && w.t < l - 0.4) continue; least = off; best = i;
+      const s = on ? B.bait(n) && { d: Math.hypot(d.y * (i.p.z - o.z) - d.z * (i.p.y - o.y), d.z * (i.p.x - o.x) - d.x * (i.p.z - o.z), d.x * (i.p.y - o.y) - d.y * (i.p.x - o.x)) - 0.25 } : B.hook(n, o, d, body.bodyFar) && B.hook.last, off = Math.max(0, Math.atan(Math.max(0, s.d) / l)) / (coneTo(x / l, y / l, z / l, d, speed) * (i === stay ? C.stay : 1)) + 0.02, all = off + (two?.front || 0) * l / body.bodyFar; if (off >= 1 || (best && all >= least)) continue;
+      const w = combat.cast(o, { x: x / l, y: y / l, z: z / l }, l); if (w && w.t < l - 0.4) continue; least = all; best = i;
     }
     return best;
   }

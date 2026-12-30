@@ -16,7 +16,7 @@ const hm = (h, m) => `rgb(${h | 0},${(m * 255) | 0},0)`;
 class Pad {
   constructor(size) {
     this.size = size;
-    const mk = () => { const c = document.createElement('canvas'); c.width = c.height = size; return c.getContext('2d', { willReadFrequently: true }); };
+    const mk = () => { const c = typeof document === 'undefined' ? new OffscreenCanvas(size, size) : document.createElement('canvas'); c.width = c.height = size; return c.getContext('2d', { willReadFrequently: true }); };
     this.c = mk(); this.g = mk();
   }
   start(c, h = 128, m = 1) { const k = this.size / U; for (const [x, f] of [[this.c, css(c)], [this.g, hm(h, m)]]) { x.setTransform(k, 0, 0, k, 0, 0); x.globalAlpha = 1; x.fillStyle = f; x.fillRect(0, 0, U, U); x.lineCap = x.lineJoin = 'round'; } return this; }

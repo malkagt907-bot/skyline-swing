@@ -26,7 +26,8 @@
 //    upward speed is kept, so Gorilla-style climbing flings still carry you up the wall.
 
 import { v3, set, copy, add, sub, scale, addScaled, dot, len } from './vec.js';
-import { sphereCast, sphereVsWorld } from './collision.js';
+import { sphereCast } from './collision.js';
+import { handCast, handOverlap } from './skin.js';   // where the world has its real shapes (the big city) a hand meets those, else the boxes as ever
 
 export function createGorillaState(frames) {
   return { hist: Array.from({ length: Math.max(1, frames) }, () => v3()), idx: 0, avg: v3(), lastPos: null };
@@ -39,12 +40,12 @@ const _target = [v3(), v3()], _contrib = [v3(), v3()], _hitN = [v3(), v3()], _cu
 
 /** Sweep a sphere from `from` to `to`. On a hit, writes the resting center (pushed out to the full
  *  radius, plus a sliver of slide along the surface) into out and returns true. */
-function castTo(world, from, to, r, cfg, out, outNormal, slip) {
+function castTo(world, from, to, r, cfg, out, outNormal, slip, cast = handCast) {
   sub(_m, to, from);
   const d = len(_m);
   if (d < 1e-9) return false;
   scale(_dir, _m, 1 / d);
-  if (!sphereCast(world, from, _dir, d, r * cfg.handCastPrecision, _hit)) return false;
+  if (!cast(world, from, _dir, d, r * cfg.handCastPrecision, _hit)) return false;
   // Push out to the full radius (the cast used a slightly smaller one) → next frame a hand moving
   // exactly along the surface doesn't scrape it.
   addScaled(out, _hit.center, _hit.normal, r * (1 - cfg.handCastPrecision));
@@ -121,7 +122,7 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
       set(rig.velocity, 0, 0, 0);                          // touching stops the body
     } else if (h.holdGrip && cfg.gripReach > 0) {
       // Grip pressed near a surface (not touching yet): reach out and grab it.
-      const d = sphereVsWorld(world, T, r + cfg.gripReach, _hitN[i]);
+      const d = handOverlap(world, T, r + cfg.gripReach, _hitN[i]);
       if (d > 0) {
         addScaled(h.anchor, T, _hitN[i], Math.max(0, d - cfg.gripReach));
         h.contact = true;
@@ -153,7 +154,7 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
   if (both) scale(_fix, _fix, 0.5);
   if (len(_mv) > 1e-9) {
     add(_end, _head, _mv);
-    if (castTo(world, _head, _end, cfg.headRadius, cfg, _cur, _off, 0)) sub(_mv, _cur, _head);
+    if (castTo(world, _head, _end, cfg.headRadius, cfg, _cur, _off, 0, sphereCast)) sub(_mv, _cur, _head);
     add(rig.position, rig.position, _mv);
   }
 
@@ -222,7 +223,7 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
     add(_head, rig.position, headLocal);
     sub(_off, T, _head);
     const d = len(_off);
-    if (d > r && sphereCast(world, _head, scale(_dir, _off, 1 / d), d - r, r * cfg.handCastPrecision, _hit)) continue;
+    if (d > r && handCast(world, _head, scale(_dir, _off, 1 / d), d - r, r * cfg.handCastPrecision, _hit)) continue;
     copy(h.anchor, T); h.contact = false; h.grabbing = false;
   }
   return touching;

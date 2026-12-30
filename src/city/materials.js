@@ -62,13 +62,13 @@ export function makeMaterialAt(world) {
   const best = { d: 0, tile: 0, u: 0, v: 0, from: null }, soft = TILE_NAMES.map((n) => ONE[n] === 'leaves'), radius = new Map();
   /** Looks through one list of surfaces; the point is given in its own space. */
   const scan = (b, x, y, z, nx, ny, nz, from, size) => {
-    const P = b.pos, I = b.idx, F = b.fx, U = b.uvs, N = b.nor; if (!P) return;
+    const P = b.pos, I = b.idx, F = b.fx, U = b.uvs, N = b.nor, nk = b.nk || 1; if (!P) return;
     for (let t = 0; t < I.length; t += 3) {
       const i = I[t], j = I[t + 1], k = I[t + 2], a = i * 3, c = j * 3, e = k * 3, ay = P[a + 1] - y, by = P[c + 1] - y, cy = P[e + 1] - y; if ((ay > REACH && by > REACH && cy > REACH) || (ay < -REACH && by < -REACH && cy < -REACH)) continue;
       const ax = P[a] - x, bx = P[c] - x, cx = P[e] - x; if ((ax > REACH && bx > REACH && cx > REACH) || (ax < -REACH && bx < -REACH && cx < -REACH)) continue;
       const az = P[a + 2] - z, bz = P[c + 2] - z, cz = P[e + 2] - z; if ((az > REACH && bz > REACH && cz > REACH) || (az < -REACH && bz < -REACH && cz < -REACH)) continue;
       let d = Math.sqrt(toTriangle(ax, ay, az, bx, by, bz, cx, cy, cz)) * size; const tile = F[i * 4];
-      if (nx || ny || nz) d += 0.25 * (1 - Math.max(0, N[a] * nx + N[a + 1] * ny + N[a + 2] * nz));      // a surface that looks another way is not the one you hit
+      if (nx || ny || nz) d += 0.25 * (1 - Math.max(0, (N[a] * nx + N[a + 1] * ny + N[a + 2] * nz) * nk));      // a surface that looks another way is not the one you hit
       if (soft[tile]) d += 0.3;                                                                        // leaves are not solid: the branch behind them is
       if (d < best.d) { const u = near.u, v = near.v, w = 1 - u - v; best.d = d; best.tile = tile; best.from = from; best.u = U[i * 2] * w + U[j * 2] * u + U[k * 2] * v; best.v = U[i * 2 + 1] * w + U[j * 2 + 1] * u + U[k * 2 + 1] * v; }
     }

@@ -38,6 +38,7 @@ export class Tower {
   solid(u0, v0, u1, v1, y0, y1) { const a = this.p(u0, v0), b = this.p(u1, v1); this.w.solid(a[0], y0, a[1], b[0], y1, b[1]); }
   /** Cut a polygon into z strips → boxes. Exact for right-angled plans, `n` strips for curved ones. */
   solidPoly(P, y0, y1, n = 6) {
+    n = Math.max(n, 14);      // round and slanted plans: fine enough that nobody stands on nothing beside the wall
     const right = P.every((p, i) => { const q = P[(i + 1) % P.length]; return Math.abs(p[0] - q[0]) < 0.01 || Math.abs(p[1] - q[1]) < 0.01; });
     let zs = right ? [...new Set(P.map((p) => +p[1].toFixed(3)))].sort((a, b) => a - b) : null;
     if (!zs) { const a = Math.min(...P.map((p) => p[1])), b = Math.max(...P.map((p) => p[1])); zs = Array.from({ length: n + 1 }, (_, i) => a + (b - a) * (0.5 - 0.5 * Math.cos((Math.PI * i) / n))); }

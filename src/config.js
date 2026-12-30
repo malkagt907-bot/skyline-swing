@@ -147,6 +147,9 @@ export const CONFIG = {
     folkThrough: true,   // v96: long blades go right through with one arm's length, the point comes out behind (also thrown ones); needs folkStab
     folkFirm: true,      // v96: a held or stabbed monkey comes to rest instead of wobbling, and does not shake between two hands; needs folkHeavy
     noFreeze: true,      // v95: everything is built and loaded before you need it (src/render/warmUp.js), the sounds of the weapons start with the game, the mirror only draws while you stand at it
+    workTools: true,     // v105: a builder you pull away or hit: his workplace stays, his tools fall down, a driver flies out of the digger; later he walks back and works on
+    webFront: true,      // v105: a web at monkeys takes the one in front, never one behind it; the sign says FLY THERE with one web and PULL with both
+    trueTouch: true,     // v105: in the big city your hands meet the real shape of everything (trunks, leaves, roofs, cars), not an upright box round it (src/physics/skin.js); body and webs as before
     smoothPull: true,    // v95, on top of folkTwoWebs, as in the videos: you fly to a monkey and it flies to you with a soft start and a soft stop (src/physics/goTo.js), the web's end and flying things are drawn without shaking
     folkSoak: true,      // v94: blood at once, in big wet blotches that join up, more spray; bigger muzzle flash and smoke; needs folkBlood. Never on children
     folkSolid: true,     // v91: a weapon in your hand pushes a monkey instead of going through it (src/weapons/contact.js); stabbing along the blade stays
@@ -273,6 +276,7 @@ export const CONFIG = {
       landFrom: 5, stillAt: 2.5, landNear: 8, landWait: [0.12, 0.6], glance: [1.4, 3], handFirst: 0.45, tilt: 0.16, soothe: 0.8,   // m/s you came down with, and are slow again: monkeys this near (m) look at you, after s, for s; touched: s it looks at your hand first, rad it tilts its head, s of gentle touching until it is no longer cross
       armFast: 17, armSlow: 8, armCalm: 0.72, eyesUp: 0.32, nodMost: 0.5, stareFirst: 1.3, backOff: 1.1, backSpeed: 0.6, softGrudge: [4, 8] },   // rad/s the arm goes up / down with, damping; its eyes over its middle (share of its height), rad it looks up or down at most; s it looks at you after getting up; m and share of its walking speed it backs away, still facing you; s it is cross when it was only pulled
     landNatural: { landFast: 17, landPerM: 0.9, landSlow: 6, landUp: 75, landBrake: 60, landEase: 18, landHop: 0.55, landRise: 0.35 },   // m/s at most, per m of the way, at least; m/s² the web speeds you up with, your feet stop you with (from the moment they touch down); 1/s the very last bit; m you are lifted at most, s that takes; down you fall by gravity
+    webFront: { front: 1.2 },   // how much a nearer monkey counts more than one you aim at a little better (1 = 30 m nearer is worth the whole width of the cone)
     webAround: { seenCone: 0.12, blindCone: 0.3, seenTo: 0.6, blindFrom: 1.05, aroundOver: 0.1, sideHaul: 0.72, sideBack: 0.6, goSteep: true },   // rad your hand may point beside a monkey: one you look at, one you do not look at; rad from the middle of your view to where it counts as seen, from where as not seen; aiming so much over it is a web for a building; how much a yank to the side counts, how much it may go towards the monkey; also straight up or down
     folkAlive: { swayGain: 0.115, swayFast: 3.6, swayCalm: 0.2, swayMost: 0.8, swayTurn: 1.5, swayStill: 60, swayJoint: 90, armLag: 0.55, armRate: 10, armWild: 0.18, armBeat: 1.35, armUntil: 1, hookMore: 0.25, tossVary: 0.07, tugLean: 1.3 },   // rad per m/s it is yanked, rad/s it swings with, damping, rad at most; rad/s it turns; 1/s: how calm the body and its joints are; share of the yank the arms miss at first; 1/s, share of its height, beats per s: how it throws its arms about, s until that calms; how much more the hooked spot is pulled; share its flight time differs; how far a standing one is tugged
     bladeSmooth: { steadyDraw: true, steadyFly: true, steadyIn: 0.15, steadyAlong: 0.3, steadyFlash: 0.25, steadyMost: 0.15 },   // drawn with the hand; your own flight pushes the blade in; s in which a body glides onto the blade's line when the other hand lets it go (it snapped there at 14 m/s); stabAlong for a limp or held body, an arm swings in an arc; how white it flashes when hurt (1 = as before); m it is drawn away from its last small step at most
@@ -701,7 +705,7 @@ export const CONFIG = {
 
   // --- Rendering / performance ---
   frameRate: 72,           // pictures per second asked of the headset in the big city
-  framebufferScale: 0.9,   // 0.8–1.0; lower = faster, blurrier (applied when entering VR)
+  framebufferScale: 1,     // 0.8–1.0; lower = faster, blurrier (applied when entering VR). v105: full; src/city/pace.js takes a part of it away only when the headset is too slow
   foveation: 1,            // 0..1 fixed foveated rendering strength
   antialias: true,
   fogNear: 25,

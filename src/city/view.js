@@ -27,29 +27,40 @@ function merge(list, get) {
   const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true)); G.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); G.setAttribute('aCol', new THREE.BufferAttribute(col, 4, true)); G.setAttribute('aFx', new THREE.BufferAttribute(fx, 4, false)); G.setIndex(new THREE.BufferAttribute(idx, 1)); G.computeBoundingSphere(); return G;
 }
 
+/** Paints in a worker, at the same time as the city is built. Gives null when that does not work here: buildCityView then paints by itself. */
+export function startPaint(size = 512) {
+  return new Promise((done) => {
+    let w = null; const end = (r) => { done(r); if (w) w.terminate(); }; try { w = new Worker(new URL('./paintWorker.js', import.meta.url), { type: 'module' }); } catch { return done(null); }
+    w.onerror = () => end(null); w.onmessage = ({ data }) => end(data.names === TILE_NAMES.join() ? data : null); w.postMessage({ size });
+  });
+}
+
 export function buildCityView(scene, world, opts = {}) {
   setLight(SHADE, [-0.66, 0.86, 0.40], [520, 3400], true);
-  const t0 = performance.now(), { size, data } = paintTiles(opts.texSize || 512, PAINTERS), tPaint = performance.now() - t0, tex = new THREE.DataArrayTexture(data, size, size, TILE_NAMES.length);
+  const t0 = performance.now(), { size, data } = opts.paint || paintTiles(opts.texSize || 512, PAINTERS), tPaint = performance.now() - t0, tex = new THREE.DataArrayTexture(data, size, size, TILE_NAMES.length);
   tex.format = THREE.RGBAFormat; tex.type = THREE.UnsignedByteType; tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = opts.aniso || 4; tex.needsUpdate = true;
-  const g = paintGrain(), fine = new THREE.DataTexture(g.data, g.size, g.size, THREE.RGBAFormat); fine.wrapS = fine.wrapT = THREE.RepeatWrapping; fine.magFilter = THREE.LinearFilter; fine.minFilter = THREE.LinearMipmapLinearFilter; fine.generateMipmaps = true; fine.anisotropy = 4; fine.needsUpdate = true;
-  const material = makeMaterial(tex, { mirror: true, tileGlow: tileGlow(), grain: opts.noGrain ? null : { tex: fine, table: grainTable().map((v) => new THREE.Vector3(...v)) } }); if (opts.holes) { material.side = THREE.DoubleSide; material.fragmentShader = material.fragmentShader.replace('outColor = vec4(col, 1.0);', 'outColor = vec4(gl_FrontFacing ? col * 0.5 : vec3(1.0, 0.0, 1.0), 1.0);'); }      // holes=1: the back of a surface is pink = a hole in a model
+  const g = opts.paint?.grain || paintGrain(), fine = new THREE.DataTexture(g.data, g.size, g.size, THREE.RGBAFormat); fine.wrapS = fine.wrapT = THREE.RepeatWrapping; fine.magFilter = THREE.LinearFilter; fine.minFilter = THREE.LinearMipmapLinearFilter; fine.generateMipmaps = true; fine.anisotropy = 4; fine.needsUpdate = true;
+  const material = makeMaterial(tex, { mirror: true, decals: ['curb', 'roadlines', 'roadmarks', 'zebra', 'mural', 'icons', 'soon', 'vsign', 'bill_a', 'bill_b', 'graffiti_a', 'graffiti_b', 'dial'].map((n) => TILE_NAMES.indexOf(n)), tileGlow: tileGlow(), grain: opts.noGrain ? null : { tex: fine, table: grainTable().map((v) => new THREE.Vector3(...v)) } }); if (opts.holes) { material.side = THREE.DoubleSide; material.fragmentShader = material.fragmentShader.replace('outColor = vec4(col, 1.0);', 'outColor = vec4(gl_FrontFacing ? col * 0.5 : vec3(1.0, 0.0, 1.0), 1.0);'); }      // holes=1: the back of a surface is pink = a hole in a model
   const both = material.clone(); both.uniforms = material.uniforms; both.defines = { ...material.defines, TWO: 1 }; both.side = THREE.DoubleSide; if (opts.holes) both.fragmentShader = both.fragmentShader.replace('gl_FrontFacing ? col * 0.5 : vec3(1.0, 0.0, 1.0)', 'col * 0.5');      // models close by: a leaf never disappears when you look at its back
+  // trims (mid) and details (near) lie on the big walls: a hair in front of them for the depth, so nothing dips in and out of a wall
+  const front = (m, units) => { const c = m.clone(); c.uniforms = m.uniforms; c.defines = { ...m.defines }; c.polygonOffset = true; c.polygonOffsetFactor = 0; c.polygonOffsetUnits = -units; return c; }, trim = front(material, 2), detail = front(both, 4);
   // the group never moves: nothing below it is worked out again in every picture
   const group = new THREE.Group(), cells = [], frames = []; scene.add(group); group.matrixAutoUpdate = false; const still = new THREE.Group(); still.updateMatrixWorld = () => {}; still.matrixAutoUpdate = false; group.add(still); let all = still.children; const t1 = performance.now();
   const trees = world.itemGeometry((n, p) => p.shade !== false && p.tall > 2.4), parts = bakeShade([...[...world.cells.values()].filter((c) => c.layer === 'base' || c.layer === 'mid').map((c) => c.b), trees], opts.shadeStep || 0.8, true);
   material.uniforms.shadeOn.value = opts.noShade ? 0 : 1; const day = makeDaylight({ world, group, material, parts, step: opts.shadeStep || 0.8, opts, frames }), tShade = performance.now() - t1;
   const mesh = (g, name, mat = material) => { const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.name = name; m.userData.still = true; all.push(m); return m; };
-  for (const c of world.cells.values()) { if (!c.b || !c.b.triangles) continue; cells.push({ m: mesh(toGeometry(c.b), `${c.layer} ${c.i},${c.j}`, c.layer === 'near' ? both : material), layer: c.layer, x: c.i * (c.layer === 'near' ? SMALL : CELL), z: c.j * (c.layer === 'near' ? SMALL : CELL), size: c.layer === 'near' ? SMALL : CELL, on: false }); c.b = null; }
+  for (const c of world.cells.values()) { if (!c.b || !c.b.triangles) continue; cells.push({ m: mesh(toGeometry(c.b), `${c.layer} ${c.i},${c.j}`, c.layer === 'near' ? detail : c.layer === 'mid' ? trim : material), layer: c.layer, x: c.i * (c.layer === 'near' ? SMALL : CELL), z: c.j * (c.layer === 'near' ? SMALL : CELL), size: c.layer === 'near' ? SMALL : CELL, on: false }); const G = cells[cells.length - 1].m.geometry, A = (n) => G.attributes[n].array; c.b = { pos: A('position'), nor: A('normal'), nk: 1 / 127, uvs: A('uv'), fx: A('aFx'), idx: G.index.array, triangles: G.index.count / 3, vertexCount: G.attributes.position.count }; }      // the numbers the graphics chip got serve for touching and sounds too (no second copy)
+  const bases = cells.filter((c) => c.layer === 'base'); for (const c of bases) c.mid = cells.find((q) => q.layer === 'mid' && q.x === c.x && q.z === c.z) || null;
   // placed models: far stand-ins are ready from the start, the rest is copied when you come near
   const packs = new Map(), get = (kind) => (q) => { const k = kind + '|' + q.name; if (!packs.has(k)) { const p = world.prefabs.get(q.name); packs.set(k, pack(p, [kind])); } return packs.get(k); };
   // far copies hang together per big cell; when you are close that cell is drawn in four quarters, so a quarter can change to the real models alone
   const sets = [], fars = [], sub = (q) => [Math.floor(q.x / SMALL), Math.floor(q.z / SMALL)];
   for (const c of world.items.values()) {
     const parts = new Map(); for (const q of c.list) { const [i, j] = sub(q), k = i + '|' + j; if (!parts.has(k)) parts.set(k, { i, j, list: [] }); parts.get(k).list.push(q); }
-    const all = [...parts.values()], f = merge(all.flatMap((p) => p.list), get('far')), F = { x: c.i * CELL, z: c.j * CELL, size: CELL, near: false, all: f && mesh(f, 'far items'), quarters: [], sets: [] }; let at = 0; fars.push(F);
+    const all = [...parts.values()], f = merge(all.flatMap((p) => p.list), get('far')), F = { x: c.i * CELL, z: c.j * CELL, size: CELL, near: false, all: f && mesh(f, 'far items', both), quarters: [], sets: [] }; let at = 0; fars.push(F);
     for (const p of all) {
       const n = p.list.reduce((t, q) => t + (get('far')(q) ? get('far')(q).idx.length : 0), 0), box = { x: p.i * SMALL, z: p.j * SMALL, size: SMALL, m: null, on: false }; let part = null;
-      if (n) { const g = new THREE.BufferGeometry(); for (const k in f.attributes) g.setAttribute(k, f.attributes[k]); g.setIndex(f.index); g.setDrawRange(at, n); g.boundingSphere = f.boundingSphere; part = mesh(g, 'far items'); part.visible = false; at += n; }
+      if (n) { const g = new THREE.BufferGeometry(); for (const k in f.attributes) g.setAttribute(k, f.attributes[k]); g.setIndex(f.index); g.setDrawRange(at, n); g.boundingSphere = f.boundingSphere; part = mesh(g, 'far items', both); part.visible = false; at += n; }
       const s = { ...box, list: p.list, kind: 'base' }; sets.push(s); F.sets.push(s); F.quarters.push(part); if (p.list.some((q) => world.prefabs.get(q.name).near)) sets.push({ ...box, list: p.list.filter((q) => world.prefabs.get(q.name).near), kind: 'near' });
     }
   }
@@ -77,6 +88,7 @@ export function buildCityView(scene, world, opts = {}) {
     for (const c of cells) { if (c.layer === 'base') continue; const lim = c.layer === 'near' ? N : F, d = far(c), inside = d < (c.on ? lim * 1.06 : lim); if (c.on && !inside && c.layer !== 'far') c.m.geometry.dispose(); c.on = inside; c.m.visible = c.layer === 'far' ? !inside : inside; }
     const sort = () => { const list = []; for (const m of all) { if (!m.visible) continue; if (m.isMesh) list.push(m); const q = m.geometry.boundingSphere; if (q) m.renderOrder = -0.9 + Math.min(0.8, Math.max(0, Math.hypot(q.center.x - p.x, q.center.y - p.y, q.center.z - p.z) - q.radius * 0.5) / 4000); } still.children = list; };      // only what is visible hangs in the scene; the nearest first: what stands behind a house is not painted at all (three.js sorts by a mesh's own place, and these all have the same)
     let best = null, bd = 1e9; const t0 = performance.now();
+    for (const c of bases) c.m.material = c.mid && !c.mid.on ? both : material;      // v105: far away the thin strips of a wall (ledges, belts) are not drawn: there you see the back of the opposite wall, never through the house
     for (const s of sets) {
       const d = far(s), lim = (s.kind === 'near' ? ITEM_NEAR : ITEM) * (opts.nearScale || 1), on = d < (s.on ? lim * 1.06 : lim); s.on = on;
       if (!s.m && d < lim + 40) { if (first) make(s); else if (d - (s.kind === 'base' ? 60 : 0) < bd) { bd = d - (s.kind === 'base' ? 60 : 0); best = s; } }

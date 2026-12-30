@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { CityWorld } from '../src/city/world.js'; import { plan } from '../src/city/modules.js'; import * as L from '../src/city/layout.js';
 import { ground, groundY } from '../src/city/ground.js'; import { WALK } from '../src/city/places.js'; import { makeWalker } from '../src/island/walker.js';
-import { LOBBY, MALL, PIE, SHOPS, SMALL, inShop, rho } from '../src/city/lobby/plan.js'; import { makeHolds, REACH } from '../src/city/lobby/grab.js'; import { WARES } from '../src/city/lobby/wares.js'; import { AGAIN, DUMMY, PLACES, SHOP_OF } from '../src/city/lobby/goods.js'; import { BAG, KEY, makeCloset } from '../src/city/lobby/closet.js'; import { readFar, readGlb } from '../src/city/lobby/cosmetics.js'; import fs from 'node:fs';
+import { POOLS, LOBBY, MALL, PIE, SHOPS, SMALL, inShop, rho } from '../src/city/lobby/plan.js'; import { makeHolds, REACH } from '../src/city/lobby/grab.js'; import { WARES } from '../src/city/lobby/wares.js'; import { AGAIN, DUMMY, PLACES, SHOP_OF } from '../src/city/lobby/goods.js'; import { BAG, KEY, makeCloset } from '../src/city/lobby/closet.js'; import { readFar, readGlb } from '../src/city/lobby/cosmetics.js'; import fs from 'node:fs';
 import { UPDATE, PLACES_IN_DROP, PICKED, dropOf } from '../src/city/lobby/drop.js';
 import { CONFIG } from '../src/config.js'; import { v3, set } from '../src/physics/vec.js'; import { createRig, createHand } from '../src/rig.js'; import { createGrid, makeBox, raycast } from '../src/physics/collision.js'; import { createWeb, findWebTarget } from '../src/physics/web.js'; import { createSimState, runFrame } from '../src/physics/step.js'; import { makeTeleporter, twoLevels, inside, inLobby, lost } from '../src/city/lobby/teleport.js';
 const w = new CityWorld(); w.run(plan('roads,houses,towers,rail,sites,trees,park,harbor,bridges,streets,lobby'.split(',')).filter(([n]) => !['unflicker', 'unsmear', 'finish', 'stand-ins', 'sky'].includes(n)));
@@ -33,7 +33,7 @@ test('after a jump: nothing for a second, and nothing before you have left the r
   tp.step(0.01, p.x + 50, y, p.z); assert.equal(tp.step(0.01, p.x, y, p.z), null, 'too early'); assert.ok(inside(p, p.x, y, p.z) && !inside(p, p.x + p.r, y, p.z));
 });
 test('the lobby is closed: running, jumping and flying against every wall, the floor and the roof', () => {
-  const S = WALK[0][1], inIt = (p) => rho(p.x, p.z) < 1.08 && p.y > LOBBY.y - 0.1 && p.y < LOBBY.y + LOBBY.top + 0.4;
+  const S = WALK[0][1], wet = (p) => POOLS.some((q) => p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1), inIt = (p) => rho(p.x, p.z) < 1.08 && p.y > LOBBY.y - (wet(p) ? 1.6 : 0.1) && p.y < LOBBY.y + LOBBY.top + 0.4;
   for (let a = 0; a < 48; a++) for (const mode of [0, 1, 2]) { const m = W(); assert.ok(m.place(S[0], S[1], S[2])); const d = { x: Math.cos(a * 0.1309), z: Math.sin(a * 0.1309), run: true, jump: mode === 1, y: mode === 2 ? (a % 3) - 1 : 0 }; if (mode === 2) { m.p.flying = true; m.p.x = d.x * 60; m.p.z = d.z * 60; m.p.y = LOBBY.y + 40; } run(m, 4, d); assert.ok(inIt(m.p), `out at ${m.p.x.toFixed(1)}, ${m.p.y.toFixed(1)}, ${m.p.z.toFixed(1)} (${a}, ${mode})`); }
   assert.ok(!lost(LOBBY.y) && !lost(LOBBY.y + 9) && lost(-70) && lost(-300) && !lost(-3));
 });

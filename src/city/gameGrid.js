@@ -4,7 +4,7 @@
 //   const g = createGameGrid(world.boxes, ground); world.grid = g.grid; webs use g.webs; every picture: g.move(boxes), world.groundY = g.floorAt(x, y, z)
 const STEP = 0.5, FINE = 0.25, DEEP = 3, SINK = 0.004;   // m of one ground box, near a kerb, how thick; the flat floor right under you is world.groundY itself, the boxes lie 4 mm lower
 
-export function createGameGrid(boxes, ground, { size = 8, movers = 1200, room = 120000, below = -100, lobbyFloor = -200.17, air = 'lobby_air' } = {}) {
+export function createGameGrid(boxes, ground, { wet = null, size = 8, movers = 1200, room = 120000, below = -100, lobbyFloor = -200.17, air = 'lobby_air' } = {}) {
   const fixed = boxes.length, all = boxes.slice(), idle = { min: { x: 0, y: -9000, z: 0 }, max: { x: 0, y: -8999, z: 0 }, tag: 'none' }; for (let i = 0; i < movers; i++) all.push(idle);
   const first = fixed + movers, key = (cx, cz) => (cx + 4096) * 8192 + cz + 4096, solid = new Map(), web = new Map(), made = new Map(), moving = new Map(), lists = [];
   const each = (b, f) => { const x1 = Math.floor(b.max.x / size), z1 = Math.floor(b.max.z / size); for (let cx = Math.floor(b.min.x / size); cx <= x1; cx++) for (let cz = Math.floor(b.min.z / size); cz <= z1; cz++) f(key(cx, cz)); };
@@ -15,7 +15,7 @@ export function createGameGrid(boxes, ground, { size = 8, movers = 1200, room = 
   function lay(cx, cz, out) {
     const X = cx * size, Z = cz * size, n = size / STEP, h = new Float32Array((n + 1) * (n + 1)); let lo = Infinity, hi = -Infinity, jump = 0;
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const y = h[j * (n + 1) + i] = ground(X + Math.min(i * STEP, size - 0.001), Z + Math.min(j * STEP, size - 0.001)); if (y < lo) lo = y; if (y > hi) hi = y; if (i) jump = Math.max(jump, Math.abs(y - h[j * (n + 1) + i - 1])); if (j) jump = Math.max(jump, Math.abs(y - h[(j - 1) * (n + 1) + i])); }
-    const put = (x0, z0, x1, z1, y) => { out.push(all.length); all.push({ min: { x: x0, y: y - DEEP, z: z0 }, max: { x: x1, y: y - SINK, z: z1 }, tag: 'ground' }); };
+    const put = (x0, z0, x1, z1, y) => { out.push(all.length); all.push({ min: { x: x0, y: y - DEEP, z: z0 }, max: { x: x1, y: y - SINK, z: z1 }, tag: wet && wet((x0 + x1) / 2, (z0 + z1) / 2) ? 'water' : 'ground' }); };
     if (hi - lo < 0.004) return put(X, Z, X + size, Z + size, lo);
     const s = jump > 0.08 ? FINE : STEP, m = size / s, q = new Float64Array(m * m), used = new Uint8Array(m * m);
     for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) q[j * m + i] = Math.round(ground(X + (i + 0.5) * s, Z + (j + 0.5) * s) * 100) / 100;
@@ -29,7 +29,7 @@ export function createGameGrid(boxes, ground, { size = 8, movers = 1200, room = 
   const grid = { boxes: all, cellSize: size, key, cells: { get(k) { const l = cell(k), m = moving.get(k); return m && m.length ? m.all || (m.all = l.concat(m)) : l; } }, stamp: new Uint32Array(first + room), stampId: 0 };
   const webs = { boxes: all, cellSize: size, key, cells: web, stamp: new Uint32Array(first), stampId: 0 };
   let used = 0, near = 0, ring = 0;
-  return { grid, webs, cells: () => made.size,
+  return { grid, webs, first, fixed, cells: () => made.size,
     /** The boxes of what moves near you, new every picture. */
     move(list) {
       for (const l of lists) { l.length = 0; l.all = null; } lists.length = 0; const n = Math.min(movers, list.length);

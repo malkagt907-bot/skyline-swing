@@ -31,7 +31,7 @@ import { createDesktopMode } from './debug/desktopMode.js';
 import { createAudio } from './audio.js';
 import { createAudio as createSynth } from './audioSynth.js';
 import { createWind } from './render/wind.js';
-import { freshHead, frameSeconds } from './xrFrame.js';
+import { freshHead, frameSeconds, lessSharp, startFacing } from './xrFrame.js';
 import { warmDraw } from './render/warmUp.js';
 import { createMic } from './voice/mic.js';
 import { createMenuBoard } from './ui/menu.js';
@@ -177,7 +177,7 @@ const groundBelow = () => {
 const _tens = [0, 0]; let pullBuzzT = 0;
 renderer.xr.addEventListener('sessionstart', () => { audio.start(); mic?.wake(); });
 renderer.xr.addEventListener('sessionstart', () => { const s = renderer.xr.getSession(), hz = CONFIG.frameRate, list = s.supportedFrameRates; if (big && s.updateTargetFrameRate && list && [...list].includes(hz)) s.updateTargetFrameRate(hz).catch(() => {}); });   // the big city: 72 steady pictures instead of 90 that are half missed
-renderer.xr.addEventListener('sessionstart', () => { standEye = 0; respawn(); document.body.classList.add('in-vr'); });
+renderer.xr.addEventListener('sessionstart', () => { if (big) startFacing(renderer.xr, big.face); standEye = 0; respawn(); document.body.classList.add('in-vr'); });
 renderer.xr.addEventListener('sessionend', () => {
   document.body.classList.remove('in-vr');
   bodyLower = 0; standEye = 0;
@@ -240,10 +240,12 @@ addEventListener('resize', () => {
 });
 
 // --- Webs: aim preview, fire, release ---
+const shop = big ? big.shop({ pressed: (i) => { xrInput.pulse(hands[i].side, 0.6, 40); audio.slap(1.5, 'metal'); } }) : null, shopFull = [false, false];   // the buttons of the mall
 function updateWebs(frameDt) {
+  if (shop) { for (let i = 0; i < 2; i++) shopFull[i] = webs[i].active || !!menu && (menu.use[i] || !!arms && arms.use[i]); shop.step(hands, handWorld, shopFull, rig.position.y); }
   for (let i = 0; i < 2; i++) {
     const h = hands[i], w = webs[i];
-    const onMenu = !!menu && (menu.use[i] || !!arms && (arms.use[i] || !!arms.fetching && arms.fetching.busy[i]));   // this hand is on the menu board or holds a weapon: no web, no aim mark
+    const onMenu = !!menu && (menu.use[i] || !!arms && (arms.use[i] || !!arms.fetching && arms.fetching.busy[i])) || !!shop && shop.busy[i];   // this hand is on the menu board or holds a weapon: no web, no aim mark
     targets[i] = h.connected && !w.active && !onMenu
       ? findWebTarget(webRaycast, h.aimOrigin, h.aimDir, CONFIG.webMaxRange, CONFIG.aimAssistAngle, targetHits[i])
       : null;
@@ -288,7 +290,7 @@ const _xrTime = { last: 0 };
 renderer.setAnimationLoop((time, frame) => {
   const inXR = renderer.xr.isPresenting, measured = Math.min(clock.getDelta(), 0.1), fresh = featureOn(CONFIG, 'armTrue');
   const frameDt = inXR && fresh ? frameSeconds(_xrTime, frame, time, measured) : (_xrTime.last = 0, measured);
-  if (inXR && fresh) freshHead(frame, renderer.xr.getReferenceSpace(), camera);   // v71: hands and head of the same moment
+  if (inXR && fresh) { freshHead(frame, renderer.xr.getReferenceSpace(), camera); if (big && big.sharp < 1) lessSharp(frame, renderer.xr.getReferenceSpace(), big.sharp); }   // v71: hands and head of the same moment
 
   // 1) Input → shared hand state
   let actions = { respawn: false, toggleHud: false };
@@ -398,7 +400,7 @@ renderer.setAnimationLoop((time, frame) => {
   if (wind) wind.update(frameDt, rig.velocity, eye, sim.handPull && !sim.handPull.quiet ? 1 : 0);
   hud.update(frameDt, physicsMs, renderer.info, inXR, hudExtra);
 
-  if (big) { big.draw(frameDt, camera); big.hear(audio, frameDt, camera.getWorldPosition(_ear), Math.atan2(-sim.headFwd.x, -sim.headFwd.z)); }
+  if (big) { big.dress(player, webs[0].active || !!menu && menu.hand === 0 || !!arms && arms.use[0]); big.draw(frameDt, camera); big.hear(audio, frameDt, camera.getWorldPosition(_ear), Math.atan2(-sim.headFwd.x, -sim.headFwd.z)); }
   renderer.render(scene, camera);
 });
 

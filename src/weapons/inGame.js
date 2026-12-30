@@ -148,9 +148,10 @@ export function createArms(scene, hands, world, C, pulse, warm = null, tell = ()
   }
   /** Hand i and the monkeys: turnQ = how it is turned now. */
   function bodyHand(i, dt, at) { if (grab.holds(i)) { use[i] = true; empty[i] = false; if (hands[i].turn) turnOf(hands[i], null, turnQ); } grab.hold(i, hands[i], dt, at, hands[i].turn ? turnQ : null, empty[i]); }
+  const webbed = (i) => fetching.hands[i].aim || fetching.hands[i].item;
   function signs() {
     if (rings) for (let i = 0; i < 2; i++) { const s = grab.hands[i].near; rings[i].show(s.on && empty[i] ? s : null, eye); }
-    if (tags) for (let i = 0; i < 2; i++) { const k = fetching.hands[i], n0 = k.aim || (!k.pulled && k.item), n = n0 && two?.landFast && n0.npc && Math.hypot(n0.npc.p.x - eye.x, n0.npc.p.y - eye.y, n0.npc.p.z - eye.z) < 1.6 ? null : n0; tags[i].show(n && !(i && n === (fetching.hands[0].aim || fetching.hands[0].item)) ? n : null, eye); }
+    if (tags) for (let i = 0; i < 2; i++) { const k = fetching.hands[i], n0 = k.aim || (!k.pulled && k.item), n = n0 && two?.landFast && n0.npc && Math.hypot(n0.npc.p.x - eye.x, n0.npc.p.y - eye.y, n0.npc.p.z - eye.z) < 1.6 ? null : n0; tags[i].show(n && !(i && n === (fetching.hands[0].aim || fetching.hands[0].item)) ? n : null, eye, !!two?.front && !!n?.body && !(webbed(0) === n && webbed(1) === n)); }
   }
   const eyeMid = new THREE.Vector3();
   function loud(k) { loudness = k; snd.loud(k); }
@@ -169,10 +170,10 @@ function makeRing(scene) {
 
 /** The little sign over a weapon that your web can pull: PULL, or PULL HARD when it is stuck. Always equally big in your view. */
 function makeTag(scene) {
-  const signs = ['PULL', 'PULL HARD'].map((text) => {
+  const signs = ['PULL', 'PULL HARD', 'FLY THERE'].map((text) => {
     const c = document.createElement('canvas'); c.width = 256; c.height = 80; const x = c.getContext('2d'); x.fillStyle = 'rgba(22, 13, 43, 0.82)'; x.beginPath(); x.roundRect(4, 4, 248, 56, 16); x.fill(); x.beginPath(); x.moveTo(116, 60); x.lineTo(140, 60); x.lineTo(128, 76); x.fill();
     x.fillStyle = '#fff'; x.font = '900 38px "Arial Black", Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 128, 33, 236); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   });
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: signs[0], transparent: true, depthTest: false, depthWrite: false, fog: false })); s.center.set(0.5, 0); s.renderOrder = 11; s.visible = false; s.name = 'pull sign'; scene.add(s);
-  return { show(i, eye) { s.visible = !!i; if (!i) return; const d = Math.max(0.6, Math.hypot(i.p.x - eye.x, i.p.y - eye.y, i.p.z - eye.z)), map = signs[i.stuck ? 1 : 0]; s.material.map = map; s.position.set(i.p.x, i.p.y + 0.06 + d * 0.012, i.p.z); s.scale.set(d * 0.11, d * 0.034, 1); } };
+  return { show(i, eye, fly) { s.visible = !!i; if (!i) return; const d = Math.max(0.6, Math.hypot(i.p.x - eye.x, i.p.y - eye.y, i.p.z - eye.z)), map = signs[fly ? 2 : i.stuck ? 1 : 0]; s.material.map = map; s.position.set(i.p.x, i.p.y + 0.06 + d * 0.012, i.p.z); s.scale.set(d * 0.11, d * 0.034, 1); } };
 }

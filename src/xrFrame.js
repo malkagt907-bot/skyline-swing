@@ -15,3 +15,13 @@ export function frameSeconds(state, frame, time, measured) {
   if (!now || !last) return measured;
   const dt = (now - last) / 1000; return dt > 0.002 && dt < 0.25 ? Math.min(dt, 0.1) : measured;
 }
+/** Turns the tracking space, so that straight ahead of the player is `yaw` in the game (0 = -z, as three.js turns): you start looking at the mall. False if the headset cannot do it. */
+export function startFacing(xr, yaw, Turn = globalThis.XRRigidTransform) {
+  const s = xr.getReferenceSpace(); if (!yaw || !s || !s.getOffsetReferenceSpace || !Turn) return false;
+  xr.setReferenceSpace(s.getOffsetReferenceSpace(new Turn({ x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: Math.sin(-yaw / 2), z: 0, w: Math.cos(yaw / 2) }))); return true;
+}
+/** Draws only a part of the picture's points from the next frame on (1 = all). Headsets that cannot do this just draw all. */
+export function lessSharp(frame, space, scale) {
+  const pose = frame && space && frame.getViewerPose ? frame.getViewerPose(space) : null; if (!pose || !pose.views) return false;
+  let done = false; for (const v of pose.views) if (v.requestViewportScale) { v.requestViewportScale(scale); done = true; } return done;
+}

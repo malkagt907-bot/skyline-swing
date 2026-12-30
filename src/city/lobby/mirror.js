@@ -46,7 +46,9 @@ export function mirror(THREE, room, view, data, kit) {
   const eye = new THREE.Vector3(), dir = new THREE.Vector3(), last = new THREE.Vector3(); let go = 0, walk = 0, away = true;
   view.onFrame((t, dt, camera) => {
     if (!room.visible) return; camera.getWorldPosition(eye); eye.y -= LOBBY.y; const x = eye.x - m.x, near = x > 0.05 && x < 18 && Math.abs(eye.z - m.z) < 12 && eye.y > FLOOR2 + 0.2; root.visible = Math.hypot(eye.x - MALL.x, eye.z - MALL.z) < 58; flip.visible = near; data.mirrorOn = near;
-    if (!near) { if (!away) { away = true; closet.leave(); } return; } away = false; dress();
+    const you = data.player && data.player.ready ? data.player : null; if (you && !data.wear) { data.wear = data.makeWear(kit, ware); data.wear.hang({ X: m.x, press, framed }); data.wear.near = false; }      // v105: in the game you see yourself, not the shop's own monkey
+    if (data.wear) { me.visible = false; if (near !== data.wear.near) { data.wear.near = near; data.wear.show(near); } }
+    if (!near) { if (!away) { away = true; closet.leave(); } return; } away = false; if (data.wear) return; dress();
     camera.getWorldDirection(dir); const s = data.eyeHeight / REACH, yaw = Math.atan2(dir.x, dir.z), nod = Math.max(-0.6, Math.min(0.6, -Math.asin(Math.max(-1, Math.min(1, dir.y))))), v = Math.hypot(eye.x - last.x, eye.z - last.z) / Math.max(dt, 1e-3); last.copy(eye); walk += ((v > 0.3 && v < 40 ? 1 : 0) - walk) * Math.min(1, dt * 8); go += dt * Math.min(12, 3 + v);
     me.rotation.y = yaw; me.scale.setScalar(s); me.position.set(eye.x - Math.sin(yaw) * 0.12 * s, eye.y - EYE * s, eye.z - Math.cos(yaw) * 0.12 * s); torso.uniforms.nod.value = nod; head.rotation.x = nod;
     for (const a of arms) { const w = Math.sin(go) * a.s * 0.55 * walk + Math.sin(t * 1.6 + a.s) * 0.03; a.A.rotation.set(a.s > 0 && holds ? -0.25 : w, 0, a.s * 0.06); a.B.rotation.x = a.s > 0 && holds ? -Math.PI / 2 : -0.12 - 0.15 * walk; }

@@ -4,11 +4,11 @@ import { STATIONS, PY } from './railPlan.js';
 import { LOBBY, MALL, START } from './lobby/plan.js';
 export const SPOTS = [['Whole city', [-430, 520, 1050, 0, 0, 0]]];
 const T = SITES[0], S = STATIONS[1], at = (s, u, v) => [s.x + s.tx * u + s.tz * v, PY, s.z + s.tz * u - s.tx * v];
-/** The game starts here: in front of the big portal in the tree. */
-export const HOME = ['Lobby', [START[0], LOBBY.y + START[1], START[2], START[3], LOBBY.y + START[4], START[5]]];
+/** The game starts here: in the lobby, right in front of the mall (user, v105). The big portal to the city is behind you. */
+export const HOME = ['Lobby', [24, LOBBY.y, 2.5, 50, LOBBY.y + 4, 2.5]];
 export const WALK = [
   HOME,
-  ['Mall', [24, LOBBY.y, 2.5, 50, LOBBY.y + 4, 2.5]],
+  ['Big portal', [START[0], LOBBY.y + START[1], START[2], START[3], LOBBY.y + START[4], START[5]]],
   ['Mall mirror', [MALL.x - MALL.r + 6, LOBBY.y + 5, MALL.z, MALL.x - MALL.r + 1, LOBBY.y + 6.4, MALL.z]],
   ['Playground', [-22, LOBBY.y, 0, -60, LOBBY.y + 3, 1]],
   ['Learning trail', [-15.8, LOBBY.y, 46, -40, LOBBY.y + 2, 46]],

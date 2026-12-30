@@ -64,6 +64,7 @@ export function makeSoundscape(world, city, rand = Math.random, { game = false }
         loop('waves', 'waves', Math.hypot(toSea(p.x, p.z), Math.max(0, p.y - 3)));
         if (N) {
           for (const { o, d } of nearest(N.workers || [], HEAR.tools, (q) => at(q, 1))) {
+            if (o.drop) continue;
             if (o.job === 'hammer' || o.job === 'bricks') { const k = Math.floor(o.ct / o.T.clips[o.job].sec * (o.job === 'hammer' ? Math.max(1, Math.round(o.T.clips[o.job].sec / 0.8)) : 1)); if (hammer.has(o.id) && hammer.get(o.id) !== k) city.once(o.job === 'hammer' ? 'hammer' : 'brick', CITY_LEVELS.hit * 0.45, d); hammer.set(o.id, k); }
             else loop('tool ' + o.id, o.job, d);
           }

@@ -101,7 +101,7 @@ const FAMILY = {
       t.box(R[0] + 1.2, m - 1, R[2] - 1.2, m + 1, y0, H - drop * 0.5 - 2, { t: 'metal', c: DARK, no: 'fkb' }, t.b, true);
     } else if (k % 4 === 2) { const up = r() < 0.5; wedge(c, R, y0, up ? H - drop : H, up ? H : H - drop, 'u', o); }
     else {                                               // ski slope: the front wall leans back from the terrace to the top
-      const top = Math.max(5, D(R) * 0.3), vt = R[3] - top, yb = y0 + (H - y0) * 0.3, n = 14, side = [[R[1], y0], [R[3], y0], [R[3], H], [vt, H], [R[1], yb]], g = { t: o.t, c: o.c, vary: VARY, ao0: 0.8, u0: c.u0 };
+      const top = Math.max(5, D(R) * 0.3), vt = R[3] - top, yb = y0 + (H - y0) * 0.3, n = Math.max(14, Math.round((H - yb) / 1.5)), side = [[R[1], y0], [R[3], y0], [R[3], H], [vt, H], [R[1], yb]], g = { t: o.t, c: o.c, vary: VARY, ao0: 0.8, u0: c.u0 };
       for (const u of [R[0], R[2]]) t.panel(side.map(([q, y]) => t.P3(u, q, y)), t.P3(cu(R), cv(R), y0), g);
       const wall = (u0, v0, u1, v1, ya, yc) => { const a = t.p(u0, v0), b = t.p(u1, v1); t.b.facade(a[0], a[1], b[0], b[1], ya, yc, g); };
       wall(R[0], R[1], R[2], R[1], y0, yb); wall(R[2], R[3], R[0], R[3], y0, H);
@@ -189,9 +189,9 @@ const GLASS = [
   },
   // a square that turns into a diamond: eight tall triangles
   (c, R, y0, np, g) => {
-    const t = c.t, y1 = c.h, s = Math.min(D(R), W(R) * 1.35), q = [R[0], cv(R) - s / 2, R[2], cv(R) + s / 2], B = rect(...q), T = B.map((a, i) => { const b = B[(i + 1) % 4]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }), away = t.P3(cu(q), cv(q), y0), n = 6;
+    const t = c.t, y1 = c.h, s = Math.min(D(R), W(R) * 1.35), q = [R[0], cv(R) - s / 2, R[2], cv(R) + s / 2], B = rect(...q), T = B.map((a, i) => { const b = B[(i + 1) % 4]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }), away = t.P3(cu(q), cv(q), y0), n = Math.max(6, Math.round((y1 - y0) / 1.6));      // solid steps no higher than 1.6 m: you, your webs and the glass meet at the same place
     for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, b = t.P3(...B[j], y0); t.panel([t.P3(...B[i], y0), b, t.P3(...T[i], y1)], away, g); t.panel([b, t.P3(...T[j], y1), t.P3(...T[i], y1)], away, { ...g, ao0: 1 }); for (const e of [T[i], T[j]]) t.b.bar(b, t.P3(...e, y1), 0.45, { c: g.f, ends: false }); }
-    for (let i = 0; i < n; i++) { const f = (i + 0.6) / n; for (const m of [0, 0.5, 1]) { const x = (W(q) / 2) * (1 - f * m), z = (D(q) / 2) * (1 - f * (1 - m)); t.solid(cu(q) - x, cv(q) - z, cu(q) + x, cv(q) + z, lerp(y0, y1, i / n), lerp(y0, y1, (i + 1) / n)); } }
+    for (let i = 0; i < n; i++) { const f = (i + 0.5) / n; for (const m of [0, 0.2, 0.4, 0.6, 0.8, 1]) { const x = (W(q) / 2) * (1 - f * m), z = (D(q) / 2) * (1 - f * (1 - m)); t.solid(cu(q) - x, cv(q) - z, cu(q) + x, cv(q) + z, lerp(y0, y1, i / n), lerp(y0, y1, (i + 1) / n)); } }
     const P = t.poly(T), [x, z] = t.p(cu(q), cv(q)), w = W(q), h = w * 0.2; t.b.poly(P, y1, { t: 'rooftar', c: 0xc5ccd0 }); t.coping(P, y1, { ch: 0.5, rh: 0.8, out: 0.3, c: g.f, t: 'plain' });
     t.b.cyl(x, y1, z, w * 0.22, h, 2, { seg: 10, c: STEEL, t: 'metal' }); t.b.lathe(x, y1 + 2, z, [[h, 0], [w * 0.27, 0.2], [w * 0.27, 0.6], [h, 0.8]], { seg: 10, c: g.f }); t.solid(cu(q) - h, cv(q) - h, cu(q) + h, cv(q) + h, y1, y1 + 2.7); t.needle(cu(q), cv(q), y1 + 2, 15, 0.45); t.reg([cu(q) - w / 4, cv(q) - D(q) / 4, cu(q) + w / 4, cv(q) + D(q) / 4], y1, 'roof', false);
   },
@@ -209,7 +209,7 @@ const GLASS = [
     let v0 = 0; for (let i = 0; i < n; i++) {
       const [a, ya] = Q[i], [b, yb] = Q[i + 1], v1 = v0 + Math.hypot(b - a, yb - ya) / F; t.b.quad(t.P3(R[0], a, ya), t.P3(R[2], a, ya), t.P3(R[2], b, yb), t.P3(R[0], b, yb), { ...g, ao0: 1, uv: [c.u0, v0, c.u0 + bays, v1] }); v0 = v1;
       for (const u of [R[0] + 0.1, R[2] - 0.1]) t.b.bar(t.P3(u, a, ya), t.P3(u, b, yb), 0.6, { c: g.f, ends: false });
-      const m = i > 8 ? 4 : 1; for (let j = 0; j < m; j++) t.solid(R[0], at((i + (j + 0.5) / m) / n), R[2], R[3], lerp(y0, H, (i + j / m) / n), lerp(y0, H, (i + (j + 1) / m) / n));
+      const m = Math.max(i > 8 ? 4 : 1, Math.round((H - y0) / n / 1.6)); for (let j = 0; j < m; j++) t.solid(R[0], at((i + (j + 0.5) / m) / n), R[2], R[3], lerp(y0, H, (i + j / m) / n), lerp(y0, H, (i + (j + 1) / m) / n));
     }
     const q = [R[0], R[3] - top, R[2], R[3]], P = t.poly(rect(...q)); t.b.poly(P, H, { t: 'rooftar', c: 0xc5ccd0 }); t.coping(P, H, { ch: 0.3, rh: 0.6, out: 0.25, c: g.f, t: 'plain' }); t.reg(q, H, 'roof', false); t.needle(R[2] - 1.6, R[3] - 1.6, H, 9, 0.3);
   },
@@ -224,7 +224,7 @@ const GLASS = [
   },
   // leaning walls, an open frame on top
   (c, R, y0, np, g) => {
-    const t = c.t, H = c.h, b = 0.62, at = (f) => { const k = 1 - (1 - b) * f, x = (W(R) / 2) * k, z = (D(R) / 2) * k; return [cu(R) - x, cv(R) - z, cu(R) + x, cv(R) + z]; }, q = at(1), B = rect(...R), T = rect(...q), away = t.P3(cu(R), cv(R), y0 - 9), n = 9, I = rect(...inset(q, 0.3));
+    const t = c.t, H = c.h, b = 0.62, at = (f) => { const k = 1 - (1 - b) * f, x = (W(R) / 2) * k, z = (D(R) / 2) * k; return [cu(R) - x, cv(R) - z, cu(R) + x, cv(R) + z]; }, q = at(1), B = rect(...R), T = rect(...q), away = t.P3(cu(R), cv(R), y0 - 9), n = Math.max(9, Math.round((H - y0) / 1.6)), I = rect(...inset(q, 0.3));
     for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, [u, v] = I[i]; t.panel([t.P3(...B[i], y0), t.P3(...B[j], y0), t.P3(...T[j], H), t.P3(...T[i], H)], away, g); t.b.bar(t.P3(...B[i], y0), t.P3(...T[i], H), 0.8, { c: g.f, ends: false }); t.box(u - 0.4, v - 0.4, u + 0.4, v + 0.4, H - 0.3, H + 5, { c: g.f, no: 'b' }, t.b, true); }
     for (const a of [[q[0], q[1] - 0.1, q[2], q[1] + 0.7], [q[0], q[3] - 0.7, q[2], q[3] + 0.1], [q[0] - 0.1, q[1] + 0.7, q[0] + 0.7, q[3] - 0.7], [q[2] - 0.7, q[1] + 0.7, q[2] + 0.1, q[3] - 0.7]]) t.box(...a, H + 4.4, H + 5.2, { c: g.f }, t.b, true);
     for (let i = 0; i < n; i++) t.solid(...at((i + 0.5) / n), lerp(y0, H, i / n), lerp(y0, H, (i + 1) / n));

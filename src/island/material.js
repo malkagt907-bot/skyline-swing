@@ -48,7 +48,8 @@ export let LIGHT_GLSL = lightGlsl();
 
 const dayUniforms = (o) => ({ aoMap: { value: null }, lampMap: { value: null }, shadeMix: { value: 0 }, sunCol: { value: new THREE.Vector3() }, skyCol: { value: new THREE.Vector3() }, groundCol: { value: new THREE.Vector3() }, dayTone: { value: new THREE.Vector3(1, 1, 1) }, night: { value: 0 }, rooms: { value: 0 }, tileGlow: { value: o.tileGlow } });
 export function makeMaterial(texArray, opts = {}) {
-  const GR = opts.grain, m = new THREE.ShaderMaterial({ defines: { ...(opts.mirror ? { MIRROR: 1 } : {}), ...(GR ? { GRAIN: 1 } : {}) },
+  const DECALS = (opts.decals || []).filter((i) => i >= 0); if (!DECALS.length) DECALS.push(-9);
+  const GR = opts.grain, m = new THREE.ShaderMaterial({ defines: { ...(opts.decals ? { LIFT: 1 } : {}), ...(opts.mirror ? { MIRROR: 1 } : {}), ...(GR ? { GRAIN: 1 } : {}) },
     glslVersion: THREE.GLSL3,
     uniforms: { atlas: { value: texArray }, shadeMap: { value: null }, shadeOn: { value: 0 }, sunDir: { value: SUN }, fogColor: { value: FOG.color }, fogRange: { value: new THREE.Vector2(FOG.near, FOG.far) }, time: { value: 0 }, ...(DAY ? dayUniforms(opts) : {}), ...(GR ? { grain: { value: GR.tex }, tileGrain: { value: GR.table } } : {}) },
     vertexShader: /* glsl */`
@@ -77,6 +78,9 @@ export function makeMaterial(texArray, opts = {}) {
         vP = w.xyz; vN = mat3(MM) * N; vT = uv;
         vC = vec4(pow(aCol.rgb, vec3(2.2)), aCol.a); vF = aFx;${DAY ? ' vE = tileGlow[int(aFx.x + 0.5)];' : ''}${GR ? ' vG = tileGrain[int(aFx.x + 0.5)];' : ''}
         gl_Position = projectionMatrix * viewMatrix * w;
+        #ifdef LIFT      // what is painted or laid ON something (road marks, kerbs, wall paintings, signs) stays in front of it also far away, where the depth can not tell 2 cm apart
+        if (${DECALS.map((i) => `abs(aFx.x - ${i}.0) < 0.5`).join(' || ')}) gl_Position.z -= 1.2e-6 * gl_Position.w;
+        #endif
       }`,
     fragmentShader: /* glsl */`
       precision highp sampler2DArray;
