@@ -31,6 +31,7 @@ import { createDesktopMode } from './debug/desktopMode.js';
 import { createAudio } from './audio.js';
 import { createAudio as createSynth } from './audioSynth.js';
 import { createWind } from './render/wind.js';
+import { MARKS } from './marks.js';
 import { freshHead, frameSeconds, lessSharp, startFacing } from './xrFrame.js';
 import { warmDraw } from './render/warmUp.js';
 import { createMic } from './voice/mic.js';
@@ -406,3 +407,5 @@ renderer.setAnimationLoop((time, frame) => {
 
 // Debug handle for the browser console (e.g. window.game.rig.position)
 window.game = { CONFIG, audio, rig, hands, webs, world, renderer, scene, sim, marks, webViews, desktop, details, wind, camera, player, mic, menu, settings, map, markBeam, arms, big };
+// The game runs: now the files of older versions may go (sw.js), calmly in the background.
+setTimeout(() => { const c = navigator.serviceWorker?.controller; if (c) c.postMessage({ tidy: performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin) && /[?&]k=/.test(u)), big: MARKS }); }, 20000);

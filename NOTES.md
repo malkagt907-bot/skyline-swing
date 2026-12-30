@@ -1734,3 +1734,10 @@ User on v105: 3 minutes and still loading. Not reproduced as a hang; on the comp
 - Same slowed-down computer: 77 -> 24 s (about 4 s of it is the test browser). Full speed: city 12.7 -> 6.4 s. Memory 2125 -> 816 MB. First start downloads about 40 MB (was 21); then the files stay on the headset until they change.
 - After ANY change of the city: node --max-old-space-size=7000 tools/bakeCity.mjs, then tools/stamp.mjs. tests/readyCity.test.js fails when the files are old.
 - NOT measured on a Quest.
+
+## v107: endless loading (2026-12-30)
+User on v106: 10 minutes and still loading. Root cause (reproduced): since v105 sw.js listed the whole store (`c.keys()`) for every one of ~240 marked files. In a new test browser sw.js is not in charge at the first start, so the tests never saw it. With sw.js in charge and an EMPTY store it had not loaded after 60 s, with 9,000 old files (a headset that had every version) nothing came at all.
+- sw.js rewritten: never lists the store while loading; new store `swonkey-2`; old files go 20 s after the game runs (message `tidy` from src/main.js). The mark in the addresses is `?k=` now, not `?h=`: so a stuck headset, where the old sw.js still answers, does not run into the slow part either.
+- The same browser with the old sw.js and 9,000 old files: starts in 9.3 s, refresh 8.1 s.
+- index.html shows how many files are here, the seconds and any problem in words; after 60 s (or on a problem) a button "Press here to repair" throws away what is kept and loads again.
+- ALWAYS try loading with an old, full browser too, not only a new one: the test program fills the store, installs the sw.js of the version before, then opens the new one (tests/keptFiles.test.js covers the rules of sw.js).
