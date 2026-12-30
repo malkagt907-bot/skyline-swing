@@ -3,11 +3,13 @@
 // portals and brings you back when you fell out of the world. Your movement itself (src/physics) is not touched and knows nothing about it.
 import { makePace } from './pace.js';
 import * as THREE from 'three';
-import { CityWorld, Mute } from './world.js';
+import { CityWorld, Mute, SHADE } from './world.js';
 import { plan } from './modules.js';
 import { startPaint, buildCityView } from './view.js';
 import { fillCity } from './ready.js';
-import { marked } from '../marks.js';
+import { marked, SIZES } from '../marks.js';
+import { inTurn } from '../turns.js';
+import { loadBaked } from './bake.js';
 import { groundY } from './ground.js';
 import { WALK, HOME } from './places.js';
 import { createGameGrid } from './gameGrid.js';
@@ -36,21 +38,23 @@ function curtain() {
 
 /** The finished city, unpacked beside the main program. first = its parts (null: it did not come, then the city is built here), ask(cell) = its small details, came = who gets them. */
 function readyCity() {
-  const R = { came: null, first: null, ask: null }, asked = new Map(), at = (f) => marked(new URL('../../assets/city/' + f, import.meta.url)); let n = 0, w;
+  const R = { came: null, first: null, ask: null }, asked = new Map(), files = new Map(), at = (f) => marked(new URL('../../assets/city/' + f, import.meta.url)); let n = 0, w;
   R.first = new Promise((done) => {
     const no = (e) => { console.warn('the finished city did not come: ' + (e && e.message || e)); done(null); };
     try { w = new Worker(new URL('./readyWorker.js', import.meta.url), { type: 'module' }); } catch (e) { return no(e); }
-    w.onerror = no; w.onmessage = ({ data: q }) => { if (q.city) return done(q.city); if (q.cell === undefined) { if (q.error) no(q.error); return; } const c = asked.get(q.cell); asked.delete(q.cell); if (q.error) console.warn('details: ' + q.error); R.came?.(c, q.b, q.d); };
-    w.postMessage({ city: at('city.bin'), near: at('near.bin') });
+    w.onerror = no; w.onmessage = ({ data: q }) => { if (q.part) return R.part?.(q.part); if (q.city) return done(q.city); if (q.file) { if (q.error) console.warn(q.file + ': ' + q.error); files.get(q.file)?.(!q.error); return; } if (q.cell === undefined) { if (q.error) no(q.error); return; } const c = asked.get(q.cell); asked.delete(q.cell); if (q.error) console.warn('details: ' + q.error); R.came?.(c, q.b, q.d); };
+    w.postMessage({ city: at('city.bin'), area: SHADE });
   });
-  R.ask = (c) => { asked.set(++n, c); w.postMessage({ cell: n, away: c.away }); }; return R;
+  R.ask = (c) => { asked.set(++n, c); w.postMessage({ cell: n, away: c.away, layer: c.layer }); };
+  /** Downloads the trims or the details when it is their turn; have() = they are here. */
+  R.later = (file, name, have) => inTurn(name, () => new Promise((r) => { files.set(file, (ok) => { r(); if (ok) have(); }); w.postMessage({ file, url: at(file + '.bin') }); })); return R;
 }
 
 export async function buildBigCity(scene, renderer, camera, Q = new URLSearchParams(location.search)) {
-  const page = curtain(), t0 = performance.now(), city = new CityWorld(), ready = featureOn(CONFIG, 'readyCity') && Q.get('build') !== '1' ? readyCity() : null, paint = startPaint(+Q.get('tex') || 512); await page.say(ready ? 'Loading the city (the first time takes longer) …' : 'Building the city …'); let steps = plan(), store = null;
-  if (ready) { const k = steps.findIndex((s) => s[0].endsWith(':build')); for (const s of steps.slice(0, k)) city.run([s]); await page.say('Loading the city … 20 %'); store = await ready.first; steps = store ? fillCity(city, store, steps.slice(k), Mute) : steps.slice(k); }
+  const page = curtain(), t0 = performance.now(), city = new CityWorld(), ready = featureOn(CONFIG, 'readyCity') && Q.get('build') !== '1' ? readyCity() : null, paint = startPaint(+Q.get('tex') || 512); await page.say(ready ? 'Loading the city …' : 'Building the city …'); const all = (SIZES['city.bin'] / 1e6).toFixed(1); if (ready) ready.part = (n) => page.say(n < 0 ? 'Unpacking the city …' : `Downloading the city: ${(n / 1e6).toFixed(1)} of ${all} MB (only the first time)`); else await loadBaked(); let steps = plan(), store = null;
+  if (ready) { const k = steps.findIndex((s) => s[0].endsWith(':build')); for (const s of steps.slice(0, k)) city.run([s]); store = await ready.first; ready.part = null; if (!store) await loadBaked(); steps = store ? fillCity(city, store, steps.slice(k), Mute) : steps.slice(k); }
   for (let i = 0, seen = 0; i < steps.length; i++) { if (performance.now() - seen > 250) { await page.say(`${store ? 'Loading' : 'Building'} the city … ${Math.round(40 + i / steps.length * 40)} %`); seen = performance.now(); } city.run([steps[i]]); }
-  if (city.data.lobby) { city.data.lobby.lazy = true; city.data.lobby.hint = 'Trigger'; } await page.say('Almost there … 80 %'); const look = { paint: await Promise.race([paint, new Promise((r) => setTimeout(r, 15000, null))]), askCell: store ? ready.ask : null, texSize: +Q.get('tex') || 512, aniso: 4, nearScale: +Q.get('near') || 1, hour: Q.get('hour') ? +Q.get('hour') : undefined }, view = buildCityView(scene, city, look), pace = makePace(look.nearScale); view.renderer = renderer; if (store) ready.came = (c, b, d) => view.nearBy.come(c, b, d); look.paint = null;
+  if (city.data.lobby) { city.data.lobby.lazy = true; city.data.lobby.hint = 'Trigger'; } await page.say('Almost there … 80 %'); const look = { paint: await Promise.race([paint, new Promise((r) => setTimeout(r, 15000, null))]), askCell: store ? ready.ask : null, texSize: +Q.get('tex') || 512, aniso: 4, nearScale: +Q.get('near') || 1, hour: Q.get('hour') ? +Q.get('hour') : undefined }, view = buildCityView(scene, city, look), pace = makePace(look.nearScale); view.renderer = renderer; if (store) ready.came = (c, b, d) => { view.nearBy.come(c, b, d); }; if (store) { ready.later('mid', 'trims', () => view.nearBy.have('mid')); ready.later('near', 'details', () => view.nearBy.have('near')); } look.paint = null;
   page.times.push(['view made', Math.round(performance.now())]); if (city.errors) console.error(city.errors.join('\n'));
   scene.background = new THREE.Color(0xbfe3f2); camera.near = 0.08; camera.far = 12000; camera.updateProjectionMatrix();   // you see the whole island; 8 cm: your own hands stay whole
   const { traffic: T, npcs: N } = city.data, g = createGameGrid([...city.boxes, ...POOLS.map((p) => ({ min: { x: p.x0, y: LOBBY.y + p.y - 1, z: p.z0 }, max: { x: p.x1, y: LOBBY.y + p.y, z: p.z1 }, tag: 'water' }))], floor, { wet: (x, z) => floor(x, z) > groundY(x, z) + 0.01 }), portals = makeTeleporter(city.data.teleports || []), P = { x: 0, y: 0, z: 0 }, eye = new THREE.Vector3();

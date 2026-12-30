@@ -11,8 +11,8 @@ fs.writeFileSync('src/version.js', `// Build number: shown on the wrist HUD (fir
 export const BUILD = '${ver}';
 `);
 // The big files get their own mark (a piece of their hash) in their address: sw.js keeps them, so a player downloads each only once and again only after it changed.
-const BIG = ['assets/city/city.bin', 'assets/city/near.bin', 'assets/city/npcs.bin', 'assets/cosmetics/cosmetics.glb', 'assets/cosmetics/cosmetics-far.bin', 'assets/cosmetics/monkey-shop.bin', 'assets/weapons/weapons.glb', 'assets/monkey.glb', 'assets/npcs/folk.bin'];
-fs.writeFileSync('src/marks.js', '// Made by tools/stamp.mjs. Marks of the big files, for sw.js: marked(address of the file) gives the address to load.\nconst M = ' + JSON.stringify(Object.fromEntries(BIG.map((f) => [f.split('/').pop(), crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex').slice(0, 10)]))) + ";\nexport const MARKS = M;\nexport const marked = (url) => { const u = String(url), m = M[u.split('?')[0].split('/').pop()]; return m ? u + (u.includes('?') ? '&' : '?') + 'k=' + m : u; };\n");
+const BIG = ['assets/city/city.bin', 'assets/city/mid.bin', 'assets/city/near.bin', 'assets/city/npcs.bin', 'assets/cosmetics/cosmetics.glb', 'assets/cosmetics/cosmetics-far.bin', 'assets/cosmetics/monkey-shop.bin', 'assets/weapons/weapons.glb', 'assets/monkey.glb', 'assets/npcs/folk.bin'];
+fs.writeFileSync('src/marks.js', '// Made by tools/stamp.mjs. Marks of the big files, for sw.js: marked(address of the file) gives the address to load.\nconst M = ' + JSON.stringify(Object.fromEntries(BIG.map((f) => [f.split('/').pop(), crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex').slice(0, 10)]))) + ";\n/** Bytes of these files, for the loading screen. */\nexport const SIZES = " + JSON.stringify(Object.fromEntries(BIG.map((f) => [f.split('/').pop(), fs.statSync(f).size]))) + ";\nexport const MARKS = M;\nexport const marked = (url) => { const u = String(url), m = M[u.split('?')[0].split('/').pop()]; return m ? u + (u.includes('?') ? '&' : '?') + 'k=' + m : u; };\n");
 const files = [];
 (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (p.endsWith('.js')) files.push('./' + p.replace(/\\/g, '/')); } })('src');
 files.sort();
@@ -21,7 +21,7 @@ const imports = { three: 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three
 const mark = (f) => crypto.createHash('sha1').update(fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 10);
 for (const f of files) imports[f] = `${f}?k=${mark(f)}`;
 // What the start needs is asked for at once instead of file after file.
-const need = new Set(); (function follow(f) { if (need.has(f)) return; need.add(f); for (const m of fs.readFileSync(f, 'utf8').matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)'(\.[^']+\.js)'/g)) { const p = './' + path.posix.normalize(path.posix.join(path.posix.dirname(f), m[1])); if (fs.existsSync(p)) follow(p); } })('./src/main.js'); need.delete('./src/main.js');
+const need = new Set(); (function follow(f) { if (need.has(f)) return; need.add(f); for (const m of fs.readFileSync(f, 'utf8').matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)'(\.[^']+\.js)'/g)) { const p = './' + path.posix.normalize(path.posix.join(path.posix.dirname(f), m[1])); if (fs.existsSync(p)) follow(p); } })('./src/main.js'); need.delete('./src/main.js'); need.delete('./src/city/baked.js');
 const map = `<script type="importmap">\n${JSON.stringify({ imports }, null, 2).replace(/^/gm, '    ')}\n  </script>`;
 let html = fs.readFileSync('index.html', 'utf8').replace(/\r\n/g, '\n');
 html = html.replace(/\n  <link rel="modulepreload"[^>]*>/g, '').replace(/<script type="importmap">[\s\S]*?<\/script>/, () => map + ['three', ...need].map((f) => `\n  <link rel="modulepreload" href="${imports[f]}"${f === 'three' ? ' crossorigin' : ''}>`).join(''));

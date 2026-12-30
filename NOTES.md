@@ -1741,3 +1741,10 @@ User on v106: 10 minutes and still loading. Root cause (reproduced): since v105 
 - The same browser with the old sw.js and 9,000 old files: starts in 9.3 s, refresh 8.1 s.
 - index.html shows how many files are here, the seconds and any problem in words; after 60 s (or on a problem) a button "Press here to repair" throws away what is kept and loads again.
 - ALWAYS try loading with an old, full browser too, not only a new one: the test program fills the store, installs the sw.js of the version before, then opens the new one (tests/keptFiles.test.js covers the rules of sw.js).
+
+## v108: slow internet (2026-12-30)
+Checking v107 on the live link showed the second half of the endless loading: the user's line brought only 0.1-0.24 MB per second that day (every site), and the game asked for about 40 MB at once, city.bin sharing the line with the monkeys and the mall.
+- Needed before you play: 40 -> 8.3 MB. city.bin 12 -> 4.2 MB (trims are now mid.bin, streamed like near.bin; streets of the cars stored as bends, nearly all 0; lamps painted by the worker), baked.js (1.7 MB) only when the headset builds the city itself (loadBaked in src/city/bake.js).
+- src/turns.js: everything else waits until the game runs (turns.open() in main.js), then one after the other: trims, mall, details, people. New big downloads must go through inTurn(name, ...).
+- The loading screen counts MB; a download with no byte for 25 s is started again.
+- Server that sends 0.2 MB per second: playing after 55 s. The rest (about 41 MB) then takes 3-4 more minutes at that speed: first the houses' trims, then the mall, then details, monkeys last. All only the first time.

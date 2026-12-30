@@ -8,6 +8,8 @@ import { makeMaterialAt } from './materials.js';
 import { CityWorld as World } from './world.js';
 import { plan } from './modules.js';
 import { buildCityView } from './view.js';
+import { turns } from '../turns.js'; turns.open();
+import { loadBaked } from './bake.js'; await loadBaked();
 import { makeWalker, BODY } from '../island/walker.js';
 import { ground } from './ground.js';
 import { SPOTS, WALK } from './places.js';

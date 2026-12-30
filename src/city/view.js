@@ -52,11 +52,12 @@ export function buildCityView(scene, world, opts = {}) {
   const mesh = (g, name, mat = material) => { const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.name = name; m.userData.still = true; all.push(m); return m; };
   let busy = false; const enter = (c) => { if (!c.b || !c.b.triangles) return null; cells.push({ m: mesh(toGeometry(c.b), `${c.layer} ${c.i},${c.j}`, c.layer === 'near' ? detail : c.layer === 'mid' ? trim : material), layer: c.layer, x: c.i * (c.layer === 'near' ? SMALL : CELL), z: c.j * (c.layer === 'near' ? SMALL : CELL), size: c.layer === 'near' ? SMALL : CELL, on: false }); const G = cells[cells.length - 1].m.geometry, A = (n) => G.attributes[n].array; c.b = { pos: A('position'), nor: A('normal'), nk: 1 / 127, uvs: A('uv'), fx: A('aFx'), idx: G.index.array, triangles: G.index.count / 3, vertexCount: G.attributes.position.count }; return cells[cells.length - 1]; }; for (const c of world.cells.values()) enter(c);      // the numbers the graphics chip got serve for touching and sounds too (no second copy)
   // the small details of the stored city come and go around you (nearCells.js, readyWorker.js); in the lobby those round the start roof wait for you
+  const trimsOf = (s, to) => { if (s.layer === 'mid') for (const c of bases) if (c.x === s.x && c.z === s.z) c.mid = to; };
   const nearBy = opts.askCell ? makeNearCells([...world.cells.values()], opts.askCell, {
-    come: (c, d) => { c.seen = enter(c); if (c.seen) c.seen.m.visible = false; if (d) Object.assign(d, { P: c.b.pos, I: c.b.idx }); view.cellCame?.(c.b, d); busy = true; },
-    go: (c) => { view.cellGone?.(c.b); if (!c.seen) return; const m = c.seen.m; cells.splice(cells.indexOf(c.seen), 1); all.splice(all.indexOf(m), 1); m.geometry.dispose(); c.seen = null; busy = true; },
+    come: (c, d) => { c.seen = enter(c); if (c.seen) { c.seen.m.visible = false; trimsOf(c.seen, c.seen); } if (d) Object.assign(d, { P: c.b.pos, I: c.b.idx }); view.cellCame?.(c.b, d); busy = true; },
+    go: (c) => { view.cellGone?.(c.b); if (!c.seen) return; const m = c.seen.m; trimsOf(c.seen, null); cells.splice(cells.indexOf(c.seen), 1); all.splice(all.indexOf(m), 1); m.geometry.dispose(); c.seen = null; busy = true; },
   }) : null;
-  const bases = cells.filter((c) => c.layer === 'base'); for (const c of bases) c.mid = cells.find((q) => q.layer === 'mid' && q.x === c.x && q.z === c.z) || null;
+  const bases = cells.filter((c) => c.layer === 'base'); { const at = (c) => c.x + '|' + c.z, mids = new Map(cells.filter((c) => c.layer === 'mid').map((c) => [at(c), c])); for (const c of bases) { c.mid = mids.get(at(c)) || null; c.trims = !!world.cells.get(`mid|${c.x / CELL}|${c.z / CELL}`); } }
   // placed models: far stand-ins are ready from the start, the rest is copied when you come near
   const packs = new Map(), get = (kind) => (q) => { const k = kind + '|' + q.name; if (!packs.has(k)) { const p = world.prefabs.get(q.name); packs.set(k, pack(p, [kind])); } return packs.get(k); };
   // far copies hang together per big cell; when you are close that cell is drawn in four quarters, so a quarter can change to the real models alone
@@ -94,7 +95,7 @@ export function buildCityView(scene, world, opts = {}) {
     for (const c of cells) { if (c.layer === 'base') continue; const lim = c.layer === 'near' ? N : F, d = far(c), inside = d < (c.on ? lim * 1.06 : lim); if (c.on && !inside && c.layer !== 'far') c.m.geometry.dispose(); c.on = inside; c.m.visible = c.layer === 'far' ? !inside : inside; }
     const sort = () => { const list = []; for (const m of all) { if (!m.visible) continue; if (m.isMesh) list.push(m); const q = m.geometry.boundingSphere; if (q) m.renderOrder = -0.9 + Math.min(0.8, Math.max(0, Math.hypot(q.center.x - p.x, q.center.y - p.y, q.center.z - p.z) - q.radius * 0.5) / 4000); } still.children = list; };      // only what is visible hangs in the scene; the nearest first: what stands behind a house is not painted at all (three.js sorts by a mesh's own place, and these all have the same)
     let best = null, bd = 1e9; const t0 = performance.now();
-    for (const c of bases) c.m.material = c.mid && !c.mid.on ? both : material;      // v105: far away the thin strips of a wall (ledges, belts) are not drawn: there you see the back of the opposite wall, never through the house
+    for (const c of bases) c.m.material = c.trims && !(c.mid && c.mid.on) ? both : material;      // v105: far away the thin strips of a wall (ledges, belts) are not drawn: there you see the back of the opposite wall, never through the house
     for (const s of sets) {
       const d = far(s), lim = (s.kind === 'near' ? ITEM_NEAR : ITEM) * (opts.nearScale || 1), on = d < (s.on ? lim * 1.06 : lim); s.on = on;
       if (!s.m && d < lim + 40) { if (first) make(s); else if (d - (s.kind === 'base' ? 60 : 0) < bd) { bd = d - (s.kind === 'base' ? 60 : 0); best = s; } }

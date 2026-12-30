@@ -1,6 +1,8 @@
 // Two slow searches are done once and kept in baked.js: where the monkeys can stand, and which surfaces must be lifted so they do not flicker.
 // tools/bakeCity.mjs writes baked.js. When the city was changed since, the stored answer does not fit (other checksum) and the search runs again: slower, same city.
-import { BAKED } from './baked.js';
+/** 1.7 MB: a headset that gets the finished city (ready.js) never loads them; when it builds the city itself: await loadBaked() first. In Node they are always there. */
+let BAKED = null; export const loadBaked = async () => { BAKED ||= (await import('./baked.js')).BAKED; return BAKED; };
+if (typeof document === 'undefined' && typeof process !== 'undefined') await loadBaked();
 import { unflicker as search } from '../island/unflicker.js';
 import { LOTS } from './layout.js';
 const LIFT = 0.025;
@@ -11,7 +13,7 @@ export function checksum(w, extra = '') {
 }
 /** Free places of the monkeys: { list, at } from the store, or { found } to be filled by the search. */
 export function places(w, lists) {
-  if (w.data.stored && BAKED) return spots();      // the finished city (ready.js) was made together with the store
+  if (w.data.stored) { const { n, p } = w.data.stored.spots, list = []; let i = 0; for (const c of n) { const m = new Map(); for (let k = 0; k < c; k++, i += 3) m.set(p[i] + ',' + p[i + 1], { x: p[i] * 0.5, y: p[i + 2] / 500, z: p[i + 1] * 0.5 }); list.push(m); } return { list, at: 0 }; }      // the finished city (ready.js) was made together with the store
   const sum = checksum(w, JSON.stringify(lists)); w.data.spotSum = sum; if (!BAKED || BAKED.spotSum !== sum) return (w.data.spots = { found: [] });
   return spots();
 }

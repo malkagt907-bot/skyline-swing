@@ -1,5 +1,6 @@
 // Draws the cosmetics in the mall: all of them in one BatchedMesh (one draw call), near ones as the full model, further ones as lighter copies (tools/cosmeticsFar.py).
 // Also the shop dummies, name plates, buttons, boards, the ring under what is in your bag or on you, and the name over the thing you point at. The rules are in closet.js, the mirror is mirror.js.
+import { inTurn } from '../../turns.js';
 import { marked } from '../../marks.js';
 import { WARES } from './wares.js';
 import { MALL, LOBBY } from './plan.js';
@@ -85,7 +86,7 @@ export function cosmetics(THREE, room, view, data) {
 
   const order = all.map((_, i) => i), dist = new Float32Array(all.length), texture = async (blob) => { const t = new THREE.Texture(await createImageBitmap(blob)); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t; };
   // 15 MB that only the mall needs: with data.lazy they are loaded when data.wake() is called (src/city/inGame.js: the first time you come down here)
-  let woken = false; data.wake = () => { if (woken) return; woken = true; Promise.all(['cosmetics.glb', 'cosmetics-far.bin', 'monkey-shop.bin'].map((f) => fetch(marked(file(f))).then((r) => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.arrayBuffer(); }))).then(async ([a, b, c]) => {
+  let woken = false; data.wake = () => { if (woken) return; woken = true; inTurn('mall', () => Promise.all(['cosmetics.glb', 'cosmetics-far.bin', 'monkey-shop.bin'].map((f) => fetch(marked(file(f))).then((r) => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.arrayBuffer(); })))).then(async ([a, b, c]) => {
     const { models, picture } = readGlb(a), sets = [models, ...readFar(b)], shop = readFar(c), map = await texture(picture), parts = [...sets.flatMap((s) => WARES.map((w) => s[w.name])), ...[1, 2].flatMap((l) => Object.values(shop[l]))];
     // same soft bright light as the lobby: sky from above, warm floor from below, a little sun from the front. Colour alpha 0 = plain, without the picture.
     const mat = new THREE.ShaderMaterial({ vertexColors: true, uniforms: { map: { value: map } },

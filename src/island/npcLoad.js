@@ -1,8 +1,8 @@
 // Fetches the monkeys' big data (assets/city/npcs.bin, made by tools/packNpcs.mjs) and unpacks one model after the other, so that the game goes on in between.
 // The address carries the file's own mark (npcMark.js): the service worker (sw.js) keeps such a file, so only the first start downloads it.
-import { unshuffle, FIELDS } from './npcPack.js'; import { marked } from '../marks.js';
+import { unshuffle, FIELDS } from './npcPack.js'; import { marked } from '../marks.js'; import { inTurn } from '../turns.js';
 let whole = null, turn = Promise.resolve();
-const get = () => (whole ||= (async () => { for (let k = 0; ; k++) try { const r = await fetch(marked(new URL('../../assets/city/npcs.bin', import.meta.url))); if (!r.ok) throw new Error('npcs.bin ' + r.status); return await r.arrayBuffer(); } catch (e) { if (k > 3) throw e; await new Promise((s) => setTimeout(s, 1000 * 2 ** k)); } })());
+const get = () => (whole ||= inTurn('people', async () => { for (let k = 0; ; k++) try { const r = await fetch(marked(new URL('../../assets/city/npcs.bin', import.meta.url))); if (!r.ok) throw new Error('npcs.bin ' + r.status); return await r.arrayBuffer(); } catch (e) { if (k > 3) throw e; await new Promise((s) => setTimeout(s, 1000 * 2 ** k)); } }));
 const open = async (all, [at, n]) => new Uint8Array(await new Response(new Blob([new Uint8Array(all, at, n)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
 /** One model: { pose: Uint16Array, lods: [{ pos, nor, ... }], tex: Blob | null }. The models come one at a time. */
 export function unpackNpc(n) {
