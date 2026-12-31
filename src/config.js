@@ -152,6 +152,7 @@ export const CONFIG = {
     readyCity: true,     // v106: the big city comes finished from the tool (src/city/ready.js) instead of being built by the headset at every start; ?build=1 = built here
     trueBody: true,      // v111: in the lobby and at trees and things in the city your body and head too meet what is really drawn, no invisible corners any more (src/physics/skin.js bodyOverlap); houses as before; needs trueTouch
     handCalm: true,      // v111: a hand that was held up lets go softly instead of pulling your body up to 60 cm in one picture and throwing you (src/physics/gorilla.js)
+    bodyFit: true,       // v113: your height comes back down after a wrong measurement, and bent down your eyes stay over the ground (src/physics/bodyFit.js)
     lobbyPlay: true,     // v111: the slides slide and the trampolines bounce in VR too (src/city/lobby/ride.js)
     trueTouch: true,     // v105: in the big city your hands meet the real shape of everything (trunks, leaves, roofs, cars), not an upright box round it (src/physics/skin.js); body and webs as before
     smoothPull: true,    // v95, on top of folkTwoWebs, as in the videos: you fly to a monkey and it flies to you with a soft start and a soft stop (src/physics/goTo.js), the web's end and flying things are drawn without shaking
@@ -164,6 +165,7 @@ export const CONFIG = {
     menu: true,          // the menu board (src/ui): Y or B opens it, point + Trigger, take it by its handle (Grip) and throw it away. No movement number.
   },
   featureValues: {
+    bodyFit: { bodyFit: { sure: 0.5, rise: 0.8, window: 20, off: 0.05, sink: 0.2, soft: 0.45, least: 0.25 } },   // s your head must stay higher to count, m/s your height then grows; s without standing that high = you are smaller (from this many m on), m/s it comes down; m of your eyes over the floor: from here on bending is softened, never lower than this
     handCalm: { handSaveUp: 0.03 },   // m a hand may pull your body further in one picture than it moved itself
     circleWeb: { gravity: -9.81, airMaxSpeed: 21,          // m/s²: the same weight on a web as on your hands (was 13.5 from the shot until you landed)
       circlePull: 18, circleRamp: 0.3,    // m/s²: the web pulls you in this hard, s to swell to it

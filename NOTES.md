@@ -1770,3 +1770,9 @@ User on v110: loading works; holes you see through, stuck in the mall, hands thr
 
 ## v112: the monkey in the mirror (2026-12-30)
 User on v111: he is still dark. The mirror light of v111 faded in slowly and only near the glass. The monkey behind the glass now has his own steady light in src/render/playerWear.js (his paint x 1.1 to 1.5), not the room's lights; the room's sun no longer turns at the mirror. Drawing only. Tag checkpoint-before-v112.
+
+## v113: water and body height (2027-01-01)
+User on v112: the water has disappeared; the body is too high or in the ground.
+- Water: my plate of v111 under every block (y -0.30) also lay under the park and covered its lakes (y -0.45). Under the park it is now a sand plate at -2.2, below the beds; it also closes the sky gaps along the shores seen from far away. After changing the ground ALWAYS look at the lakes.
+- Switch `bodyFit` (src/physics/bodyFit.js, pure): the height was the highest the head had ever been, so a headset put on from above made you tall for good: hands inside the floor, pushed up. Now a height counts after 0.5 s, comes down softly within about 25 s, and is measured again when the headset moves its floor. Bent down, the eyes stay at least 25 cm over the ground (they went into it). Standing straight: exactly as before.
+- NOT tested on a Quest.

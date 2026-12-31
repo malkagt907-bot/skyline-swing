@@ -6,6 +6,7 @@ import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { CONFIG } from './config.js';
 import { createRig, createHand, respawnRig } from './rig.js';
 import { featureOn } from './physics/features.js';
+import { makeBodyFit, resetFit, stepBodyFit } from './physics/bodyFit.js';
 import { setupXR } from './xr.js';
 import { createGrid, raycast } from './physics/collision.js';
 import { createWeb, attachWeb, detachWeb, releaseWeb, findWebTarget, landingSpot, createLanding } from './physics/web.js';
@@ -138,7 +139,7 @@ const desktop = createDesktopMode(renderer.domElement, camera, rig, hands);
 // hanging relaxed at your sides, rest on the floor. Your standing eye height is tracked as the
 // HIGHEST your head has been (so putting the headset on while bent over, or crouching, can't make
 // you tall). A resets it (stand straight). Relaxed hands hang at ~54% of eye height.
-let bodyLower = 0, standEye = 0;
+let bodyLower = 0, standEye = 0; const fit = featureOn(CONFIG, 'bodyFit') ? makeBodyFit() : null;
 
 function bodyLowerFor(eyeY) {
   return Math.max(0, Math.min(eyeY * (1 - CONFIG.bodyHeightRatio), eyeY - CONFIG.minEyeHeight));
@@ -183,7 +184,7 @@ const groundBelow = () => {
 const _tens = [0, 0]; let pullBuzzT = 0;
 renderer.xr.addEventListener('sessionstart', () => { audio.start(); mic?.wake(); });
 renderer.xr.addEventListener('sessionstart', () => { const s = renderer.xr.getSession(), hz = CONFIG.frameRate, list = s.supportedFrameRates; if (big && s.updateTargetFrameRate && list && [...list].includes(hz)) s.updateTargetFrameRate(hz).catch(() => {}); });   // the big city: 72 steady pictures instead of 90 that are half missed
-renderer.xr.addEventListener('sessionstart', () => { if (big) startFacing(renderer.xr, big.face); standEye = 0; respawn(); document.body.classList.add('in-vr'); });
+renderer.xr.addEventListener('sessionstart', () => { if (big) startFacing(renderer.xr, big.face); standEye = 0; renderer.xr.getReferenceSpace()?.addEventListener?.('reset', () => { standEye = 0; }); respawn(); document.body.classList.add('in-vr'); });
 renderer.xr.addEventListener('sessionend', () => {
   document.body.classList.remove('in-vr');
   bodyLower = 0; standEye = 0;
@@ -304,8 +305,9 @@ renderer.setAnimationLoop((time, frame) => {
     // v43 swingJump: A / X in the air with a web on is the swing jump (physics), not respawn / height reset
     const jumpA = featureOn(sim.cfg, 'swingJump') && !rig.grounded && (webs[0].active || webs[1].active);
     if (rightHand.primaryPressed && !jumpA) standEye = 0;       // A also re-measures your height (stand straight)
+    const fits = fit && CONFIG.autoBodyHeight; if (fits) { if (!standEye) resetFit(fit); bodyLower = stepBodyFit(fit, camera.position.y, frameDt, bodyLowerFor, CONFIG.featureValues.bodyFit.bodyFit); standEye = fit.stand; }
     xrInput.update(bodyLower);
-    if (camera.position.y > standEye && camera.position.y > 0.5) {
+    if (!fits && camera.position.y > standEye && camera.position.y > 0.5) {
       standEye = camera.position.y;
       const old = bodyLower;
       bodyLower = CONFIG.autoBodyHeight ? bodyLowerFor(standEye) : 0;
