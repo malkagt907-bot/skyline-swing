@@ -4,6 +4,7 @@
 import { marked } from '../marks.js';
 import * as THREE from 'three';
 import { createMeet } from '../weapons/meet.js';
+import { createBump } from '../weapons/bump.js';
 import { createMind } from '../weapons/mind.js';
 import { createNotice } from '../weapons/notice.js';
 import { createRig, splitWaist, calmSkin } from '../weapons/dollRig.js';
@@ -59,6 +60,7 @@ export function createFolk(scene, combat, C, talk = null, human = null, random =
   let you = null; const speak = (n, kind, d) => { const s = you.voices(); return s ? s.monkey(n, kind, d) : true; };
   const lines = { speak: (n, line, d, urgent) => { const s = you.voices(); return s ? s.say(n, line, d, urgent) : true; }, hush: (n) => you?.voices()?.hush(n), ready: (n) => you.voices()?.prepare(n) === true };   // v88
   const vary = featureOn(CONFIG, 'folkVary') ? { ...CONFIG.featureValues.folkVary, random } : null;   // v100
+  const bump = featureOn(CONFIG, 'folkBump') ? createBump(combat, CONFIG.featureValues.folkBump) : null;
   const aware = featureOn(CONFIG, 'folkNotice') ? CONFIG.featureValues.folkNotice : null, mind = talk && human ? createMind(() => combat.npcs, human, lines, random, aware, vary) : null, notice = aware && mind && featureOn(CONFIG, 'folkHitbox') ? createNotice(aware, { calm: mind.calm, soothe: mind.soothe }, random, vary) : null, meet = talk && createMeet(combat, talk, { reach: featureOn(CONFIG, 'folkReach') ? CONFIG.featureValues.folkReach : null, vary, mind, notice, speak, touched: (i, v) => you.touched(i, v) });
   const all = [], q = new THREE.Quaternion(), foot = new THREE.Vector3();
   const spot = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), dark = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -12, vertexShader: 'varying vec2 v; void main() { v = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 v; void main() { gl_FragColor = vec4(0.1, 0.06, 0.05, 0.42 * smoothstep(1.0, 0.1, length(v))); }' });
@@ -89,7 +91,7 @@ export function createFolk(scene, combat, C, talk = null, human = null, random =
   /** eye = your eyes in the world. After combat.step. */
   function update(dt, eye, me, late = 0) {
     you = me; Object.assign(combat.bodies.eye, eye, { on: true }); if (pool) pool.mirror(dt);
-    if (meet && you) { meet.update(dt, eye, you.vel, you.hands); const s = you.voices(), f = you.fwd, l = Math.hypot(f.x, f.z) || 1; if (s) s.follow((n) => { const x = n.p.x - eye.x, z = n.p.z - eye.z, d = Math.hypot(x, n.p.y - eye.y, z); return { d, pan: (z * f.x - x * f.z) / l / Math.max(1.5, d) }; }); }
+    if (meet && you) { meet.update(dt, eye, you.vel, you.hands); if (bump) bump.update(dt); const s = you.voices(), f = you.fwd, l = Math.hypot(f.x, f.z) || 1; if (s) s.follow((n) => { const x = n.p.x - eye.x, z = n.p.z - eye.z, d = Math.hypot(x, n.p.y - eye.y, z); return { d, pan: (z * f.x - x * f.z) / l / Math.max(1.5, d) }; }); }
     if (pool) pool.think(dt, eye);
     for (const a of all) {
       if (pool && !a.on) { a.m.visible = a.blob.visible = false; continue; }

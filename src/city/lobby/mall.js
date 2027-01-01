@@ -157,6 +157,9 @@ export function mall(b, T, S, G, lamps, stands, fit) {
   for (let i = 0; i < 234; i++) { const a = (i / 234) * TAU, x = X + Math.cos(a) * (R - 0.15), z = Z + Math.sin(a) * (R - 0.15); if (Math.abs(a - Math.PI) > GAP) S(x - 0.42, -0.2, z - 0.42, x + 0.42, RIM + 1.2, z + 0.42); }
   for (let i = 0; i < 16; i++) { const [r0, y0] = hu((i / 16) * 1.57), [r1, y1] = hu(((i + 1) / 16) * 1.57); plate(S.web, (x, z) => { const d = Math.hypot(x, z); return d < r0 && d > r1 - 1.1; }, i ? y0 - 0.45 : y0 + 1, Math.max(y1, y0 + 1.3), 1.5, false); }
   plate(S, (x, z) => { const q = slice(x, z); return q.k && q.r < R - 0.4 && q.r * Math.cos(q.d) > M.front; }, OPEN + 0.35, DECK, 1.1, true);
+  // v117: behind the shops was an empty corridor, and in the two closed shops an empty room: you fell in from the roofs. Now the roof goes on to the outer wall and everything below is solid.
+  polar(b, 31.9, R - 0.25, DECK - 0.02, 96, 2, 'plaster', 0xd9a868, 0xcf9c5c, Math.PI + HALF, 3 * Math.PI - HALF);
+  plate(S.full, (x, z) => { const q = slice(x, z), v = q.r * Math.cos(q.d); return q.k > 0 && q.r < R - 0.2 && (v > M.back + 0.35 || SHOPS[q.k - 1]?.soon && v > M.front + 0.45 && Math.abs(q.r * Math.sin(q.d)) < v * T7 - 0.25); }, 0, DECK - 0.06, 0.4, false);
   const FR = -M.front, PV = FR - 1.43;
   // walls between the shops: the colour of each shop on its side, a round pillar with a lantern in front
   for (let i = 0; i < SLICES; i++) {

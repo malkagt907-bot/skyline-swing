@@ -266,7 +266,7 @@ function updateWebs(frameDt) {
     const h = hands[i], w = webs[i];
     const onMenu = !!menu && (menu.use[i] || !!arms && (arms.use[i] || !!arms.fetching && arms.fetching.busy[i])) || !!shop && shop.busy[i];   // this hand is on the menu board or holds a weapon: no web, no aim mark
     targets[i] = h.connected && !w.active && !onMenu
-      ? findWebTarget(webRaycast, h.aimOrigin, h.aimDir, CONFIG.webMaxRange, CONFIG.aimAssistAngle, targetHits[i])
+      ? findWebTarget(webRaycast, h.aimOrigin, h.aimDir, big ? CONFIG.webMaxRangeCity : CONFIG.webMaxRange, CONFIG.aimAssistAngle, targetHits[i])
       : null;
     const chest = v3(rig.position.x + sim.headLocal.x, rig.position.y + sim.headLocal.y - CONFIG.chestOffset, rig.position.z + sim.headLocal.z);
     marks[i] = targets[i] ? landingSpot(targets[i].point, targets[i].normal, chest, sim.cfg, rig.velocity, rig.grounded, sim.headFwd, world.grid, landings[i]) : null;

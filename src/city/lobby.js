@@ -27,7 +27,7 @@ export function dress(w) {
   const list = (w.data.teleports = pair(spots)), occ = [], contact = [], lamps = [];
   const S = (x0, y0, z0, x1, y1, z1, shade) => { if (x0 > x1) [x0, x1] = [x1, x0]; if (z0 > z1) [z0, z1] = [z1, z0]; w.solid(x0, y0 + LOBBY.y, z0, x1, y1 + LOBBY.y, z1, 'lobby'); if (shade) occ.push([x0, y0, z0, x1, y1, z1]); if (y0 < 0.3 && y1 > 0.3 && y0 > -0.5 && Math.abs(x0) < LOBBY.rx && Math.abs(x1) < LOBBY.rx && x1 - x0 < 6) contact.push([x0, y0, z0, x1, y1, z1]); };
   // rough boxes (v111): web = webs hold there, your body meets only what is drawn in it; leaf = only for webs; shape = only says that what is drawn in it is solid for your body
-  for (const n of ['web', 'leaf', 'shape']) S[n] = (x0, y0, z0, x1, y1, z1) => w.solid(Math.min(x0, x1), y0 + LOBBY.y, Math.min(z0, z1), Math.max(x0, x1), y1 + LOBBY.y, Math.max(z0, z1), 'lobby_' + n);
+  for (const n of ['web', 'leaf', 'shape', 'full']) S[n] = (x0, y0, z0, x1, y1, z1) => w.solid(Math.min(x0, x1), y0 + LOBBY.y, Math.min(z0, z1), Math.max(x0, x1), y1 + LOBBY.y, Math.max(z0, z1), 'lobby_' + n);
   const air = (x0, y0, z0, x1, y1, z1) => w.solid(Math.min(x0, x1), y0 + LOBBY.y, Math.min(z0, z1), Math.max(x0, x1), y1 + LOBBY.y, Math.max(z0, z1), 'lobby_air');
   // one piece per area, so what is behind you is not drawn
   const G = makeGrabs(), stands = [], fit = { slots: [], buttons: [], boards: [] }, parts = [], piece = (name, ...fns) => { const b = grain(new Builder()); for (const f of fns) f(b); if (name !== 'valley' && name !== 'ground') sink(b); parts.push({ name, b }); }; G.slides.push(SLIDE);

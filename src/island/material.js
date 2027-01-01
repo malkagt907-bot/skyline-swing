@@ -61,6 +61,9 @@ export function makeMaterial(texArray, opts = {}) {
       in vec4 aHub; in vec4 aRide;      // hub x, y, z, kind (0 body, 1 rear wheel, 2 front wheel) · metres driven, steering, roll, pitch
       vec2 turn(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(p.x * c - p.y * s, p.x * s + p.y * c); }
       #endif
+      #ifdef RISE
+      uniform float rise;
+      #endif
       out vec3 vP; out vec3 vN; out vec4 vC; out vec2 vT; flat out vec4 vF;${DAY ? ` uniform vec2 tileGlow[${opts.tileGlow.length}]; flat out vec2 vE;` : ''}${GR ? ` uniform vec3 tileGrain[${GR.table.length}]; flat out vec3 vG;` : ''}
       void main() {
         mat4 MM = modelMatrix;
@@ -74,6 +77,9 @@ export function makeMaterial(texArray, opts = {}) {
             if (aHub.w > 1.5) { P.zx = turn(P.zx, aRide.y); N.zx = turn(N.zx, aRide.y); }
             P += aHub.xyz;
           } else { P.y -= 0.3; P.xy = turn(P.xy, aRide.z); P.yz = turn(P.yz, aRide.w); P.y += 0.3; N.xy = turn(N.xy, aRide.z); N.yz = turn(N.yz, aRide.w); }
+        #endif
+        #ifdef RISE
+          P -= N * 0.4 * (1.0 - rise);      // it grows out of the wall (view.js appear)
         #endif
         vec4 w = MM * vec4(P, 1.0);
         float sway = aFx.z / 255.0;

@@ -57,7 +57,8 @@ export class CityWorld extends World {
       for (let t = 0; t < I.length; t += 3) {
         const a = I[t] * 3, b = I[t + 1] * 3, d = I[t + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[d] - P[a], vy = P[d + 1] - P[a + 1], vz = P[d + 2] - P[a + 2];
         const A = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx), l = Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(ux - vx, uy - vy, uz - vz)); const frame = l > 9 && A / l > 0.3 && (Math.max(Math.abs(uy), Math.abs(vy)) > 9 || (P[a + 1] > 10 && L.SITES.some((q) => P[a] > q.x0 && P[a] < q.x1 && P[a + 2] > q.z0 && P[a + 2] < q.z1)));      // columns and beams of buildings that are being built stay
-        (!frame && (A / l < narrow || A < area) ? small : big).push(I[t], I[t + 1], I[t + 2]);
+        const belt = l > 5 && A / l >= 0.5 && Math.abs(uz * vx - ux * vz) < 0.15 * A;      // v117: a long strip of a wall (a belt between two rows of windows): without it you see into the house from afar
+        (!frame && !belt && (A / l < narrow || A < area) ? small : big).push(I[t], I[t + 1], I[t + 2]);
       }
       const part = (idx) => { const m = new Int32Array(s.vertexCount).fill(-1), from = []; for (const v of idx) if (m[v] < 0) { m[v] = from.length; from.push(v); } const o = new Packed(from.length, idx.length); from.forEach((v, n) => { for (let q = 0; q < 3; q++) { o.pos[n * 3 + q] = P[v * 3 + q]; o.nor[n * 3 + q] = s.nor[v * 3 + q]; } o.uvs[n * 2] = s.uvs[v * 2]; o.uvs[n * 2 + 1] = s.uvs[v * 2 + 1]; for (let q = 0; q < 4; q++) { o.col[n * 4 + q] = s.col[v * 4 + q]; o.fx[n * 4 + q] = s.fx[v * 4 + q]; } }); for (let k = 0; k < idx.length; k++) o.idx[k] = m[idx[k]]; return o; };
       if (!small.length) continue; c.b = part(big); const k = `mid|${c.i}|${c.j}`; this.cells.set(k, { layer: 'mid', i: c.i, j: c.j, b: part(small) });

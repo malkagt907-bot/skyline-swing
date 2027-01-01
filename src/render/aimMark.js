@@ -13,11 +13,11 @@ function flat(parts) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); return g;
 }
-const RIM = 0.09;
+const RIM = 0.13;      // v117: a stronger dark outline: easy to see on bright walls and sky (was 0.09)
 function aimShape(color) {
-  const tick = (deg, grow) => { const s = Math.sin(deg / 57.2958), c = Math.cos(deg / 57.2958), a = 0.5 - grow, b = 1 + grow, w = 0.19 + grow; return [[-w, a], [w, a], [w, b], [-w, b]].map(([x, y]) => [x * c + y * s, y * c - x * s]); };
+  const tick = (deg, grow) => { const s = Math.sin(deg / 57.2958), c = Math.cos(deg / 57.2958), a = 0.48 - grow, b = 1.08 + grow, w = 0.2 + grow; return [[-w, a], [w, a], [w, b], [-w, b]].map(([x, y]) => [x * c + y * s, y * c - x * s]); };
   const dot = (r) => [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [Math.cos(k * Math.PI / 4) * r, Math.sin(k * Math.PI / 4) * r]), at = [0, 120, 240];
-  return flat([...at.map((d) => [DARK, ...tick(d, RIM)]), [DARK, ...dot(0.27 + RIM)], ...at.map((d) => [color, ...tick(d, 0)]), [0xffffff, ...dot(0.27)]]);
+  return flat([...at.map((d) => [DARK, ...tick(d, RIM)]), [DARK, ...dot(0.3 + RIM)], ...at.map((d) => [color, ...tick(d, 0)]), [0xffffff, ...dot(0.3)]]);
 }
 const bar = (w, h) => [[-w, -h], [w, -h], [w, h], [-w, h]];
 
@@ -44,9 +44,11 @@ export function createAimMark(scene, cfg, two = null) {
   /** Hand i: spot = physics' landing spot ({ point, normal, corner, edge }) or null. Returns true at the moment it catches an edge. */
   function update(i, dt, spot, eye) {
     const v = views[i]; v.aim.visible = !!spot; v.edge.visible = !!spot && spot.corner;
-    if (!spot) { v.corner = false; return false; }
+    if (!spot) { v.corner = v.was = false; return false; }
     const caught = spot.corner && !v.corner; v.corner = spot.corner;
-    const p = spot.point; e.set(eye.x - p.x, eye.y - p.y, eye.z - p.z); const d = e.length() || 1, size = d * cfg.markSize * (spot.big || 1);   // always equally small in your view
+    // v117: it glides to the new spot within a few pictures instead of jumping (the web itself always takes the real spot at once); coming back after nothing it is there at once
+    const q0 = spot.point, p = v.shown || (v.shown = { x: q0.x, y: q0.y, z: q0.z }), g = v.was ? 1 - Math.exp(-dt * (cfg.markGlide || 1e9)) : 1; p.x += (q0.x - p.x) * g; p.y += (q0.y - p.y) * g; p.z += (q0.z - p.z) * g; v.was = true;
+    v.pop = caught ? 1 : Math.max(0, (v.pop || 0) - dt * 6); e.set(eye.x - p.x, eye.y - p.y, eye.z - p.z); const d = e.length() || 1, size = d * cfg.markSize * (spot.big || 1) * (1 + 0.35 * v.pop);   // always equally small in your view; it swells for a moment when it catches an edge
     v.aim.position.set(p.x, p.y, p.z); v.aim.quaternion.setFromUnitVectors(Z, e.divideScalar(d)); v.aim.scale.setScalar(size);
     if (v.edge.visible) { const q = spot.edge; v.edge.position.set(q.x, q.y, q.z); v.edge.rotation.set(0, Math.atan2(eye.x - q.x, eye.z - q.z), 0); v.edge.scale.set(size, size * cfg.markEdge, size); }
     return caught;
