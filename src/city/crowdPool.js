@@ -21,7 +21,7 @@ export function createCrowdPool(crowd, view, wet = () => false) {
     ${view.lightGLSL}
     vec3 dye(vec3 c, float t) { const vec3 k = vec3(0.57735); float q = cos(t * 6.2832), s = sin(t * 6.2832); vec3 d = max(c * q + cross(k, c) * s + k * dot(k, c) * (1.0 - q), 0.0); float l = dot(c, vec3(0.3, 0.55, 0.15)), m = dot(d, vec3(0.3, 0.55, 0.15)); d *= clamp(l / max(m, 0.01), 0.6, 1.5); return mix(vec3(l), d, t > 0.001 ? 0.66 : 1.0); }
     void main() {
-      vec3 n = normalize(vN), v = normalize(cameraPosition - vP); if (dot(n, v) < -0.35) n = -n; vec2 sh = sunShade(vP, n); float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0); vec3 c = texture(map, vT).rgb * vC.rgb, w = texture(mask, vT).rgb; const vec3 L = vec3(0.3, 0.55, 0.15);
+      vec3 n = normalize(vN), v = normalize(cameraPosition - vP); if (dot(n, v) < -0.35) n = -n; vec2 sh = sunShade(vP, n); float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0); vec3 c = texture(map, vT, -0.5).rgb * vC.rgb, w = texture(mask, vT).rgb; const vec3 L = vec3(0.3, 0.55, 0.15);
       if (look.z > 0.5) c = mix(c, coats[int(look.z + 0.5)] * clamp(dot(sqrt(c), L) / dot(fur, L), 0.55, 1.35), w.r); if (look.x > 0.001) c = mix(c, dye(c, look.x), w.g);
       if (open > 0.02 && vR.z > 0.1 && abs(vR.x) < mouth.y * 1.2) {
         vec2 q = vec2(vR.x / (mouth.y * (0.92 - 0.2 * open)), (vR.y - mouth.x + 0.010 * open) / (0.004 + 0.019 * open)); float r = length(q), e = max(fwidth(r), 0.02), in1 = (1.0 - smoothstep(1.0 - e, 1.0 + e, r)) * smoothstep(0.02, 0.12, open) * smoothstep(0.3, 0.7, w.b);

@@ -87,11 +87,12 @@ export function makeMaterial(texArray, opts = {}) {
       }`,
     fragmentShader: /* glsl */`
       precision highp sampler2DArray;
+      #define BIAS ${(opts.bias || 0).toFixed(2)}
       uniform sampler2DArray atlas; in vec3 vP; in vec3 vN; in vec4 vC; in vec2 vT; flat in vec4 vF;
       layout(location = 0) out vec4 outColor;
       ${LIGHT_GLSL}${DAY ? ' flat in vec2 vE;' : ''}${GR ? ' uniform sampler2D grain; flat in vec3 vG;' : ''}
       void main() {
-        vec4 t = texture(atlas, vec3(vT, floor(vF.x + 0.5)));${DAY ? ' vec4 t0 = t;' : ''}
+        vec4 t = texture(atlas, vec3(vT, floor(vF.x + 0.5)), BIAS);${DAY ? ' vec4 t0 = t;' : ''}
         float vary = mod(vF.w, 128.0) / 127.0;
         if (vary > 0.0) {   // every window its own: brightness, blinds, a few warm lit rooms
           vec2 cell = floor(vT), f = fract(vT); float h = fract(sin(dot(cell + floor(vF.x), vec2(12.9898, 78.233))) * 43758.5453), g = fract(h * 91.7);

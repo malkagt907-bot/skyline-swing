@@ -41,8 +41,8 @@ export function createPerfHud(domEl) {
     if (inXR) {
       ctx.fillStyle = '#111820'; ctx.fillRect(0, 0, 384, 272);
       ctx.fillStyle = fps < 70 ? '#ff6b5b' : '#9cf59c';
-      ctx.font = 'bold 22px monospace';
-      lines.forEach((l, i) => ctx.fillText(l, 10, 30 + i * 34));
+      ctx.font = 'bold 20px monospace';
+      lines.forEach((l, i) => ctx.fillText(l, 10, 26 + i * 29));
       tex.needsUpdate = true;
     } else {
       domEl.textContent = lines.join('\n');

@@ -114,7 +114,7 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
     let inside = false;
     if (calm && !h.wasContact) {   // v114: a hand that is inside a wall already (you slid against it with your arms out) takes hold of its face
       set(_rem, _head.x, h.anchor.y, _head.z); sub(_off, h.anchor, _rem); _off.y = 0; const d = len(_off);
-      if (d > 0.1 && handCast(world, _rem, scale(_dir, _off, 1 / d), d, r * 0.9, _hit) && isWall(_hit.normal) && d - _hit.t > 0.01) { copy(h.anchor, _hit.center); addScaled(h.anchor, h.anchor, _hit.normal, 0.02); inside = true; }
+      if (d > 0.1 && handCast(world, _rem, scale(_dir, _off, 1 / d), d, r * 0.9, _hit) && isWall(_hit.normal) && d - _hit.t > 0.01 && -dot(_step, _hit.normal) > cfg.wallTake * dt) { copy(h.anchor, _hit.center); addScaled(h.anchor, h.anchor, _hit.normal, 0.02); inside = true; }
     }
     set(_end, T.x, T.y - 2 * -cfg.gravity * dt * dt, T.z); // tiny downward bit (keeps floor contact)
     // Sticky surfaces: a hand already touching stays on until it moves surfaceStick off the surface
@@ -138,7 +138,7 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
       if (calm && !h.holdGrip && isWall(_hitN[i])) {   // v114 wallHands: pressing holds, a shove jumps, drawing back lets go
         if (inside) { const k = dot(_contrib[i], _hitN[i]); scale(_contrib[i], _hitN[i], k); add(h.anchor, T, _contrib[i]); copy(_cur, h.anchor); set(_step, 0, 0, 0); }      // it takes hold where it is: no push at all
         copy(_rem, h.wasContact ? h.anchor : _cur);
-        if (wallTouch(h, _contrib[i], _hitN[i], _step, dt, cfg, !h.wasContact || !h.wall)) { wallOff(h, _hitN[i], _rem, T); set(_contrib[i], 0, 0, 0); copy(h.anchor, T); h.contact = false; continue; }
+        if (wallTouch(h, _contrib[i], _hitN[i], _step, dt, cfg, !h.wasContact || !h.wall, rig.webFree !== false)) { wallOff(h, _hitN[i], _rem, T); set(_contrib[i], 0, 0, 0); copy(h.anchor, T); h.contact = false; continue; }
       } else {
         if (h.wall && h.wasContact) { const k = Math.min(h.wall.held, Math.max(0, dot(_contrib[i], h.normal))); addScaled(_contrib[i], _contrib[i], h.normal, -k); addScaled(h.anchor, h.anchor, h.normal, -k); }      // from a wall onto a round edge: what was only pressed is no push now either
         h.wall = null;
@@ -249,6 +249,7 @@ export function gorillaHands(rig, hands, headLocal, world, cfg, g, dt) {
       // v114: on a wall you keep the speed you came with and your arm adds its own, it is not multiplied by every touch
       if (calm && onWall && k > 1) { let most = 0; for (const h of hands) if (h.contact) most = Math.max(most, h.entry || 0, (h.pace || 0) * cfg.pushMultiplier); k = Math.max(1, Math.min(k, most / s)); }
       scale(rig.velocity, _cur, k);
+      if (calm && onWall && hands.every((h) => !h.contact || h.wall && h.wall.still > cfg.wallSlipAfter)) rig.velocity.y = Math.max(0, rig.velocity.y);      // v116: resting hands slide down at their own slow speed, it does not add up to a fall
     }
   }
 

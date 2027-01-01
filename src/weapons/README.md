@@ -11,7 +11,7 @@ The same page online (private to the user): https://claude.ai/artifact/9BN7XF2iX
 - A slow hand (< 1.6 m/s) hurts nobody, so climbing and swinging cause no accidents. A faster swing hits harder.
 - Sharp things and bullets: a few red drops and a small spot that fades (`RULES.blood` 0 = off). Blunt and fun things: stars and comic words, no blood. Pen = blue ink.
 - 100 health. Knocked out = stars round the head, then a puff, and a new monkey comes. Nobody comes apart.
-- Children (`CHILDREN`) can't be hurt: everything passes, they duck and run.
+- The children (`CHILDREN`, Ben and Lulu) fall, are grabbed, pulled and thrown like everybody, but are never wounded: no health lost, no blood, no blade goes in (v116).
 - Weapons never push the player (`shotPushesPlayer` is only a reserved name, nothing reads it): the movement stays untouched.
 
 ## Putting it in the game

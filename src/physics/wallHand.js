@@ -6,13 +6,16 @@
 import { dot, addScaled } from './vec.js';
 export const isWall = (n) => Math.abs(n.y) < 0.5;
 /** Contact. c = the move the hand asks of the body (changed: no push off the wall unless it is a shove), n = normal, step = how the real hand moved in this frame (beside your body). Returns true when the hand lets go. */
-export function wallTouch(h, c, n, step, dt, cfg, fresh) {
+export function wallTouch(h, c, n, step, dt, cfg, fresh, slips = true) {
   const W = h.wall && !fresh ? h.wall : (h.wall = { depth: 0, held: 0, deep: 0, sx: 0, sy: 0, sz: 0 }), depth = Math.max(0, dot(c, n)), out = dot(step, n), into = -out / dt;
   const tx = step.x - n.x * out, ty = step.y - n.y * out, tz = step.z - n.z * out, along = Math.hypot(tx, ty, tz), back = tx * W.sx + ty * W.sy + tz * W.sz < 0;
   W.deep = Math.max(W.deep, depth);
   if (!fresh && out > cfg.wallLiftSpeed * dt && (back || (out > along && W.deep - depth > cfg.wallLift))) { h.wall = null; return true; }
   const k = 0.8; W.sx = W.sx * k + tx; W.sy = W.sy * k + ty; W.sz = W.sz * k + tz;
-  W.held = into > cfg.wallShove ? Math.max(W.held, Math.min(depth, cfg.wallPress)) : Math.max(Math.min(W.held, depth), depth);      // all of a slow press is held; of a shove only the first bit
+  const stroke = along / dt > cfg.wallShove, t = (W.slow = stroke || fresh ? 0 : (W.slow || 0) + dt), most = cfg.wallPress + (cfg.wallStrokePress - cfg.wallPress) * Math.max(0, 1 - t / cfg.wallEase);      // in a stroke, and for a moment after the first touch, it may go in deeper
+  W.held = Math.min(depth, into > cfg.wallShove && into * dt > along ? Math.max(Math.min(W.held, most), cfg.wallBit) : most);      // v116: only the few cm a hand always goes too far are held, of a shove next to nothing; everything beyond pushes you off, as in Gorilla Tag (any depth held was too sticky)
+  W.still = slips && along < cfg.wallRest * dt ? (W.still || 0) + dt : 0;      // a hand that only rests slips down after a moment; Grip holds for real
+  if (W.still > cfg.wallSlipAfter) { const s = Math.min(cfg.wallSlipMost, (W.still - cfg.wallSlipAfter) * cfg.wallSlipGrow) * dt; h.anchor.y -= s; c.y -= s; h.idle = true; }
   addScaled(c, c, n, Math.min(depth, W.held) * -1); W.depth = depth;
   const up = Math.min(-c.y, step.y); if (up > 0) { h.anchor.y += up; c.y += up; h.idle = true; }      // a hand that goes up the wall slides: reaching on never pushes you down (only its own way counts: your body's speed must not feed itself)
   return false;

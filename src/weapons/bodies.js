@@ -14,7 +14,7 @@ export function createBodies(env, D, blade = null, hands = null) {
 
   /** v91: { collapse, curl, rise, flee } = the numbers of folkCollapse, folkCurl, folkRise, folkFlee, or null where the switch is off (folk.js sets it). */
   const how = { two: null, collapse: null, curl: null, rise: null, flee: null }, dice = env.random || Math.random;
-  function give(n, rig, size) { n.body = createDoll(rig, size, D || SOFT); n.pose = { row: rig.idle, row2: 0, blend: 1, head: 0, bend: { x: 0, z: 0 }, squash: 0 }; n.lift = n.lift0 = (rig.w.floor?.[rig.idle] || 0) / 1000 * size; n.limps = !!D && !n.child; n.home0 = { ...n.home }; n.held = 0; n.web = false; n.stamp = -1; n.bait = { npc: n, body: true, name: 'folk', p: { ...n.p }, vel: { x: 0, y: 0, z: 0 }, w: { x: 0, y: 0, z: 0 }, q: n.q, t: 9, rest: true, stuck: false, dead: false, fetch: null, tow: null, spot: { part: CHEST, l: { x: 0, y: 0, z: 0 } } }; }
+  function give(n, rig, size) { n.body = createDoll(rig, size, D || SOFT); n.pose = { row: rig.idle, row2: 0, blend: 1, head: 0, bend: { x: 0, z: 0 }, squash: 0 }; n.lift = n.lift0 = (rig.w.floor?.[rig.idle] || 0) / 1000 * size; n.limps = !!D; n.home0 = { ...n.home }; n.held = 0; n.web = false; n.stamp = -1; n.bait = { npc: n, body: true, name: 'folk', p: { ...n.p }, vel: { x: 0, y: 0, z: 0 }, w: { x: 0, y: 0, z: 0 }, q: n.q, t: 9, rest: true, stuck: false, dead: false, fetch: null, tow: null, spot: { part: CHEST, l: { x: 0, y: 0, z: 0 } } }; }
   const SOFT = { bendBack: 50, bendNeck: 50 };
   function fresh(n) { n.flee = 0; n.send = null; n.body.up = false; if (n.body.fall) { n.body.fall.stop(); n.body.fall.B.on = n.body.fall.B.to = 0; n.body.fall.B.set = false; n.body.fall.F.curls = false; } n.body.limp = n.body.awake = false; n.body.holds.length = n.body.pins.length = n.body.touch.length = 0; n.bait.fetch = n.bait.tow = null; n.held = 0; n.web = false; n.stains = []; n.home = { ...n.home0 }; n.stamp = -1; for (const m of marks) if (m.n === n) m.t = 1e9; }
 
@@ -36,23 +36,20 @@ export function createBodies(env, D, blade = null, hands = null) {
   }
   /** Hit so hard that it goes down: push = the speed it gets, at = where, part = which part or undefined. */
   function flop(n, push, at, part) {
-    if (n.child) { n.duck = 1.2; return; }
     limp(n); const b = n.body; if (b.fall) b.fall.stop(); n.state = 'air'; n.t = 0; b.middle(); let x = b.vel.x + push.x, z = b.vel.z + push.z, y = push.y; const m = Math.hypot(x, z); if (m > 18) { x *= 18 / m; z *= 18 / m; } y = Math.min(b.vel.y + y, 12) - b.vel.y; const k = n.held ? 0.35 : 1;
     if (part === undefined || part < 0) part = b.spotAt(at.x, at.y, at.z, 0, near).part; b.push((x - b.vel.x) * k, y * k, (z - b.vel.z) * k, part, at, 1); say('flop', { npc: n, at });
   }
   /** v91: it gives way on the spot. o = { dir: the way of the shot, at, part, jerk: m/s of the hit part, body: m/s of all of it } */
   function collapse(n, o) {
-    if (n.child) { n.duck = 1.2; return; }
     const down = n.state === 'air' || n.state === 'down'; if (!down) { limp(n); n.body.see(); n.state = 'air'; n.t = 0; say('flop', { npc: n, at: o.at }); } const b = n.body, f = b.lively(); let part = o.part; if (part === undefined || part < 0) part = b.spotAt(o.at.x, o.at.y, o.at.z, 0, near).part;
     if (!down && free(n)) f.start(o.dir, how.collapse, how.curl, dice); if (n.state === 'down') n.t = 0; f.jerk(part, o.at, o.dir, o.jerk * (n.held ? 0.4 : 1), n.held ? 0 : o.body * (down ? 0.25 : 1), how.collapse.hitSpread);
   }
   /** v94: it was standing when you took it: it stays upright in your hand as long as it can (hands up), and sinks down when it is hurt too much or you let go. */
   const brace = (n, was) => { if (how.two && was === 'stand') n.body.lively().brace(1, how.two); };
   /** v94: thrown to you by two webs: v = its speed now. Nothing steers it afterwards. */
-  function toss(n, v) { if (n.child) return; const was = n.state; limp(n); const b = n.body; if (b.fall) b.fall.stop(); brace(n, was); n.tossed = was === 'stand'; b.see(); b.fly(v.x, v.y, v.z, 0.25); n.state = 'air'; n.t = 0; n.scared = 4; }
+  function toss(n, v) { const was = n.state; limp(n); const b = n.body; if (b.fall) b.fall.stop(); brace(n, was); n.tossed = was === 'stand'; b.see(); b.fly(v.x, v.y, v.z, 0.25); n.state = 'air'; n.t = 0; n.scared = 4; }
   /** v95: the same throw with a soft start: it speeds up within sendRamp, then nothing steers it. While fetch.js keeps S.stop fresh (both webs still on) it is stopped softly there, hangs for a moment and sinks down. aim = where it flies to, T = s, vel = your speed. */
   function send(n, aim, hard, vel) {
-    if (n.child) return;
     const was = n.state, old = how.two.liftKeep && n.send, v0 = how.two.liftKeep ? { ...n.vel } : null; let T = tossSpeed(n.p, aim, hard, G, how.two, _v).T; const wild = how.two.swayGain; if (wild) T *= 1 + (dice() * 2 - 1) * how.two.tossVary; if (old && old.T - old.t > 0.2) T = Math.min(T, old.T - old.t); limp(n); const b = n.body; if (v0) b.lively().F.air = true; if (b.fall) b.fall.stop(); brace(n, was); n.tossed = was === 'stand'; b.see(); n.state = 'air'; n.t = 0; n.scared = 4; if (wild) { const r = b.lively().fling(how.two, dice, was === 'stand'); if (!old) b.spin(0, r, 0); } n.send = { t: 0, T, aim: { ...aim }, vel: { ...vel }, v0, stop: null, seen: -9, brake: 0, hang: 0 };   // v97: another tug on the way: it stays as quick as it is and still comes in time
   }
   const _v = {}, O = { x: 0, y: 0, z: 0 };
@@ -160,7 +157,7 @@ export function createBodies(env, D, blade = null, hands = null) {
   /** A cut or a shot at this point: a plaster on the skin there. */
   function patch(n, at) { const s = place(n).spotAt(at.x, at.y, at.z); mark(n, s.part, s.l); }
   /** A plaster where the blade was (no blood, no wound). */
-  function mark(n, part, l, more = 1) { if (!blade || !n.limps) return; if (real) { fresh1.push({ n, part, l: { ...l }, more }); return; } const b = n.body, p = b.world(part, l, {}), s = b.spotAt(p.x, p.y, p.z); part = s.part; l = s.l; for (const m of marks) if (m.n === n && m.part === part && Math.hypot(m.l.x - l.x, m.l.y - l.y, m.l.z - l.z) < 0.07) { m.t = 0; return; } if (marks.length >= blade.markMost) marks.shift(); marks.push({ n, part, l: { ...l }, l2: b.local(part, s.x + s.nx * 0.05, s.y + s.ny * 0.05, s.z + s.nz * 0.05, {}), t: 0, turn: (marks.length * 2.4) % 3 }); }
+  function mark(n, part, l, more = 1) { if (!blade || !n.limps || n.child) return; if (real) { fresh1.push({ n, part, l: { ...l }, more }); return; } const b = n.body, p = b.world(part, l, {}), s = b.spotAt(p.x, p.y, p.z); part = s.part; l = s.l; for (const m of marks) if (m.n === n && m.part === part && Math.hypot(m.l.x - l.x, m.l.y - l.y, m.l.z - l.z) < 0.07) { m.t = 0; return; } if (marks.length >= blade.markMost) marks.shift(); marks.push({ n, part, l: { ...l }, l2: b.local(part, s.x + s.nx * 0.05, s.y + s.ny * 0.05, s.z + s.nz * 0.05, {}), t: 0, turn: (marks.length * 2.4) % 3 }); }
 
   /** Blood soaks into fur and cloth round this spot: a new stain, or the one next to it grows. Model units, on the skin before the bones move it (folk.js paints it). */
   const fresh1 = [];   // painted at the next step: then the body is limp and lies as it is drawn

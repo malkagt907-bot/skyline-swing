@@ -36,6 +36,7 @@ export function createArms(scene, hands, world, C, pulse, warm = null, tell = ()
   const on = (k) => featureOn(CONFIG, k), body = copyOf(CONFIG.featureValues, { stab: on('folkBlade') && on('folkStab'), heavy: on('folkHeavy'), stay: on('folkStay'), blood: on('folkBlade') && on('folkBlood'), soak: on('folkSoak'), through: on('folkThrough'), firm: on('folkFirm'), smooth: on('bladeSmooth'), deep: on('throwDeep'), flow: on('bladeFlow') }), doll = on('folkHitbox') && on('folkDoll') ? body.doll : null, grabs = doll && values('folkGrab');   // v89: monkeys like dolls
   const combat = createCombat({ boxes: world.grid.boxes, sizes, ray, drop: featureOn(CONFIG, 'weaponDrop') ? C.drop : null, floor: world.uneven ? null : world.groundY, near, pan: ways, chuck, doll, blade: doll && on('folkBlade') ? body.blade : null, hands: grabs, on(e) {
     if (fx) fx.on(e); snd.on(e); if (e.type === 'catch') carry.caught(e.at);
+    if (e.type === 'boom' && e.look === 'rocket') tell('blast', -1, e);      // v116: the bazooka at the floor throws you up (physics/blast.js)
     if (e.type === 'shoot' && e.draw !== undefined) { const o = carry.hands.indexOf(e.hand); pulse(hands[1 - o].side, 0.4 + 0.6 * e.draw, 30); pulse(hands[o].side, 0.3 + 0.6 * e.draw, 45); return; }   // the band snaps: both hands feel it
     const b = buzz[e.type]?.(e), i = e.hand ? carry.hands.indexOf(e.hand) : e.type === 'clash' ? carry.hands.findIndex((H) => H.W === e.W) : -1; if (b && i >= 0) pulse(hands[i].side, b[0], b[1]);
   } });

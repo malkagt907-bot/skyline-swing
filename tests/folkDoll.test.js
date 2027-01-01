@@ -60,8 +60,11 @@ test('web pull: nothing until you pull, it comes to the hand and stays; let go o
 test('two webs bring it into both hands', () => {
   const { n, h, g, run } = city(); h.forEach((k, i) => { put(k, { x: i ? 0.25 : -0.25, y: 1.1, z: 6 }); Object.assign(k.aimOrigin, k.gripPos); const d = { x: n.p.x - k.gripPos.x, y: n.p.y + 0.1 - 1.1, z: -6 }, l = len(d); Object.assign(k.aimDir, { x: d.x / l, y: d.y / l, z: d.z / l }); }); run(0.05); for (const k of h) k.triggerDown = k.triggerPressed = true; run(0.5); run(0.1, () => { for (const k of h) k.gripPos.z += 0.06; }); run(2); assert.ok(g.holds(0) && g.holds(1)); assert.equal(n.held, 2);
 });
-test('children are never grabbed, pulled or hurt', () => {
-  const { c, n, h, g, f, run } = city({ names: ['girl_bow'] }); assert.ok(n.child && !n.limps); const b = c.bodies.place(n); put(h[0], { x: b.P[3], y: b.P[4], z: b.P[5] + 0.15 }); run(0.05); h[0].gripDown = true; run(0.2); assert.ok(!g.holds(0)); assert.ok(!g.hands[0].near.on); h[0].gripDown = false; put(h[0], { x: 0, y: 1, z: 6 }); Object.assign(h[0].aimOrigin, h[0].gripPos); run(0.1); assert.equal(f.hands[0].aim, null); c.hurt(n, { dmg: 99, push: { x: 9, y: 2, z: 0 }, at: n.p }); assert.equal(n.state, 'stand'); assert.equal(n.hp, 100);
+test('v116: the children are grabbed and pulled like everybody, but nothing wounds them', () => {
+  for (const name of ['girl_bow', 'kid_cap']) {
+    const { c, n, h, g, run, log } = city({ names: [name] }); assert.ok(n.child && n.limps); const b = c.bodies.place(n); put(h[0], { x: b.P[3], y: b.P[4], z: b.P[5] + 0.15 }); run(0.05); h[0].gripDown = true; run(0.2); assert.ok(g.holds(0), name + ' in the hand'); h[0].gripDown = false; run(0.1); assert.ok(!g.holds(0));
+    for (let k = 0; k < 5; k++) { c.hurt(n, { dmg: 99, push: { x: 9, y: 2, z: 0 }, at: n.p, blood: 1, cut: true, stab: true }); run(0.4); } assert.equal(n.hp, 100); assert.ok(!(n.stains || []).length && !c.bodies.marks.length && !n.body.pins.length); assert.ok(log.every((e) => e.type !== 'hit')); run(12); assert.equal(n.state, 'stand', name + ' gets up again');
+  }
 });
 test('a blade goes in and stays in, the body hangs on it, slides off slowly and gets a plaster, no blood', () => {
   const { c, n, log } = city(), H = c.createHand(); H.take('sword'); H.cool = 0; const q = { x: -Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }, y = c.bodies.place(n).P[4]; let z = 1.2; const step = (v, up = 0) => { z += v / 60; H.update(1 / 60, { x: 0, y: y + up, z }, q, false); c.step(dt); c.step(dt); };

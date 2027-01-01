@@ -16,7 +16,7 @@ export const RULES = {
   shotPushesPlayer: false,  // shotguns could push you back in the air: only after the user asks (never touch the movement)
 };
 
-/** Children can't be hurt: weapons pass, they duck and run. */
+/** The two children (Ben and Lulu) fall, hang in your hand and fly like everybody (v116), but nothing wounds them: no health lost, no blood, no blade goes in. */
 export const CHILDREN = ['kid_cap', 'girl_bow'];
 export const canHurt = (npcName) => !CHILDREN.includes(npcName);
 

@@ -79,7 +79,6 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
   const upOf = (n) => qRot(n.q, v(0, 1, 0));
 
   function flop(n, push, at, part) {
-    if (n.child) { n.duck = 1.2; return; }      // v115: never knocked over (children had only the old stiff fall, and lay there as if floating)
     if (n.limps) return bodies.flop(n, push, at, part);
     if (n.state !== 'air') { n.state = 'air'; n.w = v(); }
     n.t = 0; n.freeze = 0; n.vel.x += push.x; n.vel.y = Math.max(n.vel.y, 0) + push.y; n.vel.z += push.z;
@@ -94,7 +93,10 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
   function hurt(n, o) {
     if (n.state === 'gone') return false;
     n.scared = 4;
-    if (n.child) { if (n.state === 'stand' && !n.duck) say('duck', { npc: n }); n.duck = 1.2; return false; }
+    if (n.child) {   // v116: Ben and Lulu have a body like everybody: they are knocked over, grabbed, pulled and thrown, and get up again. But nothing wounds them: no health lost, no blood, no blade goes in
+      const p = len(o.push), k = Math.min(1, 5 / Math.max(p, 0.01)); if (o.calm || n.state !== 'stand' && n.t < 0.3) return true; if (!n.limps) { n.bendV.x += o.push.x * 0.5; n.bendV.z += o.push.z * 0.5; return true; }
+      if (p < 1.2 && n.state === 'stand') { n.vel.x += o.push.x; n.vel.z += o.push.z; n.bendV.x += o.push.x; n.bendV.z += o.push.z; } else flop(n, v(o.push.x * k, Math.max(o.push.y * k, Math.min(p * 0.25, 1.5)), o.push.z * k), o.at || n.p, o.part); return true;
+    }
     if (n.limps && blade && o.blood) { if ((!o.stab || o.calm) && o.bonk !== true) bodies.patch(n, o.at); if (blade.stainMost) { o.real = true; if (o.hand) o.hand.gore = Math.min(3, (o.hand.gore || 0) + 1); } else { o.blood = 0; o.patch = true; } }
     const was = n.hp; n.hp -= o.dmg * (o.head ? RULES.headBonus : 1);
     const dead = n.hp <= 0, sp = o.special, f = Math.hypot(o.push.x, o.push.z), power = len(o.push); if (S.time - (n.sumT ?? -9) > 0.03) n.sum = 0; n.sumT = S.time; n.sum += power;      // pellets of one blast add up
@@ -124,7 +126,6 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
   function shore(n, x, z) { if (!bodies.wet || !bodies.wet(n.p.x, n.p.z, n.ground) || bodies.wet(x, z, n.ground)) return; n.p.x = x; n.p.z = z; n.vel.x = n.vel.z = 0; if (n.goal) n.goal = { x, z, face: n.goal.face }; }
   /** You (or your hand) push a monkey: dir {x, z} = away from you, speed m/s, deep = m it stands in you, fall = hard enough to knock it over. No harm done. */
   function nudge(n, dir, speed, deep = 0, fall = false) {
-    if (n.child) { fall = false; speed = Math.min(speed, 2.5); }      // v115: a child is never knocked over, it only steps aside
     if (fall && n.state !== 'stand' && n.t < 0.5) return;      // one blow is one blow: as long as your arm still touched it, it was hit again in every picture, up to 18 m/s
     if (n.state === 'gone' || n.limps && n.state !== 'stand' && !fall) return;
     if (deep > 0 && !(n.limps && n.state !== 'stand')) { const x = n.p.x, z = n.p.z; n.p.x += dir.x * deep; n.p.z += dir.z * deep; walls(n, 0.2); shore(n, x, z); }
@@ -148,7 +149,7 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
     if (n.limps && n.state !== 'stand') { bodies.step(n, dt); return; }
     if (n.state === 'stand') {
       if (n.web) n.goal = bodies.how.two && bodies.eye.on ? { x: n.p.x, z: n.p.z, face: Math.atan2(bodies.eye.x - n.p.x, bodies.eye.z - n.p.z) } : null;
-      if ((n.ground > 0.05 || open) && !n.led) { const y0 = bodies.floorUnder(n.p.x, n.p.y, n.p.z), y = open && y0 > n.ground - 0.25 ? n.ground + clamp(y0 - n.ground, -1.5 * dt, 1.5 * dt) : y0; if (y < n.ground - 0.25 && !n.child) { flop(n, v(Math.sin(n.yaw) * 0.5, 0, Math.cos(n.yaw) * 0.5), n.p); return; } n.ground = y; }   // it got up on something high: one step too far and it falls
+      if ((n.ground > 0.05 || open) && !n.led) { const y0 = bodies.floorUnder(n.p.x, n.p.y, n.p.z), y = open && y0 > n.ground - 0.25 ? n.ground + clamp(y0 - n.ground, -1.5 * dt, 1.5 * dt) : y0; if (y < n.ground - 0.25 && (n.limps || !n.child)) { flop(n, v(Math.sin(n.yaw) * 0.5, 0, Math.cos(n.yaw) * 0.5), n.p); return; } n.ground = y; }   // it got up on something high: one step too far and it falls
       for (const a of ['x', 'z']) { n.bendV[a] += (-120 * n.bend[a] - sway() * n.bendV[a]) * dt; n.bend[a] = clamp(n.bend[a] + n.bendV[a] * dt, -0.8, 0.8); }
       n.spin *= Math.exp(-1.1 * dt); if (Math.abs(n.spin) < 0.6) n.spin = 0; n.yaw += n.spin * dt;
       const g = n.goal; let sp = 0; n.moving = 0; n.backward = false;
@@ -224,7 +225,7 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
     }
     if (hit) {
       const p = v(s.p.x + dx * at - d.x * 0.1, s.p.y + dy * at - d.y * 0.1, s.p.z + dz * at - d.z * 0.1); s.hits.push(hit);
-      if (hit.child) { hurt(hit, { dmg: 0, push: v(), at: p }); return; }
+      if (hit.child && !s.T.boom) { const q = Math.max(1.5, s.push); hurt(hit, { dmg: 0, push: v(d.x * q, d.y * q, d.z * q), at: p, part }); s.dead = true; return; }
       if (!s.T.boom || s.left < s.T.bounce || s.T.popOnHit) {
         if (!s.T.boom) hurt(hit, { dmg: s.dmg, push: v(d.x * s.push, d.y * s.push + (s.size > 1 ? 3 : 0), d.z * s.push), at: p, dir: d, shot: true, big: s.size > 1, blood: s.T.blood || 0, mess: s.T.splat ? 'banana' : null, bonk: s.kind === 'ball', head: tt > 0.8, weapon: s.spec.name, part });
       }
@@ -308,7 +309,7 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
       if (l > 2) for (const n of npcs) {
         if (n.state === 'gone' || i.hits.includes(n)) continue;
         if (!meets(n, i.p.x, i.p.y, i.p.z, d.x * l * dt, d.y * l * dt, d.z * l * dt, n.limps ? 0.05 : 0.09) || (w && C.s * l * dt > w.t)) continue; i.hits.push(n); const head = C.t > 0.8, part = C.part, at = v(i.p.x + d.x * (C.s * l * dt), i.p.y + d.y * (C.s * l * dt), i.p.z + d.z * (C.s * l * dt));
-        if (n.child) { hurt(n, { dmg: 0, push: v(), at }); continue; }
+        if (n.child) { const q = clamp(l / 4, 1, 3.5); hurt(n, { dmg: 0, push: v(d.x * q, 0.5, d.z * q), at, part }); i.vel.x *= -0.35; i.vel.z *= -0.35; i.vel.y = 2; i.w = v(rnd(9), rnd(9), rnd(9)); return; }
         const W = i.W, k = clamp(l / 12, 0.4, 1.4), sharp = i.how === 'stick' && W.hit === 'cut' || i.how === 'star', p = (W.use === 'gun' || W.use === 'bomb' ? 1.8 : W.push || 2) * k * (sharp ? 1.4 : 0.9);
         hurt(n, { dmg: (W.dmg && W.use !== 'gun' && W.use !== 'bomb' ? W.dmg : W.club || 10) * k, push: v(d.x * p, 0.5, d.z * p), at, dir: d, blood: sharp ? (W.mess ? 0 : W.blood ?? 1) : 0, mess: W.mess, bonk: !sharp, head, part, stab: i.how === 'stick' || i.how === 'star', weapon: i.name, special: W.special === 'dizzy' ? 'dizzy' : null }); if (blade?.stainMost && n.limps && sharp && !W.mess) i.gore = Math.min(3, (i.gore || 0) + 1);
         if (i.how === 'boomerang') { if (W.special === 'peel') drop(at); i.out = 0; continue; }
@@ -411,13 +412,13 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
     H.speed = quick; if (quick > 4 && (H.whooshT ?? 0) < time()) { H.whooshT = time() + (S ? clamp(2.6 / quick, 0.13, 0.5) : 0.35); say('whoosh', { hand: H, speed: quick, W }); }
     for (const n of npcs) if (n.inside === H && !(n.limps && bodies.pinOf(n, H))) { if (near.has(n)) n.outT = 0; else { n.outT = (n.outT || 0) + dt; if (n.outT > 0.05) { n.inside = null; if (n.stabbed) { say('pull', { npc: n, at: { ...H.tip }, W }); n.stabbed = false; } } } }
     for (const [n, o] of near) {
-      if (n.limps && (bodies.pinOf(n, H) || blade?.stabGrip && W.stab && !S && Math.abs(o.vel.x * up.x + o.vel.y * up.y + o.vel.z * up.z) > 0.6 * o.sp)) continue;   // along the blade = a stab: stabStep
-      if (n.limps && edge && o.sp >= cut.chopFrom && o.vel.x * fw.x + o.vel.y * fw.y + o.vel.z * fw.z > cut.chopAlong * o.sp) continue;   // with the edge first = a chop: chopStep, when the edge is there
+      if (n.limps && !n.child && (bodies.pinOf(n, H) || blade?.stabGrip && W.stab && !S && Math.abs(o.vel.x * up.x + o.vel.y * up.y + o.vel.z * up.z) > 0.6 * o.sp)) continue;   // along the blade = a stab: stabStep
+      if (n.limps && !n.child && edge && o.sp >= cut.chopFrom && o.vel.x * fw.x + o.vel.y * fw.y + o.vel.z * fw.z > cut.chopAlong * o.sp) continue;   // with the edge first = a chop: chopStep, when the edge is there
       if (o.sp < (S ? chuck.chuckFrom : RULES.swingMin) || n.inside === H && W.rest > 0.1 || n.cd > 0) continue;
       const k = S ? clamp(o.sp / chuck.chuckFull, 0.25, chuck.chuckMost) : clamp(o.sp / RULES.swingFull, 0.35, RULES.swingMax), d = v(o.vel.x / o.sp, o.vel.y / o.sp, o.vel.z / o.sp), stab = !!W.stab && d.x * up.x + d.y * up.y + d.z * up.z > 0.75; n.inside = H; n.outT = 0; n.stabbed = stab; n.cd = W.rest;
       let p = W.push * k, py = d.y * p * 0.5; if (W.special === 'homerun' && o.sp > 8) { p *= 1.8; py = p * 0.55; say('homerun', { npc: n, at: o.at }); } if (W.special === 'uppercut' && d.y > 0.5) { py = 7 * k; p *= 0.4; }
       const h = Math.hypot(d.x, d.z) || 1; hurt(n, { dmg: W.dmg * k * (stab ? 1.25 : 1), push: v(d.x / h * p, py, d.z / h * p), at: o.at, dir: d, blood: (W.hit === 'cut' && !W.mess ? 1 : 0) * (stab ? 1.2 : 1) || W.blood || 0, mess: W.mess, bonk: W.hit === 'smash', cut: W.hit === 'cut', stab, special: W.special, down: d.y < -0.5, head: o.t > 0.8, speed: o.sp, weapon: W.name, hand: H, part: o.part });
-      if (stab && blade && n.limps && n.state !== 'gone') { bodies.pin(n, H, W, o.at, up, o.part, o.vel); n.stabbed = false; }
+      if (stab && blade && n.limps && !n.child && n.state !== 'gone') { bodies.pin(n, H, W, o.at, up, o.part, o.vel); n.stabbed = false; }
       if (S) bump(S, chuck.chuckBack);
       if (n.drag) n.drag.hand = H; if (W.special === 'peel') drop(o.at);
     }
@@ -425,14 +426,14 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
   /** v90: the point of a blade is pushed into a body, however slowly. a → b = the way of the point without your own movement, u = along the blade. */
   function stabStep(H, W, a, b, u, dt) {
     const R = H.ride || NOWHERE; for (const n of npcs) {
-      if (!n.limps || n.state === 'gone' || S.time < (n.outAt ?? -9) || bodies.pinOf(n, H)) continue; const x = b.x - a.x + R.x, y = b.y - a.y + R.y, z = b.z - a.z + R.z, vx = x - n.vel.x * dt, vy = y - n.vel.y * dt, vz = z - n.vel.z * dt, in1 = vx * u.x + vy * u.y + vz * u.z; if (blade.flowAgain && S.time < (n.outAt ?? -9) + blade.flowAgain && x * u.x + y * u.y + z * u.z < blade.stabFrom * dt) continue; /* v102: it has just come out: only your hand puts it in again, not the body that sways against the tip */ if (in1 < blade.stabFrom * dt || in1 < (n.body.limp && blade.steadyAlong || blade.stabAlong) * Math.hypot(vx, vy, vz) || !meets(n, b.x - x, b.y - y, b.z - z, x, y, z, 0.003)) continue;
+      if (!n.limps || n.child || n.state === 'gone' || S.time < (n.outAt ?? -9) || bodies.pinOf(n, H)) continue; const x = b.x - a.x + R.x, y = b.y - a.y + R.y, z = b.z - a.z + R.z, vx = x - n.vel.x * dt, vy = y - n.vel.y * dt, vz = z - n.vel.z * dt, in1 = vx * u.x + vy * u.y + vz * u.z; if (blade.flowAgain && S.time < (n.outAt ?? -9) + blade.flowAgain && x * u.x + y * u.y + z * u.z < blade.stabFrom * dt) continue; /* v102: it has just come out: only your hand puts it in again, not the body that sways against the tip */ if (in1 < blade.stabFrom * dt || in1 < (n.body.limp && blade.steadyAlong || blade.stabAlong) * Math.hypot(vx, vy, vz) || !meets(n, b.x - x, b.y - y, b.z - z, x, y, z, 0.003)) continue;
       const at = v(b.x - x + x * C.s, b.y - y + y * C.s, b.z - z + z * C.s), part = C.part, sp = in1 / dt, first = n.inside !== H; n.inside = H; n.outT = 0; n.stabbed = false; hurt(n, { dmg: W.dmg * clamp(sp / RULES.swingFull, 0.35, 1.25), push: v(), at, dir: { ...u }, blood: W.mess ? 0 : 1, mess: W.mess, bonk: false, cut: true, stab: true, calm: true, head: C.t > 0.8, speed: sp, weapon: W.name, hand: H, part }); bodies.pin(n, H, W, at, u, part, v(x / dt, y / dt, z / dt)); if (first) n.vel.x = n.vel.z = 0;
     }
   }
   /** v91: cleaver and axe go in with their edge. a → b = the way of points along the edge without your own movement, u = the way the edge looks. */
   function chopStep(H, W, a, b, u, dt, K) {
     const R = H.ride || NOWHERE; for (const n of npcs) {
-      if (!n.limps || n.state === 'gone' || S.time < (n.outAt ?? -9) || bodies.pinOf(n, H)) continue; let best = null;
+      if (!n.limps || n.child || n.state === 'gone' || S.time < (n.outAt ?? -9) || bodies.pinOf(n, H)) continue; let best = null;
       for (let k = 0; k < b.length; k++) {
         const x = b[k].x - a[k].x + R.x, y = b[k].y - a[k].y + R.y, z = b[k].z - a[k].z + R.z, vx = x - n.vel.x * dt, vy = y - n.vel.y * dt, vz = z - n.vel.z * dt, in1 = vx * u.x + vy * u.y + vz * u.z;
         if (in1 < K.chopFrom * dt || in1 < K.chopAlong * Math.hypot(vx, vy, vz) || !meets(n, b[k].x - x, b[k].y - y, b[k].z - z, x, y, z, 0.003) || best && C.s >= best.s) continue;

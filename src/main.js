@@ -7,6 +7,7 @@ import { CONFIG } from './config.js';
 import { createRig, createHand, respawnRig } from './rig.js';
 import { featureOn } from './physics/features.js';
 import { onFace } from './physics/wallHand.js';
+import { startBlast } from './physics/blast.js';
 import { makeBodyFit, resetFit, stepBodyFit } from './physics/bodyFit.js';
 import { setupXR } from './xr.js';
 import { createGrid, raycast } from './physics/collision.js';
@@ -150,10 +151,19 @@ function bodyLowerFor(eyeY) {
 // how hard each part of the movement is changing your speed right now, in g (9.8 m/s²).
 function hudExtra() {
   let t = `${modeLabel(CONFIG)}\nspeed ${len(rig.velocity).toFixed(1)} m/s · eye ${(renderer.xr.isPresenting ? standEye - bodyLower : CONFIG.desktopEyeHeight).toFixed(2)} m`;
+  if (big && big.sharp && renderer.xr.isPresenting) t += `\nsharp ${Math.round(big.sharp * CONFIG.framebufferCity * 100)} %  details ${Math.round((big.detail || 1) * 100)} %`;      // v116: what src/city/pace.js is doing, so that "blurry" can be told in numbers
   const L = sim.ledger;
   if (L) { const g = (x) => (x / 9.8).toFixed(1); t += `\nweb ${g(L.web)} pull ${g(L.pull)} rel ${g(L.rel)}\nhand ${g(L.hand)} hit ${g(L.hit)} grav ${g(L.grav)}`; }
   if (mic) t += `\nmic ${mic.state === 'on' ? (mic.voice.talking ? (mic.voice.loud > 0.75 ? 'LOUD' : mic.voice.loud < 0.2 ? 'quiet' : 'talking') : 'on, silent') : mic.state}`;
   return t;
+}
+
+/** v116 rocketJump: the bazooka explodes near you: you are thrown away from it, mostly up. A wall in between protects. */
+const _blastHit = { t: 0, point: v3(), normal: v3() };
+function rocketJump(at) {
+  const V = featureOn(CONFIG, 'rocketJump') && CONFIG.featureValues.rocketJump; if (!V) return; const c = v3(rig.position.x + sim.headLocal.x, rig.position.y + sim.headLocal.y - CONFIG.chestOffset, rig.position.z + sim.headLocal.z), b = startBlast(at, c, rig.velocity, V); if (!b) return;
+  const d = v3(at.x - c.x, at.y - c.y, at.z - c.z), l = len(d) || 1; d.x /= l; d.y /= l; d.z /= l; if (l > 0.6 && raycast(world.grid, c, d, l - 0.4, world.uneven ? null : world.groundY, _blastHit)) return;
+  sim.blast = b; sim.zipGhostT = Math.max(sim.zipGhostT, V.blastFree); sim.goTo = sim.airTug = null; rig.grounded = false; for (const h of hands) xrInput.pulse(h.side, 1, 180); audio.pull();
 }
 
 function respawn() {
@@ -196,6 +206,7 @@ renderer.xr.addEventListener('sessionend', () => {
 // --- The menu board (Y or B; Y on the keyboard). It never touches the movement: it only takes the Trigger / Grip of a hand that is on it. ---
 const arms = featureOn(CONFIG, 'menu') && featureOn(CONFIG, 'weapons') ? createArms(scene, hands, world, CONFIG.weapons, xrInput.pulse, () => { const ready = renderer.compileAsync(scene, camera); if (featureOn(CONFIG, 'noFreeze')) ready.then(() => { const l = arms.later(); warmDraw(renderer, scene, camera, l.more, l.shapes); }); return ready; },
   (what, i, item, yank) => {
+    if (what === 'blast') return rocketJump(item.at);
     if (what === 'pull' && yank && !rig.grounded && !hands[0].contact && !hands[1].contact) { const r = rig.position, l = sim.headLocal; sim.airTug = startTug({ x: r.x + l.x, y: r.y + l.y - CONFIG.chestOffset, z: r.z + l.z }, item.npc.p, rig.velocity, yank, arms.two); }   // v101: in the air it draws you a little closer too
     if (what === 'stick') { audio.shoot(); if (!item?.body || !featureOn(CONFIG, 'pullSounds')) audio.attach(); } else if (what === 'pull') audio.pull();
     else if (what === 'go') { if (arms.two.goSteep) webs.forEach((w, j) => { if (w.active) { webViews.showHang(j, w, webEnd(j)); w.active = false; } }); const r = rig.position, l = sim.headLocal; sim.goTo = startGo(item.npc.p, { x: r.x + l.x, y: r.y + l.y - CONFIG.chestOffset, z: r.z + l.z }, arms.two, l.y - CONFIG.chestOffset, () => (item.npc.state === 'stand' ? item.npc.ground || 0 : Math.max(world.groundY, item.npc.p.y - 0.4))); if (sim.goTo && arms.two.goHard) { sim.goTo.hard = item.npc.yank || 1; sim.goTo.npc = item.npc; } audio.pull(); }   // v94: you fly to it

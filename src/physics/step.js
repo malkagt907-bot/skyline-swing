@@ -4,6 +4,7 @@
 // state = { rig, hands:[left,right], webs:[left,right], world, cfg, headLocal:{x,y,z}, accumulator }
 // Order per fixed step: gravity/drag/integrate → webs (rope + reel) → hands (push) → body collision.
 
+import { blastStep } from './blast.js';
 import { v3, set, copy, len, scale } from './vec.js';
 import { updateHandTracker } from './handTracker.js';
 import { integrateBody, collideBody } from './locomotion.js';
@@ -964,7 +965,7 @@ function doZip(s, i, back, both) {
 
 /** v49: forget every push in progress (respawn): a pull, throw, jump or climb no longer carries on at the spawn. */
 export function resetMotion(s) {
-  s.goTo = s.airTug = null;
+  s.goTo = s.airTug = s.blast = null;
   s.momentum = null; s.body = null;
   s.zip = s.swingPull = s.handPull = s.pullTurn = s.climbOver = s.zipArrive = s.roofPull = null; set(s.easeBuf, 0, 0, 0); s.easeA = 0;
   s.zipPending = -1; s.zipGhostT = 0; s.webMode = false; s.ppk[0] = s.ppk[1] = 0;
@@ -983,6 +984,7 @@ export function physicsStep(s, dt) {
     set(_chest, rig.position.x + s.headLocal.x, rig.position.y + s.headLocal.y - cfg.chestOffset, rig.position.z + s.headLocal.z);
     if (webs[0].active || webs[1].active || !goStep(s.goTo, rig, _chest, cfg, dt)) s.goTo = null;
   }
+  if (s.blast && !blastStep(s.blast, rig.velocity, cfg, dt)) s.blast = null;   // v116: the bazooka at the floor
   if (s.airTug && (rig.grounded || s.goTo || !tugStep(s.airTug, rig.velocity, cfg, dt))) s.airTug = null;   // v101
   integrateBody(rig, bc, dt);
   book(s, 'grav');
@@ -1260,7 +1262,7 @@ export function runFrame(s, frameDt) {
   }
   // Gorilla hands run once per rendered frame (like the original), body physics at a fixed rate.
   mark(s);
-  const onWeb = s.webs[0].active || s.webs[1].active || s.zip || s.swingPull || s.handPull || s.roofPull || s.goTo; s.offWeb = onWeb ? 0 : s.rig.grounded || !s.webMode ? 9 : (s.offWeb ?? 9) + frameDt; s.rig.webFree = s.offWeb >= (cfg.wallAfterWeb || 0);
+  const onWeb = s.webs[0].active || s.webs[1].active || s.zip || s.swingPull || s.handPull || s.roofPull || s.goTo; s.offWeb = onWeb ? 0 : s.rig.grounded || !s.webMode ? 9 : (s.offWeb ?? 0) + frameDt; s.rig.webFree = s.offWeb >= (cfg.wallAfterWeb || 0);
   s.planted = gorillaHands(s.rig, s.hands, s.headLocal, s.world, s.bodyCfg, s.gorilla, frameDt);
   book(s, 'hand');
   const fixed = 1 / cfg.physicsHz;
