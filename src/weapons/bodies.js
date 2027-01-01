@@ -36,20 +36,23 @@ export function createBodies(env, D, blade = null, hands = null) {
   }
   /** Hit so hard that it goes down: push = the speed it gets, at = where, part = which part or undefined. */
   function flop(n, push, at, part) {
+    if (n.child) { n.duck = 1.2; return; }
     limp(n); const b = n.body; if (b.fall) b.fall.stop(); n.state = 'air'; n.t = 0; b.middle(); let x = b.vel.x + push.x, z = b.vel.z + push.z, y = push.y; const m = Math.hypot(x, z); if (m > 18) { x *= 18 / m; z *= 18 / m; } y = Math.min(b.vel.y + y, 12) - b.vel.y; const k = n.held ? 0.35 : 1;
     if (part === undefined || part < 0) part = b.spotAt(at.x, at.y, at.z, 0, near).part; b.push((x - b.vel.x) * k, y * k, (z - b.vel.z) * k, part, at, 1); say('flop', { npc: n, at });
   }
   /** v91: it gives way on the spot. o = { dir: the way of the shot, at, part, jerk: m/s of the hit part, body: m/s of all of it } */
   function collapse(n, o) {
+    if (n.child) { n.duck = 1.2; return; }
     const down = n.state === 'air' || n.state === 'down'; if (!down) { limp(n); n.body.see(); n.state = 'air'; n.t = 0; say('flop', { npc: n, at: o.at }); } const b = n.body, f = b.lively(); let part = o.part; if (part === undefined || part < 0) part = b.spotAt(o.at.x, o.at.y, o.at.z, 0, near).part;
     if (!down && free(n)) f.start(o.dir, how.collapse, how.curl, dice); if (n.state === 'down') n.t = 0; f.jerk(part, o.at, o.dir, o.jerk * (n.held ? 0.4 : 1), n.held ? 0 : o.body * (down ? 0.25 : 1), how.collapse.hitSpread);
   }
   /** v94: it was standing when you took it: it stays upright in your hand as long as it can (hands up), and sinks down when it is hurt too much or you let go. */
   const brace = (n, was) => { if (how.two && was === 'stand') n.body.lively().brace(1, how.two); };
   /** v94: thrown to you by two webs: v = its speed now. Nothing steers it afterwards. */
-  function toss(n, v) { const was = n.state; limp(n); const b = n.body; if (b.fall) b.fall.stop(); brace(n, was); n.tossed = was === 'stand'; b.see(); b.fly(v.x, v.y, v.z, 0.25); n.state = 'air'; n.t = 0; n.scared = 4; }
+  function toss(n, v) { if (n.child) return; const was = n.state; limp(n); const b = n.body; if (b.fall) b.fall.stop(); brace(n, was); n.tossed = was === 'stand'; b.see(); b.fly(v.x, v.y, v.z, 0.25); n.state = 'air'; n.t = 0; n.scared = 4; }
   /** v95: the same throw with a soft start: it speeds up within sendRamp, then nothing steers it. While fetch.js keeps S.stop fresh (both webs still on) it is stopped softly there, hangs for a moment and sinks down. aim = where it flies to, T = s, vel = your speed. */
   function send(n, aim, hard, vel) {
+    if (n.child) return;
     const was = n.state, old = how.two.liftKeep && n.send, v0 = how.two.liftKeep ? { ...n.vel } : null; let T = tossSpeed(n.p, aim, hard, G, how.two, _v).T; const wild = how.two.swayGain; if (wild) T *= 1 + (dice() * 2 - 1) * how.two.tossVary; if (old && old.T - old.t > 0.2) T = Math.min(T, old.T - old.t); limp(n); const b = n.body; if (v0) b.lively().F.air = true; if (b.fall) b.fall.stop(); brace(n, was); n.tossed = was === 'stand'; b.see(); n.state = 'air'; n.t = 0; n.scared = 4; if (wild) { const r = b.lively().fling(how.two, dice, was === 'stand'); if (!old) b.spin(0, r, 0); } n.send = { t: 0, T, aim: { ...aim }, vel: { ...vel }, v0, stop: null, seen: -9, brake: 0, hang: 0 };   // v97: another tug on the way: it stays as quick as it is and still comes in time
   }
   const _v = {}, O = { x: 0, y: 0, z: 0 };

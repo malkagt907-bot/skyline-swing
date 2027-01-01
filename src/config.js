@@ -717,7 +717,7 @@ export const CONFIG = {
   framebufferScale: 1,     // 0.8–1.0; lower = faster, blurrier (applied when entering VR). v105: full; src/city/pace.js takes a part of it away only when the headset is too slow
   framebufferCity: 1.2,    // the big city: the sharpest picture it may use; src/city/pace.js begins with 0.9 of it and goes up or down with what the headset can do (v111)
   foveation: 1,            // 0..1 fixed foveated rendering strength
-  foveationCity: 0.6,      // the big city: less blur at the edge of your view; 1 while the headset is too slow (v111)
+  foveationCity: 0.5,      // the big city: less blur at the edge of your view, always the same (v115: it went to 1 while the headset was slow: blurry while swinging)
   antialias: true,
   fogNear: 25,
   fogFar: 110,

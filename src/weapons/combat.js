@@ -79,6 +79,7 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
   const upOf = (n) => qRot(n.q, v(0, 1, 0));
 
   function flop(n, push, at, part) {
+    if (n.child) { n.duck = 1.2; return; }      // v115: never knocked over (children had only the old stiff fall, and lay there as if floating)
     if (n.limps) return bodies.flop(n, push, at, part);
     if (n.state !== 'air') { n.state = 'air'; n.w = v(); }
     n.t = 0; n.freeze = 0; n.vel.x += push.x; n.vel.y = Math.max(n.vel.y, 0) + push.y; n.vel.z += push.z;
@@ -119,11 +120,15 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
     return true;
   }
 
+  /** Nobody walks or is pushed onto the water (v115): it stops at the shore. wet(x, z, y) comes from the big city. */
+  function shore(n, x, z) { if (!bodies.wet || !bodies.wet(n.p.x, n.p.z, n.ground) || bodies.wet(x, z, n.ground)) return; n.p.x = x; n.p.z = z; n.vel.x = n.vel.z = 0; if (n.goal) n.goal = { x, z, face: n.goal.face }; }
   /** You (or your hand) push a monkey: dir {x, z} = away from you, speed m/s, deep = m it stands in you, fall = hard enough to knock it over. No harm done. */
   function nudge(n, dir, speed, deep = 0, fall = false) {
+    if (n.child) { fall = false; speed = Math.min(speed, 2.5); }      // v115: a child is never knocked over, it only steps aside
+    if (fall && n.state !== 'stand' && n.t < 0.5) return;      // one blow is one blow: as long as your arm still touched it, it was hit again in every picture, up to 18 m/s
     if (n.state === 'gone' || n.limps && n.state !== 'stand' && !fall) return;
-    if (deep > 0 && !(n.limps && n.state !== 'stand')) { n.p.x += dir.x * deep; n.p.z += dir.z * deep; walls(n, 0.2); }
-    if (fall) { flop(n, v(dir.x * Math.min(speed, 9) * 0.7, 1.6 + Math.min(speed, 12) * 0.12, dir.z * Math.min(speed, 9) * 0.7), v(n.p.x - dir.x * n.r, n.p.y + n.h * 0.2, n.p.z - dir.z * n.r)); return; }
+    if (deep > 0 && !(n.limps && n.state !== 'stand')) { const x = n.p.x, z = n.p.z; n.p.x += dir.x * deep; n.p.z += dir.z * deep; walls(n, 0.2); shore(n, x, z); }
+    if (fall) { flop(n, v(dir.x * Math.min(speed, 9) * 0.5, 1.2 + Math.min(speed, 12) * 0.08, dir.z * Math.min(speed, 9) * 0.5), v(n.p.x - dir.x * n.r, n.p.y + n.h * 0.2, n.p.z - dir.z * n.r)); return; }
     const along = n.vel.x * dir.x + n.vel.z * dir.z, more = Math.min(speed, 6) - along; if (more <= 0) return;      // it goes with you, never faster than you push
     n.vel.x += dir.x * more; n.vel.z += dir.z * more; if (n.state === 'stand') { n.bendV.x += dir.x * more * 0.9; n.bendV.z += dir.z * more * 0.9; }
   }
@@ -143,14 +148,14 @@ export function createCombat({ boxes = [], ray = null, on = () => {}, sizes = {}
     if (n.limps && n.state !== 'stand') { bodies.step(n, dt); return; }
     if (n.state === 'stand') {
       if (n.web) n.goal = bodies.how.two && bodies.eye.on ? { x: n.p.x, z: n.p.z, face: Math.atan2(bodies.eye.x - n.p.x, bodies.eye.z - n.p.z) } : null;
-      if ((n.ground > 0.05 || open) && !n.led) { const y0 = bodies.floorUnder(n.p.x, n.p.y, n.p.z), y = open && y0 > n.ground - 0.25 ? n.ground + clamp(y0 - n.ground, -1.5 * dt, 1.5 * dt) : y0; if (y < n.ground - 0.25 && !(open && n.child)) { flop(n, v(Math.sin(n.yaw) * 0.5, 0, Math.cos(n.yaw) * 0.5), n.p); return; } n.ground = y; }   // it got up on something high: one step too far and it falls
+      if ((n.ground > 0.05 || open) && !n.led) { const y0 = bodies.floorUnder(n.p.x, n.p.y, n.p.z), y = open && y0 > n.ground - 0.25 ? n.ground + clamp(y0 - n.ground, -1.5 * dt, 1.5 * dt) : y0; if (y < n.ground - 0.25 && !n.child) { flop(n, v(Math.sin(n.yaw) * 0.5, 0, Math.cos(n.yaw) * 0.5), n.p); return; } n.ground = y; }   // it got up on something high: one step too far and it falls
       for (const a of ['x', 'z']) { n.bendV[a] += (-120 * n.bend[a] - sway() * n.bendV[a]) * dt; n.bend[a] = clamp(n.bend[a] + n.bendV[a] * dt, -0.8, 0.8); }
       n.spin *= Math.exp(-1.1 * dt); if (Math.abs(n.spin) < 0.6) n.spin = 0; n.yaw += n.spin * dt;
       const g = n.goal; let sp = 0; n.moving = 0; n.backward = false;
       if (n.dizzy > 0 && !n.spin && !n.squash) { n.yaw += dt * 1.9; sp = 0.45; }
       else if (g && !n.spin && !n.squash) { const dx = g.x - n.p.x, dz = g.z - n.p.z, d = Math.hypot(dx, dz); if (d > 0.12 && g.back) { let a = g.face - n.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); n.yaw += clamp(a, -5 * dt, 5 * dt); n.moving = n.speed * g.back; n.backward = true; n.p.x += dx / d * n.moving * dt; n.p.z += dz / d * n.moving * dt; } else if (d > 0.12) { let a = Math.atan2(dx, dz) - n.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); n.yaw += clamp(a, -5 * dt, 5 * dt); if (Math.abs(a) < 1) sp = n.speed * (n.scared ? 2.4 : 1); } else if (g.face !== undefined) { let a = g.face - n.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); n.yaw += clamp(a, -4 * dt, 4 * dt); } }
       if (!n.backward) n.moving = sp; const k = Math.exp(-6 * dt); n.vel.x *= k; n.vel.z *= k; n.vel.y = 0;
-      n.p.x += (n.vel.x + Math.sin(n.yaw) * sp) * dt; n.p.z += (n.vel.z + Math.cos(n.yaw) * sp) * dt; n.p.y = n.ground + n.h / 2; n.q = qAxis(0, 1, 0, n.yaw); walls(n, 0.2);
+      const x0 = n.p.x, z0 = n.p.z; n.p.x += (n.vel.x + Math.sin(n.yaw) * sp) * dt; n.p.z += (n.vel.z + Math.cos(n.yaw) * sp) * dt; n.p.y = n.ground + n.h / 2; n.q = qAxis(0, 1, 0, n.yaw); walls(n, 0.2); shore(n, x0, z0);
       for (const e of peels) if (e.t > 0.4 && Math.hypot(e.x - n.p.x, e.z - n.p.z) < 0.24 && Math.abs((e.y || 0) - n.ground) <= 0.4 && !n.child) { e.used = true; say('slip', { npc: n, at: v(e.x, n.ground + 0.05, e.z) }); const d = v(Math.sin(n.yaw), 0, Math.cos(n.yaw)); flop(n, v(d.x * 2.4, 3.4, d.z * 2.4), v(n.p.x, n.ground + 0.05, n.p.z)); n.hp = Math.max(n.hp, 1); n.w = v(-d.z * 8, 0, d.x * 8); break; }
       return;
     }

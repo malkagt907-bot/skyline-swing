@@ -53,7 +53,7 @@ export function createCrowdPool(crowd, view, wet = () => false) {
   }
   /** Called once by folk.js. env = { scene, combat, C, limp, skin, blood, spot, dark, all, mind } */
   async function load(env) {
-    const t0 = performance.now(); let busy = 0; E = env; E.frag = frag(); const dolls = await fetch('assets/npcs/city-doll.json').then((r) => (r.ok ? r.json() : {}));
+    const t0 = performance.now(); let busy = 0; E = env; E.combat.bodies.wet = wet; E.frag = frag(); const dolls = await fetch('assets/npcs/city-doll.json').then((r) => (r.ok ? r.json() : {}));
     for (const s of crowd.looks) { await s.done; const t = performance.now(); looks.set(s.n.name, makeLook(s, dolls[s.n.name])); idle.set(s.n.name, [makeActor(s.n.name)]); busy += performance.now() - t; stats.loadMost = Math.max(stats.loadMost || 0, Math.round(performance.now() - t)); await new Promise((r) => setTimeout(r, 0)); }
     stats.loadWork = Math.round(busy); stats.loadAll = Math.round(performance.now() - t0);
   }

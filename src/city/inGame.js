@@ -64,7 +64,7 @@ export async function buildBigCity(scene, renderer, camera, Q = new URLSearchPar
   // light for what does not wear the city's own paint: your monkey, the weapons
   const sky = new THREE.HemisphereLight(0xffffff, 0x8a8070, 1), sun = new THREE.DirectionalLight(0xffffff, 1.6); scene.add(sky, sun, sun.target); const U = view.material.uniforms;
   const white = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false })); white.renderOrder = 999; white.visible = false; white.frustumCulled = false; scene.add(white); let bright = 0, time = 0; const ray = new THREE.Vector3();
-  const pool = N && Q.get('real') !== 'off' ? createCrowdPool(N, view, (x, z, y) => { const t = waterTop(x, y + 0.3, z); return t !== null && t > y + 0.3; }) : null;   // &real=off: the crowd stays only pictures (to compare)
+  const pool = N && Q.get('real') !== 'off' ? createCrowdPool(N, view, (x, z, y) => { const t = waterTop(x, y + 0.3, z); return t !== null && t > y - 0.15 && groundY(x, z) < t - 0.12; }) : null;   // &real=off: the crowd stays only pictures (to compare)
   const solid = [], near = (b) => b.min.x < P.x + REACH && b.max.x > P.x - REACH && b.min.z < P.z + REACH && b.max.z > P.z - REACH;
   const big = {
     times: page.times, face: Math.atan2(from[0] - from[3], from[2] - from[5]), city, view, spawn, ground, grid: g.grid, webs: g.webs, world: { grid: g.grid, groundY: g.floorAt(spawn.x, spawn.y, spawn.z), uneven: true, pool }, lost, buildMs: 0,

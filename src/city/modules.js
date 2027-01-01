@@ -23,6 +23,7 @@ import * as bridges from './bridges.js';
 import * as far from './far.js';
 import * as boats from './boats.js';
 import { unflicker } from './bake.js';
+import { settle } from './settle.js';
 import { setFine } from '../island/kit.js';
 /** Street props are looked at from an arm's length: rounder than on the old island. */
 const round = (f, k = 1.5) => (w) => { setFine(k); try { f(w); } finally { setFine(1); } };
@@ -33,6 +34,6 @@ export function plan(only) {
   const out = [['foliage', round(foliage.prefabs, 1.7)], ['greens', greens.prefabs], ['vehicles', vehicles.prefabs], ['cars', carModels.prefabs], ['props', round(props.prefabs)], ['lamps', round(lampPosts.prefabs, 1.3)], ['park things', round(parkThings)]], names = Object.keys(MODS);
   for (const step of ['prefabs', 'build', 'dress']) for (const n of names) if (MODS[n][step] && (step === 'prefabs' || !only || only.includes(n))) { if (n === 'people' && step === 'dress') out.push(['stand-ins', standIns], ['join', (w) => w.join()]); out.push([n + ':' + step, MODS[n][step]]); }
   if (only && !only.includes('people')) out.push(['stand-ins', standIns], ['join', (w) => w.join()]);
-  out.push(['unflicker', unflicker], ['finish', (w) => w.finish()]);
+  out.push(['unflicker', unflicker], ['settle', settle], ['finish', (w) => w.finish()]);
   return out;
 }

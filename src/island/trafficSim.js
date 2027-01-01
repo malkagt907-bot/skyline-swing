@@ -323,7 +323,7 @@ export function createTraffic({ seed = 1, types = TYPES, scale = 1.4, map = null
   function third() {
     stats.time += STEP / PARTS; now += STEP / PARTS; signals();
     round++;      // further away than anybody can see a car they drive in slow motion
-    const slow = (o, n) => player.on && (n + round) % 4 !== 0 && (Math.abs(o.x - player.x) > 380 || Math.abs(o.z - player.z) > 380);
+    const slow = (o, n) => player.on && (n + round) % 4 !== 0 && (Math.abs(o.x - player.x) > 240 || Math.abs(o.z - player.z) > 240);
     for (let i = part; i < nodes.length; i += PARTS) if (!slow(nodes[i], i)) junction(nodes[i]);
     for (let i = part; i < cars.length; i += PARTS) { const c = cars[i]; keepPose(c); if (slow(c, i)) continue; drive(c); c.at = now; }
     part = (part + 1) % PARTS;

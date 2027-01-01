@@ -298,7 +298,7 @@ const _xrTime = { last: 0 }; let edgeBlur = -1;
 renderer.setAnimationLoop((time, frame) => {
   const inXR = renderer.xr.isPresenting, measured = Math.min(clock.getDelta(), 0.1), fresh = featureOn(CONFIG, 'armTrue');
   const frameDt = inXR && fresh ? frameSeconds(_xrTime, frame, time, measured) : (_xrTime.last = 0, measured);
-  if (inXR && fresh) { freshHead(frame, renderer.xr.getReferenceSpace(), camera); if (big && big.sharp) { lessSharp(frame, renderer.xr.getReferenceSpace(), big.sharp); const f = big.sharp < 0.85 ? 1 : CONFIG.foveationCity; if (f !== edgeBlur) renderer.xr.setFoveation(edgeBlur = f); } }   // v71: hands and head of the same moment
+  if (inXR && fresh) { freshHead(frame, renderer.xr.getReferenceSpace(), camera); if (big && big.sharp) { lessSharp(frame, renderer.xr.getReferenceSpace(), big.sharp); const f = CONFIG.foveationCity; if (f !== edgeBlur) renderer.xr.setFoveation(edgeBlur = f); } }   // v71: hands and head of the same moment
 
   // 1) Input → shared hand state
   let actions = { respawn: false, toggleHud: false };

@@ -16,7 +16,7 @@ export function ring(b, r, base = true, seg = 24, tone = [1, 0.8, 0.35]) {
 }
 export const CITY_R = 0.95;
 export function prefab(w) {
-  const r = CITY_R; w.prefab('portal', { base: (b) => { grain(b); ring(b, r); b.cyl(0, -0.25, 0, 1.75, 1.6, 0.29, { seg: 28, t: 'cobble', c: 0xe8dabb }); }, far: (b) => b.tube(Array.from({ length: 18 }, (_, i) => { const a = (i / 18) * TAU; return [Math.cos(a) * (r + 0.1), r + 0.12 + Math.sin(a) * (r + 0.1), 0]; }), 0.17, { seg: 3, closed: true, t: 'bark', c: 0xb9814f }),
+  const r = CITY_R; w.prefab('portal', { base: (b) => { grain(b); ring(b, r); b.cyl(0, -0.25, 0, 1.75, 1.6, 0.345, { seg: 28, t: 'cobble', c: 0xe8dabb }); }, far: (b) => b.tube(Array.from({ length: 18 }, (_, i) => { const a = (i / 18) * TAU; return [Math.cos(a) * (r + 0.1), r + 0.12 + Math.sin(a) * (r + 0.1), 0]; }), 0.17, { seg: 3, closed: true, t: 'bark', c: 0xb9814f }),
     solids: [[-1.3, 0, -0.25, -0.86, 2.0, 0.25], [0.86, 0, -0.25, 1.3, 2.0, 0.25], [-0.75, 2.0, -0.2, 0.75, 2.35, 0.2]] });
 }
 /** Glowing discs of many portals in one geometry: position, uv (-1..1), colour, picture number and turn. list = [{ x, y (middle), z, ry, r, c, pic }] */

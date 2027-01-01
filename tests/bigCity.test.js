@@ -44,3 +44,4 @@ test('every place in the menu: free, solid ground, ways to go', (t) => {
   assert.deepEqual(bad, []);
 });
 test('swinging room: between the towers the avenues are at least 24 m wide and walls rise on both sides', () => { let n = 0; for (const g of L.GAPS) if (g.ax === 'z' && g.z1 < -200) { const c = (g.x0 + g.x1) / 2, z = (g.z0 + g.z1) / 2; if (hit(g.x0 - 22, 30, z - 40, g.x0, 40, z + 40) && hit(g.x1, 30, z - 40, g.x1 + 22, 40, z + 40)) n++; void c; } assert.ok(n >= 12, String(n)); });
+test('v115: no placed model lies in exactly the same height as the floor under it (that flickers)', async () => { const { flat } = await import('../src/city/settle.js'); assert.deepEqual(flat(w).filter((o) => !/^climb|tree/.test(o.name)).map((o) => o.name), []); });

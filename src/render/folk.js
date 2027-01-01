@@ -61,7 +61,7 @@ export function createFolk(scene, combat, C, talk = null, human = null, random =
   const vary = featureOn(CONFIG, 'folkVary') ? { ...CONFIG.featureValues.folkVary, random } : null;   // v100
   const aware = featureOn(CONFIG, 'folkNotice') ? CONFIG.featureValues.folkNotice : null, mind = talk && human ? createMind(() => combat.npcs, human, lines, random, aware, vary) : null, notice = aware && mind && featureOn(CONFIG, 'folkHitbox') ? createNotice(aware, { calm: mind.calm, soothe: mind.soothe }, random, vary) : null, meet = talk && createMeet(combat, talk, { reach: featureOn(CONFIG, 'folkReach') ? CONFIG.featureValues.folkReach : null, vary, mind, notice, speak, touched: (i, v) => you.touched(i, v) });
   const all = [], q = new THREE.Quaternion(), foot = new THREE.Vector3();
-  const spot = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), dark = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, vertexShader: 'varying vec2 v; void main() { v = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 v; void main() { gl_FragColor = vec4(0.1, 0.06, 0.05, 0.42 * smoothstep(1.0, 0.1, length(v))); }' });
+  const spot = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), dark = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -12, vertexShader: 'varying vec2 v; void main() { v = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 v; void main() { gl_FragColor = vec4(0.1, 0.06, 0.05, 0.42 * smoothstep(1.0, 0.1, length(v))); }' });
 
   async function load() {
     const get = async (f) => { const r = await fetch(DIR + f); if (!r.ok) throw new Error(f + ' ' + r.status); return r; };
@@ -126,7 +126,7 @@ export function createFolk(scene, combat, C, talk = null, human = null, random =
       else if (u.poses.value !== a.poses) u.poses.value = a.poses;
       m.quaternion.copy(q.set(n.q.x, n.q.y, n.q.z, n.q.w)); foot.set(0, -n.h / 2, 0).applyQuaternion(q); m.position.set(n.p.x + foot.x, n.p.y + foot.y + (n.state === 'stand' ? a.lift : 0), n.p.z + foot.z); m.scale.setScalar(size); m.geometry = pool ? pool.shape(a, d) : a.shapes[d < (m.geometry === a.shapes[0] ? C.fine + 0.4 : C.fine) ? 0 : 1];   // the finest model only close to you
       const co = Math.cos(n.yaw), si = Math.sin(n.yaw); u.bend.value.set(co * n.bend.x - si * n.bend.z, si * n.bend.x + co * n.bend.z); u.squash.value = Math.max(n.squash, n.duck ? Math.min(0.5, n.duck) : 0); u.soot.value = Math.min(1, n.soot * 1.4); u.hit.value = a.flash;
-      const k = Math.max(0.35, 1 - (n.p.y - n.h / 2) * 0.25), long = 1 - Math.abs(foot.y) / (n.h / 2), s = (0.75 + long * 0.5) * k; blob.position.set(n.p.x, (n.ground || 0) + 0.006, n.p.z); blob.scale.set(s * size / 1.45, 1, s * size / 1.45); if (a.follow) blob.visible = false;   // (the crowd draws the shadow of those it leads)
+      const k = Math.max(0.35, 1 - (n.p.y - n.h / 2) * 0.25), long = 1 - Math.abs(foot.y) / (n.h / 2), s = (0.75 + long * 0.5) * k; blob.position.set(n.p.x, (n.ground || 0) + 0.02, n.p.z); blob.scale.set(s * size / 1.45, 1, s * size / 1.45); if (a.follow) blob.visible = false;   // (the crowd draws the shadow of those it leads)
     }
     plasters();
   }
@@ -147,7 +147,7 @@ export function createFolk(scene, combat, C, talk = null, human = null, random =
     if (b.awake || n.state === 'rise' || a.seen !== n.t0) { if (b.holds.length) b.see(true); b.draw(a.own.image.data, n.p.x, n.p.y - n.h / 2, n.p.z); a.own.needsUpdate = true; a.seen = b.awake || n.state === 'rise' ? null : n.t0; a.ox = n.p.x; a.oy = n.p.y - n.h / 2; a.oz = n.p.z; }
     const f = b.awake && n.state === 'air' && !b.holds.length && !b.onFloor && !b.pins.length ? late : 0; u.poses.value = a.own; u.row.value = u.row2.value = 0; u.blend.value = 1; u.head.value = 0; u.bend.value.set(0, 0); a.head = 0;
     const go = smooth ? combat.bodies.drift(n, late) : { x: n.vel.x * f, y: n.vel.y * f, z: n.vel.z * f }; m.quaternion.identity(); m.position.set(a.ox + go.x, a.oy + go.y, a.oz + go.z); m.scale.setScalar(size); m.geometry = pool ? pool.shape(a, d) : a.shapes[d < C.fine + 0.4 ? 0 : 1];
-    const y = pool || n.p.y > 0.1 ? combat.bodies.floorUnder(n.p.x, n.p.y, n.p.z) : 0, k = Math.max(0.3, 1 - (n.p.y - y) * 0.25), s = 1.15 * k * size / 1.45; blob.position.set(n.p.x, y + 0.006, n.p.z); blob.scale.set(s, 1, s);
+    const y = pool || n.p.y > 0.1 ? combat.bodies.floorUnder(n.p.x, n.p.y, n.p.z) : 0, k = Math.max(0.3, 1 - (n.p.y - y) * 0.25), s = 2.1 * k * size / 1.45; blob.position.set(n.p.x, y + 0.03, n.p.z); blob.scale.set(s, 1, s);
   }
   /** v95: what the graphics chip should have before you need it: every shape of every monkey, and the picture of its limp bones. */
   const later = () => { for (const a of all) if (a.n.limps) boneMap(a); return all.map((a) => ({ mesh: a.m, list: a.shapes })); };

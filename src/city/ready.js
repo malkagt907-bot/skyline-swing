@@ -28,7 +28,7 @@ export function getShape(R, { v, i }) {
 }
 
 /** Steps of plan() that only put up walls and things: their work is in the file. All others make what lives (cars, trains, monkeys, shops, water) and still run. */
-export const STORED = ['roads:build', 'houses:build', 'towers:build', 'sites:build', 'park:build', 'harbor:build', 'bridges:build', 'far:build', 'streets:build', 'park:dress', 'streets:dress', 'cars:dress', 'stand-ins', 'join', 'unflicker', 'finish'];
+export const STORED = ['roads:build', 'houses:build', 'towers:build', 'sites:build', 'park:build', 'harbor:build', 'bridges:build', 'far:build', 'streets:build', 'park:dress', 'streets:dress', 'cars:dress', 'stand-ins', 'join', 'unflicker', 'settle', 'finish'];
 const PLAIN = ['lights', 'props', 'parked', 'unsmear', 'spotSum', 'liftSum'];      // plain data of those steps
 
 /** w = the city, built completely with w.data.marks (world.js keeps how many boxes there were before every step), more = { shade, glow } worked out from it. Gives { head, out: [parts], away: { mid, near: [{ parts, head }] } }; the tool deflates them. */

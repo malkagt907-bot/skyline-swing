@@ -87,7 +87,7 @@ const wrap = (d) => Math.atan2(Math.sin(d), Math.cos(d)), clamp = (v, a, b) => M
 export function createNpcs(boxes, { homes = HOMES, walks = WALKS, works = WORKS, rides = [], types, seed = 7, geo = [], floors = [], map = ISLE, memo = null, scale = SCALE, same = false } = {}) {
   const near1 = Math.min(1, 0.3 + 0.7 * scale / SCALE), GAP = GAP0 * near1, PASS = Math.max(0.72, PASS0 * near1), CLOSE = Math.max(0.66, TIGHT * near1), hurry = Math.min(1.25, SCALE / scale);      // small monkeys stand closer together and take quicker steps
   const sized = (name, by, kid = 1) => { const q = by * (KIDS.includes(name) ? kid : 1); return same ? OURS / types[name].own : q; };
-  ({ asphaltAt, ground, edge } = map); town = map === ISLE ? null : map; const big = !!town; let turn = 0, crew = null;
+  ({ asphaltAt, ground, edge } = map); town = map === ISLE ? null : map; const big = !!town; let turn = 0, crew = null, seen = null, fast = 0; const FLY = 7;      // m/s over the ground from which you are flying past
   let clock = 0, jobs = 0; const r = rng(seed), list = [], groups = [], rr = (a, b) => a + (b - a) * r();
   // the map's corners near a home, sorted once in 8 m tiles (the whole map has millions)
   const tiles = new Map(), T8 = (v) => Math.floor(v / 8), want = [...homes.map((h) => [h[0], h[1], h[2], map.park(h[0], h[2]) ? STROLL : h[3], map.park(h[0], h[2]) ? STROLL : h[3]]), ...walks.map((h) => (h[4] === 'z' ? [h[0], 1, h[1], 4, h[2]] : [h[0], 1, h[1], h[2], 4]))]; for (const [x, y, z, rx, rz] of want) for (let a = T8(x - rx - 2); a <= T8(x + rx + 2); a++) for (let b = T8(z - rz - 2); b <= T8(z + rz + 2); b++) { const k = a * 4096 + b; if (!tiles.has(k)) tiles.set(k, { pos: [], low: y - 1.5, top: y + 0.8, box: [a * 8, a * 8 + 8, b * 8, b * 8 + 8] }); else { const t = tiles.get(k); t.low = Math.min(t.low, y - 1.5); t.top = Math.max(t.top, y + 0.8); } }
@@ -255,16 +255,17 @@ export function createNpcs(boxes, { homes = HOMES, walks = WALKS, works = WORKS,
       const away = (o) => Math.abs(o.x - eye.x) + Math.abs(o.z - eye.z), rest = (o) => eye && away(o) > (big ? 220 : 420); turn++;
       // thousands live in the big city: only those round you are looked at at all, chosen anew when you have moved on a little (or after a second)
       let mine = list, teams = groups; if (big && eye) { if (!crew || (crew.t -= dt) <= 0 || Math.abs(eye.x - crew.x) + Math.abs(eye.z - crew.z) > 14) { const ok = (o) => away(o) < 240; crew = { t: 1, x: eye.x, z: eye.z, list: list.filter(ok), groups: groups.filter((G) => ok(G.m[0])) }; } mine = crew.list; teams = crew.groups; }
-      if (!(dt > 0)) return; dt = Math.min(dt, 0.1); jobs = big ? 1 : 2;      // at most two searches for a way per picture, one in the big city (v111: they made pictures late while you fly)
+      if (!(dt > 0)) return; dt = Math.min(dt, 0.1); jobs = big ? 1 : 2; if (big && eye) { const v = seen ? Math.hypot(eye.x - seen.x, eye.z - seen.z) / dt : 0; fast += ((v < 60 ? v : 0) - fast) * Math.min(1, dt * 2); seen = { x: eye.x, z: eye.z }; if (fast > FLY) jobs = 0; }      // while you fly past nobody plans a new walk (v115: the longest thoughts of all, in bursts)
+      const lazy = fast > FLY;      // at most two searches for a way per picture, one in the big city (v111: they made pictures late while you fly)
      
       for (const G of teams) {
         if (rest(G.m[0])) continue; G.c.x = G.c.z = 0; for (const o of G.m) { G.c.x += o.x / G.m.length; G.c.z += o.z / G.m.length; }
         G.t -= dt; G.beat = (G.beat || 0) + dt; if (G.mode) { G.t = 9; continue; } if (G.go) { if (G.t <= 0) for (const o of G.m) o.to = null; if (G.m.every((o) => !o.to)) { G.go = false; G.t = G.walk ? rr(1.5, 6) : G.m.length > 1 ? rr(9, 22) : rr(4, 12); } }
-        else if (G.t <= 0 && G.m.every((o) => (o.clip === 'idle' || o.clip === 'talk') && !o.sight)) { if (G.walk && jobs <= 0) continue; jobs--; if (!(G.walk ? wander(G) : stroll(G) || wander(G))) { G.t = G.walk ? rr(0.3, 1) : rr(2, 4); for (const o of G.m) for (const p of o.near) if (p.G !== G && !p.G.go && dist(p, o) < 2.2) p.G.t = Math.min(p.G.t, 0.5); } }
+        else if (G.t <= 0 && G.m.every((o) => (o.clip === 'idle' || o.clip === 'talk') && !o.sight)) { if ((G.walk || big) && jobs <= 0) continue; jobs--; if (!(G.walk ? wander(G) : stroll(G) || wander(G))) { G.t = G.walk ? rr(0.3, 1) : rr(2, 4); for (const o of G.m) for (const p of o.near) if (p.G !== G && !p.G.go && dist(p, o) < 2.2) p.G.t = Math.min(p.G.t, 0.5); } }
       }
       if ((clock -= dt) <= 0) { clock = 0.5; for (const o of mine) o.near.length = 0; if (big) around(eye ? mine.filter((o) => !rest(o)) : list); else for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) { const a = list[i], b = list[j]; if (Math.abs(a.x - b.x) < 16 && Math.abs(a.z - b.z) < 16) { a.near.push(b); b.near.push(a); } } }      // who is around, twice a second
       for (const o of mine) {      // in the big city those further away take every sixth picture, with a longer step
-        if (o.real > 1) { o.to = null; continue; } if (rest(o)) continue; if (!big || !eye || away(o) < 45) { one(o, dt + (o.owed || 0), o.real ? null : player); o.owed = 0; continue; } o.owed = (o.owed || 0) + dt; if ((o.id + turn) % 6 === 0 || o.owed > 0.09) { one(o, Math.min(0.1, o.owed), player); o.owed = 0; }
+        if (o.real > 1) { o.to = null; continue; } if (rest(o)) continue; if (!big || !eye || away(o) < 45) { one(o, dt + (o.owed || 0), o.real ? null : player); o.owed = 0; continue; } o.owed = (o.owed || 0) + dt; if ((o.id + turn) % (lazy ? 12 : 6) === 0 || o.owed > (lazy ? 0.3 : 0.09)) { one(o, Math.min(0.1, o.owed), player); o.owed = 0; }
       }
     },
   };
