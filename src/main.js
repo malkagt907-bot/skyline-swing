@@ -6,6 +6,7 @@ import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { CONFIG } from './config.js';
 import { createRig, createHand, respawnRig } from './rig.js';
 import { featureOn } from './physics/features.js';
+import { onFace } from './physics/wallHand.js';
 import { makeBodyFit, resetFit, stepBodyFit } from './physics/bodyFit.js';
 import { setupXR } from './xr.js';
 import { createGrid, raycast } from './physics/collision.js';
@@ -370,12 +371,13 @@ renderer.setAnimationLoop((time, frame) => {
   for (let i = 0; i < 2; i++) {
     const h = hands[i];
     const now = clock.elapsedTime;
-    if (h.contact && !wasContact[i] && now - lastTap[i] > CONFIG.tapCooldown) {
+    const on = h.contact || !!h.stroke;      // stroke: sliding along a wall at speed (v114)
+    if (on && !wasContact[i] && now - lastTap[i] > CONFIG.tapCooldown) {
       xrInput.pulse(h.side, Math.min(1, 0.15 + h.hitSpeed / 4), 25);
       const of = big ? big.world.materialAt(h.anchor, h.normal) : null; if (of === 'water') big.scape?.splash(h.anchor.x, h.anchor.y, h.anchor.z, h.hitSpeed, false, i ? 1 : -1); else if (of !== 'monkey') audio.slap(h.hitSpeed, of);
       lastTap[i] = now;
     }
-    wasContact[i] = h.contact;
+    wasContact[i] = on;
   }
 
   // 3) Sync visuals
@@ -387,6 +389,7 @@ renderer.setAnimationLoop((time, frame) => {
       handWorld[i].x = rp.x + hands[i].gripPos.x;
       handWorld[i].y = rp.y + hands[i].gripPos.y;
       handWorld[i].z = rp.z + hands[i].gripPos.z;
+      if (hands[i].off || hands[i].skim) onFace(handWorld[i], hands[i].off || hands[i].skim);      // v114: inside a wall on its way back: drawn on the wall's face
     }
   }
   if (menu) { drawnAt.x = rp.x; drawnAt.y = rp.y; drawnAt.z = rp.z; menu.update(frameDt, drawnAt, floorUnder, sim.headLocal, sim.headFwd);

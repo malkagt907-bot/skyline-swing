@@ -1776,3 +1776,15 @@ User on v112: the water has disappeared; the body is too high or in the ground.
 - Water: my plate of v111 under every block (y -0.30) also lay under the park and covered its lakes (y -0.45). Under the park it is now a sand plate at -2.2, below the beds; it also closes the sky gaps along the shores seen from far away. After changing the ground ALWAYS look at the lakes.
 - Switch `bodyFit` (src/physics/bodyFit.js, pure): the height was the highest the head had ever been, so a headset put on from above made you tall for good: hands inside the floor, pushed up. Now a height counts after 0.5 s, comes down softly within about 25 s, and is measured again when the headset moves its floor. Bent down, the eyes stay at least 25 cm over the ground (they went into it). Standing straight: exactly as before.
 - NOT tested on a Quest.
+
+## v114: Gorilla hands on walls (2027-01-01)
+User: wall climb, wall run, getting up without webs "just glitches me out"; look at Gorilla Tag videos; must go well with the webs. Notes docs/VIDEO_ANALYSIS_v114_gorilla_walls.md.
+Root causes (a simulated person with the arm moves of the videos):
+1. There is no wall in the room, so the real hand goes some cm into it, and that pushed you off: 2 cm deep climbing worked 37 of 40 times, 5 cm 6, 8 cm 0. Wall run 0 of 40.
+2. A hand that merely still touched multiplied your speed by 1.5 in every picture (1 -> 9 m/s in 0.1 s). Also in the code before.
+3. On real house fronts: reaching up under a ledge pushed you down; the side of a pillar threw a wall runner back; every wall touch multiplied the whole speed.
+4. Out of a swing (over 9 m/s) hands did nothing at walls; a hand already inside a wall never took hold.
+Switch `wallHands` (src/physics/wallHand.js + gorilla.js, values in CONFIG.featureValues.wallHands): a press holds, a real shove (> 1.4 m/s and 12 cm) jumps off, a hand drawn back lets go at once, going up a wall slides, strokes at speed keep the speed and lift you (up to 5 m/s).
+Real house walls, 38 spots, before -> after: climb over 4 m 0 -> 31, wall run over 12 m 0 -> 23 (most others run out of wall), swing into wall run loses 2.9 -> 1.5 m, fly at a wall + catch + climb 2 -> 30. Tree trunks in the lobby, clean climbs 1 -> 29 of 150. Running on the floor as before; lobby jerks over 20 cm 5 -> 0.
+All this starts 0.35 s after the last web (wallAfterWeb): without that delay it changed the approved swing beside walls (the suite found it).
+The 12-10 hands stay exactly as they were with the switch off (tests/gorilla1210.test.js). Web swing and pull numbers unchanged. NOT tested on a Quest.

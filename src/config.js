@@ -152,6 +152,7 @@ export const CONFIG = {
     readyCity: true,     // v106: the big city comes finished from the tool (src/city/ready.js) instead of being built by the headset at every start; ?build=1 = built here
     trueBody: true,      // v111: in the lobby and at trees and things in the city your body and head too meet what is really drawn, no invisible corners any more (src/physics/skin.js bodyOverlap); houses as before; needs trueTouch
     handCalm: true,      // v111: a hand that was held up lets go softly instead of pulling your body up to 60 cm in one picture and throwing you (src/physics/gorilla.js)
+    wallHands: true,     // v114: pressing a hand on a wall holds you there instead of throwing you off, only a real shove jumps off; drawn back it lets go at once (src/physics/wallHand.js)
     bodyFit: true,       // v113: your height comes back down after a wrong measurement, and bent down your eyes stay over the ground (src/physics/bodyFit.js)
     lobbyPlay: true,     // v111: the slides slide and the trampolines bounce in VR too (src/city/lobby/ride.js)
     trueTouch: true,     // v105: in the big city your hands meet the real shape of everything (trunks, leaves, roofs, cars), not an upright box round it (src/physics/skin.js); body and webs as before
@@ -165,6 +166,7 @@ export const CONFIG = {
     menu: true,          // the menu board (src/ui): Y or B opens it, point + Trigger, take it by its handle (Grip) and throw it away. No movement number.
   },
   featureValues: {
+    wallHands: { wallPress: 0.12, wallShove: 1.4, wallLift: 0.025, wallLiftSpeed: 0.1, wallAgain: 0.015, wallGone: 0.5, wallBrush: 1.5, wallPillar: 0.3, wallAside: 4, wallStrokeMost: 5, wallStrokeRate: 22, wallStrokeFrom: 6.5, wallStill: 0.8, wallAfterWeb: 0.35 },   // m of a shove that still only presses; m/s into the wall from which it is a shove; m and m/s back = the hand lets go; m in again = it holds anew; m deeper than this it is forgotten; running at least this fast (m/s) at the side of something thinner than this many m: the hand slips past it; fast out of a swing: flying at the wall with more m/s than this is no wall run, m/s up a stroke gives at most, 1/s how quickly; from this speed on (m/s) a stroke keeps your speed instead of slowing you to your arm's; a hand slower than this (m/s) stops you; s after the last web from which all this counts
     bodyFit: { bodyFit: { sure: 0.5, rise: 0.8, window: 20, off: 0.05, sink: 0.2, soft: 0.45, least: 0.25 } },   // s your head must stay higher to count, m/s your height then grows; s without standing that high = you are smaller (from this many m on), m/s it comes down; m of your eyes over the floor: from here on bending is softened, never lower than this
     handCalm: { handSaveUp: 0.03 },   // m a hand may pull your body further in one picture than it moved itself
     circleWeb: { gravity: -9.81, airMaxSpeed: 21,          // m/s²: the same weight on a web as on your hands (was 13.5 from the shot until you landed)

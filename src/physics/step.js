@@ -1260,6 +1260,7 @@ export function runFrame(s, frameDt) {
   }
   // Gorilla hands run once per rendered frame (like the original), body physics at a fixed rate.
   mark(s);
+  const onWeb = s.webs[0].active || s.webs[1].active || s.zip || s.swingPull || s.handPull || s.roofPull || s.goTo; s.offWeb = onWeb ? 0 : s.rig.grounded || !s.webMode ? 9 : (s.offWeb ?? 9) + frameDt; s.rig.webFree = s.offWeb >= (cfg.wallAfterWeb || 0);
   s.planted = gorillaHands(s.rig, s.hands, s.headLocal, s.world, s.bodyCfg, s.gorilla, frameDt);
   book(s, 'hand');
   const fixed = 1 / cfg.physicsHz;
