@@ -1815,3 +1815,9 @@ User on v116: hands better; circle motion lost; hard to control in small places;
 - Switch `folkBump` (src/weapons/bump.js, pure): held, thrown and falling monkeys push the others, over 3.2 m/s they knock them over; two never stand in each other; a push goes on to the next one.
 - Far city: belts of walls over 0.5 m stay in the far picture (world.js finish), trees and things reach 460 m (was 300), details never shrink under 72 % (pace.js; v115 let them go down to 45 %), what comes near grows out of the walls in half a second (view.js appear, uniform rise). 11 % more triangles.
 - NOT tested on a Quest.
+
+## v118: the body no longer bounces in the mall (2027-01-03)
+User on v117: still bouncing (v117 had calmed only webs under the low roof, which was another thing).
+- Root cause, a bug of v111 (trueBody): a drawn surface counts for the body up to ROOM (6 cm) outside its box, but bodyBoxes (src/physics/skin.js) looked for the box only where the body already touched it. In the mall the drawn floor lies 2-5 cm over its box: you sank into the box, then the drawn floor was found and popped you up by up to 5 cm, over and over. 69 of 70 places downstairs, also at the mirror; only while no hand was on the floor, that is why the earlier tests (hands resting) did not see it.
+- Fix: the boxes are looked for with the same margin. tests/v118.test.js. Always test standing with the hands in the AIR too.
+- NOT tested on a Quest.

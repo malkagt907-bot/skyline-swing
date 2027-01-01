@@ -121,9 +121,9 @@ export function handOverlap(world, c, r, normal) {
 // Something drawn that lies in no such box (a flower, a flag, a string of lamps) never stops your body.
 const gates = [], ROOM = 0.06, tmpB = { t: 0, x: 0, y: 0, z: 0 };
 function bodyBoxes(world, x0, y0, z0, x1, y1, z1) {
-  const list = net.grid.boxes, k = world.skin.inner; list.length = 0; gates.length = 0; queryGrid(world.grid, x0, z0, x1, z1, some); let n = 0;
+  const list = net.grid.boxes, k = world.skin.inner; list.length = 0; gates.length = 0; queryGrid(world.grid, x0 - ROOM, z0 - ROOM, x1 + ROOM, z1 + ROOM, some); let n = 0;      // v118: a surface counts up to ROOM outside its box, so the box must be found from there too. It was only found once you had sunk into it: you were popped up out of the floor and sank again, all the time
   for (const i of some) {
-    const b = world.grid.boxes[i]; if (b.min.y > y1 || b.max.y < y0 || b.min.x > x1 || b.max.x < x0 || b.min.z > z1 || b.max.z < z0) continue; const how = world.solidAs(i, b); if (how === 3) continue; if (!how) { list.push(b); continue; }
+    const b = world.grid.boxes[i]; if (b.min.y > y1 + ROOM || b.max.y < y0 - ROOM || b.min.x > x1 + ROOM || b.max.x < x0 - ROOM || b.min.z > z1 + ROOM || b.max.z < z0 - ROOM) continue; const how = world.solidAs(i, b); if (how === 3) continue; if (!how) { list.push(b); continue; }
     gates.push(b); if (how === 2 && b.max.x - b.min.x > 2.2 * k && b.max.y - b.min.y > 2.2 * k && b.max.z - b.min.z > 2.2 * k) list.push(shrunk(n++, b, k));
   }
 }
